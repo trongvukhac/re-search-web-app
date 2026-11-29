@@ -1305,6 +1305,23 @@ function handleHandbookApi(ctx) {
       `).get(user.id, todayStudyCheck);
       if (Number(studySum?.totalMins || 0) >= 25) {
         recordDailyTaskProgress(db, user.id, "study_25m", 0);
+
+        // Reconcile the activity-points reward too. This covers study segments
+        // recorded before the 25-minute aggregation logic was deployed.
+        const rewardAlreadyGranted = db.prepare(`
+          SELECT count(*) AS count
+          FROM contribution_events
+          WHERE user_id = ?
+            AND event_type IN ('study_session', 'handbook_study_25m')
+            AND points > 0
+            AND date(datetime(created_at, '+7 hours')) = ?
+        `).get(user.id, todayStudyCheck);
+        if (!Number(rewardAlreadyGranted?.count || 0)) {
+          db.prepare(`
+            INSERT INTO contribution_events(user_id, event_type, points, reference_type, reference_id, reason)
+            VALUES (?, 'study_session', 2, 'study', 0, ?)
+          `).run(user.id, `Hoàn thành tổng ${Number(studySum.totalMins)} phút tự học trong ngày (+2đ)`);
+        }
       }
     } catch (_) { }
 
