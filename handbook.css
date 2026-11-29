@@ -160,7 +160,7 @@ body.dark-theme {
   #homeShowcaseRow > .hero-copy > .hero-actions { display: none !important; }
   .home-search-actions-row {
     display: grid;
-    grid-template-columns: minmax(220px, 1fr) auto;
+    grid-template-columns: auto minmax(220px, 1fr);
     align-items: center;
     gap: 12px;
     margin: 28px 0 45px;
@@ -196,7 +196,7 @@ body.dark-theme {
 }
 
 @media (min-width: 861px) and (max-width: 1050px) {
-  .home-search-actions-row { grid-template-columns: minmax(150px, 1fr) auto; gap: 6px; }
+  .home-search-actions-row { grid-template-columns: auto minmax(150px, 1fr); gap: 6px; }
   .home-search-actions-row > .hero-actions-desktop { gap: 2px; }
   .home-search-actions-row > .hero-actions-desktop .button { padding: 9px 8px; font-size: 12px; }
 }
