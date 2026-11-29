@@ -1797,10 +1797,6 @@ window.adminSetQuickStreak = async function (days) {
   }
 };
 
-let currentShieldLogs = [];
-let shieldHistoryFilter = "all";
-let currentShieldMax = 3;
-
 function getFallbackShieldSVG(itemKey, size = 22) {
   if (typeof window.hbGetShieldIconSVG === "function") {
     return window.hbGetShieldIconSVG(itemKey, size);
@@ -1826,25 +1822,12 @@ window.openStreakShieldModal = async function () {
 
   modal.showModal();
 
-  // Reset filter to 'all'
-  shieldHistoryFilter = "all";
-  $$(".shield-tab-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.shieldFilter === "all");
-  });
-
-  const listEl = document.getElementById("shieldHistoryList");
-  if (listEl) {
-    listEl.innerHTML = `<div class="shield-history-loading" style="text-align: center; padding: 20px; color: var(--muted); font-size: 13px;">Đang tải dữ liệu khiên...</div>`;
-  }
-
   try {
     const res = await requestAPI("/api/me/shields");
     if (!res) throw new Error("Không thể tải thông tin khiên.");
 
     const count = Number(res.shields) || 0;
     const max = Number(res.maxShields) || 3;
-    currentShieldMax = max;
-    currentShieldLogs = Array.isArray(res.logs) ? res.logs : [];
     const activeShields = Array.isArray(res.activeShields) ? res.activeShields : [];
 
     // Cập nhật số khiên trên modal (count riêng & max riêng)
@@ -1921,11 +1904,8 @@ window.openStreakShieldModal = async function () {
       }
     }
 
-    renderShieldHistoryUI(currentShieldLogs, shieldHistoryFilter);
   } catch (err) {
-    if (listEl) {
-      listEl.innerHTML = `<div class="shield-history-empty" style="color: #ef4444;">Không thể tải lịch sử khiên. Vui lòng thử lại sau.</div>`;
-    }
+    if (typeof toast === "function") toast(err.message || "Không thể tải thông tin khiên. Vui lòng thử lại.");
   }
 };
 
@@ -1933,79 +1913,6 @@ window.closeStreakShieldModal = function () {
   const modal = document.getElementById("streakShieldModal");
   if (modal) modal.close();
 };
-
-window.filterShieldHistory = function (filterType) {
-  shieldHistoryFilter = filterType;
-  $$(".shield-tab-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.shieldFilter === filterType);
-  });
-  renderShieldHistoryUI(currentShieldLogs, shieldHistoryFilter);
-};
-
-function renderShieldHistoryUI(logs = [], filterType = "all") {
-  const listEl = document.getElementById("shieldHistoryList");
-  if (!listEl) return;
-
-  let filtered = logs;
-  if (filterType === "add") {
-    filtered = logs.filter(l => l.changeType === "add");
-  } else if (filterType === "use") {
-    filtered = logs.filter(l => l.changeType === "use");
-  }
-
-  if (!filtered.length) {
-    const emptyMsg = filterType === "add"
-      ? "Chưa có lịch sử được cộng khiên nào."
-      : (filterType === "use" ? "Chưa có lịch sử tiêu hao khiên nào." : "Chưa có biến động khiên nào được ghi nhận.");
-    listEl.innerHTML = `<div class="shield-history-empty">${emptyMsg}</div>`;
-    return;
-  }
-
-  listEl.innerHTML = filtered.map(item => {
-    const isAdd = item.changeType === "add";
-    const deltaText = isAdd ? `+${item.amount}` : `-${item.amount}`;
-    const badgeClass = isAdd ? "add" : "use";
-    const itemClass = isAdd ? "is-add" : "is-use";
-    const badgeIcon = isAdd ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>+' : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>-';
-
-    let timeStr = "";
-    if (item.createdAt) {
-      try {
-        const d = new Date(item.createdAt.includes("Z") || item.createdAt.includes("T") ? item.createdAt : item.createdAt.replace(" ", "T") + "Z");
-        if (!isNaN(d.getTime())) {
-          timeStr = d.toLocaleString("vi-VN", {
-            timeZone: "Asia/Ho_Chi_Minh",
-            hour: "2-digit",
-            minute: "2-digit",
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric"
-          });
-        } else {
-          timeStr = item.createdAt;
-        }
-      } catch (e) {
-        timeStr = item.createdAt;
-      }
-    }
-
-    return `
-      <div class="shield-log-item ${itemClass}">
-        <div class="shield-log-left">
-          <div class="shield-log-badge ${badgeClass}">${badgeIcon}</div>
-          <div class="shield-log-info">
-            <span class="shield-log-reason" title="${escapeHTML(item.reason)}">${escapeHTML(item.reason)}</span>
-            <span class="shield-log-time"><svg class="ui-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>${escapeHTML(timeStr)}</span>
-          </div>
-        </div>
-        <div class="shield-log-right">
-          <span class="shield-log-delta ${badgeClass}">${deltaText} khiên</span>
-          <span class="shield-log-balance">Số dư: ${item.balanceAfter}/${currentShieldMax}</span>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
 
 function triggerMilestoneCelebration(streak, tier) {
   if (typeof currentRoute !== "undefined" && currentRoute !== "home") return;
@@ -6639,12 +6546,118 @@ function initMobileFabSpeedDial() {
   const itemXmas = document.getElementById("mobileFabItemXmas");
   const xmasTray = document.getElementById("mobileFabXmasTray");
   const itemContest = document.getElementById("mobileFabItemContest");
+  const itemFeedback = document.getElementById("mobileFabItemFeedback");
 
   const xmasMusicBtn = document.getElementById("mobileFabXmasMusicBtn");
   const xmasSnowBtn = document.getElementById("mobileFabXmasSnowBtn");
   const xmasTreeBtn = document.getElementById("mobileFabXmasTreeBtn");
 
   if (!fabBtn || !menu) return;
+
+  const feedbackDialog = document.getElementById("feedbackDialog");
+  const feedbackForm = document.getElementById("feedbackForm");
+  const feedbackTechnicalInfo = document.getElementById("feedbackTechnicalInfo");
+  const feedbackDevice = document.getElementById("feedbackDevice");
+  const feedbackVersion = document.getElementById("feedbackVersion");
+  const getFeedbackDeviceLabel = () => {
+    const ua = navigator.userAgent || "";
+    const browser = ua.includes("Edg/") ? ua.match(/Edg\/[^ ]+/)?.[0]
+      : ua.includes("Firefox/") ? ua.match(/Firefox\/[^ ]+/)?.[0]
+        : ua.includes("Chrome/") ? ua.match(/Chrome\/[^ ]+/)?.[0]
+          : ua.match(/Safari\/[^ ]+/)?.[0];
+    return `${navigator.platform || "Thiết bị"} · ${browser || "Trình duyệt"}`.slice(0, 160);
+  };
+  if (feedbackTechnicalInfo) {
+    const screenInfo = `${window.screen?.width || 0}×${window.screen?.height || 0}`;
+    feedbackTechnicalInfo.textContent = `${navigator.platform || "Thiết bị không xác định"} · ${navigator.userAgent || "Trình duyệt không xác định"}\nMàn hình: ${screenInfo} · Khung nhìn: ${window.innerWidth}×${window.innerHeight} · Ngôn ngữ: ${navigator.language || "không rõ"} · Múi giờ: ${Intl.DateTimeFormat().resolvedOptions().timeZone || "không rõ"}\nTrang: ${location.pathname}`;
+  }
+  if (feedbackDevice) feedbackDevice.value = getFeedbackDeviceLabel();
+  const openFeedback = () => {
+    const email = document.getElementById("feedbackEmail");
+    const name = document.getElementById("feedbackName");
+    if (email && window.session?.email) email.value = window.session.email;
+    if (name && window.session?.displayName) name.value = window.session.displayName;
+    const footerVersion = document.getElementById("siteFooterVersion")?.textContent?.match(/\d+\.\d+\.\d+/)?.[0];
+    if (feedbackVersion) feedbackVersion.value = `v${window.APP_VERSION || footerVersion || ""}`;
+    if (feedbackDialog && !feedbackDialog.open) feedbackDialog.showModal();
+    fetch("/api/app-version", { cache: "no-store", credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!data?.version) return;
+        window.APP_VERSION = data.version;
+        if (feedbackVersion) feedbackVersion.value = `v${data.version}`;
+      })
+      .catch(() => {});
+  };
+  itemFeedback?.addEventListener("click", () => { setMenuOpen(false); openFeedback(); });
+  ["feedbackClose", "feedbackCancel"].forEach((id) => document.getElementById(id)?.addEventListener("click", () => feedbackDialog?.close()));
+  feedbackDialog?.addEventListener("click", (event) => { if (event.target === feedbackDialog) feedbackDialog.close(); });
+  feedbackForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = document.getElementById("feedbackSubmit");
+    const fileInput = document.getElementById("feedbackImages");
+    const files = Array.from(fileInput?.files || []);
+    if (files.length > 3) { toast("Bạn chỉ có thể gửi tối đa 3 ảnh."); return; }
+    if (files.some((file) => !file.type.startsWith("image/") || file.size > 8 * 1024 * 1024)) {
+      toast("Mỗi tệp phải là ảnh và không vượt quá 8 MB."); return;
+    }
+    const toCompressedAttachment = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Không đọc được ảnh đính kèm."));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error("Ảnh đính kèm không hợp lệ."));
+        image.onload = () => {
+          const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+          let quality = 0.78;
+          const encode = () => {
+            const dataUrl = canvas.toDataURL("image/webp", quality);
+            const base64 = dataUrl.split(",")[1] || "";
+            if (base64.length > 145000 && quality > 0.4) { quality -= 0.12; encode(); return; }
+            if (base64.length > 145000) { reject(new Error("Ảnh sau nén vẫn quá lớn. Vui lòng chọn ảnh khác.")); return; }
+            resolve({ filename: `${file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "screenshot"}.webp`, content: base64, contentType: "image/webp" });
+          };
+          encode();
+        };
+        image.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    });
+    if (submit) { submit.disabled = true; submit.textContent = "Đang gửi…"; }
+    try {
+      const attachments = await Promise.all(files.map(toCompressedAttachment));
+      await requestAPI("/api/feedback", {
+        method: "POST",
+        body: JSON.stringify({
+          type: document.getElementById("feedbackType")?.value,
+          name: document.getElementById("feedbackName")?.value,
+          email: document.getElementById("feedbackEmail")?.value,
+          device: feedbackDevice?.value,
+          version: feedbackVersion?.value,
+          message: document.getElementById("feedbackMessage")?.value,
+          technical: feedbackTechnicalInfo?.textContent,
+          consent: document.getElementById("feedbackConsent")?.checked,
+          attachments,
+        }),
+      });
+      feedbackDialog?.close();
+      feedbackForm.reset();
+      if (feedbackDevice) feedbackDevice.value = getFeedbackDeviceLabel();
+      if (feedbackVersion) {
+        const footerVersion = document.getElementById("siteFooterVersion")?.textContent?.match(/\d+\.\d+\.\d+/)?.[0];
+        feedbackVersion.value = `v${window.APP_VERSION || footerVersion || ""}`;
+      }
+      toast("Đã gửi phản hồi đến bộ phận hỗ trợ. Cảm ơn bạn!");
+    } catch (error) {
+      toast(error.message || "Không gửi được phản hồi. Vui lòng thử lại.");
+    } finally {
+      if (submit) { submit.disabled = false; submit.textContent = "Gửi phản hồi"; }
+    }
+  });
 
   function setMenuOpen(open) {
     const isOpen = Boolean(open);
@@ -10004,11 +10017,15 @@ if ($("#namecardBioInput")) {
 }
 
 // ==========================================
-window.openEditNamecardModal = function (section = "all") {
+window.openEditNamecardModal = async function (section = "all") {
   if (!session) {
     toast("Vui lòng đăng nhập để chỉnh sửa thẻ tên.");
     return;
   }
+  try {
+    const freshSession = await requestAPI("/api/session");
+    if (freshSession?.user) { session = freshSession.user; window.session = session; }
+  } catch (_) { }
 
   // Close namecard viewer if open
   const ncModal = $("#namecardModal");
@@ -10399,6 +10416,9 @@ function renderCoverPicker() {
   // Custom cover button status
   const customCoverInfo = session?.limitedItems?.canUploadCustomCover;
   const isEligibleCover = isPrivileged || Boolean(customCoverInfo);
+  const customCoverCooldownDays = Number(session?.limitedItems?.customCoverCooldownDays || 28);
+  const customCoverCooldownRemainingDays = Number(session?.limitedItems?.customCoverCooldownRemainingDays || 0);
+  const canChangeCustomCover = isPrivileged || Boolean(session?.limitedItems?.canChangeCustomCover ?? customCoverCooldownRemainingDays === 0);
   const uploadBtn = $("#btnUploadCustomCover");
   if (uploadBtn) {
     if (isPrivileged || session?.limitedItems?.isPermanent) {
@@ -10406,17 +10426,21 @@ function renderCoverPicker() {
       uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Tối đa 1MB • <strong style="color:#0369a1;">Vĩnh viễn</strong>)</span>`;
       uploadBtn.onclick = () => $("#coverFileInput")?.click();
     } else if (isEligibleCover) {
-      uploadBtn.disabled = false;
-      if (session?.limitedItems?.customCoverMaintaining) {
-        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Tối đa 1MB • <strong style="color:#15803d;">Khả dụng</strong>)</span>`;
+      uploadBtn.disabled = !canChangeCustomCover;
+      if (!canChangeCustomCover) {
+        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>🔒</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Đổi lại sau ${customCoverCooldownRemainingDays} ngày • ${customCoverCooldownDays} ngày/lần)</span>`;
+        uploadBtn.onclick = null;
+      } else if (session?.limitedItems?.customCoverMaintaining) {
+        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Tối đa 1MB • <strong style="color:#15803d;">Chuỗi ${Math.max(curStreak, Number(session?.maxStreak || 0))}+ · đổi mỗi ${customCoverCooldownDays} ngày</strong>)</span>`;
+        uploadBtn.onclick = () => $("#coverFileInput")?.click();
       } else {
         const remDays = session?.limitedItems?.customCoverRemainingDays || 30;
-        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Tối đa 1MB • <strong style="color:#b45309;">${remDays}d</strong>)</span>`;
+        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Tối đa 1MB • <strong style="color:#b45309;">${remDays}d · đổi mỗi ${customCoverCooldownDays} ngày</strong>)</span>`;
+        uploadBtn.onclick = () => $("#coverFileInput")?.click();
       }
-      uploadBtn.onclick = () => $("#coverFileInput")?.click();
     } else {
       uploadBtn.disabled = true;
-      uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>🔒</span> <span>Tải ảnh riêng</span></span><span class="studio-upload-btn-line2">(Yêu cầu duy trì chuỗi 30+ ngày, hiện có: ${curStreak} ngày)</span>`;
+      uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>🔒</span> <span>Tải ảnh riêng</span></span><span class="studio-upload-btn-line2">(Mở khóa ở chuỗi 50 ngày trở lên, hiện có: ${curStreak} ngày)</span>`;
       uploadBtn.onclick = null;
     }
   }
@@ -16780,9 +16804,18 @@ function applyClockColor(colorId) {
 }
 
 async function triggerWallpaperUpload() {
+  try {
+    const freshSession = await requestAPI("/api/session");
+    if (freshSession?.user) { session = freshSession.user; window.session = session; }
+  } catch (_) { }
   const streak = getUserStudyStreak();
-  if (streak < 50) {
+  const limited = session?.limitedItems || {};
+  if (!(limited.customStudyBackgroundEligible ?? streak >= 50)) {
     notifyPerkLocked(50, "Tải ảnh nền cá nhân");
+    return;
+  }
+  if (Number(limited.customStudyBackgroundCooldownRemainingDays || 0) > 0) {
+    toast(`Bạn đã đạt chuỗi ${Math.max(streak, Number(session?.maxStreak || 0))} ngày: có thể tải ảnh nền mới sau ${limited.customStudyBackgroundCooldownRemainingDays} ngày (mỗi ${limited.customStudyBackgroundCooldownDays} ngày).`);
     return;
   }
   const input = $("#customWallInput");
@@ -16792,8 +16825,13 @@ async function triggerWallpaperUpload() {
 async function handleCustomWallpaperUpload(file) {
   if (!file) return;
   const streak = getUserStudyStreak();
-  if (streak < 50) {
+  const limited = session?.limitedItems || {};
+  if (!(limited.customStudyBackgroundEligible ?? streak >= 50)) {
     notifyPerkLocked(50, "Tải ảnh nền cá nhân");
+    return;
+  }
+  if (Number(limited.customStudyBackgroundCooldownRemainingDays || 0) > 0) {
+    toast(`Bạn có thể tải ảnh nền mới sau ${limited.customStudyBackgroundCooldownRemainingDays} ngày.`);
     return;
   }
 
@@ -16820,6 +16858,21 @@ async function handleCustomWallpaperUpload(file) {
       createdAt: Date.now()
     };
     await idbPut("custom_wallpapers", item);
+    let cooldownResult;
+    try {
+      cooldownResult = await requestAPI("/api/study/custom-background-change", { method: "POST", body: JSON.stringify({}) });
+    } catch (error) {
+      await idbDelete("custom_wallpapers", item.id).catch(() => {});
+      toast(error.message || "Không thể đổi ảnh nền lúc này.");
+      return;
+    }
+
+    if (session?.limitedItems && cooldownResult) {
+      session.limitedItems.customStudyBackgroundEligible = true;
+      session.limitedItems.customStudyBackgroundCooldownDays = cooldownResult.cooldownDays;
+      session.limitedItems.customStudyBackgroundCooldownRemainingDays = cooldownResult.cooldownDays;
+      session.limitedItems.canChangeCustomStudyBackground = false;
+    }
 
     studySettings.activeWallpaper = `custom_${item.id}`;
     saveStudySettings(false);
@@ -16838,7 +16891,9 @@ async function handleCustomWallpaperUpload(file) {
 
     renderWallpaperPresets();
     await renderCustomWallpapersList();
-    toast(`✨ [Chuỗi 50 ngày] Đã áp dụng ảnh nền cá nhân: ${file.name}`);
+    toast(cooldownResult?.cooldownDays
+      ? `✨ Đã áp dụng ảnh nền cá nhân. Bạn có thể tải ảnh mới sau ${cooldownResult.cooldownDays} ngày.`
+      : `✨ Đã áp dụng ảnh nền cá nhân.`);
   };
   reader.readAsDataURL(file);
 }
@@ -16849,20 +16904,28 @@ async function renderCustomWallpapersList() {
   const cont = $("#customWallpapersList");
   if (!cont) return;
   const streak = getUserStudyStreak();
-  const unlocked = streak >= 50;
+  const unlocked = Boolean(session?.limitedItems?.customStudyBackgroundEligible ?? streak >= 50);
 
   const walls = (await idbGetAll("custom_wallpapers")) || [];
 
   const badgeLimit = $("#badgeCustomWallLimit");
+  const cooldownDays = Number(session?.limitedItems?.customStudyBackgroundCooldownDays || 0);
+  const cooldownRemaining = Number(session?.limitedItems?.customStudyBackgroundCooldownRemainingDays || 0);
+  const uploadBtn = $("#btnUploadWall");
   if (badgeLimit) {
     if (unlocked) {
-      badgeLimit.textContent = `✨ Không giới hạn (${walls.length})`;
+      badgeLimit.textContent = ["admin", "ta"].includes(session?.role)
+        ? `✨ Không giới hạn (${walls.length})`
+        : cooldownRemaining > 0
+          ? `Đổi ảnh sau ${cooldownRemaining} ngày (${cooldownDays} ngày/lần)`
+          : `✨ ${walls.length} ảnh · đổi mỗi ${cooldownDays || 28} ngày`;
       badgeLimit.classList.add("unlimited");
     } else {
       badgeLimit.textContent = `Mở khóa ở Chuỗi 50 ngày`;
       badgeLimit.classList.remove("unlimited");
     }
   }
+  if (uploadBtn) uploadBtn.disabled = !unlocked;
 
   if (walls.length === 0) {
     if (lastRenderedCustomWallpapersSig !== "empty") {

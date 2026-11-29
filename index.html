@@ -129,8 +129,8 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.0.6" />
-  <link rel="stylesheet" href="handbook.css?v=5.0.6" />
+  <link rel="stylesheet" href="styles.css?v=5.0.7" />
+  <link rel="stylesheet" href="handbook.css?v=5.0.7" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -1067,11 +1067,21 @@
         </aside>
       </div>
 
+      <div class="home-search-actions-row" aria-label="Tìm kiếm và lối tắt trang chủ">
       <div class="search-panel">
         <span class="search-glyph">⌕</span>
         <input id="homeSearch" type="search" placeholder="Bạn đang muốn tìm gì? Ví dụ: research gap"
           autocomplete="off" />
         <kbd>⌘ K</kbd>
+      </div>
+        <div class="hero-actions hero-actions-desktop">
+          <button class="button button-primary" type="button" onclick="openQuestion()">＋ Tạo bài đăng</button>
+          <button class="button button-quiet" type="button" data-route="forum">Khám phá diễn đàn →</button>
+          <button type="button" class="button button-quiet xmas-hero-tree-btn xmas-seasonal-control"
+            id="heroChristmasTreeBtnDesktop" onclick="openChristmasTreeModal(event)">
+            <span aria-hidden="true">🎄</span><span>Trang trí cây thông</span>
+          </button>
+        </div>
       </div>
 
       <div class="home-grid">
@@ -4635,7 +4645,7 @@
           Hỗ trợ: <a href="mailto:support@research.id.vn" class="site-footer-link">support@research.id.vn</a>
         </span>
         <span class="site-footer-version" id="siteFooterVersion" onclick="handleFooterVersionClick()"><em>Phiên bản
-              5.0.6</em></span>
+              5.0.7</em></span>
       </div>
     </div>
   </footer>
@@ -4830,9 +4840,48 @@
               giây</span>
           </div>
         </button>
+
+        <button type="button" class="mobile-fab-action-btn" id="mobileFabItemFeedback" role="menuitem">
+          <span class="mobile-fab-action-icon fab-icon-feedback" aria-hidden="true">✉</span>
+          <div class="mobile-fab-action-info">
+            <strong class="mobile-fab-action-name">Góp ý / Báo lỗi</strong>
+            <span class="mobile-fab-action-desc">Gửi phản hồi trực tiếp cho RE:SEARCH</span>
+          </div>
+        </button>
       </div>
     </div>
   </div>
+
+  <dialog id="feedbackDialog" class="modal feedback-dialog">
+    <form id="feedbackForm" class="feedback-form">
+      <button type="button" class="feedback-close" id="feedbackClose" aria-label="Đóng">×</button>
+      <div class="feedback-intro">
+        <span class="feedback-eyebrow">GÓP Ý / BÁO LỖI</span>
+        <h2>Gửi phản hồi</h2>
+        <p>Gửi nội dung góp ý hoặc mô tả lỗi bạn gặp.</p>
+        <div class="feedback-note"><strong>Nhớ ghi rõ trình duyệt và thiết bị bạn đang dùng.</strong><br>Hãy mô tả các bước dẫn đến lỗi để đội ngũ có thể tìm và sửa nhanh hơn.</div>
+        <label for="feedbackDevice">Thiết bị và trình duyệt <small>(đã điền sẵn, sửa nếu chưa đúng)</small></label>
+        <input id="feedbackDevice" name="device" maxlength="160" required />
+        <label for="feedbackVersion">Phiên bản hiện tại <small>(tự điền, không thể chỉnh sửa)</small></label>
+        <input id="feedbackVersion" name="version" readonly aria-readonly="true" />
+        <label for="feedbackType">Loại phản hồi</label>
+        <select id="feedbackType" name="type"><option value="bug">Báo lỗi</option><option value="suggestion">Góp ý</option></select>
+      </div>
+      <div class="feedback-fields">
+        <div class="feedback-two-col">
+          <label>Họ và tên <small>(không bắt buộc)</small><input id="feedbackName" name="name" maxlength="100" autocomplete="name" /></label>
+          <label>Email phản hồi <small>(bắt buộc)</small><input id="feedbackEmail" name="email" type="email" maxlength="254" autocomplete="email" required /></label>
+        </div>
+        <label>Nội dung<textarea id="feedbackMessage" name="message" minlength="10" maxlength="5000" required placeholder="Mô tả vấn đề bạn gặp hoặc nội dung muốn góp ý..."></textarea></label>
+        <small class="feedback-help">Nếu góp ý về một câu hỏi, hãy ghi rõ bài số mấy, đề bài và câu trả lời bạn đã điền.</small>
+        <label>Ảnh chụp màn hình <small>(không bắt buộc · tối đa 3 ảnh)</small><input id="feedbackImages" type="file" accept="image/*" multiple /></label>
+        <details class="feedback-technical"><summary>Thông tin kỹ thuật tự gửi kèm</summary><p id="feedbackTechnicalInfo"></p></details>
+        <p class="feedback-privacy">Che hoặc cắt bỏ thông tin cá nhân trong ảnh chụp trước khi gửi.</p>
+        <label class="feedback-consent"><input id="feedbackConsent" type="checkbox" required /> Tôi đồng ý gửi email, nội dung, ảnh và thông tin kỹ thuật tới hộp thư hỗ trợ <strong>support@research.id.vn</strong> để được trả lời và sửa lỗi.</label>
+        <div class="feedback-actions"><button type="button" class="button button-quiet" id="feedbackCancel">Quay lại</button><button type="submit" class="button button-primary" id="feedbackSubmit">Gửi phản hồi</button></div>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="questionModal" class="modal">
     <form method="dialog" id="questionForm">
@@ -6814,41 +6863,6 @@
         </ul>
       </div>
 
-      <!-- KHỐI 3: LỊCH SỬ BIẾN ĐỘNG (CỘNG & TRỪ KHIÊN) -->
-      <div class="shield-history-section">
-        <div class="shield-history-header">
-          <div class="shield-history-title">
-            <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-              <polyline points="10 9 9 9 8 9"></polyline>
-            </svg> Lịch sử biến động khiên
-          </div>
-          <div class="shield-history-tabs">
-            <button type="button" class="shield-tab-btn active" data-shield-filter="all"
-              onclick="filterShieldHistory('all')">Tất cả</button>
-            <button type="button" class="shield-tab-btn" data-shield-filter="add"
-              onclick="filterShieldHistory('add')"><svg class="ui-btn-icon" width="10" height="10" viewBox="0 0 24 24"
-                fill="#10b981" stroke="none">
-                <circle cx="12" cy="12" r="10"></circle>
-              </svg> Lịch sử cộng</button>
-            <button type="button" class="shield-tab-btn" data-shield-filter="use"
-              onclick="filterShieldHistory('use')"><svg class="ui-btn-icon" width="10" height="10" viewBox="0 0 24 24"
-                fill="#ef4444" stroke="none">
-                <circle cx="12" cy="12" r="10"></circle>
-              </svg> Lịch sử trừ</button>
-          </div>
-        </div>
-        <div class="shield-history-list" id="shieldHistoryList">
-          <div class="shield-history-loading"
-            style="text-align: center; padding: 20px; color: var(--muted); font-size: 13px;">
-            Đang tải lịch sử khiên...
-          </div>
-        </div>
-      </div>
     </div>
   </dialog>
   <dialog id="detailModal" style="display: none;" aria-hidden="true"></dialog>
@@ -6951,7 +6965,7 @@
             <span>Nhật ký phiên bản (Changelog)</span>
           </h4>
           <span style="font-size: 12px; color: var(--muted, #64748b);">Phiên bản hiện tại: <strong
-              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.0.6</strong></span>
+              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.0.7</strong></span>
         </div>
         <p style="margin: 0 0 10px 0; font-size: 12.5px; color: var(--muted, #64748b); line-height: 1.45;">
           Nhập nội dung cập nhật cho phiên bản. Mặc định là <em>"Nâng cao trải nghiệm người dùng"</em>. Nhật ký chỉ tự
@@ -6963,7 +6977,8 @@
               style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Chọn phiên bản chỉnh sửa:</label>
             <select id="adminChangelogVersionSelect" class="select" onchange="onAdminChangelogVersionChange(this.value)"
               style="padding: 4px 10px; font-size: 13px; border-radius: 6px; font-weight: 600;">
-              <option value="5.0.6" selected>Phiên bản 5.0.6 (Hiện tại)</option>
+              <option value="5.0.7" selected>Phiên bản 5.0.7 (Hiện tại)</option>
+              <option value="5.0.6">Phiên bản 5.0.6</option>
               <option value="5.0.5">Phiên bản 5.0.5</option>
               <option value="5.0.4">Phiên bản 5.0.4</option>
               <option value="5.0.3">Phiên bản 5.0.3</option>
@@ -9545,7 +9560,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.0.6</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.0.7</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -9809,8 +9824,8 @@
     <div id="hbExchangeBody"></div>
   </dialog>
 
-  <script src="app.js?v=5.0.6" defer></script>
-  <script src="handbook_ui.js?v=5.0.6" defer></script>
+  <script src="app.js?v=5.0.7" defer></script>
+  <script src="handbook_ui.js?v=5.0.7" defer></script>
 </body>
 
 </html>

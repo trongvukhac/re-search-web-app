@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.6";
+const APP_VERSION = "5.0.7";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -374,6 +374,10 @@ try {
     "app_changelog_5.0.6",
     "Sửa tương phản modal tạo phòng/cài đặt trên nền sáng và tối; đồng nhất thanh trượt 0–100% với hai đầu kín."
   );
+  db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
+    "app_changelog_5.0.7",
+    "Sửa tương phản âm lượng chuông; tay nắm Sổ tay mở vào trong từ cạnh đã chọn; thêm góp ý/báo lỗi qua email và giới hạn đổi ảnh riêng theo chuỗi."
+  );
 } catch (e) { }
 
 try { db.exec("ALTER TABLE users ADD COLUMN student_id TEXT;"); } catch (e) { }
@@ -414,6 +418,10 @@ try { db.exec("ALTER TABLE study_sessions ADD COLUMN cycle_index INTEGER NOT NUL
 try { db.exec("ALTER TABLE study_sessions ADD COLUMN wallpaper TEXT DEFAULT 'default';"); } catch (e) { }
 try { db.exec("ALTER TABLE study_sessions ADD COLUMN aura TEXT DEFAULT 'emerald';"); } catch (e) { }
 try { db.exec("ALTER TABLE study_sessions ADD COLUMN room_id TEXT DEFAULT 'none';"); } catch (e) { }
+try { db.exec("ALTER TABLE users ADD COLUMN custom_cover_last_changed INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
+try { db.exec("ALTER TABLE users ADD COLUMN custom_study_bg_last_changed INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
+try { db.exec("ALTER TABLE users ADD COLUMN custom_cover_cooldown_days INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
+try { db.exec("ALTER TABLE users ADD COLUMN custom_study_bg_cooldown_days INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 
 // Flexible Study Spaces (Thư viện, Phòng họp, Buồng riêng tư)
 try {
@@ -1075,6 +1083,18 @@ try { db.exec("ALTER TABLE competition_sessions ADD COLUMN is_on_time INTEGER NO
 try { db.exec("ALTER TABLE competition_sessions ADD COLUMN on_time_bonus INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try { db.exec("ALTER TABLE competition_sessions ADD COLUMN is_shuffled INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try { db.exec("ALTER TABLE competition_phase_results ADD COLUMN on_time_bonus INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
+// Cover the time and user lookups used by the leaderboard aggregates.
+try {
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_contrib_events_created_user_points ON contribution_events(created_at, user_id, points);
+    CREATE INDEX IF NOT EXISTS idx_contrib_events_user_created_points ON contribution_events(user_id, created_at, points);
+    CREATE INDEX IF NOT EXISTS idx_posts_author_status ON posts(author_id, status);
+    CREATE INDEX IF NOT EXISTS idx_comp_results_updated_user_score ON competition_phase_results(updated_at, user_id, best_score);
+    CREATE INDEX IF NOT EXISTS idx_comp_results_comp_user_score ON competition_phase_results(competition_id, user_id, best_score);
+    CREATE INDEX IF NOT EXISTS idx_study_logs_completed_user_minutes ON study_logs(completed_at, user_id, duration_minutes);
+  `);
+} catch (e) { console.warn("Leaderboard index setup failed:", e.message); }
+
 
 /** Enforce 1-attempt cap on Phases 1 & 2 during week 2026-11-23..2026-11-29 only. */
 function getArenaPhaseMaxAttempts(comp, phase) {
@@ -2379,15 +2399,46 @@ function getStreakTitle(streak = 0, tier = 0) {
 }
 
 const _streakTierCache = new Map();
+function getCachedLeaderboardRows(key, loadRows) {
+  if (!global._leaderboardRowsCache) global._leaderboardRowsCache = new Map();
+  const cache = global._leaderboardRowsCache;
+  const now = Date.now();
+  const cached = cache.get(key);
+  if (cached && now - cached.ts < 10 * 60 * 1000) {
+    cache.delete(key);
+    cache.set(key, cached);
+    return cached.rows;
+  }
+
+  const rows = loadRows();
+  cache.delete(key);
+  while (cache.size >= 40) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
+  }
+  cache.set(key, { rows, ts: now });
+  return rows;
+}
+
 function getAuthorStreakTier(userId) {
   if (!userId) return 0;
   const now = Date.now();
   const cached = _streakTierCache.get(userId);
-  if (cached && now - cached.ts < 10 * 60 * 1000) return cached.tier;
+  if (cached && now - cached.ts < 10 * 60 * 1000) {
+    _streakTierCache.delete(userId);
+    _streakTierCache.set(userId, cached);
+    return cached.tier;
+  }
   try {
     const info = calculateUserStreak(userId);
     const tier = info.streakTier || 0;
-    if (_streakTierCache.size > 500) _streakTierCache.clear();
+    _streakTierCache.delete(userId);
+    while (_streakTierCache.size >= 500) {
+      const oldestUserId = _streakTierCache.keys().next().value;
+      if (oldestUserId === undefined) break;
+      _streakTierCache.delete(oldestUserId);
+    }
     _streakTierCache.set(userId, { tier, ts: now });
     return tier;
   } catch (e) {
@@ -2818,6 +2869,38 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
     return res.ok;
   } catch (err) {
     console.error("[EMAIL_ERROR] Failed to send email via Resend:", err);
+    return false;
+  }
+}
+
+async function sendSupportFeedbackEmail(data) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return false;
+  const safe = (value) => escapeEmailHtml(String(value || ""));
+  const attachments = (data.attachments || []).map((file) => ({
+    filename: file.filename,
+    content: file.content,
+    content_type: "image/webp",
+  }));
+  const kind = data.type === "suggestion" ? "Góp ý" : "Báo lỗi";
+  const subject = `[RE:SEARCH] ${kind}: ${String(data.message).trim().slice(0, 90).replace(/[\r\n]+/g, " ")}`;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "RE:SEARCH <noreply@research.id.vn>",
+        to: ["support@research.id.vn"],
+        reply_to: data.email,
+        subject,
+        html: `<h2>${kind} từ RE:SEARCH</h2><p><b>Phiên bản:</b> ${safe(data.version)}</p><p><b>Người gửi:</b> ${safe(data.name) || "Không cung cấp"}</p><p><b>Email phản hồi:</b> ${safe(data.email)}</p><p><b>Thiết bị/trình duyệt:</b> ${safe(data.device)}</p><p><b>Nội dung:</b></p><div style="white-space:pre-wrap">${safe(data.message)}</div><hr><p><b>Thông tin kỹ thuật:</b></p><pre style="white-space:pre-wrap">${safe(data.technical)}</pre>`,
+        attachments,
+      }),
+    });
+    if (!res.ok) console.error("[FEEDBACK_EMAIL] Resend rejected feedback:", await res.text());
+    return res.ok;
+  } catch (err) {
+    console.error("[FEEDBACK_EMAIL] Failed to send feedback:", err);
     return false;
   }
 }
@@ -3375,8 +3458,8 @@ const STREAK_PERK_ITEMS = [
   { minStreak: 3, graceDays: 3, frameId: "leaves", coverId: "khu_rung_tri_thuc" },
   { minStreak: 7, graceDays: 7, frameId: "sakura", coverId: "mua_anh_dao_no" },
   { minStreak: 14, graceDays: 14, frameId: "ice", coverId: "vuong_quoc_mua_dong" },
-  { minStreak: 30, graceDays: 30, frameId: "stars", coverId: "tinh_tu_sao_troi", customCover: true },
-  { minStreak: 50, graceDays: 45, frameId: "gold", coverId: "ky_nguyen_hoang_kim" },
+  { minStreak: 30, graceDays: 30, frameId: "stars", coverId: "tinh_tu_sao_troi" },
+  { minStreak: 50, graceDays: 45, frameId: "gold", coverId: "ky_nguyen_hoang_kim", customCover: true },
   { minStreak: 100, graceDays: 60, frameId: "thung_lung_suong_thu", coverId: "thung_lung_suong_thu" },
   { minStreak: 200, graceDays: 90, frameId: "thien_ha_huyen_ao", coverId: "thien_ha_huyen_ao" },
   { minStreak: 365, graceDays: 120, frameId: "pha_le_hoang_gia", coverId: "pha_le_hoang_gia" },
@@ -3384,6 +3467,14 @@ const STREAK_PERK_ITEMS = [
 
 const STREAK_FRAME_IDS = new Set(STREAK_PERK_ITEMS.map(p => p.frameId));
 const STREAK_COVER_IDS = new Set(STREAK_PERK_ITEMS.map(p => p.coverId));
+
+function getCustomUploadCooldownDays(streak) {
+  const value = Number(streak) || 0;
+  if (value >= 365) return 7;
+  if (value >= 200) return 14;
+  if (value >= 100) return 21;
+  return 28;
+}
 
 const LIMITED_THEMES = [
   {
@@ -3630,11 +3721,21 @@ function getUserLimitedItemsStatus(userId) {
   if (!userId) return { frames: {}, covers: {}, canUploadCustomCover: false, customCoverRemainingDays: 0, customCoverMaintaining: false };
 
   // Kiểm tra quyền Admin / TA: có quyền sử dụng vĩnh viễn
-  const userRow = db.prepare("SELECT role FROM users WHERE id=?").get(userId);
+  const userRow = db.prepare("SELECT role, custom_cover_last_changed, custom_study_bg_last_changed, custom_cover_cooldown_days, custom_study_bg_cooldown_days FROM users WHERE id=?").get(userId);
   const isPrivileged = userRow && (userRow.role === "admin" || userRow.role === "ta");
 
   const streakInfo = calculateUserStreak(userId);
   const curStreak = Number(streakInfo?.streak || 0);
+  const eligibleStreak = Math.max(curStreak, getUserMaxStreak(userId));
+  const currentTierCooldownDays = !isPrivileged && curStreak >= 50 ? getCustomUploadCooldownDays(curStreak) : 0;
+  const coverLastChanged = Number(userRow?.custom_cover_last_changed || 0);
+  const bgLastChanged = Number(userRow?.custom_study_bg_last_changed || 0);
+  const coverCooldownAtLastChange = Number(userRow?.custom_cover_cooldown_days) || currentTierCooldownDays || 28;
+  const bgCooldownAtLastChange = Number(userRow?.custom_study_bg_cooldown_days) || currentTierCooldownDays || 28;
+  const coverRemainingMs = coverLastChanged && !isPrivileged ? Math.max(0, coverCooldownAtLastChange * 86400000 - (Date.now() - coverLastChanged)) : 0;
+  const bgRemainingMs = bgLastChanged && !isPrivileged ? Math.max(0, bgCooldownAtLastChange * 86400000 - (Date.now() - bgLastChanged)) : 0;
+  const coverCooldownDays = isPrivileged ? 0 : (coverRemainingMs > 0 ? coverCooldownAtLastChange : (currentTierCooldownDays || coverCooldownAtLastChange));
+  const bgCooldownDays = isPrivileged ? 0 : (bgRemainingMs > 0 ? bgCooldownAtLastChange : (currentTierCooldownDays || bgCooldownAtLastChange));
 
   const rows = db.prepare(
     "SELECT item_type, item_id, unlocked_at, expires_at FROM user_limited_items WHERE user_id=?"
@@ -3649,6 +3750,13 @@ function getUserLimitedItemsStatus(userId) {
     canUploadCustomCover: false,
     customCoverRemainingDays: 0,
     customCoverMaintaining: false,
+    customCoverCooldownDays: coverCooldownDays,
+    customCoverCooldownRemainingDays: Math.ceil(coverRemainingMs / 86400000),
+    canChangeCustomCover: false,
+    customStudyBackgroundEligible: isPrivileged || curStreak >= 50,
+    customStudyBackgroundCooldownDays: bgCooldownDays,
+    customStudyBackgroundCooldownRemainingDays: Math.ceil(bgRemainingMs / 86400000),
+    canChangeCustomStudyBackground: (isPrivileged || eligibleStreak >= 50) && bgRemainingMs === 0,
     eventProgress: {
       phep_mau_mua_dong: {
         loginDays: xmasLoginDays,
@@ -3739,7 +3847,7 @@ function getUserLimitedItemsStatus(userId) {
         res.canUploadCustomCover = true;
         res.customCoverRemainingDays = perk.graceDays;
         res.customCoverMaintaining = true;
-      } else if (customRow) {
+      } else if (customRow && eligibleStreak >= 50) {
         const expTime = new Date(customRow.expires_at).getTime();
         const isUnlocked = expTime > now;
         res.canUploadCustomCover = isUnlocked;
@@ -3748,6 +3856,8 @@ function getUserLimitedItemsStatus(userId) {
       }
     }
   }
+
+  res.canChangeCustomCover = res.canUploadCustomCover && coverRemainingMs === 0;
 
   try {
     const rawBgs = db.prepare("SELECT bg_key, expires_at FROM user_study_backgrounds WHERE user_id = ?").all(userId);
@@ -4696,6 +4806,48 @@ async function api(request, response, url) {
   }
   if (method === "GET" && pathName === "/api/health")
     return json(response, 200, { ok: true });
+  if (method === "POST" && pathName === "/api/feedback") {
+    const clientIp = getClientIp(request);
+    if (!rateLimit(`feedback:${clientIp}`, 5, 60 * 60 * 1000)) {
+      return error(response, 429, "Bạn đã gửi nhiều phản hồi trong thời gian ngắn. Vui lòng thử lại sau.");
+    }
+    const origin = request.headers.origin;
+    if (origin) {
+      try {
+        if (new URL(origin).host !== request.headers.host) return error(response, 403, "Yêu cầu không hợp lệ.");
+      } catch (_) { return error(response, 403, "Yêu cầu không hợp lệ."); }
+    }
+    const body = await readJSON(request);
+    const name = String(body.name || "").trim().slice(0, 100);
+    const email = String(body.email || "").trim().toLowerCase().slice(0, 254);
+    const device = String(body.device || "").trim().slice(0, 160);
+    const message = String(body.message || "").trim();
+    const technical = String(body.technical || "").slice(0, 2500);
+    const type = body.type === "suggestion" ? "suggestion" : "bug";
+    const files = Array.isArray(body.attachments) ? body.attachments : [];
+    if (body.consent !== true) return error(response, 400, "Bạn cần đồng ý gửi thông tin để tiếp tục.");
+    if (!/^\S+@\S+\.\S+$/.test(email)) return error(response, 400, "Vui lòng nhập email phản hồi hợp lệ.");
+    if (device.length < 2 || message.length < 10 || message.length > 5000) return error(response, 400, "Vui lòng nhập thiết bị và nội dung phản hồi (10 đến 5000 ký tự).");
+    if (files.length > 3) return error(response, 400, "Bạn chỉ có thể đính kèm tối đa 3 ảnh.");
+    let totalAttachmentBytes = 0;
+    const attachments = [];
+    for (const file of files) {
+      const content = String(file?.content || "");
+      if (file?.contentType !== "image/webp" || !/^[A-Za-z0-9+/]+={0,2}$/.test(content)) return error(response, 400, "Tệp đính kèm không hợp lệ.");
+      const bytes = Buffer.from(content, "base64");
+      totalAttachmentBytes += bytes.length;
+      if (bytes.length > 110000 || totalAttachmentBytes > 330000) return error(response, 400, "Ảnh đính kèm vượt quá dung lượng cho phép.");
+      if (bytes.subarray(0, 4).toString("ascii") !== "RIFF" || bytes.subarray(8, 12).toString("ascii") !== "WEBP") return error(response, 400, "Ảnh đính kèm không đúng định dạng.");
+      attachments.push({
+        filename: `${String(file.filename || "screenshot").replace(/\.[^.]*$/, "").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 75)}.webp`,
+        content,
+        contentType: "image/webp",
+      });
+    }
+    const sent = await sendSupportFeedbackEmail({ name, email, device, message, technical, type, attachments, version: APP_VERSION });
+    if (!sent) return error(response, 503, "Hiện chưa gửi được email hỗ trợ. Vui lòng thử lại sau hoặc gửi trực tiếp tới support@research.id.vn.");
+    return json(response, 200, { success: true });
+  }
   if (method === "GET" && pathName === "/api/session") {
     const session = sessionFrom(request);
     if (session) {
@@ -6492,7 +6644,7 @@ async function api(request, response, url) {
     const range = getLeaderboardPeriodRange(period, isPrevious);
     const timeFilter = range.end ? "c.created_at >= ? AND c.created_at < ?" : "c.created_at >= ?";
     const params = range.end ? [range.start, range.end] : [range.start];
-    let rows = db.prepare(`
+    const rows = getCachedLeaderboardRows(`contributions:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
     SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame,
            coalesce(sum(c.points), 0) as periodPoints,
            max(c.created_at) as lastEventAt
@@ -6502,7 +6654,7 @@ async function api(request, response, url) {
     GROUP BY u.id
     HAVING periodPoints > 0
     ORDER BY periodPoints DESC, (SELECT count(*) FROM posts p WHERE p.author_id = u.id AND p.status = 'visible') DESC, lastEventAt ASC, u.id ASC
-  `).all(...params);
+  `).all(...params));
 
     const top10 = rows.slice(0, 10).map((u, idx) => ({
       userId: u.id,
@@ -6571,7 +6723,7 @@ async function api(request, response, url) {
     const range = getLeaderboardPeriodRange(period, isPrevious, "season");
     const timeFilter = range.end ? "r.updated_at >= ? AND r.updated_at < ?" : "r.updated_at >= ?";
     const params = range.end ? [range.start, range.end] : [range.start];
-    let rows = db.prepare(`
+    const rows = getCachedLeaderboardRows(`competition:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
       SELECT 
         u.id, u.id as userId, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame,
         sum(r.best_score) as periodScore,
@@ -6582,7 +6734,7 @@ async function api(request, response, url) {
       GROUP BY u.id
       HAVING periodScore > 0
       ORDER BY periodScore DESC, firstCompletedAt ASC, u.id ASC
-    `).all(...params);
+    `).all(...params));
 
     const top10 = rows.slice(0, 10).map((u, idx) => ({
       userId: u.id,
@@ -6651,7 +6803,7 @@ async function api(request, response, url) {
     const range = getLeaderboardPeriodRange(period, isPrevious);
     const timeFilter = range.end ? "s.completed_at >= ? AND s.completed_at < ?" : "s.completed_at >= ?";
     const params = range.end ? [range.start, range.end] : [range.start];
-    let rows = db.prepare(`
+    const rows = getCachedLeaderboardRows(`study:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
       SELECT 
         u.id, u.id as userId, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame,
         sum(s.duration_minutes) as periodMinutes,
@@ -6662,7 +6814,7 @@ async function api(request, response, url) {
       GROUP BY u.id
       HAVING periodMinutes > 0
       ORDER BY periodMinutes DESC, lastStudyAt ASC, u.id ASC
-    `).all(...params);
+    `).all(...params));
 
     const top10 = rows.slice(0, 10).map((u, idx) => {
       const mins = Number(u.periodMinutes || 0);
@@ -6741,15 +6893,31 @@ async function api(request, response, url) {
     const user = sessionFrom(request);
     const reqPeriod = ["week", "month", "quarter"].includes(url.searchParams.get("period")) ? url.searchParams.get("period") : "week";
     const reqCycle = url.searchParams.get("cycle") === "previous" ? "previous" : "current";
-    const lbCacheKey = `${user ? user.id : 0}:${reqPeriod}:${reqCycle}`;
+    const lbCacheKey = String(user ? user.id : 0);
+    const leaderboardCacheTtl = 10 * 60 * 1000;
+    const selectLeaderboardView = (data) => {
+      const cycleData = reqCycle === "previous" ? data.previousPeriods?.contributions : data.periods?.contributions;
+      const activePeriodData = cycleData?.[reqPeriod] || cycleData?.week || { top10: [], currentUserEntry: null };
+      return {
+        ...data,
+        period: reqPeriod,
+        cycle: reqCycle,
+        top10: activePeriodData.top10,
+        currentUserEntry: activePeriodData.currentUserEntry
+      };
+    };
     if (!global._leaderboardCache) global._leaderboardCache = new Map();
+    const now = Date.now();
     const lbCached = global._leaderboardCache.get(lbCacheKey);
-    if (lbCached && Date.now() - lbCached.ts < 10 * 60 * 1000) {
-      return json(response, 200, lbCached.data);
+    if (lbCached && now - lbCached.ts < leaderboardCacheTtl) {
+      // Refresh insertion order so bounded eviction favors recently used users.
+      global._leaderboardCache.delete(lbCacheKey);
+      global._leaderboardCache.set(lbCacheKey, lbCached);
+      return json(response, 200, selectLeaderboardView(lbCached.data));
     }
 
     // 1. TOP ĐÓNG GÓP (Không bao gồm admin, giảng viên, thành viên ngoài trường và tài khoản được miễn BXH)
-    const allContribStudents = db
+    const allContribStudents = getCachedLeaderboardRows("alltime:contributions", () => db
       .prepare(`
         SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame, coalesce(sum(c.points), 0) as totalPoints
         FROM users u
@@ -6758,7 +6926,7 @@ async function api(request, response, url) {
         GROUP BY u.id
         ORDER BY totalPoints DESC, u.id ASC
       `)
-      .all();
+      .all());
 
     const topUsers = allContribStudents.slice(0, 10).map((u, idx) => ({
       id: u.id,
@@ -6783,34 +6951,43 @@ async function api(request, response, url) {
       return `${y}-${m}-${day}`;
     };
 
-    const students = db
-      .prepare("SELECT id, display_name as displayName, avatar, role, cover_image as coverImage, namecard_frame as namecardFrame, student_id as studentId, class_name as className FROM users WHERE role NOT IN ('admin', 'lecturer') AND id != 89")
-      .all();
+    const todayKey = formatYMD(todayDate);
+    const cachedStreakSnapshot = global._leaderboardStreakSnapshot;
+    let streakList = cachedStreakSnapshot && cachedStreakSnapshot.date === todayKey
+      && Date.now() - cachedStreakSnapshot.ts < leaderboardCacheTtl
+      ? cachedStreakSnapshot.rows
+      : null;
+    if (!streakList) {
+      const students = db
+        .prepare("SELECT id, display_name as displayName, avatar, role, cover_image as coverImage, namecard_frame as namecardFrame, student_id as studentId, class_name as className FROM users WHERE role NOT IN ('admin', 'lecturer') AND id != 89")
+        .all();
 
-    const streakList = students.map(s => {
-      const streakInfo = calculateUserStreak(s.id, todayDate, formatYMD);
-      return {
-        id: s.id,
-        userId: s.id,
-        displayName: s.displayName,
-        avatar: s.avatar,
-        initials: s.avatar || getAvatarEmoji(s.displayName),
-        role: s.role,
-        coverImage: s.coverImage || "default",
-        namecardFrame: s.namecardFrame || "none",
-        streak: streakInfo.streak,
-        streakTier: streakInfo.streakTier,
-        streakStartDate: streakInfo.streakStartDate,
-        streakStartCreatedAt: streakInfo.streakStartCreatedAt
-      };
-    });
+      streakList = students.map(s => {
+        const streakInfo = calculateUserStreak(s.id, todayDate, formatYMD);
+        return {
+          id: s.id,
+          userId: s.id,
+          displayName: s.displayName,
+          avatar: s.avatar,
+          initials: s.avatar || getAvatarEmoji(s.displayName),
+          role: s.role,
+          coverImage: s.coverImage || "default",
+          namecardFrame: s.namecardFrame || "none",
+          streak: streakInfo.streak,
+          streakTier: streakInfo.streakTier,
+          streakStartDate: streakInfo.streakStartDate,
+          streakStartCreatedAt: streakInfo.streakStartCreatedAt
+        };
+      });
 
-    streakList.sort((a, b) => {
-      if (b.streak !== a.streak) return b.streak - a.streak;
-      if (a.streakStartDate !== b.streakStartDate) return a.streakStartDate.localeCompare(b.streakStartDate);
-      if (a.streakStartCreatedAt !== b.streakStartCreatedAt) return a.streakStartCreatedAt.localeCompare(b.streakStartCreatedAt);
-      return a.id - b.id;
-    });
+      streakList.sort((a, b) => {
+        if (b.streak !== a.streak) return b.streak - a.streak;
+        if (a.streakStartDate !== b.streakStartDate) return a.streakStartDate.localeCompare(b.streakStartDate);
+        if (a.streakStartCreatedAt !== b.streakStartCreatedAt) return a.streakStartCreatedAt.localeCompare(b.streakStartCreatedAt);
+        return a.id - b.id;
+      });
+      global._leaderboardStreakSnapshot = { date: todayKey, rows: streakList, ts: Date.now() };
+    }
 
     const topStreakUsers = streakList.slice(0, 10).map((s, idx) => ({
       ...s,
@@ -6820,7 +6997,7 @@ async function api(request, response, url) {
 
     // 3. TOP THI ĐUA (ARENA) (Không bao gồm admin, giảng viên và thành viên ngoài trường)
     // Xếp theo tổng điểm tất cả các tuần đã chốt gộp chung cả 2 bảng thi (chỉ cập nhật vào ngày Chủ Nhật khi c.status = 'concluded', không lấy tuần đang diễn ra)
-    const arenaRows = db.prepare(`
+    const arenaRows = getCachedLeaderboardRows("alltime:arena", () => db.prepare(`
       SELECT 
         u.id as userId,
         u.display_name as displayName,
@@ -6839,7 +7016,7 @@ async function api(request, response, url) {
       WHERE c.status = 'concluded' AND u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
       GROUP BY u.id
       ORDER BY totalScore DESC, firstCompletedAt ASC, u.id ASC
-    `).all();
+    `).all());
 
     const topArenaUsers = arenaRows.slice(0, 10).map((row, idx) => ({
       id: row.userId,
@@ -6857,7 +7034,7 @@ async function api(request, response, url) {
 
     // 4. TOP HẤP DẪN (Đo số lượt tim thẻ tên của người dùng, không bao gồm ID 89)
     // Nếu cùng số tim, xếp hạng theo người đạt được số tim đó sớm nhất (MAX(nl.created_at) ASC)
-    const allLikesUsers = db
+    const allLikesUsers = getCachedLeaderboardRows("alltime:likes", () => db
       .prepare(`
         SELECT 
           u.id, 
@@ -6874,7 +7051,7 @@ async function api(request, response, url) {
         GROUP BY u.id
         ORDER BY likesCount DESC, reachedAt ASC, u.id ASC
       `)
-      .all();
+      .all());
 
     const topLikesUsers = allLikesUsers.slice(0, 10).map((u, idx) => ({
       id: u.id,
@@ -6892,7 +7069,7 @@ async function api(request, response, url) {
     }));
 
     // 5. TOP ONG CHĂM CHỈ (Xếp hạng theo số giờ tự học, chỉ hiển thị số giờ, nếu cùng giờ thì xếp theo phút, cùng phút thì ai đạt sớm hơn xếp cao hơn)
-    const allStudyUsers = db
+    const allStudyUsers = getCachedLeaderboardRows("alltime:study", () => db
       .prepare(`
         SELECT 
           u.id, 
@@ -6910,7 +7087,7 @@ async function api(request, response, url) {
         HAVING totalMinutes > 0
         ORDER BY totalMinutes DESC, reachedAt ASC, u.id ASC
       `)
-      .all();
+      .all());
 
     const topStudyUsers = allStudyUsers.slice(0, 10).map((u, idx) => ({
       id: u.id,
@@ -7128,9 +7305,14 @@ async function api(request, response, url) {
         }
       }
     };
-    if (global._leaderboardCache.size > 200) global._leaderboardCache.clear();
+    global._leaderboardCache.delete(lbCacheKey);
+    while (global._leaderboardCache.size >= 200) {
+      const oldestKey = global._leaderboardCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      global._leaderboardCache.delete(oldestKey);
+    }
     global._leaderboardCache.set(lbCacheKey, { data: leaderboardPayload, ts: Date.now() });
-    return json(response, 200, leaderboardPayload);
+    return json(response, 200, selectLeaderboardView(leaderboardPayload));
   }
   if (method === "GET" && pathName === "/api/me/contributions") {
     const user = requireUser(request, response);
@@ -7703,12 +7885,23 @@ async function api(request, response, url) {
     const userLimited = getUserLimitedItemsStatus(user.id);
 
     let newCoverImage = currentUser.cover_image || "default";
+    let customCoverLastChanged = Number(currentUser.custom_cover_last_changed || 0);
+    let customCoverCooldownDays = Number(currentUser.custom_cover_cooldown_days || 0);
     if (typeof coverImage === "string") {
       const trimmedCover = coverImage.trim();
       if (trimmedCover.startsWith("data:image/")) {
         const canUpload = userLimited.canUploadCustomCover || isPrivileged;
         if (!canUpload) {
-          return error(response, 403, "Bạn cần đạt chuỗi hoạt động từ 30 ngày trở lên để tải ảnh bìa riêng từ thiết bị (hoặc hạn dùng đã hết).");
+          return error(response, 403, "Bạn cần đạt mốc chuỗi hoạt động 50 ngày để mở khóa tải ảnh bìa riêng.");
+        }
+        if (trimmedCover !== (currentUser.cover_image || "default") && !isPrivileged) {
+          const currentStreak = Number(streakInfo?.streak || 0);
+          const cooldownDays = currentStreak >= 50 ? getCustomUploadCooldownDays(currentStreak) : 28;
+          const cooldownAtLastChange = customCoverLastChanged ? (customCoverCooldownDays || cooldownDays) : 0;
+          const remainingMs = customCoverLastChanged ? Math.max(0, cooldownAtLastChange * 86400000 - (Date.now() - customCoverLastChanged)) : 0;
+          if (remainingMs > 0) return error(response, 429, `Bạn đã đạt chuỗi ${unlockedStreak} ngày: chỉ đổi ảnh bìa tải lên mỗi ${cooldownAtLastChange} ngày. Còn ${Math.ceil(remainingMs / 86400000)} ngày nữa.`);
+          customCoverLastChanged = Date.now();
+          customCoverCooldownDays = cooldownDays;
         }
         if (trimmedCover.length > 250000) {
           return error(response, 400, "Dung lượng ảnh bìa quá lớn (tối đa ~150KB). Vui lòng nén hoặc chọn ảnh nhỏ hơn.");
@@ -7821,7 +8014,7 @@ async function api(request, response, url) {
     try {
       db.prepare(`
         UPDATE users 
-        SET email=?, role=?, email_changed=?, student_id=?, real_name=?, class_name=?, display_name=?, bio=?, avatar=?, avatar_changed=?, avatar_last_changed=?, cover_image=?, namecard_frame=?, namecard_theme=?, updated_at=CURRENT_TIMESTAMP 
+        SET email=?, role=?, email_changed=?, student_id=?, real_name=?, class_name=?, display_name=?, bio=?, avatar=?, avatar_changed=?, avatar_last_changed=?, cover_image=?, custom_cover_last_changed=?, custom_cover_cooldown_days=?, namecard_frame=?, namecard_theme=?, updated_at=CURRENT_TIMESTAMP
         WHERE id=?
       `).run(
         newEmail,
@@ -7836,6 +8029,8 @@ async function api(request, response, url) {
         avatarChanged,
         avatarLastChanged,
         newCoverImage,
+        customCoverLastChanged,
+        customCoverCooldownDays,
         newFrame,
         newTheme,
         user.id,
@@ -10208,6 +10403,26 @@ async function api(request, response, url) {
       mySession,
       myCheers
     });
+  }
+
+  if (method === "POST" && pathName === "/api/study/custom-background-change") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    await readJSON(request);
+    if (!rateLimit(`custom-study-bg:${user.id}`, 1, 10 * 1000)) return error(response, 429, "Vui lòng chờ một chút trước khi thử lại.");
+    const row = db.prepare("SELECT role, custom_study_bg_last_changed, custom_study_bg_cooldown_days FROM users WHERE id=?").get(user.id);
+    const isPrivileged = row?.role === "admin" || row?.role === "ta";
+    const streakInfo = calculateUserStreak(user.id);
+    const streak = Number(streakInfo?.streak || 0);
+    if (!isPrivileged && streak < 50) return error(response, 403, "Tải ảnh nền cá nhân được mở khóa khi đạt chuỗi hoạt động 50 ngày.");
+    const cooldownDays = getCustomUploadCooldownDays(streak);
+    const now = Date.now();
+    const lastChanged = Number(row?.custom_study_bg_last_changed || 0);
+    const cooldownAtLastChange = lastChanged ? (Number(row?.custom_study_bg_cooldown_days) || cooldownDays) : 0;
+    const remainingMs = lastChanged && !isPrivileged ? Math.max(0, cooldownAtLastChange * 86400000 - (now - lastChanged)) : 0;
+    if (remainingMs > 0) return error(response, 429, `Chuỗi ${streak} ngày: chỉ đổi ảnh nền tải lên mỗi ${cooldownAtLastChange} ngày. Còn ${Math.ceil(remainingMs / 86400000)} ngày nữa.`);
+    if (!isPrivileged) db.prepare("UPDATE users SET custom_study_bg_last_changed=?, custom_study_bg_cooldown_days=? WHERE id=?").run(now, cooldownDays, user.id);
+    return json(response, 200, { success: true, cooldownDays: isPrivileged ? 0 : cooldownDays, nextChangeAt: isPrivileged ? null : now + cooldownDays * 86400000 });
   }
 
   if (method === "POST" && pathName === "/api/study/sync") {

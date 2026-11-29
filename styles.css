@@ -45028,7 +45028,8 @@ body.page-login main {
 body.dark-theme dialog.study-settings-modal .settings-group,
 body.dark-theme dialog.study-settings-modal .ambient-track,
 body.dark-theme dialog.study-settings-modal .custom-audio-box,
-body.dark-theme dialog.study-settings-modal .sound-tab-pane {
+body.dark-theme dialog.study-settings-modal .sound-tab-pane,
+body.dark-theme dialog.study-settings-modal .alarm-settings-row {
   color: #e2e8f0 !important;
   background: #111a24 !important;
   border-color: #334155 !important;
@@ -45046,6 +45047,10 @@ body.dark-theme dialog.study-settings-modal .ambient-track-sub,
 body.dark-theme dialog.study-settings-modal .custom-audio-sub,
 body.dark-theme dialog.study-settings-modal .custom-audio-sub small,
 body.dark-theme dialog.study-settings-modal .settings-group h3,
+body.dark-theme dialog.study-settings-modal .alarm-volume-box,
+body.dark-theme dialog.study-settings-modal .alarm-rings-box,
+body.dark-theme dialog.study-settings-modal .alarm-rings-box label,
+body.dark-theme dialog.study-settings-modal #alarmVolumeVal,
 body.dark-theme dialog.study-confirm-modal .form-group label,
 body.dark-theme dialog.study-confirm-modal .form-group small,
 body.dark-theme dialog.study-confirm-modal .form-group p {
@@ -45096,7 +45101,8 @@ body:has(#study.has-custom-bg) dialog.study-settings-modal textarea::placeholder
 body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group,
 body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track,
 body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-box,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .sound-tab-pane {
+body:has(#study.has-custom-bg) dialog.study-settings-modal .sound-tab-pane,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-settings-row {
   color: #e2e8f0 !important;
   background: rgba(15,23,42,calc(1 - var(--study-card-opacity,.5) * .65)) !important;
   border-color: rgba(255,255,255,.2) !important;
@@ -45116,6 +45122,11 @@ body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track-sub,
 body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-sub,
 body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-sub small,
 body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group h3,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-settings-row,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-volume-box,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-rings-box,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-rings-box label,
+body:has(#study.has-custom-bg) dialog.study-settings-modal #alarmVolumeVal,
 body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group label {
   color: #e2e8f0 !important;
 }
@@ -45199,3 +45210,52 @@ dialog.study-confirm-modal input[type="range"]:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--range-fill) 55%, transparent);
   outline-offset: 3px;
 }
+
+/* Feedback form in the floating quick actions menu. */
+dialog.feedback-dialog {
+  position: fixed !important;
+  inset: 50% auto auto 50% !important;
+  transform: translate(-50%,-50%) !important;
+  width: min(1120px, calc(100vw - 32px)) !important;
+  max-width: 1120px !important;
+  max-height: min(92vh, 900px) !important;
+  overflow: auto !important;
+  padding: 0 !important;
+  border: 1px solid #dbe5e3 !important;
+  border-radius: 24px !important;
+  background: #fffdfa !important;
+  color: #083c3a !important;
+  box-shadow: 0 28px 90px rgba(0,0,0,.28) !important;
+}
+dialog.feedback-dialog[open] { display:block !important; }
+dialog.feedback-dialog::backdrop { background:rgba(9,20,27,.58);backdrop-filter:blur(4px); }
+.feedback-form { position:relative;display:grid;grid-template-columns:minmax(260px,.7fr) minmax(0,1.3fr);gap:32px;padding:38px; }
+.feedback-close { position:absolute;top:16px;right:16px;width:42px;height:42px;border:1px solid #dbe5e3;border-radius:50%;background:#fff;color:#083c3a;font-size:27px;line-height:1;cursor:pointer; }
+.feedback-intro h2 { margin:8px 0;font-size:32px;color:#064e4a; }
+.feedback-intro > p { margin:0 0 22px;color:#64737a;font-size:16px; }
+.feedback-eyebrow { color:#ef4444;font-size:13px;font-weight:900;letter-spacing:.12em; }
+.feedback-note { margin:0 0 22px;padding:16px;border-radius:16px;background:#fff3df;color:#24313d;line-height:1.6; }
+.feedback-intro label,.feedback-fields label { display:block;margin:14px 0 7px;font-weight:800;color:#064e4a; }
+.feedback-intro label small,.feedback-fields label small { color:#718087;font-weight:600; }
+.feedback-form input:not([type=checkbox]):not([type=file]),.feedback-form select,.feedback-form textarea { box-sizing:border-box;width:100%;padding:12px 14px;border:1px solid #d4e0df;border-radius:12px;background:#fff;color:#173238;font:inherit; }
+.feedback-form input::placeholder,.feedback-form textarea::placeholder { color:#94a9a8; }
+.feedback-two-col { display:grid;grid-template-columns:1fr 1fr;gap:14px; }
+.feedback-fields textarea { min-height:170px;resize:vertical; }
+.feedback-fields input[type=file] { display:block;width:100%;padding:10px;border:1px solid #d4e0df;border-radius:9px;background:#fff;color:#173238; }
+.feedback-help,.feedback-privacy { display:block;color:#687780;font-size:12px;line-height:1.5; }
+.feedback-technical { margin-top:14px;padding:12px;border:1px solid #d4e0df;border-radius:12px; }
+.feedback-technical summary { font-weight:800;cursor:pointer; }
+.feedback-technical p { white-space:pre-wrap;word-break:break-word;color:#64737a;font-size:11px; }
+.feedback-consent { display:flex !important;align-items:flex-start;gap:10px;font-weight:600 !important;line-height:1.5; }
+.feedback-consent input { flex:0 0 auto;margin-top:4px; }
+.feedback-actions { display:flex;justify-content:flex-end;gap:12px;margin-top:20px; }
+.fab-icon-feedback { color:#0f766e; }
+body.dark-theme dialog.feedback-dialog { background:#111a24 !important;color:#e2e8f0 !important;border-color:#334155 !important; }
+body.dark-theme .feedback-intro h2,body.dark-theme .feedback-intro label,body.dark-theme .feedback-fields label { color:#d1fae5; }
+body.dark-theme .feedback-intro > p,body.dark-theme .feedback-help,body.dark-theme .feedback-privacy,body.dark-theme .feedback-technical p { color:#aab8c7; }
+body.dark-theme .feedback-note { background:#3a2d1d;color:#f1f5f9; }
+body.dark-theme .feedback-form input:not([type=checkbox]):not([type=file]),body.dark-theme .feedback-form select,body.dark-theme .feedback-form textarea,body.dark-theme .feedback-fields input[type=file] { background:#0b121a;color:#f8fafc;border-color:#475569; }
+body.dark-theme .feedback-close { background:#1e293b;color:#e2e8f0;border-color:#475569; }
+body.dark-theme .feedback-technical { border-color:#334155; }
+@media(max-width:720px) { .feedback-form { grid-template-columns:1fr;gap:10px;padding:26px 20px 20px; }.feedback-intro h2 { font-size:26px; }.feedback-fields textarea { min-height:130px; } }
+@media(max-width:480px) { .feedback-two-col { grid-template-columns:1fr;gap:0; }.feedback-actions { justify-content:stretch; }.feedback-actions button { flex:1; } }

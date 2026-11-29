@@ -478,7 +478,16 @@
     const doneCount = tasks.filter((task) => task.isFullyDone).length;
     const pct = Math.min(100, Math.round(Number(data.totalEnergy || 0)));
     const taskRows = tasks.map((task) => `<div class="hb-tracker-task ${task.isFullyDone ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span>${escapeHtml(task.label)}</span><b aria-label="${task.isFullyDone ? "Đã hoàn thành" : "Chưa hoàn thành"}">${task.isFullyDone ? "✓" : "○"}</b></div>`).join("");
-    panel.innerHTML = `<button type="button" class="hb-tracker-handle" title="Sổ tay năng động" aria-label="Mở bảng theo dõi Sổ tay">${SVG_ICONS.energy(25)}<span class="hb-tracker-arrow">‹</span></button><div class="hb-tracker-panel"><div class="hb-tracker-head"><span>${SVG_ICONS.energy(22)}<b>Sổ tay năng động</b></span><button type="button" class="hb-tracker-close" title="Đóng bảng">›</button></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${data.totalEnergy || 0}/100</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hoàn tất</div><div class="hb-tracker-tasks">${taskRows}</div></div></div>`;
+    const opensInwardArrow = panel.dataset.side === "left" ? "›" : "‹";
+    const closeArrow = panel.dataset.side === "left" ? "‹" : "›";
+    panel.innerHTML = `<button type="button" class="hb-tracker-handle" title="Sổ tay năng động" aria-label="Mở bảng theo dõi Sổ tay">${SVG_ICONS.energy(25)}<span class="hb-tracker-arrow">${opensInwardArrow}</span></button><div class="hb-tracker-panel"><div class="hb-tracker-head"><span>${SVG_ICONS.energy(22)}<b>Sổ tay năng động</b></span><button type="button" class="hb-tracker-close" title="Đóng bảng">${closeArrow}</button></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${data.totalEnergy || 0}/100</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hoàn tất</div><div class="hb-tracker-tasks">${taskRows}</div></div></div>`;
+    const syncSideArrows = () => {
+      const onLeft = panel.dataset.side === "left";
+      const handleArrow = panel.querySelector(".hb-tracker-arrow");
+      const closeArrowEl = panel.querySelector(".hb-tracker-close");
+      if (handleArrow) handleArrow.textContent = onLeft ? "›" : "‹";
+      if (closeArrowEl) closeArrowEl.textContent = onLeft ? "‹" : "›";
+    };
     panel.querySelector(".hb-tracker-handle").onclick = () => {
       if (panel.dataset.justDragged === "1") { panel.dataset.justDragged = "0"; return; }
       panel.classList.add("is-open");
@@ -505,6 +514,7 @@
         const y = Math.max(margin, Math.min(window.innerHeight - margin, event.clientY));
         const side = event.clientX < window.innerWidth / 2 ? "left" : "right";
         panel.dataset.side = side;
+        syncSideArrows();
         panel.style.setProperty("--hb-tracker-y", `${(y / window.innerHeight) * 100}%`);
         panel.dataset.justDragged = "1";
       });
@@ -515,6 +525,7 @@
           const side = event.clientX < window.innerWidth / 2 ? "left" : "right";
           const y = Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2));
           panel.dataset.side = side;
+          syncSideArrows();
           panel.style.setProperty("--hb-tracker-y", `${(y / window.innerHeight) * 100}%`);
           try { localStorage.setItem("hbTrackerPosition", JSON.stringify({ side, y: (y / window.innerHeight) * 100 })); } catch (_) { }
         }
