@@ -8780,7 +8780,9 @@ form .ql-editor,
   opacity: 0;
   transition: opacity 0.5s ease-in-out, background-image 0.5s ease;
   pointer-events: none;
-  transform: translateZ(0);
+  filter: blur(var(--study-background-blur, 0px));
+  transform: scale(var(--study-background-scale, 1)) translateZ(0);
+  will-change: filter, transform;
 }
 
 .study-bg-overlay {
@@ -8788,7 +8790,7 @@ form .ql-editor,
   inset: 0;
   width: 100vw;
   height: 100vh;
-  background: linear-gradient(180deg, rgba(8, 14, 11, var(--study-overlay-opacity, 0.35)) 0%, rgba(6, 10, 8, calc(var(--study-overlay-opacity, 0.35) + 0.15)) 100%);
+  background: linear-gradient(180deg, rgba(8, 14, 11, var(--study-overlay-opacity, 0.35)) 0%, rgba(6, 10, 8, var(--study-overlay-opacity, 0.35)) 100%);
   z-index: 0;
   opacity: 0;
   transition: opacity 0.5s ease, background 0.3s ease;
@@ -8853,9 +8855,9 @@ form .ql-editor,
 }
 
 #study.has-custom-bg .study-card {
-  background: rgba(14, 20, 17, max(0.88, var(--study-card-opacity, 0.58)));
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  background: rgba(14, 20, 17, calc(1 - var(--study-card-opacity, 0.5) * 0.65));
+  backdrop-filter: blur(calc(8px + var(--study-card-opacity, 0.5) * 26px)) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity, 0.5) * 26px)) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.15);
   color: #f8fafc;
@@ -30866,11 +30868,11 @@ body.dark-theme .all-review-card-footer {
 #study.has-custom-bg .private-pod-promo-card,
 #study.has-custom-bg .library-room-card,
 #study.has-custom-bg .meeting-room-card {
-  background: rgba(10, 18, 30, 0.94) !important;
+  background: rgba(10, 18, 30, calc(1 - var(--study-card-opacity, 0.5) * 0.65)) !important;
   border-color: rgba(255, 255, 255, 0.24) !important;
   color: #f8fafc !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(calc(8px + var(--study-card-opacity, 0.5) * 26px)) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity, 0.5) * 26px)) saturate(180%);
 }
 
 #study.has-custom-bg .private-pod-promo-card h4,
@@ -30907,14 +30909,93 @@ body.dark-theme .all-review-card-footer {
   border-color: rgba(255,255,255,.22) !important;
 }
 
+#study.has-custom-bg .active-space-banner,
+#study.has-custom-bg .shared-cohort-tasks-box {
+  color: #f1f5f9 !important;
+  background: rgba(10,18,30,calc(1 - var(--study-card-opacity,.5) * .65)) !important;
+  border-color: rgba(255,255,255,.24) !important;
+  backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
+}
+
+#study.has-custom-bg .active-space-title,
+#study.has-custom-bg .active-space-desc,
+#study.has-custom-bg .space-seats-indicator,
+#study.has-custom-bg .space-seats-indicator strong,
+#study.has-custom-bg .shared-tasks-head,
+#study.has-custom-bg .shared-task-pct,
+#study.has-custom-bg .shared-task-text,
+#study.has-custom-bg .shared-tasks-list .todo-item-text,
+#study.has-custom-bg .shared-tasks-list > .todo-item {
+  color: #f1f5f9 !important;
+}
+
+#study.has-custom-bg .active-space-icon,
+#study.has-custom-bg .shared-task-item,
+#study.has-custom-bg .shared-tasks-list > .todo-item,
+#study.has-custom-bg .shared-task-add-row input {
+  color: #f1f5f9 !important;
+  background: rgba(15,23,42,.92) !important;
+  border-color: rgba(255,255,255,.2) !important;
+}
+
+#study.has-custom-bg .active-space-badge,
+#study.has-custom-bg .library-preset-pill,
+#study.has-custom-bg .library-live-status-pill,
+#study.has-custom-bg .meeting-code-pill {
+  color: #f8fafc !important;
+  background: rgba(255,255,255,.12) !important;
+  border-color: rgba(255,255,255,.24) !important;
+}
+
+#study.has-custom-bg .quick-join-meeting-wrap input {
+  color: #f8fafc !important;
+  background: rgba(15,23,42,.94) !important;
+  border-color: rgba(255,255,255,.25) !important;
+}
+
+#study.has-custom-bg .quick-join-meeting-wrap input::placeholder {
+  color: #cbd5e1 !important;
+}
+
 /* Study-room browser uses a top-layer dialog, so the wallpaper container is not
    an ancestor there. Mirror its high-contrast surfaces while a wallpaper is active. */
 body:has(#study.has-custom-bg) #studyRoomsModal .room-card,
 body:has(#study.has-custom-bg) #studyRoomsModal .library-room-card,
 body:has(#study.has-custom-bg) #studyRoomsModal .meeting-room-card {
-  background: rgba(10,18,30,.96) !important;
+  background: rgba(10,18,30,calc(1 - var(--study-card-opacity,.5) * .65)) !important;
   border-color: rgba(255,255,255,.24) !important;
   color: #f1f5f9 !important;
+  backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal,
+body:has(#study.has-custom-bg) dialog.study-method-guide-modal,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal,
+body:has(#study.has-custom-bg) dialog.study-rooms-modal {
+  color: #f1f5f9 !important;
+  background: rgba(10,18,30,calc(1 - var(--study-card-opacity,.5) * .65)) !important;
+  border-color: rgba(255,255,255,.24) !important;
+  backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal h2,
+body:has(#study.has-custom-bg) dialog.study-settings-modal h3,
+body:has(#study.has-custom-bg) dialog.study-settings-modal label,
+body:has(#study.has-custom-bg) dialog.study-rooms-modal h2,
+body:has(#study.has-custom-bg) dialog.study-rooms-modal .eyebrow,
+body:has(#study.has-custom-bg) dialog.study-method-guide-modal h2,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal h2,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal p {
+  color: #f1f5f9 !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group,
+body:has(#study.has-custom-bg) dialog.study-method-guide-modal .method-card {
+  background: rgba(15,23,42,calc(1 - var(--study-card-opacity,.5) * .65)) !important;
+  border-color: rgba(255,255,255,.2) !important;
 }
 
 body:has(#study.has-custom-bg) #studyRoomsModal .room-card-title,

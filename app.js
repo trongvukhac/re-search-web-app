@@ -391,7 +391,8 @@ function getInitialStudySettings() {
     browserNotifications: false,
     // Wallpaper & Theme (Tự động áp dụng Giáng sinh cho toàn người dùng đến hết 31/12/2026)
     activeWallpaper: isXmas ? "christmas_2026" : "default",
-    wallpaperDim: 35,
+    wallpaperClarity: 100,
+    wallpaperBrightness: 65,
     cardGlassOpacity: 50,
     activeAura: "emerald",
     clockColor: "default",
@@ -412,6 +413,14 @@ function getInitialStudySettings() {
   try {
     const saved = localStorage.getItem(STUDY_SETTINGS_KEY);
     const parsed = saved ? Object.assign(defaults, JSON.parse(saved)) : defaults;
+    if (!Number.isFinite(Number(parsed.wallpaperClarity))) parsed.wallpaperClarity = 100;
+    if (!Number.isFinite(Number(parsed.wallpaperBrightness))) {
+      parsed.wallpaperBrightness = Number.isFinite(Number(parsed.wallpaperDim))
+        ? Math.max(0, Math.min(100, 100 - Number(parsed.wallpaperDim)))
+        : 65;
+    }
+    delete parsed.wallpaperDim;
+    parsed.cardGlassOpacity = Math.max(0, Math.min(100, Number(parsed.cardGlassOpacity ?? 50)));
     if (parsed.activeAura === 'pomodoro') {
       parsed.activeAura = 'emerald';
     }
@@ -13064,6 +13073,7 @@ function advanceStudyCycle(manualSkip = false) {
 async function syncStudyToServer() {
   if (!canAccessStudyLounge()) return;
   if (!session) return;
+  if (isLeavingStudyRoom) return;
   try {
     const isFlowtimeFocus = (studySettings.timerPreset === 'flowtime' && studyState.mode === 'focus');
     const res = await requestAPI("/api/study/sync", {
@@ -13606,6 +13616,8 @@ window.addEventListener("focus", () => {
 let lastFetchedLearners = [];
 let currentStudyRoomId = "commons";
 let currentStudyRoomData = null;
+let studyRoomContextRevision = 0;
+let isLeavingStudyRoom = false;
 let cachedStudyRooms = [];
 let activeSpaceFilter = 'all';
 let totalCampusLearnersCount = 0;
@@ -13898,10 +13910,12 @@ function renderCoStudyList(rawLearners = [], force = false) {
 
 async function fetchStudyLounge() {
   if (!canAccessStudyLounge()) return;
+  const contextRevision = studyRoomContextRevision;
   try {
     const qRoom = encodeURIComponent(currentStudyRoomId || 'commons');
     const res = await requestAPI(`/api/study/lounge?roomId=${qRoom}`);
     if (!res) return;
+    if (contextRevision !== studyRoomContextRevision) return;
 
     lastFetchedLearners = res.learners || [];
     if (res.totalCampusLearners !== undefined) {
@@ -14606,6 +14620,7 @@ async function joinStudySpace(roomId, pinCode = null, skipConfirm = false) {
     }
 
     if (res && res.success) {
+      studyRoomContextRevision++;
       currentStudyRoomId = res.room ? res.room.id : roomId;
       currentStudyRoomData = res.room || null;
       try {
@@ -14655,23 +14670,37 @@ function confirmLeaveCurrentRoom() {
 }
 
 async function executeLeaveCurrentRoom() {
+  if (isLeavingStudyRoom) return;
+  isLeavingStudyRoom = true;
+  studyRoomContextRevision++;
   const modal = document.getElementById("studyExitConfirmModal");
   if (modal && typeof modal.close === 'function' && modal.open) {
     modal.close();
   }
 
+  // Dừng đồng bộ nền để một yêu cầu cũ không đưa người dùng trở lại phòng.
+  await pauseStudyTimer(false);
+
   // Tự động lưu số phút học dở dang (>= 1 phút) vào thành tích trước khi thoát phòng
   await savePartialStudyMinutesOnExit();
 
   try {
-    await requestAPI("/api/study/rooms/leave", {
+    const leaveResult = await requestAPI("/api/study/rooms/leave", {
       method: "POST",
       body: JSON.stringify({ roomId: currentStudyRoomId })
     });
-  } catch (e) { }
+    if (!leaveResult?.success) throw new Error(leaveResult?.error || "Máy chủ chưa xác nhận rời phòng.");
+  } catch (e) {
+    isLeavingStudyRoom = false;
+    studyRoomContextRevision++;
+    toast("Chưa thể rời phòng. Vui lòng thử lại sau khi kết nối ổn định.");
+    fetchStudyLounge();
+    return;
+  }
 
-  currentStudyRoomId = null;
+  currentStudyRoomId = "commons";
   currentStudyRoomData = null;
+  isLeavingStudyRoom = false;
   try {
     localStorage.removeItem("research_study_room_id");
   } catch (e) { }
@@ -14861,6 +14890,7 @@ async function handleCreateMeetingSubmit(skipConfirm = false) {
       if (modal && typeof modal.close === 'function') {
         modal.close();
       }
+      studyRoomContextRevision++;
       currentStudyRoomId = res.room.id;
       currentStudyRoomData = res.room;
       try {
@@ -16641,7 +16671,8 @@ function applyStudyWallpaperPreset(presetId) {
   }
   renderWallpaperPresets();
   renderCustomWallpapersList();
-  applyWallpaperDim(studySettings.wallpaperDim);
+  applyWallpaperClarity(studySettings.wallpaperClarity);
+  applyWallpaperBrightness(studySettings.wallpaperBrightness);
   applyCardGlass(studySettings.cardGlassOpacity);
   syncStudyToServer();
   if (typeof renderCoStudyList === 'function') {
@@ -16912,29 +16943,47 @@ async function confirmDeleteCustomWallpaper(wallId) {
   }
 }
 
-function handleWallpaperDimChange(val) {
-  val = Math.max(0, Math.min(80, Number(val) || 35));
-  studySettings.wallpaperDim = val;
+function handleWallpaperClarityChange(val) {
+  val = Math.max(0, Math.min(100, Number(val) || 0));
+  studySettings.wallpaperClarity = val;
   saveStudySettings(false);
-  applyWallpaperDim(val);
+  applyWallpaperClarity(val);
 }
 
-function applyWallpaperDim(val) {
-  const dim = (typeof val !== 'undefined' ? val : (studySettings.wallpaperDim ?? 35));
-  const valEl = $("#wallpaperDimVal");
-  if (valEl) valEl.textContent = `${dim}%`;
-  const sliderEl = $("#wallpaperDimSlider");
-  if (sliderEl && sliderEl.value != dim) sliderEl.value = dim;
+function applyWallpaperClarity(val) {
+  const clarity = Math.max(0, Math.min(100, Number(typeof val !== 'undefined' ? val : studySettings.wallpaperClarity) || 0));
+  const valEl = $("#wallpaperClarityVal");
+  if (valEl) valEl.textContent = `${clarity}%`;
+  const sliderEl = $("#wallpaperClaritySlider");
+  if (sliderEl && sliderEl.value != clarity) sliderEl.value = clarity;
 
   const studyEl = $("#study");
   if (studyEl) {
-    const opacity = (dim / 100).toFixed(2);
-    studyEl.style.setProperty("--study-overlay-opacity", opacity);
+    const blurPx = ((100 - clarity) * 0.14).toFixed(1);
+    studyEl.style.setProperty("--study-background-blur", `${blurPx}px`);
+    studyEl.style.setProperty("--study-background-scale", (1 + Number(blurPx) * 0.003).toFixed(3));
   }
 }
 
+function handleWallpaperBrightnessChange(val) {
+  val = Math.max(0, Math.min(100, Number(val) || 0));
+  studySettings.wallpaperBrightness = val;
+  saveStudySettings(false);
+  applyWallpaperBrightness(val);
+}
+
+function applyWallpaperBrightness(val) {
+  const brightness = Math.max(0, Math.min(100, Number(typeof val !== 'undefined' ? val : studySettings.wallpaperBrightness) || 0));
+  const valEl = $("#wallpaperBrightnessVal");
+  if (valEl) valEl.textContent = `${brightness}%`;
+  const sliderEl = $("#wallpaperBrightnessSlider");
+  if (sliderEl && sliderEl.value != brightness) sliderEl.value = brightness;
+  const studyEl = $("#study");
+  if (studyEl) studyEl.style.setProperty("--study-overlay-opacity", ((100 - brightness) / 100).toFixed(2));
+}
+
 function handleCardGlassChange(val) {
-  val = Math.max(15, Math.min(90, Number(val) || 50));
+  val = Math.max(0, Math.min(100, Number(val) || 0));
   studySettings.cardGlassOpacity = val;
   saveStudySettings(false);
   applyCardGlass(val);
@@ -16949,9 +16998,9 @@ function applyCardGlass(val) {
 
   const studyEl = $("#study");
   if (studyEl) {
-    const opacity = (op / 100).toFixed(2);
-    studyEl.style.setProperty("--study-card-opacity", opacity);
+    studyEl.style.setProperty("--study-card-opacity", (op / 100).toFixed(2));
   }
+  if (document.body) document.body.style.setProperty("--study-card-opacity", (op / 100).toFixed(2));
 }
 
 function toggleStudyZenView() {
@@ -17140,7 +17189,8 @@ function resetStudyTheme() {
   studySettings.activeWallpaper = 'default';
   studySettings.activeAura = 'emerald';
   studySettings.clockColor = 'default';
-  studySettings.wallpaperDim = 35;
+  studySettings.wallpaperClarity = 100;
+  studySettings.wallpaperBrightness = 65;
   studySettings.cardGlassOpacity = 50;
   saveStudySettings(false);
 
@@ -17153,7 +17203,10 @@ function resetStudyTheme() {
     studyEl.style.removeProperty("--primary-glow");
     studyEl.style.removeProperty("--study-overlay-opacity");
     studyEl.style.removeProperty("--study-card-opacity");
+    studyEl.style.removeProperty("--study-background-blur");
+    studyEl.style.removeProperty("--study-background-scale");
   }
+  if (document.body) document.body.style.removeProperty("--study-card-opacity");
   const bgLayer = $("#studyBackgroundLayer");
   if (bgLayer) {
     bgLayer.style.backgroundImage = "";
@@ -17183,7 +17236,8 @@ function resetStudyTheme() {
   const nameEl = $("#customWallName");
   if (nameEl) nameEl.textContent = "Chưa chọn ảnh";
 
-  applyWallpaperDim(35);
+  applyWallpaperClarity(100);
+  applyWallpaperBrightness(65);
   applyCardGlass(50);
   renderWallpaperPresets();
   renderClockColorPicker();
@@ -17946,7 +18000,8 @@ function onEnterStudyLounge() {
   rotateStudyQuote(false);
 
   // Apply saved wallpaper dim & card glass opacity
-  applyWallpaperDim(studySettings.wallpaperDim ?? 35);
+  applyWallpaperClarity(studySettings.wallpaperClarity ?? 100);
+  applyWallpaperBrightness(studySettings.wallpaperBrightness ?? 65);
   applyCardGlass(studySettings.cardGlassOpacity ?? 50);
 
   // Apply saved clock color
@@ -18199,7 +18254,8 @@ function initStudyLoungeEvents() {
   renderCustomWallpapersList();
   renderClockColorPicker();
   renderColorPalette();
-  applyWallpaperDim(studySettings.wallpaperDim ?? 35);
+  applyWallpaperClarity(studySettings.wallpaperClarity ?? 100);
+  applyWallpaperBrightness(studySettings.wallpaperBrightness ?? 65);
   applyCardGlass(studySettings.cardGlassOpacity ?? 50);
 }
 
@@ -18218,7 +18274,8 @@ window.applyCustomWallpaper = applyCustomWallpaper;
 window.confirmDeleteCustomWallpaper = confirmDeleteCustomWallpaper;
 window.triggerWallpaperUpload = triggerWallpaperUpload;
 window.handleCustomWallpaperUpload = handleCustomWallpaperUpload;
-window.handleWallpaperDimChange = handleWallpaperDimChange;
+window.handleWallpaperClarityChange = handleWallpaperClarityChange;
+window.handleWallpaperBrightnessChange = handleWallpaperBrightnessChange;
 window.handleCardGlassChange = handleCardGlassChange;
 window.applyCardGlass = applyCardGlass;
 window.toggleStudyZenView = toggleStudyZenView;

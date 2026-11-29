@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.4";
+const APP_VERSION = "5.0.5";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -365,6 +365,10 @@ try {
   db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
     "app_changelog_5.0.4",
     "Sửa độ tương phản Phòng tự học khi bật hình nền; gia cố ghi nhận tiến độ nhiệm vụ đặc biệt và cập nhật giao diện Sổ tay."
+  );
+  db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
+    "app_changelog_5.0.5",
+    "Tách độ rõ nền, độ sáng nền và độ trong giao diện; sửa đồng bộ khi thoát phòng học nhóm và ghi nhận nhiệm vụ tạo/tham gia phòng."
   );
 } catch (e) { }
 
@@ -2484,6 +2488,28 @@ function isVLUEmail(user) {
   if (user.role === "admin" || user.role === "ta" || user.role === "lecturer") return true;
   return isVanLangDomain(user.email);
 }
+
+function recordMeetingRoomQuestProgress(userId, roomId, action) {
+  try {
+    const cycle = handbook.getSpecialQuestCycle(db);
+    if (cycle.quest_key !== "meeting_room") return;
+    const progress = db.prepare("SELECT progress,completed_at,reward_claimed_at FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(userId, cycle.cycle_key);
+    if (progress?.reward_claimed_at || Number(progress?.progress || 0) >= Number(cycle.target)) return;
+
+    let result = handbook.recordSpecialQuestProgress(db, userId, "meeting", 1, `meeting:${action}:${roomId}`);
+    // Recover an orphaned idempotency marker left by a partial write on an older server build.
+    if (result?.duplicate) {
+      result = handbook.recordSpecialQuestProgress(db, userId, "meeting", 1, `meeting:${action}:${roomId}:retry:${Date.now()}`);
+    }
+    const saved = db.prepare("SELECT progress FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(userId, cycle.cycle_key);
+    if (!saved || Number(saved.progress || 0) < 1) {
+      console.error("[Special quest meeting-room] Progress was not saved", { userId, roomId, cycleKey: cycle.cycle_key, result });
+    }
+  } catch (error) {
+    console.error("[Special quest meeting-room] Could not record room action", { userId, roomId, error: error?.message || error });
+  }
+}
+
 function recordContribution(
   userId,
   type,
@@ -9589,7 +9615,7 @@ async function api(request, response, url) {
           last_ping = CURRENT_TIMESTAMP
       `).run(user.id, roomId, nowMs, nowMs);
 
-      try { handbook.recordSpecialQuestProgress(db, user.id, "meeting", 1, roomId); } catch (_) { }
+      recordMeetingRoomQuestProgress(user.id, roomId, "join");
 
       let sharedTasks = [];
       try { sharedTasks = JSON.parse(room.shared_tasks_json || "[]"); } catch (e) { }
@@ -9706,7 +9732,7 @@ async function api(request, response, url) {
           last_ping = CURRENT_TIMESTAMP
       `).run(user.id, newId, nowMs, nowMs);
 
-      try { handbook.recordSpecialQuestProgress(db, user.id, "meeting", 1, newId); } catch (_) { }
+      recordMeetingRoomQuestProgress(user.id, newId, "create");
 
       return json(response, 200, {
         success: true,
@@ -10193,7 +10219,7 @@ async function api(request, response, url) {
       const goal = (body.goal || "").trim().slice(0, 100);
       const wallpaper = typeof body.wallpaper === 'string' ? body.wallpaper.slice(0, 50) : 'default';
       const aura = typeof body.aura === 'string' ? body.aura.slice(0, 50) : 'emerald';
-      const roomId = typeof body.roomId === 'string' ? body.roomId.slice(0, 50) : 'commons';
+      let roomId = typeof body.roomId === 'string' ? body.roomId.slice(0, 50) : 'commons';
       const nowMs = Date.now();
       let remainingSeconds = Math.max(0, Math.min(durationMinutes * 60, Number(body.remainingSeconds) || (durationMinutes * 60)));
       let targetEndMs = Number(body.targetEndMs) || 0;
@@ -10209,6 +10235,12 @@ async function api(request, response, url) {
       }
 
       const existing = db.prepare("SELECT * FROM study_sessions WHERE user_id = ?").get(user.id);
+      // Room membership changes only through the explicit join/leave endpoints.
+      // Ignore a delayed timer-sync request carrying a stale room ID after exit.
+      if (existing) {
+        const persistedRoomId = existing.room_id && existing.room_id !== "none" ? existing.room_id : "commons";
+        if (roomId !== persistedRoomId) roomId = persistedRoomId;
+      }
       const startedAtMs = existing && existing.started_at_ms ? existing.started_at_ms : nowMs;
 
       db.prepare(`
@@ -10227,7 +10259,7 @@ async function api(request, response, url) {
           cycle_index = excluded.cycle_index,
           wallpaper = excluded.wallpaper,
           aura = excluded.aura,
-          room_id = COALESCE(excluded.room_id, study_sessions.room_id, 'commons'),
+          room_id = excluded.room_id,
           last_ping = CURRENT_TIMESTAMP
       `).run(user.id, goal, mode, durationMinutes, remainingSeconds, targetEndMs, isRunning, startedAtMs, nowMs, cycleIndex, wallpaper, aura, roomId);
 

@@ -1545,6 +1545,21 @@ function handleHandbookApi(ctx) {
     });
 
     const specialQuest = getSpecialQuestCycle(db);
+    if (specialQuest.quest_key === "meeting_room") {
+      const createdRoom = db.prepare(`
+        SELECT id FROM study_rooms
+        WHERE created_by=? AND type='meeting'
+          AND datetime(created_at) >= datetime(?) AND datetime(created_at) <= datetime(?)
+        ORDER BY created_at ASC LIMIT 1
+      `).get(user.id, specialQuest.starts_at, specialQuest.ends_at);
+      if (createdRoom) {
+        const ref = `meeting:create:${createdRoom.id}`;
+        const result = recordSpecialQuestProgress(db, user.id, "meeting", 1, ref);
+        if (result?.duplicate) {
+          recordSpecialQuestProgress(db, user.id, "meeting", 1, `${ref}:reconcile:${Date.now()}`);
+        }
+      }
+    }
     db.prepare("INSERT OR IGNORE INTO user_special_quest_progress(user_id,cycle_key) VALUES(?,?)").run(user.id, specialQuest.cycle_key);
     const specialProgress = db.prepare("SELECT progress,completed_at,reward_claimed_at FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(user.id, specialQuest.cycle_key);
     specialQuest.progress = Number(specialProgress?.progress || 0);
