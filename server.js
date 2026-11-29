@@ -1753,6 +1753,29 @@ try {
   // Khởi tạo bảng Sổ tay năng động, Túi đồ & Rương may mắn
   handbook.initHandbookTables(db);
 
+  // Backfill quà cây thông cho người đã trang trí trước khi nhiệm vụ sự kiện được thêm.
+  // Marker duy nhất giúp không phát lại chìa khóa cho người đã nhận.
+  try {
+    const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+    if (todayVN <= "2026-12-24") {
+      const decoratedUsers = db.prepare("SELECT DISTINCT user_id FROM christmas_tree_ornaments WHERE created_at <= '2026-12-24 23:59:59'").all();
+      const markClaimed = db.prepare("INSERT OR IGNORE INTO special_quest_events(user_id,event_key,reference_key) VALUES(?,?,?)");
+      const ensureWallet = db.prepare("INSERT OR IGNORE INTO user_chest_wallet(user_id,keys_count) VALUES(?,0)");
+      const grantKeys = db.prepare("UPDATE user_chest_wallet SET keys_count=keys_count+9,updated_at=CURRENT_TIMESTAMP WHERE user_id=?");
+      for (const row of decoratedUsers) {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          const inserted = markClaimed.run(row.user_id, "special_event:christmas_tree_2026", "first-decoration");
+          if (inserted.changes) { ensureWallet.run(row.user_id); grantKeys.run(row.user_id); }
+          db.exec("COMMIT");
+        } catch (error) {
+          try { db.exec("ROLLBACK"); } catch (_) { }
+          throw error;
+        }
+      }
+    }
+  } catch (e) { console.error("[Migration Christmas tree reward backfill]", e); }
+
   // Khởi tạo last_active_at cho người dùng chưa có
   const uninitializedUsers = db.prepare("SELECT id, created_at FROM users WHERE last_active_at IS NULL").all();
   for (const u of uninitializedUsers) {
@@ -10276,7 +10299,8 @@ async function api(request, response, url) {
 
     if (minutes > 0) {
       try {
-        db.prepare("INSERT INTO study_logs (user_id, duration_minutes) VALUES (?, ?)").run(userId, minutes);
+        const insertedLog = db.prepare("INSERT INTO study_logs (user_id, duration_minutes) VALUES (?, ?)").run(userId, minutes);
+        var completedStudyLogId = insertedLog.lastInsertRowid;
       } catch (e) { }
     }
 
@@ -10288,7 +10312,7 @@ async function api(request, response, url) {
     const totalTodayMinutes = Number(todayMinutesRow?.totalMins || 0);
     const activeRoomId = String(db.prepare("SELECT room_id FROM study_sessions WHERE user_id=?").get(userId)?.room_id || "");
     try {
-      const logId = db.prepare("SELECT last_insert_rowid() AS id").get()?.id || Date.now();
+      const logId = completedStudyLogId || `fallback:${userId}:${Date.now()}:${Math.random()}`;
       handbook.recordSpecialQuestProgress(db, userId, "study_minutes", minutes, `study-log:${logId}`);
       if (activeRoomId.startsWith("lib_") || /Thư viện 24\/7/i.test(String(goal || ""))) {
         handbook.recordSpecialQuestProgress(db, userId, "library_minutes", minutes, `library-log:${logId}`);
@@ -11253,6 +11277,21 @@ async function api(request, response, url) {
         hiddenAt: r.updated_at || r.created_at
       }))
     });
+  }
+
+  // Công cụ kiểm thử nhiệm vụ đặc biệt: chỉ admin, thay nhiệm vụ chung của chu kỳ hiện tại.
+  if (method === "POST" && pathName === "/api/admin/handbook/special-quest/reroll") {
+    const user = requireUser(request, response);
+    if (!user) return;
+    if (user.role !== "admin") return error(response, 403, "Chỉ quản trị viên mới có thể đổi nhiệm vụ kiểm thử.");
+    if (!requireCsrf(request, response, user)) return;
+    try {
+      const cycle = handbook.rerollSpecialQuestCycle(db);
+      return json(response, 200, { success: true, quest: { key: cycle.quest_key, label: cycle.label, target: cycle.target, reward: cycle.reward, endsAt: cycle.ends_at } });
+    } catch (e) {
+      console.error("[Admin special quest reroll]", e);
+      return error(response, 500, "Không thể đổi nhiệm vụ kiểm thử.");
+    }
   }
 
   // --- ADMIN TRASH APIS (Thùng rác lưu trữ 7 ngày) ---

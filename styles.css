@@ -8853,7 +8853,7 @@ form .ql-editor,
 }
 
 #study.has-custom-bg .study-card {
-  background: rgba(14, 20, 17, var(--study-card-opacity, 0.58));
+  background: rgba(14, 20, 17, max(0.88, var(--study-card-opacity, 0.58)));
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -8870,11 +8870,11 @@ form .ql-editor,
 
 #study.has-custom-bg .study-card p,
 #study.has-custom-bg .study-card span {
-  color: #e2e8f0;
+  color: #f1f5f9;
 }
 
 #study.has-custom-bg .study-card small {
-  color: #cbd5e1;
+  color: #e2e8f0;
 }
 
 #study.has-custom-bg .study-mode-btn {

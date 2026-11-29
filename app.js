@@ -14633,6 +14633,7 @@ async function joinStudySpace(roomId, pinCode = null, skipConfirm = false) {
 
       renderActiveSpaceBanner(res.room);
       renderSharedCohortTasks(res.room ? (res.room.sharedTasks || []) : []);
+      if (!roomId.startsWith('lib_')) window.loadHandbookState?.(true);
       toast(`Đã vào: ${res.room ? res.room.name : currentStudyRoomId}`);
       fetchStudyLounge();
     } else {
@@ -14867,6 +14868,7 @@ async function handleCreateMeetingSubmit(skipConfirm = false) {
       } catch (e) { }
       renderActiveSpaceBanner(res.room);
       renderSharedCohortTasks(res.room.sharedTasks || []);
+      window.loadHandbookState?.(true);
       fetchStudyLounge();
     } else {
       toast(res.error || "Không thể tạo phòng học nhóm.");

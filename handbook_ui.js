@@ -442,6 +442,20 @@
   }
   window.loadHandbookState = loadHandbookState;
 
+  window.hbRerollSpecialQuestForTest = async function () {
+    if (window.session?.role !== "admin") return;
+    const ok = window.confirm("Đổi nhiệm vụ sẽ tạo nhiệm vụ mới cho TẤT CẢ người dùng và xóa tiến độ của chu kỳ hiện tại. Phần thưởng đã nhận trước đó không bị thu hồi. Bạn muốn tiếp tục?");
+    if (!ok) return;
+    try {
+      const res = await window.requestAPI("/api/admin/handbook/special-quest/reroll", { method: "POST", body: JSON.stringify({}) });
+      if (!res?.success) throw new Error(res?.error || "Không thể đổi nhiệm vụ.");
+      window.toast?.(`Đã đổi nhiệm vụ kiểm thử: ${res.quest?.label || "nhiệm vụ mới"}`);
+      await loadHandbookState(true);
+    } catch (error) {
+      window.toast?.(error.message || "Không thể đổi nhiệm vụ kiểm thử.");
+    }
+  };
+
   function renderFloatingHandbook(data) {
     let panel = document.getElementById("hbFloatingTracker");
     if (!panel) {
@@ -763,7 +777,7 @@
     }).join("");
     const special = data.specialQuest;
     const specialPct = special ? Math.min(100, Math.round((Number(special.progress || 0) / Math.max(1, Number(special.target || 1))) * 100)) : 0;
-    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(special.rewardLabel || "Phần thưởng ngẫu nhiên")}</strong></div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div></article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status">${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</div></article>` : ""}`;
+    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(special.rewardLabel || "Phần thưởng ngẫu nhiên")}</strong>${window.session?.role === "admin" ? `<button type="button" class="hb-special-reroll" onclick="hbRerollSpecialQuestForTest()" title="Đổi nhiệm vụ kiểm thử">Đổi để thử</button>` : ""}</div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div></article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status">${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</div></article>` : ""}`;
 
     el.innerHTML = `
       <div class="hb-card-head">

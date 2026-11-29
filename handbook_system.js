@@ -54,7 +54,7 @@ const SPECIAL_QUESTS = [
   { key: "profile_decor", label: "Thay đổi ảnh bìa hoặc khung thẻ tên", targets: [1], group: "profile" }
 ];
 
-function getSpecialQuestCycle(db, now = new Date()) {
+function getSpecialQuestCycle(db, now = new Date(), excludeQuestKey = "") {
   const localDate = getVNDateKey(now);
   const [year, month, day] = localDate.split("-").map(Number);
   const utcDay = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
@@ -68,7 +68,7 @@ function getSpecialQuestCycle(db, now = new Date()) {
   if (!cycle) {
     const includesSunday = [0, 1, 2].some(offset => new Date((startDay + offset) * 86400000 + 7 * 3600000).getUTCDay() === 0);
     const previous = db.prepare("SELECT quest_key FROM special_quest_cycles WHERE cycle_key = ?").get(`sq-${cycleIndex - 1}`);
-    const eligible = SPECIAL_QUESTS.filter(q => !(q.noSunday && includesSunday) && q.key !== previous?.quest_key);
+    const eligible = SPECIAL_QUESTS.filter(q => !(q.noSunday && includesSunday) && q.key !== previous?.quest_key && q.key !== excludeQuestKey);
     const quest = eligible[Math.floor(Math.random() * eligible.length)] || SPECIAL_QUESTS.find(q => !q.noSunday) || SPECIAL_QUESTS[0];
     const target = quest.targets[Math.floor(Math.random() * quest.targets.length)];
     const rarityRank = quest.targets.indexOf(target);
@@ -108,6 +108,26 @@ function getSpecialQuestCycle(db, now = new Date()) {
     ? `Nhận ${ITEM_METADATA[questData.itemKey]?.name || questData.itemKey} (${questData.rarity === "epic" ? "tím" : "xanh lam"}) từ Rương may mắn`
     : quest.label.replace("{target}", String(cycle.target));
   return { ...cycle, quest_data_json: JSON.stringify(questData), label, group: quest.group, questData, reward };
+}
+
+function rerollSpecialQuestCycle(db, now = new Date()) {
+  const localDate = getVNDateKey(now);
+  const [year, month, day] = localDate.split("-").map(Number);
+  const utcDay = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+  const cycleKey = `sq-${Math.floor(utcDay / 3)}`;
+  const oldCycle = db.prepare("SELECT quest_key FROM special_quest_cycles WHERE cycle_key=?").get(cycleKey);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("DELETE FROM user_special_quest_progress WHERE cycle_key=?").run(cycleKey);
+    db.prepare("DELETE FROM special_quest_events WHERE event_key LIKE ?").run(`${cycleKey}:%`);
+    db.prepare("DELETE FROM special_quest_cycles WHERE cycle_key=?").run(cycleKey);
+    const cycle = getSpecialQuestCycle(db, now, oldCycle?.quest_key || "");
+    db.exec("COMMIT");
+    return cycle;
+  } catch (error) {
+    try { db.exec("ROLLBACK"); } catch (_) { }
+    throw error;
+  }
 }
 
 function recordSpecialQuestProgress(db, userId, eventKey, amount = 1, referenceKey = "", eventDetails = null) {
@@ -2031,6 +2051,8 @@ module.exports = {
   getInventoryShieldsCount,
   consumeSoonestInventoryShield,
   getFormattedUserInventory,
+  getSpecialQuestCycle,
+  rerollSpecialQuestCycle,
   getActiveExchangeBanner,
   awardArenaPhasePoints,
   createHandbookGiftClaim,
