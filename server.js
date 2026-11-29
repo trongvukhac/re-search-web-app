@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.5";
+const APP_VERSION = "5.0.6";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -369,6 +369,10 @@ try {
   db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
     "app_changelog_5.0.5",
     "Tách độ rõ nền, độ sáng nền và độ trong giao diện; sửa đồng bộ khi thoát phòng học nhóm và ghi nhận nhiệm vụ tạo/tham gia phòng."
+  );
+  db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
+    "app_changelog_5.0.6",
+    "Sửa tương phản modal tạo phòng/cài đặt trên nền sáng và tối; đồng nhất thanh trượt 0–100% với hai đầu kín."
   );
 } catch (e) { }
 

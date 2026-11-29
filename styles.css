@@ -31809,6 +31809,7 @@ body.dark-theme dialog#studySwitchSpaceConfirmModal {
   color: #f1f5f9 !important;
 }
 
+
 /* ==========================================================================
    21. KHU VỰC ĐĂNG BÀI THẢO LUẬN & ĐỀ XUẤT TÀI LIỆU TRONG DARK MODE
    ========================================================================== */
@@ -45021,4 +45022,180 @@ body.page-login main {
     margin: 16px 0 20px 0 !important;
     font-size: 11.5px !important;
   }
+}
+
+/* High contrast for the study settings and create-room forms in dark mode. */
+body.dark-theme dialog.study-settings-modal .settings-group,
+body.dark-theme dialog.study-settings-modal .ambient-track,
+body.dark-theme dialog.study-settings-modal .custom-audio-box,
+body.dark-theme dialog.study-settings-modal .sound-tab-pane {
+  color: #e2e8f0 !important;
+  background: #111a24 !important;
+  border-color: #334155 !important;
+}
+
+body.dark-theme dialog.study-settings-modal .ambient-track.active {
+  background: #16352f !important;
+  border-color: #10b981 !important;
+}
+
+body.dark-theme dialog.study-settings-modal .ambient-name,
+body.dark-theme dialog.study-settings-modal .ambient-name strong,
+body.dark-theme dialog.study-settings-modal .ambient-track small,
+body.dark-theme dialog.study-settings-modal .ambient-track-sub,
+body.dark-theme dialog.study-settings-modal .custom-audio-sub,
+body.dark-theme dialog.study-settings-modal .custom-audio-sub small,
+body.dark-theme dialog.study-settings-modal .settings-group h3,
+body.dark-theme dialog.study-confirm-modal .form-group label,
+body.dark-theme dialog.study-confirm-modal .form-group small,
+body.dark-theme dialog.study-confirm-modal .form-group p {
+  color: #e2e8f0 !important;
+}
+
+body.dark-theme dialog.study-confirm-modal input:not([type="checkbox"]):not([type="range"]),
+body.dark-theme dialog.study-confirm-modal textarea,
+body.dark-theme dialog.study-confirm-modal select {
+  background: #11161b !important;
+  border-color: #475569 !important;
+  color: #f8fafc !important;
+}
+
+body.dark-theme dialog.study-confirm-modal input::placeholder,
+body.dark-theme dialog.study-confirm-modal textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Wallpaper glass dialogs keep their form fields and inner cards on the same dark surface. */
+body:has(#study.has-custom-bg) dialog.study-confirm-modal .form-group label,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal .form-group small,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal .form-group p,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal .modal-head h2,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal .modal-head .eyebrow {
+  color: #e2e8f0 !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-confirm-modal input:not([type="checkbox"]):not([type="range"]),
+body:has(#study.has-custom-bg) dialog.study-confirm-modal textarea,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal select,
+body:has(#study.has-custom-bg) dialog.study-settings-modal input:not([type="checkbox"]):not([type="range"]),
+body:has(#study.has-custom-bg) dialog.study-settings-modal textarea,
+body:has(#study.has-custom-bg) dialog.study-settings-modal select {
+  background: rgba(8,14,22,.92) !important;
+  border-color: rgba(255,255,255,.22) !important;
+  color: #f8fafc !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-confirm-modal input::placeholder,
+body:has(#study.has-custom-bg) dialog.study-confirm-modal textarea::placeholder,
+body:has(#study.has-custom-bg) dialog.study-settings-modal input::placeholder,
+body:has(#study.has-custom-bg) dialog.study-settings-modal textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1;
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-box,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .sound-tab-pane {
+  color: #e2e8f0 !important;
+  background: rgba(15,23,42,calc(1 - var(--study-card-opacity,.5) * .65)) !important;
+  border-color: rgba(255,255,255,.2) !important;
+  backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track.active {
+  background: rgba(16,84,65,calc(1 - var(--study-card-opacity,.5) * .55)) !important;
+  border-color: #34d399 !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-name,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-name strong,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track small,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track-sub,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-sub,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-sub small,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group h3,
+body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group label {
+  color: #e2e8f0 !important;
+}
+
+/* Consistent full-width sliders: closed end caps and a ring-shaped thumb. */
+#study input[type="range"],
+dialog.study-settings-modal input[type="range"],
+dialog.study-confirm-modal input[type="range"] {
+  --range-progress: 50%;
+  --range-fill: var(--primary, #10b981);
+  --range-empty: #34383c;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin: 6px 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+#study input[type="range"]::-webkit-slider-runnable-track,
+dialog.study-settings-modal input[type="range"]::-webkit-slider-runnable-track,
+dialog.study-confirm-modal input[type="range"]::-webkit-slider-runnable-track {
+  height: 9px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--range-fill) 0%, var(--range-fill) var(--range-progress), var(--range-empty) var(--range-progress), var(--range-empty) 100%);
+}
+
+#study input[type="range"]::-webkit-slider-thumb,
+dialog.study-settings-modal input[type="range"]::-webkit-slider-thumb,
+dialog.study-confirm-modal input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 30px;
+  height: 30px;
+  margin-top: -10.5px;
+  border: 7px solid var(--range-fill);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0,0,0,.32);
+}
+
+#study input[type="range"]::-moz-range-track,
+dialog.study-settings-modal input[type="range"]::-moz-range-track,
+dialog.study-confirm-modal input[type="range"]::-moz-range-track {
+  height: 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--range-empty);
+}
+
+#study input[type="range"]::-moz-range-progress,
+dialog.study-settings-modal input[type="range"]::-moz-range-progress,
+dialog.study-confirm-modal input[type="range"]::-moz-range-progress {
+  height: 9px;
+  border-radius: 999px;
+  background: var(--range-fill);
+}
+
+#study input[type="range"]::-moz-range-thumb,
+dialog.study-settings-modal input[type="range"]::-moz-range-thumb,
+dialog.study-confirm-modal input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 7px solid var(--range-fill);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0,0,0,.32);
+}
+
+#study input[type="range"]:focus-visible,
+dialog.study-settings-modal input[type="range"]:focus-visible,
+dialog.study-confirm-modal input[type="range"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--range-fill) 55%, transparent);
+  outline-offset: 3px;
 }

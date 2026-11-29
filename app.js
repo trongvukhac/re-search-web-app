@@ -452,6 +452,33 @@ function getInitialStudySettings() {
   }
 }
 
+function syncRangeInputProgress(input) {
+  if (!input || input.type !== "range") return;
+  const min = Number(input.min || 0);
+  const max = Number(input.max || 100);
+  const value = Number(input.value || min);
+  const progress = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
+  input.style.setProperty("--range-progress", `${progress}%`);
+}
+
+function syncAllRangeInputProgress(root = document) {
+  root.querySelectorAll?.('input[type="range"]').forEach(syncRangeInputProgress);
+  if (root.matches?.('input[type="range"]')) syncRangeInputProgress(root);
+}
+
+syncAllRangeInputProgress();
+document.addEventListener("input", (event) => syncRangeInputProgress(event.target));
+document.addEventListener("change", (event) => syncRangeInputProgress(event.target));
+if (document.body && "MutationObserver" in window) {
+  new MutationObserver((records) => {
+    for (const record of records) {
+      record.addedNodes.forEach((node) => {
+        if (node.nodeType === 1) syncAllRangeInputProgress(node);
+      });
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
 let studySettings = getInitialStudySettings();
 
 let studyState = {
