@@ -8,6 +8,8 @@
 
   const hbState = {
     data: null,
+    rewardSnapshot: null,
+    rewardNoticeTimer: null,
     selectedSpace: "all",
     loading: false,
     visibleSecondsAcc: 0,
@@ -399,10 +401,25 @@
     try {
       const res = await window.requestAPI("/api/handbook/state");
       if (res) {
+        const nextSnapshot = {
+          energy: Number(res.totalEnergy || 0),
+          keys: Number(res.keysCount || 0),
+          points: (res.tasks || []).reduce((sum, task) => sum + Number(task.pointsEarned || 0), 0)
+        };
+        if (hbState.rewardSnapshot && res.authenticated) {
+          const delta = {
+            energy: Math.max(0, nextSnapshot.energy - hbState.rewardSnapshot.energy),
+            keys: Math.max(0, nextSnapshot.keys - hbState.rewardSnapshot.keys),
+            points: Math.max(0, nextSnapshot.points - hbState.rewardSnapshot.points)
+          };
+          showRewardNotice(delta);
+        }
+        hbState.rewardSnapshot = res.authenticated ? nextSnapshot : null;
         hbState.data = res;
         window.handbookUnlockedStudyBackgrounds = res.unlockedStudyBackgrounds || [];
         window.handbookStudyWallpaperCatalog = res.studyBackgroundsCatalog || [];
         renderHomeBentoMini(res);
+        renderFloatingHandbook(res);
         renderHandbookPage(res);
         if (typeof window.renderWallpaperPresets === "function") {
           window.renderWallpaperPresets();
@@ -417,6 +434,50 @@
     }
   }
   window.loadHandbookState = loadHandbookState;
+
+  function renderFloatingHandbook(data) {
+    let panel = document.getElementById("hbFloatingTracker");
+    if (!panel) {
+      panel = document.createElement("aside");
+      panel.id = "hbFloatingTracker";
+      panel.className = "hb-floating-tracker";
+      document.body.appendChild(panel);
+      try { panel.classList.toggle("is-collapsed", localStorage.getItem("hbTrackerCollapsed") === "1"); } catch (_) { }
+    }
+    if (isGuestHandbookState(data)) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    const doneCount = tasks.filter((task) => task.isEnergyDone).length;
+    const pct = Math.min(100, Math.round(Number(data.totalEnergy || 0)));
+    panel.innerHTML = `<div class="hb-tracker-head"><span>${SVG_ICONS.book(22)}<b>Sổ tay</b></span><div><button type="button" class="hb-tracker-open" title="Mở Sổ tay" aria-label="Mở Sổ tay">↗</button><button type="button" class="hb-tracker-toggle" title="Thu gọn / mở rộng" aria-label="Thu gọn / mở rộng">−</button></div></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${data.totalEnergy || 0}/100</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hoàn tất</div><div class="hb-tracker-tasks">${tasks.filter(t => !t.isEnergyDone).slice(0,3).map(t => `<div><span>${getTaskIconSVG(t.key)}</span><span>${escapeHtml(t.label)}</span></div>`).join("") || `<div class="hb-tracker-all-done">Hoàn thành nhiệm vụ hôm nay ✨</div>`}</div></div>`;
+    panel.querySelector(".hb-tracker-toggle").onclick = () => {
+      panel.classList.toggle("is-collapsed");
+      try { localStorage.setItem("hbTrackerCollapsed", panel.classList.contains("is-collapsed") ? "1" : "0"); } catch (_) { }
+    };
+    panel.querySelector(".hb-tracker-open").onclick = () => { if (typeof window.go === "function") window.go("handbook"); };
+  }
+
+  function showRewardNotice(delta) {
+    if (!delta.energy && !delta.keys && !delta.points) return;
+    let notice = document.getElementById("hbRewardNotice");
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.id = "hbRewardNotice";
+      notice.className = "hb-reward-notice";
+      notice.setAttribute("role", "status");
+      document.body.appendChild(notice);
+    }
+    const parts = [];
+    if (delta.keys) parts.push(`<span>${SVG_ICONS.key(32)}<b>+${delta.keys}</b> chìa khóa</span>`);
+    if (delta.points) parts.push(`<span><i class="hb-reward-points-icon">★</i><b>+${delta.points}</b> điểm hoạt động</span>`);
+    if (delta.energy) parts.push(`<span>${SVG_ICONS.energy(32)}<b>+${delta.energy}</b> năng lượng</span>`);
+    notice.innerHTML = `<button class="hb-reward-close" aria-label="Đóng thông báo">×</button><strong>Chúc mừng! Bạn đã nhận được</strong><div>${parts.join("")}</div>`;
+    notice.querySelector(".hb-reward-close").onclick = () => notice.classList.remove("is-visible");
+    notice.classList.remove("is-visible");
+    requestAnimationFrame(() => notice.classList.add("is-visible"));
+    clearTimeout(hbState.rewardNoticeTimer);
+    hbState.rewardNoticeTimer = setTimeout(() => notice.classList.remove("is-visible"), 5000);
+  }
 
   /* ------------------------------------------------------------------------
      THANH NĂNG LƯỢNG TRONG THẺ THÀNH TÍCH NĂNG ĐỘNG (#homeContributionCard)
@@ -1259,6 +1320,11 @@
 
       const results = res?.results || [];
       const isSingle = results.length <= 1;
+      const bestRarity = results.reduce((best, r) => {
+        const ranks = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
+        return (ranks[r.rarity] || 0) > (ranks[best] || 0) ? r.rarity : best;
+      }, "common");
+      const hasGoldOrRed = results.some((r) => r.rarity === "legendary" || r.rarity === "mythic");
 
       const cardsHtml = results.map((r, idx) => {
         const subTxt = r.isConverted
@@ -1269,7 +1335,7 @@
               ? `Tự kích hoạt ${r.durationDays} ngày`
               : `Nhận x${r.quantity || 1}`;
         return `
-          <div class="hb-gacha-card rarity-${r.rarity || "common"}" style="animation-delay: ${idx * 65}ms;">
+          <div class="hb-gacha-card rarity-${r.rarity || "common"} ${r.rarity === "legendary" ? "is-high-tier" : ""} ${r.rarity === "mythic" ? "is-top-tier" : ""}" style="animation-delay: ${idx * 65}ms;">
             <div>${getItemIconSVG(r.itemKey, 36)}</div>
             <div class="hb-gacha-card-name">${escapeHtml(r.name)}</div>
             <div class="hb-gacha-card-sub">${escapeHtml(subTxt)}</div>
@@ -1279,8 +1345,9 @@
       }).join("");
 
       stage.innerHTML = `
-        <div class="hb-chest-aura" style="opacity:0.55;"></div>
-        <div class="hb-chest-result-top">${SVG_ICONS.chestOpen(42)}<span>Chúc mừng! Bạn nhận được</span></div>
+        <div class="hb-chest-aura ${hasGoldOrRed ? `is-${bestRarity}` : ""}" style="opacity:0.72;"></div>
+        ${hasGoldOrRed ? `<div class="hb-gacha-grand-flash is-${bestRarity}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>` : ""}
+        <div class="hb-chest-result-top ${hasGoldOrRed ? `is-${bestRarity}` : ""}">${SVG_ICONS.chestOpen(42)}<span>${bestRarity === "mythic" ? "CỰC PHẨM!" : bestRarity === "legendary" ? "SIÊU HIẾM!" : "Chúc mừng! Bạn nhận được"}</span></div>
         <div class="hb-gacha-grid ${isSingle ? "is-single" : ""}">${cardsHtml}</div>
         <div class="hb-chest-result-actions">
           <button type="button" class="button button-primary" onclick="document.getElementById('handbookChestModal').close()">Nhận tất cả</button>
