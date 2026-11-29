@@ -10239,6 +10239,19 @@ async function api(request, response, url) {
   function recordCompletedStudySession(userId, minutes, cycles, goal) {
     const todayVNStudy = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
+    if (minutes > 0) {
+      try {
+        db.prepare("INSERT INTO study_logs (user_id, duration_minutes) VALUES (?, ?)").run(userId, minutes);
+      } catch (e) { }
+    }
+
+    const todayMinutesRow = db.prepare(`
+      SELECT coalesce(sum(duration_minutes), 0) AS totalMins
+      FROM study_logs
+      WHERE user_id = ? AND date(datetime(completed_at, '+7 hours')) = ?
+    `).get(userId, todayVNStudy);
+    const totalTodayMinutes = Number(todayMinutesRow?.totalMins || 0);
+
     const hasDailyStudyReward = db.prepare(`
       SELECT count(*) as c FROM contribution_events
       WHERE user_id = ? AND event_type IN ('study_session', 'handbook_study_25m') AND points > 0
@@ -10248,7 +10261,7 @@ async function api(request, response, url) {
     let pointsAwarded = 0;
     let studyTaskRes = null;
 
-    if (minutes >= 25) {
+    if (minutes >= 25 || totalTodayMinutes >= 25) {
       studyTaskRes = handbook.recordDailyTaskProgress(db, userId, "study_25m", 0);
       if (!hasDailyStudyReward) {
         pointsAwarded = 2;
@@ -10258,7 +10271,7 @@ async function api(request, response, url) {
           2,
           "study",
           0,
-          `Hoàn thành ca tự học tập trung (${minutes} phút)`
+          `Hoàn thành ca tự học tập trung (${minutes >= 25 ? minutes : totalTodayMinutes} phút)`
         );
       } else {
         recordContribution(
@@ -10279,18 +10292,14 @@ async function api(request, response, url) {
         0,
         "study",
         0,
-        `Hoàn thành ca tự học (${minutes} phút - cần tối thiểu 25 phút để nhận +2đ/ngày)`
+        `Hoàn thành ca tự học (${minutes} phút - cần tổng 25 phút/ngày để nhận +2đ)`
       );
     }
 
-    const toastMessage = minutes >= 25
-      ? `Hoàn thành ${minutes} phút tự học!${pointsAwarded > 0 ? " (+2đ)" : ""}${studyTaskRes?.addedEnergy ? ` (+${studyTaskRes.addedEnergy} năng lượng)` : ""}`
+    const isTaskDone = minutes >= 25 || totalTodayMinutes >= 25;
+    const toastMessage = isTaskDone
+      ? `Hoàn thành ${minutes >= 25 ? minutes : totalTodayMinutes} phút tự học!${pointsAwarded > 0 ? " (+2đ)" : ""}${studyTaskRes?.addedEnergy ? ` (+${studyTaskRes.addedEnergy} năng lượng)` : ""}`
       : `Hoàn tất ca học (${minutes} phút)! Hoạt động đã được ghi nhận.`;
-    if (minutes > 0) {
-      try {
-        db.prepare("INSERT INTO study_logs (user_id, duration_minutes) VALUES (?, ?)").run(userId, minutes);
-      } catch (e) { }
-    }
     db.prepare("DELETE FROM study_sessions WHERE user_id = ?").run(userId);
 
     const streakInfo = calculateUserStreak(userId);

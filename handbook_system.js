@@ -1295,6 +1295,19 @@ function handleHandbookApi(ctx) {
 
     // Tự động ghi nhận đăng nhập hôm nay khi tải Sổ tay khám phá
     recordDailyTaskProgress(db, user.id, "login", 0);
+
+    try {
+      const todayStudyCheck = getVNDateKey();
+      const studySum = db.prepare(`
+        SELECT coalesce(sum(duration_minutes), 0) AS totalMins
+        FROM study_logs
+        WHERE user_id = ? AND date(datetime(completed_at, '+7 hours')) = ?
+      `).get(user.id, todayStudyCheck);
+      if (Number(studySum?.totalMins || 0) >= 25) {
+        recordDailyTaskProgress(db, user.id, "study_25m", 0);
+      }
+    } catch (_) { }
+
     const todayLog = getOrCreateDailyLog(db, user.id);
     let tasksState = {};
     try { tasksState = JSON.parse(todayLog.tasks_json || "{}"); } catch { tasksState = {}; }

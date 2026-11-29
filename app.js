@@ -12917,6 +12917,22 @@ window.triggerFlowtimeBreak = function () {
   pauseStudyTimer(false);
   const elapsed = studyState.elapsedSessionSeconds;
   studyState.flowtimeFocusHistorySecs = elapsed;
+  const flowMins = Math.round(elapsed / 60);
+  if (session && flowMins >= 1) {
+    requestAPI("/api/study/complete", {
+      method: "POST",
+      body: JSON.stringify({
+        durationMinutes: flowMins,
+        cyclesCompleted: flowMins >= 25 ? 1 : 0,
+        goal: studyState.goal || "Tự học Flowtime"
+      })
+    }).then((res) => {
+      if (res && res.success) {
+        if (typeof hydrateServer === "function") hydrateServer(true);
+        if (typeof window.loadHandbookState === "function") window.loadHandbookState(true);
+      }
+    }).catch(() => {});
+  }
   const ratioNum = parseRatio(studySettings.flowtimeRatio || "1/4");
   const breakSecs = Math.max(10, Math.round(elapsed * ratioNum));
 
@@ -13198,10 +13214,15 @@ function startLocalTimerTick() {
 
           // Khi đang ở ca tập trung: tích lũy số giây học thực tế của người dùng
           if (live.isFocus) {
-            studyState.elapsedSessionSeconds = (studyState.elapsedSessionSeconds || 0) + 1;
+            if (!studyState._libFocusStartMs) {
+              studyState._libFocusStartMs = curNow - (studyState.elapsedSessionSeconds || 0) * 1000;
+            }
+            studyState.elapsedSessionSeconds = Math.max(0, Math.floor((curNow - studyState._libFocusStartMs) / 1000));
             if (studySettings.tickingSound && studySettings.tickingSound !== 'off') {
               playTickSound();
             }
+          } else {
+            studyState._libFocusStartMs = 0;
           }
 
           // Nhận diện chuyển ca: Vừa kết thúc ca tập trung (chuyển sang nghỉ giải lao)
@@ -13228,7 +13249,8 @@ function startLocalTimerTick() {
                 }).then(res => {
                   if (res && res.success) {
                     toast(res.message || `🎉 Ca học Thư viện hoàn tất! Đã lưu ${minsToCredit} phút vào thành tích!`);
-                    loadContributions();
+                    if (typeof hydrateServer === "function") hydrateServer(true);
+                    if (typeof window.loadHandbookState === "function") window.loadHandbookState(true);
                   }
                 }).catch(console.error);
               } else {
@@ -13236,12 +13258,14 @@ function startLocalTimerTick() {
               }
             }
             studyState.elapsedSessionSeconds = 0;
+            studyState._libFocusStartMs = 0;
           } else if (prevMode === 'shortbreak' && live.isFocus) {
             // Chuyển từ nghỉ giải lao sang ca học mới
             triggerSessionAlarm();
             sendStudyNotification();
             toast(`🔔 Bắt đầu ca học mới tại ${cfg.name}! Chúc bạn tập trung hiệu quả!`);
             studyState.elapsedSessionSeconds = 0;
+            studyState._libFocusStartMs = 0;
           }
 
           updateTimerDisplay();
@@ -13450,7 +13474,7 @@ async function finishStudySession(autoCompleted = false) {
   sendStudyNotification();
 
   const totalElapsedMins = Math.round(studyState.elapsedSessionSeconds / 60);
-  const isFocus = (studyState.mode === 'focus' || studyState.mode === 'pomodoro');
+  const isFocus = (studyState.mode === 'focus' || studyState.mode === 'pomodoro' || studyState.mode === 'flowtime');
 
   let sessionMinutesToLog = 0;
   if (isFocus) {
@@ -13487,7 +13511,8 @@ async function finishStudySession(autoCompleted = false) {
         } else {
           toast(`🎉 Hoàn tất ca học (${cyclesToCredit} lượt)! Hoạt động đã được ghi nhận.`);
         }
-        loadContributions();
+        if (typeof hydrateServer === "function") hydrateServer(true);
+        if (typeof window.loadHandbookState === "function") window.loadHandbookState(true);
       }
     } catch (e) {
       console.error(e);
@@ -14478,7 +14503,7 @@ function cancelSwitchSpaceModal() {
 
 // Tự động lưu số phút học dở dang (>= 1 phút) vào thành tích cá nhân
 async function savePartialStudyMinutesOnExit(contextGoal = "") {
-  const isFocus = (studyState.mode === 'focus' || studyState.mode === 'pomodoro');
+  const isFocus = (studyState.mode === 'focus' || studyState.mode === 'pomodoro' || studyState.mode === 'flowtime');
   const elapsedSecs = studyState.elapsedSessionSeconds || 0;
   const elapsedMins = Math.round(elapsedSecs / 60);
 
@@ -14495,7 +14520,8 @@ async function savePartialStudyMinutesOnExit(contextGoal = "") {
       });
       if (res && res.success) {
         toast(`🎉 Đã lưu ${elapsedMins} phút học vào thành tích cá nhân!`);
-        loadContributions();
+        if (typeof hydrateServer === "function") hydrateServer(true);
+        if (typeof window.loadHandbookState === "function") window.loadHandbookState(true);
       }
     } catch (e) {
       console.warn("Could not save partial study session on exit:", e);
@@ -14522,6 +14548,7 @@ async function executeConfirmedSwitchSpace() {
   studyState.durationMinutes = 0;
   studyState.targetEndMs = 0;
   studyState.elapsedSessionSeconds = 0;
+  studyState._libFocusStartMs = 0;
   if (studyState.timerInterval) {
     clearInterval(studyState.timerInterval);
     studyState.timerInterval = null;
@@ -14595,6 +14622,7 @@ async function joinStudySpace(roomId, pinCode = null, skipConfirm = false) {
         studyState.targetEndMs = live.targetEndMs;
         studyState.isRunning = true;
         studyState.elapsedSessionSeconds = 0;
+        studyState._libFocusStartMs = 0;
         if (!studyState.timerInterval) {
           startLocalTimerTick();
         }
@@ -14657,6 +14685,7 @@ async function executeLeaveCurrentRoom() {
   studyState.targetEndMs = 0;
   studyState.flowtimeElapsedSeconds = 0;
   studyState.elapsedSessionSeconds = 0;
+  studyState._libFocusStartMs = 0;
   if (studyState.timerInterval) {
     clearInterval(studyState.timerInterval);
     studyState.timerInterval = null;
@@ -14682,7 +14711,7 @@ async function executeLeaveCurrentRoom() {
 // Cứu cánh số phút học dở dang khi tắt tab hoặc tải lại trang bằng navigator.sendBeacon
 function sendStudyBeaconIfActive() {
   if (!session) return;
-  const isFocus = (studyState.mode === 'focus' || studyState.mode === 'pomodoro');
+  const isFocus = (studyState.mode === 'focus' || studyState.mode === 'pomodoro' || studyState.mode === 'flowtime');
   const elapsedSecs = studyState.elapsedSessionSeconds || 0;
   const elapsedMins = Math.round(elapsedSecs / 60);
 
@@ -14706,11 +14735,6 @@ function sendStudyBeaconIfActive() {
 
 window.addEventListener("pagehide", () => {
   sendStudyBeaconIfActive();
-});
-window.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") {
-    sendStudyBeaconIfActive();
-  }
 });
 
 let pendingJoinMeetingId = null;
