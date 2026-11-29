@@ -1580,6 +1580,10 @@
      THEO DÕI NGẦM: HOẠT ĐỘNG 60 PHÚT, ĐỌC BÀI ĐĂNG 1 PHÚT & ĐỌC TÀI LIỆU 1 PHÚT
      ------------------------------------------------------------------------ */
   function startSilentActivityObservers() {
+    setInterval(() => {
+      if (window.session && document.visibilityState === "visible") loadHandbookState(true);
+    }, 30000);
+
     setInterval(async () => {
       if (!window.session) return;
       const now = Date.now();

@@ -131,6 +131,20 @@ function rerollSpecialQuestCycle(db, now = new Date()) {
 }
 
 function recordSpecialQuestProgress(db, userId, eventKey, amount = 1, referenceKey = "", eventDetails = null) {
+  db.exec("SAVEPOINT special_quest_progress_event");
+  try {
+    const result = recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount, referenceKey, eventDetails);
+    db.exec("RELEASE SAVEPOINT special_quest_progress_event");
+    return result;
+  } catch (error) {
+    try { db.exec("ROLLBACK TO SAVEPOINT special_quest_progress_event"); } catch (_) { }
+    try { db.exec("RELEASE SAVEPOINT special_quest_progress_event"); } catch (_) { }
+    console.error("[Special quest progress] Event transaction rolled back", { userId, eventKey, referenceKey, error: error?.message || error });
+    throw error;
+  }
+}
+
+function recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount = 1, referenceKey = "", eventDetails = null) {
   const quest = getSpecialQuestCycle(db);
   const eligibleEvents = {
     study_minutes: ["study_minutes", "library_minutes"], handbook_energy: ["energy"], handbook_tasks: ["task_done"],

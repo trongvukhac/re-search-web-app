@@ -30866,8 +30866,8 @@ body.dark-theme .all-review-card-footer {
 #study.has-custom-bg .private-pod-promo-card,
 #study.has-custom-bg .library-room-card,
 #study.has-custom-bg .meeting-room-card {
-  background: rgba(15, 23, 42, 0.68) !important;
-  border-color: rgba(255, 255, 255, 0.18) !important;
+  background: rgba(10, 18, 30, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
   color: #f8fafc !important;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -30878,6 +30878,51 @@ body.dark-theme .all-review-card-footer {
 #study.has-custom-bg .meeting-room-card h4 {
   color: #ffffff !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+#study.has-custom-bg .library-room-title,
+#study.has-custom-bg .library-room-desc,
+#study.has-custom-bg .library-occupancy-text,
+#study.has-custom-bg .meeting-room-card strong,
+#study.has-custom-bg .meeting-room-card > div > div,
+#study.has-custom-bg .meeting-guide-step p,
+#study.has-custom-bg #meetingRoomsList > div:not(.meeting-room-card) {
+  color: #f1f5f9 !important;
+}
+
+#study.has-custom-bg .library-preset-pill,
+#study.has-custom-bg .library-live-status-pill.mode-focus,
+#study.has-custom-bg .library-live-status-pill.mode-break,
+#study.has-custom-bg .meeting-code-pill {
+  color: #f8fafc !important;
+  background: rgba(255,255,255,.13) !important;
+  border-color: rgba(255,255,255,.24) !important;
+}
+
+#study.has-custom-bg .meeting-guide-banner,
+#study.has-custom-bg .meeting-guide-step,
+#study.has-custom-bg #paneSpaceMeeting .meeting-rooms-list > div:not(.meeting-room-card) {
+  color: #f1f5f9 !important;
+  background: rgba(10,18,30,.92) !important;
+  border-color: rgba(255,255,255,.22) !important;
+}
+
+/* Study-room browser uses a top-layer dialog, so the wallpaper container is not
+   an ancestor there. Mirror its high-contrast surfaces while a wallpaper is active. */
+body:has(#study.has-custom-bg) #studyRoomsModal .room-card,
+body:has(#study.has-custom-bg) #studyRoomsModal .library-room-card,
+body:has(#study.has-custom-bg) #studyRoomsModal .meeting-room-card {
+  background: rgba(10,18,30,.96) !important;
+  border-color: rgba(255,255,255,.24) !important;
+  color: #f1f5f9 !important;
+}
+
+body:has(#study.has-custom-bg) #studyRoomsModal .room-card-title,
+body:has(#study.has-custom-bg) #studyRoomsModal .room-card-desc,
+body:has(#study.has-custom-bg) #studyRoomsModal .library-room-title,
+body:has(#study.has-custom-bg) #studyRoomsModal .library-room-desc,
+body:has(#study.has-custom-bg) #studyRoomsModal .meeting-room-card strong {
+  color: #f1f5f9 !important;
 }
 
 #study.has-custom-bg .todo-integrated-section {

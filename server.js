@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.3";
+const APP_VERSION = "5.0.4";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -361,6 +361,10 @@ try {
   db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
     "app_changelog_5.0.3",
     "Nhiệm vụ đặc biệt Sổ tay theo chu kỳ 3 ngày; nhiệm vụ cây thông nhận 9 chìa khóa; chỉnh bộ lọc, tiến độ và icon; chỉ ghi điểm Đấu trường sau khi nộp bài; thiết kế lại sáu ảnh Polaroid mùa đông."
+  );
+  db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
+    "app_changelog_5.0.4",
+    "Sửa độ tương phản Phòng tự học khi bật hình nền; gia cố ghi nhận tiến độ nhiệm vụ đặc biệt và cập nhật giao diện Sổ tay."
   );
 } catch (e) { }
 
