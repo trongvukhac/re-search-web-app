@@ -37571,11 +37571,6 @@ body.dark-theme .mobile-fab-action-btn:hover {
   background: #fef2f2;
 }
 
-.fab-icon-contest {
-  background: #fefce8;
-  color: #ca8a04;
-}
-
 body.dark-theme .fab-icon-post {
   background: rgba(5, 150, 105, 0.2);
 }
@@ -37586,10 +37581,6 @@ body.dark-theme .fab-icon-doc {
 
 body.dark-theme .fab-icon-xmas {
   background: rgba(220, 38, 38, 0.2);
-}
-
-body.dark-theme .fab-icon-contest {
-  background: rgba(202, 138, 4, 0.2);
 }
 
 .mobile-fab-action-info {
@@ -37690,11 +37681,6 @@ body.dark-theme .fab-icon-contest {
   transform-origin: right center;
   margin: 0;
   overflow: hidden;
-}
-
-#mobileFabContestCountdown {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 
 .edit-timer-btn.is-privileged-edit {

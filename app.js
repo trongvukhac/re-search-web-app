@@ -5390,16 +5390,6 @@ window.openExternalLinkModal = function (url, title) {
   }
 };
 
-window.openRethinkExamModal = function () {
-  const examUrl = "https://drive.google.com/file/d/1muoNgT5eUuW-Tj0xHGZOLZmyPQqjM3RP/view?usp=sharing";
-  const title = "Tài liệu đề thi Cuộc thi RE:THINK 2026";
-  if (typeof openExternalLinkModal === "function") {
-    openExternalLinkModal(examUrl, title);
-  } else {
-    window.open(examUrl, "_blank", "noopener,noreferrer");
-  }
-};
-
 const extLinkModalEl = $("#externalLinkModal");
 if (extLinkModalEl) {
   extLinkModalEl.addEventListener("close", () => {
@@ -6545,7 +6535,6 @@ function initMobileFabSpeedDial() {
   const itemDoc = document.getElementById("mobileFabItemDoc");
   const itemXmas = document.getElementById("mobileFabItemXmas");
   const xmasTray = document.getElementById("mobileFabXmasTray");
-  const itemContest = document.getElementById("mobileFabItemContest");
   const itemFeedback = document.getElementById("mobileFabItemFeedback");
 
   const xmasMusicBtn = document.getElementById("mobileFabXmasMusicBtn");
@@ -6667,7 +6656,6 @@ function initMobileFabSpeedDial() {
     fabBtn.setAttribute("aria-expanded", String(isOpen));
     if (isOpen) {
       updateXmasFabTrayLabels();
-      updateRethinkContestCountdown();
     }
   }
 
@@ -6749,35 +6737,13 @@ function initMobileFabSpeedDial() {
     if (typeof openChristmasTreeModal === "function") openChristmasTreeModal(e);
   });
 
-  itemContest?.addEventListener("click", () => {
-    setMenuOpen(false);
-    if (typeof openRethinkExamModal === "function") openRethinkExamModal();
-  });
+
 
   updateXmasFabTrayLabels();
 }
 
-function updateRethinkContestCountdown() {
-  const el = document.getElementById("mobileFabContestCountdown");
-  if (!el) return;
-  // Hạn chót: 23h59 ngày 29/11/2026 (Giờ Việt Nam UTC+7)
-  const deadline = new Date("2026-11-29T23:59:00+07:00").getTime();
-  const now = Date.now();
-  const diff = deadline - now;
-  if (diff <= 0) {
-    el.textContent = "Đã kết thúc nhận bài";
-    return;
-  }
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  const minutes = Math.floor((diff / (1000 * 60)) % 60);
-  const seconds = Math.floor((diff / 1000) % 60);
-  el.textContent = `còn ${days} ngày ${String(hours).padStart(2, "0")} giờ ${String(minutes).padStart(2, "0")} phút ${String(seconds).padStart(2, "0")} giây`;
-}
 
 initMobileFabSpeedDial();
-updateRethinkContestCountdown();
-setInterval(updateRethinkContestCountdown, 1000);
 
 // =========================================================================
 // CHRISTMAS THEME PERFORMANCE LAG MONITOR & WARNING MODAL (ISSUE 3)
@@ -18905,22 +18871,6 @@ const HOME_BANNERS_CONFIG = [
     action: null
   },
   {
-    id: "rethink-2026",
-    title: "Cuộc thi RE:THINK 2026 — Nhấn để xem tài liệu đề thi!",
-    image: "public/assets/banner-rethink-2026.webp?v=20261112_1",
-    // Ưu tiên xuất hiện trang đầu, kể cả các banner sau. Xuất hiện tới hết ngày 01/12/2026
-    priority: 100,
-    startsAt: new Date("2026-11-12T00:00:00+07:00").getTime(),
-    expiresAt: new Date("2026-12-01T23:59:59+07:00").getTime(),
-    action: () => {
-      if (typeof openRethinkExamModal === "function") {
-        openRethinkExamModal();
-      } else {
-        window.open("https://drive.google.com/file/d/1muoNgT5eUuW-Tj0xHGZOLZmyPQqjM3RP/view?usp=sharing", "_blank", "noopener,noreferrer");
-      }
-    }
-  },
-  {
     id: "xmas-tree-2026",
     title: "Trang trí Cây thông Giáng sinh Cộng đồng RE:SEARCH 2026 — Nhấn để tham gia!",
     image: "public/assets/banner-xmas-tree.webp?v=20261112_1",
@@ -19107,7 +19057,7 @@ function getActiveHomeBanners() {
     if (b.expiresAt && now > b.expiresAt) return false;
     return true;
   });
-  // Luôn đảm bảo banner có priority cao nhất (như RE:THINK 2026) nằm ở vị trí đầu tiên
+  // Ưu tiên hiển thị banner có mức ưu tiên cao nhất trước.
   return list.sort((a, b) => (b.priority || 0) - (a.priority || 0));
 }
 
