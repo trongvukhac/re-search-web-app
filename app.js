@@ -708,7 +708,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
     return `${m}:${String(sec).padStart(2, "0")}`;
   };
 
-  const displayVer = newVersion || targetUpdateVersion || window.APP_VERSION || "5.0.3";
+  const displayVer = newVersion || targetUpdateVersion || window.APP_VERSION || "5.0.8";
 
   banner.innerHTML = `
     <div style="font-size: 22px;">🚀</div>
@@ -730,7 +730,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
   }, 1000);
 }
 
-window.APP_VERSION = "5.0.3";
+window.APP_VERSION = "5.0.8";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -746,7 +746,7 @@ window.isVersionAfter = isVersionAfter;
 function syncFooterVersionUI() {
   const versionEl = document.getElementById("siteFooterVersion");
   if (!versionEl) return;
-  const currentVer = window.APP_VERSION || "5.0.3";
+  const currentVer = window.APP_VERSION || "5.0.8";
   versionEl.innerHTML = `<em>Phiên bản ${currentVer}</em>`;
 
   // "Chỉ hiện nhật ký kể từ sau bản 4.7.1"
@@ -765,7 +765,7 @@ function syncFooterVersionUI() {
 window.syncFooterVersionUI = syncFooterVersionUI;
 
 async function handleFooterVersionClick(targetVer) {
-  const currentVer = targetVer || window.APP_VERSION || "5.0.3";
+  const currentVer = targetVer || window.APP_VERSION || "5.0.8";
   // Chỉ hiện nhật ký kể từ sau bản 4.7.1
   if (!isVersionAfter(currentVer, "4.7.1")) {
     return;
@@ -795,7 +795,7 @@ window.closeVersionChangelogModal = closeVersionChangelogModal;
 
 async function loadAdminChangelog(version) {
   const select = document.getElementById("adminChangelogVersionSelect");
-  const curVer = String(window.APP_VERSION || "5.0.3").trim();
+  const curVer = String(window.APP_VERSION || "5.0.8").trim();
   if (select && curVer) {
     let curOpt = Array.from(select.options).find(o => o.value === curVer);
     if (!curOpt) {
@@ -831,7 +831,7 @@ window.onAdminChangelogVersionChange = onAdminChangelogVersionChange;
 
 async function saveAdminChangelog() {
   const select = document.getElementById("adminChangelogVersionSelect");
-  const targetVer = select ? select.value : (window.APP_VERSION || "5.0.3");
+  const targetVer = select ? select.value : (window.APP_VERSION || "5.0.8");
   const input = document.getElementById("adminChangelogInput");
   const btn = document.getElementById("btnSaveAdminChangelog");
   const text = input ? input.value.trim() : "";

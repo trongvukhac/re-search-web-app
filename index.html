@@ -129,8 +129,8 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.0.7" />
-  <link rel="stylesheet" href="handbook.css?v=5.0.7" />
+  <link rel="stylesheet" href="styles.css?v=5.0.8" />
+  <link rel="stylesheet" href="handbook.css?v=5.0.8" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -1066,7 +1066,7 @@
       <div class="home-search-actions-row" aria-label="Tìm kiếm và lối tắt trang chủ">
         <div class="hero-actions hero-actions-desktop">
           <button class="button button-primary" type="button" onclick="openQuestion()">＋ Tạo bài đăng</button>
-          <button class="button button-quiet" type="button" data-route="forum">Khám phá diễn đàn →</button>
+          <button class="button button-outline" type="button" data-route="forum">Khám phá diễn đàn →</button>
           <button type="button" class="button button-quiet xmas-hero-tree-btn xmas-seasonal-control"
             id="heroChristmasTreeBtnDesktop" onclick="openChristmasTreeModal(event)">
             <span aria-hidden="true">🎄</span><span>Trang trí cây thông</span>
@@ -4641,7 +4641,7 @@
           Hỗ trợ: <a href="mailto:support@research.id.vn" class="site-footer-link">support@research.id.vn</a>
         </span>
         <span class="site-footer-version" id="siteFooterVersion" onclick="handleFooterVersionClick()"><em>Phiên bản
-              5.0.7</em></span>
+              5.0.8</em></span>
       </div>
     </div>
   </footer>
@@ -4844,8 +4844,8 @@
       <div class="feedback-intro">
         <span class="feedback-eyebrow">GÓP Ý / BÁO LỖI</span>
         <h2>Gửi phản hồi</h2>
-        <p>Gửi nội dung góp ý hoặc mô tả lỗi bạn gặp.</p>
-        <div class="feedback-note"><strong>Nhớ ghi rõ trình duyệt và thiết bị bạn đang dùng.</strong><br>Hãy mô tả các bước dẫn đến lỗi để đội ngũ có thể tìm và sửa nhanh hơn.</div>
+        <p>Chia sẻ đề xuất hoặc cho chúng tôi biết điều gì chưa hoạt động như mong đợi.</p>
+        <div class="feedback-note"><strong>Cho biết thiết bị và trình duyệt bạn đang sử dụng.</strong><br>Nếu báo lỗi, hãy mô tả lần lượt các thao tác để đội ngũ có thể kiểm tra và xử lý.</div>
         <label for="feedbackDevice">Thiết bị và trình duyệt <small>(đã điền sẵn, sửa nếu chưa đúng)</small></label>
         <input id="feedbackDevice" name="device" maxlength="160" required />
         <label for="feedbackVersion">Phiên bản hiện tại <small>(tự điền, không thể chỉnh sửa)</small></label>
@@ -4858,12 +4858,12 @@
           <label>Họ và tên <small>(không bắt buộc)</small><input id="feedbackName" name="name" maxlength="100" autocomplete="name" /></label>
           <label>Email phản hồi <small>(bắt buộc)</small><input id="feedbackEmail" name="email" type="email" maxlength="254" autocomplete="email" required /></label>
         </div>
-        <label>Nội dung<textarea id="feedbackMessage" name="message" minlength="10" maxlength="5000" required placeholder="Mô tả vấn đề bạn gặp hoặc nội dung muốn góp ý..."></textarea></label>
-        <small class="feedback-help">Nếu góp ý về một câu hỏi, hãy ghi rõ bài số mấy, đề bài và câu trả lời bạn đã điền.</small>
+        <label>Nội dung<textarea id="feedbackMessage" name="message" minlength="10" maxlength="5000" required placeholder="Chia sẻ đề xuất hoặc mô tả nội dung, thao tác cần được xem xét..."></textarea></label>
+        <small class="feedback-help">Nếu phản hồi về một nội dung cụ thể, hãy nêu vị trí và mô tả phần cần được xem xét.</small>
         <label>Ảnh chụp màn hình <small>(không bắt buộc · tối đa 3 ảnh)</small><input id="feedbackImages" type="file" accept="image/*" multiple /></label>
         <details class="feedback-technical"><summary>Thông tin kỹ thuật tự gửi kèm</summary><p id="feedbackTechnicalInfo"></p></details>
         <p class="feedback-privacy">Che hoặc cắt bỏ thông tin cá nhân trong ảnh chụp trước khi gửi.</p>
-        <label class="feedback-consent"><input id="feedbackConsent" type="checkbox" required /> Tôi đồng ý gửi email, nội dung, ảnh và thông tin kỹ thuật tới hộp thư hỗ trợ <strong>support@research.id.vn</strong> để được trả lời và sửa lỗi.</label>
+        <label class="feedback-consent"><input id="feedbackConsent" type="checkbox" required /><span>Tôi đồng ý gửi email liên hệ, nội dung phản hồi, ảnh đính kèm và thông tin kỹ thuật tới bộ phận hỗ trợ <strong>support@research.id.vn</strong> để được phản hồi và hỗ trợ.</span></label>
         <div class="feedback-actions"><button type="button" class="button button-quiet" id="feedbackCancel">Quay lại</button><button type="submit" class="button button-primary" id="feedbackSubmit">Gửi phản hồi</button></div>
       </div>
     </form>
@@ -6951,7 +6951,7 @@
             <span>Nhật ký phiên bản (Changelog)</span>
           </h4>
           <span style="font-size: 12px; color: var(--muted, #64748b);">Phiên bản hiện tại: <strong
-              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.0.7</strong></span>
+              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.0.8</strong></span>
         </div>
         <p style="margin: 0 0 10px 0; font-size: 12.5px; color: var(--muted, #64748b); line-height: 1.45;">
           Nhập nội dung cập nhật cho phiên bản. Mặc định là <em>"Nâng cao trải nghiệm người dùng"</em>. Nhật ký chỉ tự
@@ -6963,7 +6963,8 @@
               style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Chọn phiên bản chỉnh sửa:</label>
             <select id="adminChangelogVersionSelect" class="select" onchange="onAdminChangelogVersionChange(this.value)"
               style="padding: 4px 10px; font-size: 13px; border-radius: 6px; font-weight: 600;">
-              <option value="5.0.7" selected>Phiên bản 5.0.7 (Hiện tại)</option>
+              <option value="5.0.8" selected>Phiên bản 5.0.8 (Hiện tại)</option>
+              <option value="5.0.7">Phiên bản 5.0.7</option>
               <option value="5.0.6">Phiên bản 5.0.6</option>
               <option value="5.0.5">Phiên bản 5.0.5</option>
               <option value="5.0.4">Phiên bản 5.0.4</option>
@@ -9546,7 +9547,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.0.7</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.0.8</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -9810,8 +9811,8 @@
     <div id="hbExchangeBody"></div>
   </dialog>
 
-  <script src="app.js?v=5.0.7" defer></script>
-  <script src="handbook_ui.js?v=5.0.7" defer></script>
+  <script src="app.js?v=5.0.8" defer></script>
+  <script src="handbook_ui.js?v=5.0.8" defer></script>
 </body>
 
 </html>

@@ -166,7 +166,13 @@ body.dark-theme {
     margin: 28px 0 45px;
     min-width: 0;
   }
-  .home-search-actions-row > .search-panel { min-width: 0; margin: 0 !important; }
+  .home-search-actions-row > .search-panel {
+    min-width: 0;
+    height: 48px !important;
+    min-height: 48px !important;
+    box-sizing: border-box;
+    margin: 0 !important;
+  }
   .home-search-actions-row > .hero-actions-desktop {
     display: flex !important;
     flex-wrap: nowrap;
@@ -176,9 +182,22 @@ body.dark-theme {
     min-width: 0;
   }
   .home-search-actions-row > .hero-actions-desktop .button {
-    padding: 10px 12px;
+    height: 48px;
+    min-height: 48px !important;
+    box-sizing: border-box;
+    padding: 0 12px !important;
     white-space: nowrap;
     font-size: 13px;
+  }
+  .home-search-actions-row > .hero-actions-desktop .button-outline {
+    border: 1px solid var(--line, #d8e0d6);
+    background: var(--surface, #fff);
+    box-shadow: 0 1px 3px rgba(18, 61, 48, .08);
+  }
+  body.dark-theme .home-search-actions-row > .hero-actions-desktop .button-outline {
+    border-color: #475569;
+    background: #1e293b;
+    color: #e2e8f0;
   }
 }
 
@@ -198,7 +217,7 @@ body.dark-theme {
 @media (min-width: 861px) and (max-width: 1050px) {
   .home-search-actions-row { grid-template-columns: auto minmax(150px, 1fr); gap: 6px; }
   .home-search-actions-row > .hero-actions-desktop { gap: 2px; }
-  .home-search-actions-row > .hero-actions-desktop .button { padding: 9px 8px; font-size: 12px; }
+  .home-search-actions-row > .hero-actions-desktop .button { padding: 0 8px !important; font-size: 12px; }
 }
 
 /* Đổi màu thanh năng lượng theo theme chuỗi nhưng giữ nền tương phản rõ rệt */

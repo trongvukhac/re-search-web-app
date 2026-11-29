@@ -45232,8 +45232,10 @@ dialog.feedback-dialog::backdrop { background:rgba(9,20,27,.58);backdrop-filter:
 .feedback-technical { margin-top:14px;padding:12px;border:1px solid #d4e0df;border-radius:12px; }
 .feedback-technical summary { font-weight:800;cursor:pointer; }
 .feedback-technical p { white-space:pre-wrap;word-break:break-word;color:#64737a;font-size:11px; }
-.feedback-consent { display:flex !important;align-items:flex-start;gap:10px;font-weight:600 !important;line-height:1.5; }
+.feedback-consent { display:flex !important;align-items:flex-start;gap:10px;width:100%;min-width:0;box-sizing:border-box;font-weight:600 !important;line-height:1.5; }
 .feedback-consent input { flex:0 0 auto;margin-top:4px; }
+.feedback-consent > span { flex:1 1 0;min-width:0;overflow-wrap:anywhere;word-break:normal; }
+.feedback-consent > span strong { overflow-wrap:anywhere; }
 .feedback-actions { display:flex;justify-content:flex-end;gap:12px;margin-top:20px; }
 .fab-icon-feedback { color:#0f766e; }
 body.dark-theme dialog.feedback-dialog { background:#111a24 !important;color:#e2e8f0 !important;border-color:#334155 !important; }

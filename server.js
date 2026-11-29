@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.7";
+const APP_VERSION = "5.0.8";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -377,6 +377,10 @@ try {
   db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
     "app_changelog_5.0.7",
     "Sửa tương phản âm lượng chuông; tay nắm Sổ tay mở vào trong từ cạnh đã chọn; thêm góp ý/báo lỗi qua email và giới hạn đổi ảnh riêng theo chuỗi."
+  );
+  db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
+    "app_changelog_5.0.8",
+    "Tối ưu tải bảng xếp hạng; tinh chỉnh hàng tìm kiếm trang chủ; gỡ quảng bá RE:THINK; cải thiện biểu mẫu góp ý và báo lỗi."
   );
 } catch (e) { }
 

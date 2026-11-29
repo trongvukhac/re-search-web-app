@@ -4,6 +4,13 @@ Tất cả các thay đổi đáng chú ý của dự án **RE:SEARCH — Cộng
 
 ---
 
+## [5.0.8] - 2026-11-30
+### Tối ưu bảng xếp hạng và hoàn thiện trải nghiệm trang chủ
+- **Bảng xếp hạng**: dùng cache dữ liệu chung 10 phút, tránh tính lại toàn bộ dữ liệu cho từng kỳ và từng người dùng; giới hạn cache theo cơ chế loại mục cũ nhất và bổ sung chỉ mục SQLite cho các truy vấn tổng hợp.
+- **Trang chủ**: sửa bố cục hero ở giao diện hẹp; đặt ba nút thao tác bên trái thanh tìm kiếm trên desktop, đồng bộ chiều cao và làm rõ khung nút Khám phá diễn đàn.
+- **Biểu mẫu góp ý / báo lỗi**: sửa tràn nội dung đồng ý gửi thông tin, thêm phiên bản hiện tại dạng chỉ đọc và diễn đạt lại hướng dẫn để phù hợp với RE:SEARCH.
+- **Nội dung sự kiện**: gỡ banner, mục menu và tài nguyên quảng bá cuộc thi thiết kế RE:THINK.
+
 ## [5.0.3] - 2026-11-29
 ### Nhiệm vụ đặc biệt Sổ tay, trải nghiệm cây thông và các chỉnh sửa vận hành
 - **Nhiệm vụ đặc biệt Sổ tay khám phá**: thêm nhiệm vụ luân phiên theo chu kỳ 3 ngày, tiến độ cộng dồn, phần thưởng theo loại nhiệm vụ và đồng hồ đếm ngược; bổ sung nhiệm vụ cây thông Giáng sinh nhận 9 chìa khóa.
