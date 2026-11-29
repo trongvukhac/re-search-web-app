@@ -2082,11 +2082,11 @@ function json(response, status, body, headers = {}) {
 function error(response, status, message) {
   json(response, status, { error: message });
 }
-async function readJSON(request) {
+async function readJSON(request, maxChars = 1_000_000) {
   let raw = "";
   for await (const c of request) {
     raw += c;
-    if (raw.length > 1_000_000) throw new Error("PAYLOAD_TOO_LARGE");
+    if (raw.length > maxChars) throw new Error("PAYLOAD_TOO_LARGE");
   }
   try {
     return raw ? JSON.parse(raw) : {};
@@ -4821,7 +4821,7 @@ async function api(request, response, url) {
         if (new URL(origin).host !== request.headers.host) return error(response, 403, "Yêu cầu không hợp lệ.");
       } catch (_) { return error(response, 403, "Yêu cầu không hợp lệ."); }
     }
-    const body = await readJSON(request);
+    const body = await readJSON(request, 1_800_000);
     const name = String(body.name || "").trim().slice(0, 100);
     const email = String(body.email || "").trim().toLowerCase().slice(0, 254);
     const device = String(body.device || "").trim().slice(0, 160);
@@ -4840,7 +4840,7 @@ async function api(request, response, url) {
       if (file?.contentType !== "image/webp" || !/^[A-Za-z0-9+/]+={0,2}$/.test(content)) return error(response, 400, "Tệp đính kèm không hợp lệ.");
       const bytes = Buffer.from(content, "base64");
       totalAttachmentBytes += bytes.length;
-      if (bytes.length > 110000 || totalAttachmentBytes > 330000) return error(response, 400, "Ảnh đính kèm vượt quá dung lượng cho phép.");
+      if (bytes.length > 400000 || totalAttachmentBytes > 1200000) return error(response, 400, "Ảnh đính kèm vượt quá 400 KB mỗi ảnh hoặc 1,2 MB tổng cộng.");
       if (bytes.subarray(0, 4).toString("ascii") !== "RIFF" || bytes.subarray(8, 12).toString("ascii") !== "WEBP") return error(response, 400, "Ảnh đính kèm không đúng định dạng.");
       attachments.push({
         filename: `${String(file.filename || "screenshot").replace(/\.[^.]*$/, "").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 75)}.webp`,

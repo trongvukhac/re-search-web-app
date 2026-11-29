@@ -6606,8 +6606,8 @@ function initMobileFabSpeedDial() {
           const encode = () => {
             const dataUrl = canvas.toDataURL("image/webp", quality);
             const base64 = dataUrl.split(",")[1] || "";
-            if (base64.length > 145000 && quality > 0.4) { quality -= 0.12; encode(); return; }
-            if (base64.length > 145000) { reject(new Error("Ảnh sau nén vẫn quá lớn. Vui lòng chọn ảnh khác.")); return; }
+            if (base64.length > 530000 && quality > 0.4) { quality -= 0.12; encode(); return; }
+            if (base64.length > 530000) { reject(new Error("Ảnh sau nén vẫn vượt mức 400 KB. Vui lòng chọn ảnh khác hoặc giảm số ảnh gửi.")); return; }
             resolve({ filename: `${file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "screenshot"}.webp`, content: base64, contentType: "image/webp" });
           };
           encode();

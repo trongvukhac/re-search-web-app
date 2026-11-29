@@ -42930,6 +42930,14 @@ dialog.modal.create-community-modal {
   box-sizing: border-box !important;
 }
 
+/* Safari can collapse an auto-height flex dialog when its only child is scrollable. */
+dialog.modal.create-community-modal[open] {
+  height: min(88vh, 760px) !important;
+  height: min(88dvh, 760px) !important;
+  min-height: min(520px, calc(100vh - 28px)) !important;
+  min-height: min(520px, calc(100dvh - 28px)) !important;
+}
+
 dialog.modal.comm-members-modal:not([open]),
 dialog.modal.comm-rules-modal:not([open]),
 dialog.modal.edit-community-modal:not([open]),
@@ -42941,11 +42949,14 @@ dialog.modal.create-community-modal:not([open]) {
 #editCommunityForm {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
   min-height: 0;
   overflow-y: auto;
   padding-right: 6px;
   gap: 12px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .comm-members-tabs-bar {
@@ -45232,9 +45243,9 @@ dialog.feedback-dialog::backdrop { background:rgba(9,20,27,.58);backdrop-filter:
 .feedback-technical { margin-top:14px;padding:12px;border:1px solid #d4e0df;border-radius:12px; }
 .feedback-technical summary { font-weight:800;cursor:pointer; }
 .feedback-technical p { white-space:pre-wrap;word-break:break-word;color:#64737a;font-size:11px; }
-.feedback-consent { display:flex !important;align-items:flex-start;gap:10px;width:100%;min-width:0;box-sizing:border-box;font-weight:600 !important;line-height:1.5; }
-.feedback-consent input { flex:0 0 auto;margin-top:4px; }
-.feedback-consent > span { flex:1 1 0;min-width:0;overflow-wrap:anywhere;word-break:normal; }
+.feedback-consent { display:grid !important;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:10px;width:100%;min-width:0;box-sizing:border-box;font-weight:600 !important;line-height:1.5; }
+.feedback-consent > input { display:block !important;grid-column:1;width:20px !important;min-width:20px;height:20px;padding:0 !important;margin:3px 0 0 !important; }
+.feedback-consent > span { display:block;width:100%;grid-column:2;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;word-break:normal; }
 .feedback-consent > span strong { overflow-wrap:anywhere; }
 .feedback-actions { display:flex;justify-content:flex-end;gap:12px;margin-top:20px; }
 .fab-icon-feedback { color:#0f766e; }
