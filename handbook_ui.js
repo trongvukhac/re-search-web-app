@@ -442,19 +442,23 @@
       panel.id = "hbFloatingTracker";
       panel.className = "hb-floating-tracker";
       document.body.appendChild(panel);
-      try { panel.classList.toggle("is-collapsed", localStorage.getItem("hbTrackerCollapsed") === "1"); } catch (_) { }
+      try { panel.classList.toggle("is-open", localStorage.getItem("hbTrackerOpen") === "1"); } catch (_) { }
     }
     if (isGuestHandbookState(data)) { panel.hidden = true; return; }
     panel.hidden = false;
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-    const doneCount = tasks.filter((task) => task.isEnergyDone).length;
+    const doneCount = tasks.filter((task) => task.isFullyDone).length;
     const pct = Math.min(100, Math.round(Number(data.totalEnergy || 0)));
-    panel.innerHTML = `<div class="hb-tracker-head"><span>${SVG_ICONS.book(22)}<b>Sổ tay</b></span><div><button type="button" class="hb-tracker-open" title="Mở Sổ tay" aria-label="Mở Sổ tay">↗</button><button type="button" class="hb-tracker-toggle" title="Thu gọn / mở rộng" aria-label="Thu gọn / mở rộng">−</button></div></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${data.totalEnergy || 0}/100</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hoàn tất</div><div class="hb-tracker-tasks">${tasks.filter(t => !t.isEnergyDone).slice(0,3).map(t => `<div><span>${getTaskIconSVG(t.key)}</span><span>${escapeHtml(t.label)}</span></div>`).join("") || `<div class="hb-tracker-all-done">Hoàn thành nhiệm vụ hôm nay ✨</div>`}</div></div>`;
-    panel.querySelector(".hb-tracker-toggle").onclick = () => {
-      panel.classList.toggle("is-collapsed");
-      try { localStorage.setItem("hbTrackerCollapsed", panel.classList.contains("is-collapsed") ? "1" : "0"); } catch (_) { }
+    const taskRows = tasks.map((task) => `<div class="hb-tracker-task ${task.isFullyDone ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span>${escapeHtml(task.label)}</span><b aria-label="${task.isFullyDone ? "Đã hoàn thành" : "Chưa hoàn thành"}">${task.isFullyDone ? "✓" : "○"}</b></div>`).join("");
+    panel.innerHTML = `<button type="button" class="hb-tracker-handle" title="Sổ tay năng động" aria-label="Mở bảng theo dõi Sổ tay">${SVG_ICONS.energy(25)}<span class="hb-tracker-arrow">‹</span></button><div class="hb-tracker-panel"><div class="hb-tracker-head"><span>${SVG_ICONS.energy(22)}<b>Sổ tay năng động</b></span><button type="button" class="hb-tracker-close" title="Đóng bảng">›</button></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${data.totalEnergy || 0}/100</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hoàn tất</div><div class="hb-tracker-tasks">${taskRows}</div></div></div>`;
+    panel.querySelector(".hb-tracker-handle").onclick = () => {
+      panel.classList.add("is-open");
+      try { localStorage.setItem("hbTrackerOpen", "1"); } catch (_) { }
     };
-    panel.querySelector(".hb-tracker-open").onclick = () => { if (typeof window.go === "function") window.go("handbook"); };
+    panel.querySelector(".hb-tracker-close").onclick = () => {
+      panel.classList.remove("is-open");
+      try { localStorage.setItem("hbTrackerOpen", "0"); } catch (_) { }
+    };
   }
 
   function showRewardNotice(delta) {
