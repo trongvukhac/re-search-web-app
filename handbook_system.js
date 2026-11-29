@@ -34,6 +34,118 @@ const DAILY_TASKS_CONFIG = [
 
 const DAILY_TASK_MAP = new Map(DAILY_TASKS_CONFIG.map(t => [t.key, t]));
 
+const SPECIAL_QUESTS = [
+  { key: "study_minutes", label: "Tự học tổng cộng {target} phút", targets: [60, 90, 120, 150, 180], group: "study" },
+  { key: "handbook_energy", label: "Đạt {target} năng lượng Sổ tay", targets: [200, 250, 300, 350, 400], group: "energy" },
+  { key: "handbook_tasks", label: "Hoàn thành {target} nhiệm vụ Sổ tay", targets: [10, 15, 20], group: "tasks" },
+  { key: "library_minutes", label: "Tự học {target} phút tại Thư viện 24/7", targets: [60, 90, 120, 150, 180], group: "library" },
+  { key: "read_docs", label: "Đọc {target} tài liệu, mỗi tài liệu ít nhất 5 phút", targets: [3, 4, 5, 6, 7], group: "documents" },
+  { key: "helpful_votes", label: "Thả Hữu ích cho {target} bài viết/phản hồi", targets: [3, 4, 5, 6, 7], group: "votes" },
+  { key: "streak_lights", label: "Thắp sáng chuỗi {target} lần", targets: [2, 3], group: "streak" },
+  { key: "helpful_received", label: "Nhận {target} lượt Hữu ích", targets: [1, 2, 3], group: "received" },
+  { key: "arena_points", label: "Đạt {target} điểm Đấu trường", targets: [1500, 1750, 2000, 2250, 2500], group: "arena", noSunday: true },
+  { key: "arena_items", label: "Dùng {target} vật phẩm hỗ trợ Đấu trường", targets: [6, 7, 8, 9, 10], group: "items", noSunday: true },
+  { key: "chest_opens", label: "Mở Rương may mắn {target} lần", targets: [10], group: "chests" },
+  { key: "activity_points", label: "Đạt tổng cộng {target} điểm hoạt động", targets: [10, 12, 15, 18, 20], group: "points" },
+  { key: "submit_reference", label: "Đề xuất một tài liệu tham khảo", targets: [1], group: "reference" },
+  { key: "namecard_likes", label: "Yêu thích {target} thẻ tên", targets: [3, 4, 5, 6], group: "namecard" },
+  { key: "special_chest_item", label: "Nhận vật phẩm xanh lam hoặc tím từ rương", targets: [1], group: "rare_chest" },
+  { key: "meeting_room", label: "Tạo hoặc tham gia một phòng học nhóm", targets: [1], group: "meeting" },
+  { key: "profile_decor", label: "Thay đổi ảnh bìa hoặc khung thẻ tên", targets: [1], group: "profile" }
+];
+
+function getSpecialQuestCycle(db, now = new Date()) {
+  const localDate = getVNDateKey(now);
+  const [year, month, day] = localDate.split("-").map(Number);
+  const utcDay = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+  const cycleIndex = Math.floor(utcDay / 3);
+  const startDay = cycleIndex * 3;
+  const startDate = new Date(startDay * 86400000);
+  const startsAt = `${startDate.toISOString().slice(0, 10)}T00:00:00+07:00`;
+  const endsAt = new Date((startDay + 3) * 86400000 - 7 * 3600000).toISOString();
+  const cycleKey = `sq-${cycleIndex}`;
+  let cycle = db.prepare("SELECT * FROM special_quest_cycles WHERE cycle_key = ?").get(cycleKey);
+  if (!cycle) {
+    const includesSunday = [0, 1, 2].some(offset => new Date((startDay + offset) * 86400000 + 7 * 3600000).getUTCDay() === 0);
+    const previous = db.prepare("SELECT quest_key FROM special_quest_cycles WHERE cycle_key = ?").get(`sq-${cycleIndex - 1}`);
+    const eligible = SPECIAL_QUESTS.filter(q => !(q.noSunday && includesSunday) && q.key !== previous?.quest_key);
+    const quest = eligible[Math.floor(Math.random() * eligible.length)] || SPECIAL_QUESTS.find(q => !q.noSunday) || SPECIAL_QUESTS[0];
+    const target = quest.targets[Math.floor(Math.random() * quest.targets.length)];
+    const rarityRank = quest.targets.indexOf(target);
+    const roll = Math.random() * 100;
+    let reward;
+    let questData = {};
+    if (quest.key === "special_chest_item") {
+      const itemPool = GACHA_TABLE.filter(x => (x.rarity === "rare" || x.rarity === "epic") && ITEM_METADATA[x.itemKey]?.category !== "diem" && x.itemKey !== "trial_decor");
+      const picked = itemPool[Math.floor(Math.random() * itemPool.length)];
+      questData = { itemKey: picked.itemKey, level: picked.level || 1, rarity: picked.rarity };
+      reward = { type: "keys", amount: picked.rarity === "epic" ? 6 : 3 };
+    } else if (quest.key === "meeting_room") reward = { type: "keys", amount: 1 };
+    else if (quest.key === "profile_decor") reward = { type: "points", amount: 2 };
+    else if (roll < Math.max(8, 40 - rarityRank * 7)) reward = { type: "keys", amount: 1 + Math.floor(Math.random() * 3) };
+    else if (roll < 78) reward = { type: "points", amount: 1 + Math.floor(Math.random() * Math.min(5, 2 + rarityRank)) };
+    else {
+      const pool = GACHA_TABLE.filter(x => (x.rarity === "rare" || x.rarity === "epic") && !["trial_decor", "study_bg", "pts_3", "pts_5"].includes(x.itemKey));
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      reward = { type: "item", itemKey: picked.itemKey, level: picked.level || 1, rarity: picked.rarity };
+    }
+    db.prepare("INSERT OR IGNORE INTO special_quest_cycles(cycle_key, starts_at, ends_at, quest_key, target, quest_data_json, reward_json) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(cycleKey, startsAt, endsAt, quest.key, target, JSON.stringify(questData), JSON.stringify(reward));
+    cycle = db.prepare("SELECT * FROM special_quest_cycles WHERE cycle_key = ?").get(cycleKey);
+  }
+  const quest = SPECIAL_QUESTS.find(q => q.key === cycle.quest_key) || SPECIAL_QUESTS[0];
+  let questData = {};
+  try { questData = JSON.parse(cycle.quest_data_json || "{}"); } catch (_) { }
+  let reward = JSON.parse(cycle.reward_json);
+  if (quest.key === "special_chest_item" && !questData.itemKey) {
+    const itemPool = GACHA_TABLE.filter(x => (x.rarity === "rare" || x.rarity === "epic") && ITEM_METADATA[x.itemKey]?.category !== "diem" && x.itemKey !== "trial_decor");
+    const picked = itemPool[Math.floor(Math.random() * itemPool.length)];
+    questData = { itemKey: picked.itemKey, level: picked.level || 1, rarity: picked.rarity };
+    reward = { type: "keys", amount: picked.rarity === "epic" ? 6 : 3 };
+    db.prepare("UPDATE special_quest_cycles SET quest_data_json=?,reward_json=? WHERE cycle_key=?").run(JSON.stringify(questData), JSON.stringify(reward), cycleKey);
+  }
+  const label = quest.key === "special_chest_item"
+    ? `Nhận ${ITEM_METADATA[questData.itemKey]?.name || questData.itemKey} (${questData.rarity === "epic" ? "tím" : "xanh lam"}) từ Rương may mắn`
+    : quest.label.replace("{target}", String(cycle.target));
+  return { ...cycle, quest_data_json: JSON.stringify(questData), label, group: quest.group, questData, reward };
+}
+
+function recordSpecialQuestProgress(db, userId, eventKey, amount = 1, referenceKey = "", eventDetails = null) {
+  const quest = getSpecialQuestCycle(db);
+  const eligibleEvents = {
+    study_minutes: ["study_minutes", "library_minutes"], handbook_energy: ["energy"], handbook_tasks: ["task_done"],
+    library_minutes: ["library_minutes"], read_docs: ["document_read"], helpful_votes: ["helpful_vote"], streak_lights: ["streak"], helpful_received: ["helpful_received"],
+    arena_points: ["arena_points"], arena_items: ["arena_item"], chest_opens: ["chest_open"], activity_points: ["activity_points"],
+    submit_reference: ["reference"], namecard_likes: ["namecard_like"], special_chest_item: ["rare_chest"], meeting_room: ["meeting"], profile_decor: ["profile"]
+  };
+  if (!eligibleEvents[quest.quest_key]?.includes(eventKey)) return { ok: true, progress: null };
+  if (quest.quest_key === "special_chest_item" && eventKey === "rare_chest" && (eventDetails?.itemKey !== quest.questData.itemKey || eventDetails?.rarity !== quest.questData.rarity)) return { ok: true, progress: null };
+  const inserted = db.prepare("INSERT OR IGNORE INTO special_quest_events(user_id,event_key,reference_key) VALUES(?,?,?)").run(userId, `${quest.cycle_key}:${eventKey}`, String(referenceKey || ""));
+  if (!inserted.changes) return { ok: true, duplicate: true };
+  db.prepare("INSERT OR IGNORE INTO user_special_quest_progress(user_id,cycle_key) VALUES(?,?)").run(userId, quest.cycle_key);
+  const progressRow = db.prepare("SELECT * FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(userId, quest.cycle_key);
+  if (progressRow.reward_claimed_at) return { ok: true, completed: true };
+  const progress = Math.min(quest.target, Number(progressRow.progress || 0) + Math.max(0, Math.floor(Number(amount) || 0)));
+  const completedAt = progress >= quest.target ? new Date().toISOString() : null;
+  db.prepare("UPDATE user_special_quest_progress SET progress=?,completed_at=COALESCE(completed_at,?),updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND cycle_key=?")
+    .run(progress, completedAt, userId, quest.cycle_key);
+  if (completedAt) {
+    const reward = quest.reward;
+    if (reward.type === "keys") {
+      getOrCreateChestWallet(db, userId);
+      db.prepare("UPDATE user_chest_wallet SET keys_count=keys_count+?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(reward.amount, userId);
+    } else if (reward.type === "points") {
+      grantActivityPointsWithDouble(db, userId, "special_quest_reward", reward.amount, "special_quest", quest.cycle_key, `Nhiệm vụ đặc biệt: +${reward.amount} điểm hoạt động`);
+    } else {
+      const meta = ITEM_METADATA[reward.itemKey] || {};
+      addInventoryStackItem(db, userId, reward.itemKey, reward.level, 1, { rarity: reward.rarity, meta: {} });
+      reward.itemName = meta.name || reward.itemKey;
+    }
+    db.prepare("UPDATE user_special_quest_progress SET reward_claimed_at=CURRENT_TIMESTAMP WHERE user_id=? AND cycle_key=?").run(userId, quest.cycle_key);
+  }
+  return { ok: true, progress, target: quest.target, completed: Boolean(completedAt), reward: completedAt ? quest.reward : null };
+}
+
 const STUDY_WALLPAPER_CATALOG = [
   { key: "thao_nguyen_ky_bi", name: "Thảo nguyên kỳ bí", cssBg: "linear-gradient(135deg, #14532d 0%, #22c55e 50%, #86efac 100%)", imageUrl: "/public/assets/wallpapers/thao-nguyen-ky-bi.webp", isExchangeEvent: true },
   { key: "sky_observatory", name: "Chinh phục bầu trời", cssBg: "linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #38bdf8 100%)", imageUrl: "/covers/chinh-phuc-bau-troi.webp", isSeasonReward: true }
@@ -205,6 +317,35 @@ function initHandbookTables(db) {
       UNIQUE(user_id, date_key)
     );
 
+    CREATE TABLE IF NOT EXISTS special_quest_cycles (
+      cycle_key TEXT PRIMARY KEY,
+      starts_at TEXT NOT NULL,
+      ends_at TEXT NOT NULL,
+      quest_key TEXT NOT NULL,
+      target INTEGER NOT NULL,
+      quest_data_json TEXT NOT NULL DEFAULT '{}',
+      reward_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS user_special_quest_progress (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      cycle_key TEXT NOT NULL REFERENCES special_quest_cycles(cycle_key) ON DELETE CASCADE,
+      progress INTEGER NOT NULL DEFAULT 0,
+      detail_json TEXT NOT NULL DEFAULT '{}',
+      completed_at TEXT,
+      reward_claimed_at TEXT,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(user_id, cycle_key)
+    );
+    CREATE TABLE IF NOT EXISTS special_quest_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      event_key TEXT NOT NULL,
+      reference_key TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(user_id, event_key, reference_key)
+    );
+
     CREATE TABLE IF NOT EXISTS user_chest_wallet (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       keys_count INTEGER NOT NULL DEFAULT 0,
@@ -263,6 +404,11 @@ function initHandbookTables(db) {
       UNIQUE(competition_id, phase, user_id)
     );
   `);
+
+  const specialCycleCols = db.prepare("PRAGMA table_info(special_quest_cycles)").all().map(c => c.name);
+  if (!specialCycleCols.includes("quest_data_json")) {
+    try { db.exec("ALTER TABLE special_quest_cycles ADD COLUMN quest_data_json TEXT NOT NULL DEFAULT '{}'"); } catch (e) { }
+  }
 
   try { db.exec("ALTER TABLE user_study_backgrounds ADD COLUMN expires_at TEXT;"); } catch (e) { }
 
@@ -578,13 +724,17 @@ function grantActivityPointsWithDouble(db, userId, eventType, points, refType, r
   const cleanPts = Math.floor(Number(points) || 0);
   if (cleanPts <= 0) return 0;
 
-  db.prepare(`
+  const inserted = db.prepare(`
     INSERT INTO contribution_events (user_id, event_type, points, reference_type, reference_id, reason)
     VALUES (?, ?, ?, ?, ?, ?)
   `).run(userId, eventType, cleanPts, refType || null, refId || null, reason || eventType);
 
   const extra = applyActiveDoubleBonus(db, userId, cleanPts, reason || eventType);
-  return cleanPts + extra;
+  const awarded = cleanPts + extra;
+  if (eventType !== "special_quest_reward") {
+    try { recordSpecialQuestProgress(db, userId, "activity_points", awarded, `grant:${inserted.lastInsertRowid}`); } catch (_) { }
+  }
+  return awarded;
 }
 
 function getOrCreateDailyLog(db, userId, dateKey = getVNDateKey()) {
@@ -703,6 +853,12 @@ function recordDailyTaskProgress(db, userId, actionKey, refId = null) {
     SET total_energy = ?, tasks_json = ?, key_awarded = ?, updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
   `).run(newTotalEnergy, JSON.stringify(tasks), newKeyAwardedFlag, row.id);
+
+  try {
+    if (addedEnergy > 0) recordSpecialQuestProgress(db, userId, "energy", addedEnergy, `${dateKey}:${actionKey}`);
+    if (addedEnergy > 0) recordSpecialQuestProgress(db, userId, "task_done", 1, `${dateKey}:${actionKey}`);
+    if (actionKey === "light_streak" && addedEnergy > 0) recordSpecialQuestProgress(db, userId, "streak", 1, `streak:${dateKey}`);
+  } catch (_) { }
 
   if (addedPoints > 0 && !cfg.contribEventType) {
     grantActivityPointsWithDouble(db, userId, `handbook_${actionKey}`, addedPoints, "handbook", refId || 0, `Sổ tay khám phá: ${cfg.label}`);
@@ -1354,6 +1510,28 @@ function handleHandbookApi(ctx) {
       };
     });
 
+    const specialQuest = getSpecialQuestCycle(db);
+    db.prepare("INSERT OR IGNORE INTO user_special_quest_progress(user_id,cycle_key) VALUES(?,?)").run(user.id, specialQuest.cycle_key);
+    const specialProgress = db.prepare("SELECT progress,completed_at,reward_claimed_at FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(user.id, specialQuest.cycle_key);
+    specialQuest.progress = Number(specialProgress?.progress || 0);
+    specialQuest.completed = Boolean(specialProgress?.completed_at);
+    specialQuest.rewardClaimed = Boolean(specialProgress?.reward_claimed_at);
+    specialQuest.endsAt = new Date(specialQuest.ends_at).toISOString();
+    specialQuest.remainingMs = Math.max(0, new Date(specialQuest.endsAt).getTime() - Date.now());
+    specialQuest.rewardLabel = specialQuest.reward.type === "keys" ? `${specialQuest.reward.amount} chìa khóa`
+      : specialQuest.reward.type === "points" ? `${specialQuest.reward.amount} điểm hoạt động`
+        : (ITEM_METADATA[specialQuest.reward.itemKey]?.name || specialQuest.reward.itemKey);
+    const christmasCutoff = "2026-12-24";
+    const christmasClaimed = Boolean(db.prepare("SELECT 1 FROM special_quest_events WHERE user_id=? AND event_key='special_event:christmas_tree_2026' AND reference_key='first-decoration'").get(user.id));
+    const specialEvent = getVNDateKey() <= christmasCutoff ? {
+      key: "christmas_tree_2026",
+      label: "Trang trí cây thông Giáng sinh",
+      rewardLabel: "+9 chìa khóa",
+      endsAt: "2026-12-25T00:00:00+07:00",
+      remainingMs: Math.max(0, new Date("2026-12-25T00:00:00+07:00").getTime() - Date.now()),
+      completed: christmasClaimed
+    } : null;
+
     const wallet = getOrCreateChestWallet(db, user.id);
     const streakInfo = calculateUserStreak(user.id);
     const maxShields = streakInfo.maxShields || getMaxShieldsForStreak(streakInfo.streak || 0);
@@ -1393,6 +1571,8 @@ function handleHandbookApi(ctx) {
       totalOpened: wallet.total_opened || 0,
       guaranteeStatus,
       tasks,
+      specialQuest,
+      specialEvent,
       calendar,
       inventory,
       streak: streakInfo.streak || 0,
@@ -1438,6 +1618,10 @@ function handleHandbookApi(ctx) {
       if (eventAction === "read_post" || eventAction === "read_doc") {
         const resTask = recordDailyTaskProgress(db, user.id, eventAction, refId);
         if (resTask.addedEnergy > 0) updates.push(resTask);
+      }
+      if (eventAction === "special_read_doc" && refId > 0) {
+        const validDoc = db.prepare("SELECT id FROM documents WHERE id=? AND status='approved'").get(refId);
+        if (validDoc) recordSpecialQuestProgress(db, user.id, "document_read", 1, `document:${refId}`);
       }
 
       const freshRow = getOrCreateDailyLog(db, user.id, dateKey);
@@ -1526,6 +1710,12 @@ function handleHandbookApi(ctx) {
       `).run(pity10, monthOpened, pity10, pity50, user.id);
 
       const updatedWallet = getOrCreateChestWallet(db, user.id);
+      recordSpecialQuestProgress(db, user.id, "chest_open", rollCount, `${updatedWallet.total_opened}`);
+      for (const result of results) {
+        if (!result.isConverted && (result.rarity === "rare" || result.rarity === "epic") && result.itemKey !== "trial_decor" && result.itemKey !== "study_bg") {
+          recordSpecialQuestProgress(db, user.id, "rare_chest", 1, `${updatedWallet.total_opened}:${result.itemKey}:${results.indexOf(result)}`, { itemKey: result.itemKey, rarity: result.rarity });
+        }
+      }
       const syncedShields = reconcileUserShields(db, user.id, maxShields);
 
       return json(response, 200, {

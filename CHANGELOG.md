@@ -4,6 +4,14 @@ Tất cả các thay đổi đáng chú ý của dự án **RE:SEARCH — Cộng
 
 ---
 
+## [5.0.3] - 2026-11-29
+### Nhiệm vụ đặc biệt Sổ tay, trải nghiệm cây thông và các chỉnh sửa vận hành
+- **Nhiệm vụ đặc biệt Sổ tay khám phá**: thêm nhiệm vụ luân phiên theo chu kỳ 3 ngày, tiến độ cộng dồn, phần thưởng theo loại nhiệm vụ và đồng hồ đếm ngược; bổ sung nhiệm vụ cây thông Giáng sinh nhận 9 chìa khóa.
+- **Theo dõi nhiệm vụ**: đổi bộ lọc thành Tất cả / Hàng ngày / Đặc biệt / Giới hạn; đưa nhiệm vụ đặc biệt xuống cuối vùng cuộn, sửa lỗi hiển thị lặp và căn chỉnh icon.
+- **Đấu trường**: chỉ cộng điểm nhiệm vụ sau khi lượt thi được nộp và chốt kết quả; thoát giữa chừng không cộng điểm.
+- **Cây thông Giáng sinh**: thiết kế lại sáu ảnh mặc định của Polaroid theo phong cách minh họa mùa đông đồng bộ.
+- **Giao diện**: hoàn thiện thông báo phần thưởng và tay nắm Sổ tay nổi có thể di chuyển trên màn hình.
+
 ## [5.0.2] - 2026-11-28
 ### Bản vá v5.0.2: Sửa lỗi Sổ tay khám phá, Phòng tự học, Arena & Giao diện Mobile
 - **Phòng tự học (Hình nền & Hệ thống âm thanh)**:

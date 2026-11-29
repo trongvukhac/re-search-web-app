@@ -15,7 +15,7 @@
     visibleSecondsAcc: 0,
     lastTickAt: Date.now(),
     postReadTrack: { id: null, ms: 0, sentIds: new Set() },
-    docReadTrack: { id: null, ms: 0, sentIds: new Set() },
+    docReadTrack: { id: null, ms: 0, sentIds: new Set(), specialSentIds: new Set() },
     loadout: { eyeInvId: null, cloakInvId: null },
     freezeUntilMs: 0,
     hammerActive: false,
@@ -142,6 +142,13 @@
     sparkle: (size = 18) => squircleIcon(size, "#FFAE19", "#C27803", "#FFE7AD", `
       <path d="M32 13l4.5 13.5L50 31l-13.5 4.5L32 49l-4.5-13.5L14 31l13.5-4.5z" fill="#92400E" opacity="0.26" transform="translate(1.5,2.5)"/>
       <path d="M32 13l4.5 13.5L50 31l-13.5 4.5L32 49l-4.5-13.5L14 31l13.5-4.5z" fill="#FFFFFF"/>
+    `),
+    christmasTree: (size = 18) => squircleIcon(size, "#16A34A", "#15803D", "#BBF7D0", `
+      <path d="M32 12l-9 12h5l-10 12h8l-6 9h24l-6-9h8L36 24h5L32 12z" fill="#14532D" opacity="0.28" transform="translate(1.5,2.5)"/>
+      <path d="M32 11l-9 12h5L18 35h8l-6 9h24l-6-9h8L36 23h5l-9-12z" fill="#FFFFFF"/>
+      <path d="M29 44h6v5h-6z" fill="#A16207"/>
+      <circle cx="27" cy="27" r="2.3" fill="#FBBF24"/><circle cx="37" cy="34" r="2.3" fill="#FB7185"/><circle cx="27" cy="39" r="2.3" fill="#38BDF8"/>
+      <path d="M32 7l2 3.5 4 .5-3 2.8.8 4-3.8-2-3.8 2 .8-4-3-2.8 4-.5L32 7z" fill="#FEF08A"/>
     `),
     info: (size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#FEF3C7" stroke="#B45309" stroke-width="1.8"/><path d="M12 10.5v6" stroke="#B45309" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.5" r="1.2" fill="#B45309"/></svg>`,
     points: (size = 24) => squircleIcon(size, "#FF9F1C", "#C86E00", "#FFE2A6", `
@@ -443,6 +450,13 @@
       panel.className = "hb-floating-tracker";
       document.body.appendChild(panel);
       try { panel.classList.toggle("is-open", localStorage.getItem("hbTrackerOpen") === "1"); } catch (_) { }
+      try {
+        const saved = JSON.parse(localStorage.getItem("hbTrackerPosition") || "null");
+        if (saved && (saved.side === "left" || saved.side === "right")) {
+          panel.dataset.side = saved.side;
+          panel.style.setProperty("--hb-tracker-y", `${Math.max(8, Math.min(92, Number(saved.y) || 50))}%`);
+        }
+      } catch (_) { }
     }
     if (isGuestHandbookState(data)) { panel.hidden = true; return; }
     panel.hidden = false;
@@ -452,6 +466,7 @@
     const taskRows = tasks.map((task) => `<div class="hb-tracker-task ${task.isFullyDone ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span>${escapeHtml(task.label)}</span><b aria-label="${task.isFullyDone ? "Đã hoàn thành" : "Chưa hoàn thành"}">${task.isFullyDone ? "✓" : "○"}</b></div>`).join("");
     panel.innerHTML = `<button type="button" class="hb-tracker-handle" title="Sổ tay năng động" aria-label="Mở bảng theo dõi Sổ tay">${SVG_ICONS.energy(25)}<span class="hb-tracker-arrow">‹</span></button><div class="hb-tracker-panel"><div class="hb-tracker-head"><span>${SVG_ICONS.energy(22)}<b>Sổ tay năng động</b></span><button type="button" class="hb-tracker-close" title="Đóng bảng">›</button></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${data.totalEnergy || 0}/100</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hoàn tất</div><div class="hb-tracker-tasks">${taskRows}</div></div></div>`;
     panel.querySelector(".hb-tracker-handle").onclick = () => {
+      if (panel.dataset.justDragged === "1") { panel.dataset.justDragged = "0"; return; }
       panel.classList.add("is-open");
       try { localStorage.setItem("hbTrackerOpen", "1"); } catch (_) { }
     };
@@ -459,6 +474,41 @@
       panel.classList.remove("is-open");
       try { localStorage.setItem("hbTrackerOpen", "0"); } catch (_) { }
     };
+    const handle = panel.querySelector(".hb-tracker-handle");
+    if (!handle.dataset.dragBound) {
+      handle.dataset.dragBound = "1";
+      let drag = null;
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== undefined && event.button !== 0) return;
+        drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
+        handle.setPointerCapture(event.pointerId);
+      });
+      handle.addEventListener("pointermove", (event) => {
+        if (!drag || drag.id !== event.pointerId) return;
+        if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) > 8) drag.moved = true;
+        if (!drag.moved) return;
+        const margin = 24;
+        const y = Math.max(margin, Math.min(window.innerHeight - margin, event.clientY));
+        const side = event.clientX < window.innerWidth / 2 ? "left" : "right";
+        panel.dataset.side = side;
+        panel.style.setProperty("--hb-tracker-y", `${(y / window.innerHeight) * 100}%`);
+        panel.dataset.justDragged = "1";
+      });
+      const finishDrag = (event) => {
+        if (!drag || drag.id !== event.pointerId) return;
+        if (drag.moved) {
+          const rect = handle.getBoundingClientRect();
+          const side = event.clientX < window.innerWidth / 2 ? "left" : "right";
+          const y = Math.max(24, Math.min(window.innerHeight - 24, rect.top + rect.height / 2));
+          panel.dataset.side = side;
+          panel.style.setProperty("--hb-tracker-y", `${(y / window.innerHeight) * 100}%`);
+          try { localStorage.setItem("hbTrackerPosition", JSON.stringify({ side, y: (y / window.innerHeight) * 100 })); } catch (_) { }
+        }
+        drag = null;
+      };
+      handle.addEventListener("pointerup", finishDrag);
+      handle.addEventListener("pointercancel", finishDrag);
+    }
   }
 
   function showRewardNotice(delta) {
@@ -672,18 +722,16 @@
     if (!el) return;
 
     const tasks = Array.isArray(data.tasks) ? data.tasks : (Array.isArray(data.tasksConfig) ? data.tasksConfig : []);
-    const filtered = hbState.selectedSpace === "all"
-      ? tasks
-      : tasks.filter((t) => t.space === hbState.selectedSpace);
+    const filtered = hbState.selectedSpace === "all" || hbState.selectedSpace === "daily" ? tasks : [];
 
     const energy = Number(data.totalEnergy || 0);
     const pct = Math.min(100, Math.round((energy / 100) * 100));
 
     const tabsHtml = [
       { id: "all", label: "Tất cả" },
-      { id: "dien_dan", label: "Diễn đàn" },
-      { id: "tu_hoc", label: "Tự học" },
-      { id: "chung", label: "Chung" }
+      { id: "daily", label: "Hàng ngày" },
+      { id: "special", label: "Đặc biệt" },
+      { id: "limited", label: "Giới hạn" }
     ].map((tab) => `
       <button type="button" class="hb-space-tab ${hbState.selectedSpace === tab.id ? "active" : ""}" onclick="hbSetSpaceFilter('${tab.id}')">
         ${tab.label}
@@ -713,6 +761,9 @@
         </div>
       `;
     }).join("");
+    const special = data.specialQuest;
+    const specialPct = special ? Math.min(100, Math.round((Number(special.progress || 0) / Math.max(1, Number(special.target || 1))) * 100)) : 0;
+    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(special.rewardLabel || "Phần thưởng ngẫu nhiên")}</strong></div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div></article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status">${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</div></article>` : ""}`;
 
     el.innerHTML = `
       <div class="hb-card-head">
@@ -729,10 +780,24 @@
       </div>
 
       <div class="hb-tasks-grid">
-        ${tasksHtml || `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>`}
+        ${tasksHtml}${specialHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
       </div>
     `;
+    updateSpecialQuestCountdowns();
   }
+
+  function updateSpecialQuestCountdowns() {
+    document.querySelectorAll("[data-special-quest-countdown]").forEach((el) => {
+      const remaining = Math.max(0, new Date(el.dataset.specialQuestCountdown).getTime() - Date.now());
+      const totalSec = Math.floor(remaining / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hours = Math.floor((totalSec % 86400) / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      el.textContent = days ? `${days}n ${hours}g ${mins}p` : `${String(hours).padStart(2,"0")}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`;
+    });
+  }
+  setInterval(updateSpecialQuestCountdowns, 1000);
 
   function formatCountdownDH(ms) {
     const safe = Math.max(0, Number(ms) || 0);
@@ -1571,6 +1636,16 @@
             });
             loadHandbookState(true);
           } catch (_) { }
+        }
+        if (hbState.docReadTrack.ms >= 300000 && !hbState.docReadTrack.specialSentIds.has(activeDocId)) {
+          hbState.docReadTrack.specialSentIds.add(activeDocId);
+          try {
+            await window.requestAPI("/api/handbook/heartbeat", {
+              method: "POST",
+              body: JSON.stringify({ visibleSeconds: 0, action: "special_read_doc", refId: activeDocId })
+            });
+            await loadHandbookState(true);
+          } catch (_) { hbState.docReadTrack.specialSentIds.delete(activeDocId); }
         }
       } else {
         hbState.docReadTrack.id = null;

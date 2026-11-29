@@ -672,7 +672,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
     return `${m}:${String(sec).padStart(2, "0")}`;
   };
 
-  const displayVer = newVersion || targetUpdateVersion || window.APP_VERSION || "5.0.2";
+  const displayVer = newVersion || targetUpdateVersion || window.APP_VERSION || "5.0.3";
 
   banner.innerHTML = `
     <div style="font-size: 22px;">🚀</div>
@@ -694,7 +694,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
   }, 1000);
 }
 
-window.APP_VERSION = "5.0.2";
+window.APP_VERSION = "5.0.3";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -710,7 +710,7 @@ window.isVersionAfter = isVersionAfter;
 function syncFooterVersionUI() {
   const versionEl = document.getElementById("siteFooterVersion");
   if (!versionEl) return;
-  const currentVer = window.APP_VERSION || "4.7.0";
+  const currentVer = window.APP_VERSION || "5.0.3";
   versionEl.innerHTML = `<em>Phiên bản ${currentVer}</em>`;
 
   // "Chỉ hiện nhật ký kể từ sau bản 4.7.1"
@@ -729,7 +729,7 @@ function syncFooterVersionUI() {
 window.syncFooterVersionUI = syncFooterVersionUI;
 
 async function handleFooterVersionClick(targetVer) {
-  const currentVer = targetVer || window.APP_VERSION || "4.7.0";
+  const currentVer = targetVer || window.APP_VERSION || "5.0.3";
   // Chỉ hiện nhật ký kể từ sau bản 4.7.1
   if (!isVersionAfter(currentVer, "4.7.1")) {
     return;
@@ -759,7 +759,7 @@ window.closeVersionChangelogModal = closeVersionChangelogModal;
 
 async function loadAdminChangelog(version) {
   const select = document.getElementById("adminChangelogVersionSelect");
-  const curVer = String(window.APP_VERSION || "5.0.2").trim();
+  const curVer = String(window.APP_VERSION || "5.0.3").trim();
   if (select && curVer) {
     let curOpt = Array.from(select.options).find(o => o.value === curVer);
     if (!curOpt) {
@@ -795,7 +795,7 @@ window.onAdminChangelogVersionChange = onAdminChangelogVersionChange;
 
 async function saveAdminChangelog() {
   const select = document.getElementById("adminChangelogVersionSelect");
-  const targetVer = select ? select.value : (window.APP_VERSION || "5.0.2");
+  const targetVer = select ? select.value : (window.APP_VERSION || "5.0.3");
   const input = document.getElementById("adminChangelogInput");
   const btn = document.getElementById("btnSaveAdminChangelog");
   const text = input ? input.value.trim() : "";
@@ -24480,400 +24480,164 @@ function buildPresetThumbnailCanvas(presetKey) {
   const ctx = c.getContext("2d");
   if (!ctx) return c;
 
-  const drawStars = (pts) => {
-    ctx.save();
-    pts.forEach(([sx, sy, sr]) => {
-      ctx.fillStyle = "#FFFBEB";
-      ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.restore();
+  const fillSky = (top, mid, bottom) => {
+    const g = ctx.createLinearGradient(0, 0, 0, S);
+    g.addColorStop(0, top); g.addColorStop(0.58, mid); g.addColorStop(1, bottom);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+  };
+  const glow = (x, y, radius, color) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    g.addColorStop(0, color); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  };
+  const star = (x, y, r, color = "#fff7cf") => {
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = color; ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * .12, -r * .12, r, 0);
+    ctx.quadraticCurveTo(r * .12, r * .12, 0, r); ctx.quadraticCurveTo(-r * .12, r * .12, -r, 0);
+    ctx.quadraticCurveTo(-r * .12, -r * .12, 0, -r); ctx.fill(); ctx.restore();
+  };
+  const pine = (x, base, h, w, color = "#0b302c") => {
+    ctx.fillStyle = color;
+    for (let tier = 0; tier < 3; tier++) {
+      const y = base - h * (0.36 + tier * 0.21), top = base - h * (0.58 + tier * 0.2), half = w * (0.57 - tier * 0.12);
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half, y); ctx.lineTo(x - half, y); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(226,245,239,.58)"; ctx.lineWidth = Math.max(1.2, w * .07); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x - half * .72, y - 1); ctx.quadraticCurveTo(x, y + 2, x + half * .72, y - 1); ctx.stroke();
+    }
+    ctx.fillStyle = "#69472f"; ctx.fillRect(x - 1.5, base - 5, 3, 6);
+  };
+  const snow = (points, color = "rgba(255,255,255,.8)") => {
+    ctx.fillStyle = color;
+    points.forEach(([x,y,r]) => { ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); });
+  };
+  const ridge = (y, peaks, color) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, y);
+    peaks.forEach(([x, py]) => ctx.lineTo(x, py));
+    ctx.lineTo(S, y + 8); ctx.lineTo(S, S); ctx.lineTo(0, S); ctx.closePath(); ctx.fill();
   };
 
   if (presetKey === "preset:aurora") {
-    const sky = ctx.createLinearGradient(0, 0, 0, S);
-    sky.addColorStop(0, "#040b1a");
-    sky.addColorStop(0.55, "#0b2942");
-    sky.addColorStop(1, "#0f4c5c");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, S, S);
-    drawStars([[18, 20, 1.3], [44, 14, 1], [88, 12, 1.4], [126, 22, 1.2], [146, 36, 0.9], [66, 30, 1]]);
-
-    // Curtain ribbon aurora beams
-    const aur1 = ctx.createLinearGradient(10, 74, 150, 18);
-    aur1.addColorStop(0, "rgba(16, 185, 129, 0.05)");
-    aur1.addColorStop(0.35, "rgba(52, 211, 153, 0.72)");
-    aur1.addColorStop(0.65, "rgba(56, 189, 248, 0.62)");
-    aur1.addColorStop(1, "rgba(168, 85, 247, 0.25)");
-    ctx.fillStyle = aur1;
-    ctx.beginPath();
-    ctx.moveTo(0, 68);
-    ctx.bezierCurveTo(38, 18, 72, 72, 118, 22);
-    ctx.bezierCurveTo(138, 8, 152, 24, S, 18);
-    ctx.lineTo(S, 54);
-    ctx.bezierCurveTo(122, 68, 86, 42, 42, 84);
-    ctx.lineTo(0, 88);
-    ctx.closePath();
-    ctx.fill();
-
-    // Distant snowy peaks
-    ctx.fillStyle = "#163554";
-    ctx.beginPath();
-    ctx.moveTo(0, 118);
-    ctx.lineTo(30, 82);
-    ctx.lineTo(64, 106);
-    ctx.lineTo(106, 74);
-    ctx.lineTo(142, 102);
-    ctx.lineTo(S, 92);
-    ctx.lineTo(S, 122);
-    ctx.lineTo(0, 122);
-    ctx.closePath();
-    ctx.fill();
-    // Snow ridges
-    ctx.fillStyle = "rgba(224, 242, 254, 0.85)";
-    ctx.beginPath();
-    ctx.moveTo(30, 82);
-    ctx.lineTo(41, 92);
-    ctx.lineTo(31, 90);
-    ctx.lineTo(22, 95);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(106, 74);
-    ctx.lineTo(120, 86);
-    ctx.lineTo(108, 84);
-    ctx.lineTo(96, 89);
-    ctx.closePath();
-    ctx.fill();
-
-    // Frozen mirror lake
-    const lake = ctx.createLinearGradient(0, 118, 0, S);
-    lake.addColorStop(0, "#0d3b54");
-    lake.addColorStop(0.5, "#155e75");
-    lake.addColorStop(1, "#082f49");
-    ctx.fillStyle = lake;
-    ctx.fillRect(0, 118, S, 42);
-    ctx.fillStyle = "rgba(110, 231, 183, 0.28)";
-    ctx.fillRect(28, 128, 92, 6);
-    ctx.fillRect(48, 140, 64, 4);
-
-    // Foreground pine silhouette & cozy amber window glow
-    paintTinyPineSilhouette(ctx, 20, 134, 46, 22, "#061d24");
-    paintTinyPineSilhouette(ctx, 138, 136, 50, 24, "#061d24");
-    ctx.fillStyle = "#1c1917";
-    ctx.fillRect(70, 108, 22, 14);
-    ctx.fillStyle = "#fef08a";
-    ctx.fillRect(77, 112, 8, 6);
+    fillSky("#081626", "#123a50", "#195b65");
+    glow(82, 44, 82, "rgba(72,219,184,.22)");
+    [[24,21,1.1],[51,37,1],[113,18,1.4],[143,51,1],[96,66,1],[20,76,1.2]].forEach(p => star(...p));
+    const ribbon = ctx.createLinearGradient(0, 30, 150, 92);
+    ribbon.addColorStop(0,"rgba(45,212,191,.04)"); ribbon.addColorStop(.42,"rgba(52,211,153,.78)"); ribbon.addColorStop(.72,"rgba(56,189,248,.55)"); ribbon.addColorStop(1,"rgba(167,139,250,.1)");
+    ctx.strokeStyle = ribbon; ctx.lineWidth = 24; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-8,77); ctx.bezierCurveTo(31,18,53,85,91,39); ctx.bezierCurveTo(118,8,137,34,169,12); ctx.stroke();
+    ctx.strokeStyle="rgba(204,251,241,.48)"; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(0,76); ctx.bezierCurveTo(38,27,62,82,101,38); ctx.bezierCurveTo(128,8,144,31,164,18); ctx.stroke();
+    ridge(119, [[0,105],[28,72],[57,110],[99,68],[127,103],[160,83]], "#193b50");
+    snow([[28,73,3],[99,69,3],[101,73,2],[30,77,2]], "#e5fbf6");
+    const lake=ctx.createLinearGradient(0,116,0,160); lake.addColorStop(0,"#17606a"); lake.addColorStop(1,"#092b40"); ctx.fillStyle=lake; ctx.fillRect(0,116,S,44);
+    ctx.fillStyle="rgba(125,245,211,.5)"; ctx.fillRect(52,128,56,2); ctx.fillRect(66,137,38,2); ctx.fillRect(43,147,78,1.5);
+    pine(18,148,50,23,"#0b272c"); pine(143,150,54,25,"#0b272c");
+    glow(81,125,20,"rgba(255,204,112,.32)"); ctx.fillStyle="#392f35"; ctx.fillRect(74,112,16,13); ctx.fillStyle="#ffe7a3"; ctx.fillRect(78,115,8,7);
   } else if (presetKey === "preset:fireplace") {
-    const wall = ctx.createLinearGradient(0, 0, 0, S);
-    wall.addColorStop(0, "#3b1708");
-    wall.addColorStop(0.7, "#5a220c");
-    wall.addColorStop(1, "#2a1207");
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, S, S);
-
-    // Festive spruce garland + red berries across mantle top
-    ctx.strokeStyle = "#14532d";
-    ctx.lineWidth = 10;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(12, 46);
-    ctx.quadraticCurveTo(80, 62, 148, 46);
-    ctx.stroke();
-    [[26, 48], [54, 54], [80, 56], [108, 54], [134, 48]].forEach(([lx, ly], idx) => {
-      ctx.fillStyle = idx % 2 === 0 ? "#fde047" : "#ef4444";
-      ctx.beginPath();
-      ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Mantle shelf & brick surround
-    ctx.fillStyle = "#78350f";
-    ctx.fillRect(14, 58, 132, 10);
-    ctx.fillStyle = "#57534e";
-    ctx.fillRect(22, 68, 116, 84);
-    ctx.fillStyle = "#1c1917";
-    ctx.beginPath();
-    ctx.roundRect(42, 80, 76, 72, [28, 28, 0, 0]);
-    ctx.fill();
-
-    // Warm hearth floor glow
-    const glow = ctx.createRadialGradient(80, 126, 6, 80, 126, 68);
-    glow.addColorStop(0, "rgba(253, 224, 71, 0.72)");
-    glow.addColorStop(0.5, "rgba(249, 115, 22, 0.36)");
-    glow.addColorStop(1, "rgba(249, 115, 22, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 72, S, 88);
-
-    // Firewood logs & multi-layered dancing flames
-    ctx.fillStyle = "#451a03";
-    ctx.fillRect(54, 134, 52, 9);
-    ctx.fillStyle = "#ea580c";
-    ctx.beginPath();
-    ctx.moveTo(62, 136);
-    ctx.quadraticCurveTo(58, 104, 80, 92);
-    ctx.quadraticCurveTo(104, 106, 98, 136);
-    ctx.fill();
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath();
-    ctx.moveTo(70, 136);
-    ctx.quadraticCurveTo(72, 112, 80, 104);
-    ctx.quadraticCurveTo(90, 112, 90, 136);
-    ctx.fill();
-
-    // Knit stockings hanging
-    [32, 118].forEach((sx, i) => {
-      ctx.fillStyle = i === 0 ? "#dc2626" : "#15803d";
-      ctx.fillRect(sx, 68, 10, 22);
-      ctx.fillStyle = "#fffbeb";
-      ctx.fillRect(sx - 1, 66, 12, 6);
-      ctx.fillStyle = i === 0 ? "#dc2626" : "#15803d";
-      ctx.fillRect(sx, 84, 15, 8);
-    });
-
-    // Steaming mug & rug
-    ctx.fillStyle = "#991b1b";
-    ctx.fillRect(0, 150, S, 10);
+    fillSky("#4b2418", "#723a25", "#311b19");
+    ctx.fillStyle="rgba(255,218,151,.08)"; for(let x=12;x<160;x+=28) ctx.fillRect(x,0,1,160);
+    glow(80,112,82,"rgba(255,119,42,.24)");
+    // Mantel and brick hearth
+    ctx.fillStyle="#a35b31"; ctx.fillRect(13,48,134,9); ctx.fillStyle="#e7b36e"; ctx.fillRect(11,45,138,5);
+    ctx.fillStyle="#6d4030"; ctx.fillRect(21,54,118,96);
+    for(let y=64;y<146;y+=16){ctx.strokeStyle="rgba(244,190,128,.18)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(22,y);ctx.lineTo(138,y);ctx.stroke();}
+    // Garland and wreath
+    ctx.strokeStyle="#19563e";ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(14,43);ctx.quadraticCurveTo(80,61,146,42);ctx.stroke();
+    [[25,45],[43,50],[61,54],[80,55],[99,53],[118,49],[137,43]].forEach(([x,y],i)=>{ctx.fillStyle=i%2?"#dc5960":"#ffd36e";ctx.beginPath();ctx.arc(x,y,2.3,0,Math.PI*2);ctx.fill();});
+    ctx.strokeStyle="#1f684c";ctx.lineWidth=6;ctx.beginPath();ctx.arc(80,39,14,0,Math.PI*2);ctx.stroke();
+    [[70,31],[87,30],[91,43],[72,47]].forEach(([x,y])=>{ctx.fillStyle="#dc5960";ctx.beginPath();ctx.arc(x,y,2.2,0,Math.PI*2);ctx.fill();});
+    // Fireplace arch and flame
+    ctx.fillStyle="#251a1b";ctx.beginPath();ctx.roundRect(42,65,76,83,[30,30,0,0]);ctx.fill();
+    const fire=ctx.createLinearGradient(0,92,0,145);fire.addColorStop(0,"#ffb13b");fire.addColorStop(1,"#d93825");ctx.fillStyle=fire;
+    ctx.beginPath();ctx.moveTo(55,141);ctx.quadraticCurveTo(49,110,70,98);ctx.quadraticCurveTo(68,119,80,115);ctx.quadraticCurveTo(97,99,91,88);ctx.quadraticCurveTo(120,111,105,141);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#fff0a6";ctx.beginPath();ctx.moveTo(70,142);ctx.quadraticCurveTo(67,122,80,113);ctx.quadraticCurveTo(95,127,88,142);ctx.closePath();ctx.fill();
+    // Stockings and small presents
+    [[30,"#d94d52"],[119,"#3b9a70"]].forEach(([x,col])=>{ctx.fillStyle=col;ctx.fillRect(x,57,9,22);ctx.fillRect(x,74,14,7);ctx.fillStyle="#fff3dc";ctx.fillRect(x-1,56,11,5);});
+    ctx.fillStyle="#d94d52";ctx.fillRect(17,137,18,13);ctx.fillStyle="#f3c86b";ctx.fillRect(25,137,3,13);ctx.fillStyle="#f3c86b";ctx.fillRect(22,133,9,5);
+    ctx.fillStyle="#326d55";ctx.fillRect(126,139,17,11);ctx.fillStyle="#f3c86b";ctx.fillRect(133,139,3,11);
   } else if (presetKey === "preset:snowman") {
-    const sky = ctx.createLinearGradient(0, 0, 0, 126);
-    sky.addColorStop(0, "#0f172a");
-    sky.addColorStop(0.6, "#1d4ed8");
-    sky.addColorStop(1, "#93c5fd");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, S, S);
-    drawStars([[24, 18, 1.3], [60, 28, 1], [110, 16, 1.4], [142, 26, 1.1]]);
-
-    // Soft rolling snow slopes
-    ctx.fillStyle = "#dbeafe";
-    ctx.beginPath();
-    ctx.moveTo(0, 118);
-    ctx.quadraticCurveTo(44, 106, 86, 118);
-    ctx.quadraticCurveTo(126, 128, S, 110);
-    ctx.lineTo(S, S);
-    ctx.lineTo(0, S);
-    ctx.closePath();
-    ctx.fill();
-    paintTinyPineSilhouette(ctx, 22, 118, 42, 20, "#14532d");
-    paintTinyPineSilhouette(ctx, 138, 116, 46, 22, "#0f3d28");
-
-    ctx.fillStyle = "#f8fafc";
-    ctx.beginPath();
-    ctx.ellipse(80, 148, 96, 30, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Plump snowman body with icy shading
-    const snowSphere = (cx, cy, r) => {
-      const sg = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, 2, cx, cy, r);
-      sg.addColorStop(0, "#ffffff");
-      sg.addColorStop(0.75, "#f1f5f9");
-      sg.addColorStop(1, "#cbd5e1");
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    snowSphere(80, 114, 24);
-    snowSphere(80, 76, 17);
-
-    // Coal buttons & rosy cheeks + scarf + carrot + hat
-    ctx.fillStyle = "#1e293b";
-    [104, 114, 124].forEach((by) => { ctx.beginPath(); ctx.arc(80, by, 2.2, 0, Math.PI * 2); ctx.fill(); });
-    ctx.beginPath(); ctx.arc(74, 72, 2.1, 0, Math.PI * 2); ctx.arc(86, 72, 2.1, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "rgba(251, 113, 133, 0.55)";
-    ctx.beginPath(); ctx.arc(70, 78, 3, 0, Math.PI * 2); ctx.arc(90, 78, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#f97316";
-    ctx.beginPath(); ctx.moveTo(80, 74); ctx.lineTo(95, 77); ctx.lineTo(80, 80); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#dc2626";
-    ctx.fillRect(65, 89, 30, 7);
-    ctx.fillRect(86, 94, 7, 16);
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(62, 57, 36, 5);
-    ctx.fillRect(68, 38, 24, 20);
-    ctx.fillStyle = "#dc2626";
-    ctx.fillRect(68, 53, 24, 4);
-
-    // Street lantern glow
-    const lg = ctx.createRadialGradient(34, 88, 2, 34, 88, 28);
-    lg.addColorStop(0, "rgba(254, 240, 138, 0.85)");
-    lg.addColorStop(1, "rgba(254, 240, 138, 0)");
-    ctx.fillStyle = lg;
-    ctx.fillRect(6, 60, 56, 56);
-    ctx.fillStyle = "#334155";
-    ctx.fillRect(32, 92, 3, 36);
-    ctx.fillStyle = "#fef08a";
-    ctx.fillRect(29, 82, 9, 10);
+    fillSky("#13233f", "#315984", "#a9d4e9"); glow(33,91,36,"rgba(255,220,143,.58)");
+    [[20,20,1],[51,32,1.2],[122,18,1.4],[143,45,1],[104,53,1]].forEach(p=>star(...p));
+    ridge(119,[[0,111],[34,95],[73,116],[116,93],[160,108]],"#dcecf0");
+    pine(22,128,43,21,"#17463f");pine(140,126,48,24,"#123a38");
+    // Soft moonlit snowdrift
+    ctx.fillStyle="#f1f7f5";ctx.beginPath();ctx.moveTo(0,126);ctx.quadraticCurveTo(42,112,78,126);ctx.quadraticCurveTo(119,142,160,120);ctx.lineTo(160,160);ctx.lineTo(0,160);ctx.closePath();ctx.fill();
+    // Snowman with rounded shaded body
+    const orb=(x,y,r)=>{const g=ctx.createRadialGradient(x-r*.35,y-r*.36,1,x,y,r);g.addColorStop(0,"#fff");g.addColorStop(.73,"#f4f8f8");g.addColorStop(1,"#a9c7d2");ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();};
+    orb(83,119,27);orb(83,79,19);
+    ctx.fillStyle="#26364a";ctx.beginPath();ctx.roundRect(65,55,36,7,3);ctx.fill();ctx.beginPath();ctx.roundRect(71,38,24,20,[4,4,0,0]);ctx.fill();
+    ctx.fillStyle="#c53d49";ctx.fillRect(71,53,24,5);
+    ctx.fillStyle="#c53d49";ctx.beginPath();ctx.roundRect(63,91,40,8,4);ctx.fill();ctx.fillRect(91,97,8,18);
+    ctx.fillStyle="#283747";[[77,77],[89,77],[83,108],[83,119],[83,130]].forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill();});
+    ctx.fillStyle="#f27d39";ctx.beginPath();ctx.moveTo(84,79);ctx.lineTo(98,82);ctx.lineTo(84,85);ctx.closePath();ctx.fill();
+    ctx.fillStyle="rgba(240,116,128,.5)";ctx.beginPath();ctx.arc(73,83,3,0,Math.PI*2);ctx.arc(93,83,3,0,Math.PI*2);ctx.fill();
+    // Lantern and drifting snow
+    ctx.fillStyle="#554635";ctx.fillRect(31,93,3,43);ctx.fillRect(27,88,11,4);glow(32,94,24,"rgba(255,222,139,.55)");
+    ctx.fillStyle="#ffe8a6";ctx.beginPath();ctx.roundRect(29,91,7,10,2);ctx.fill();
+    snow([[13,65,1.3],[50,54,1],[129,70,1.2],[116,36,1],[45,107,1],[115,102,1.2],[58,141,1],[145,145,1.4]]);
   } else if (presetKey === "preset:cabin") {
-    const sky = ctx.createLinearGradient(0, 0, 0, S);
-    sky.addColorStop(0, "#1e1b4b");
-    sky.addColorStop(0.55, "#312e81");
-    sky.addColorStop(1, "#6366f1");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, S, S);
-    drawStars([[20, 20, 1.2], [54, 12, 1.5], [108, 18, 1], [138, 28, 1.3], [78, 34, 0.9]]);
-
-    // Crescent moon + smoke
-    ctx.fillStyle = "#fef9c3";
-    ctx.beginPath();
-    ctx.arc(32, 32, 11, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Pines behind cabin
-    paintTinyPineSilhouette(ctx, 24, 118, 54, 28, "#0f2e24");
-    paintTinyPineSilhouette(ctx, 136, 118, 56, 30, "#0f2e24");
-
-    // Snowy ground & golden window path light
-    ctx.fillStyle = "#e2e8f0";
-    ctx.fillRect(0, 114, S, 46);
-    ctx.fillStyle = "rgba(253, 224, 71, 0.25)";
-    ctx.beginPath();
-    ctx.moveTo(70, 120);
-    ctx.lineTo(106, 158);
-    ctx.lineTo(54, 158);
-    ctx.closePath();
-    ctx.fill();
-
-    // Timber cabin + snowy gable roof
-    ctx.fillStyle = "#451a03";
-    ctx.fillRect(102, 46, 10, 24);
-    ctx.fillStyle = "rgba(241, 245, 249, 0.55)";
-    ctx.beginPath();
-    ctx.arc(109, 36, 5, 0, Math.PI * 2);
-    ctx.arc(115, 24, 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#78350f";
-    ctx.fillRect(46, 78, 68, 42);
-    ctx.fillStyle = "#3f1d0b";
-    ctx.beginPath();
-    ctx.moveTo(36, 82);
-    ctx.lineTo(80, 42);
-    ctx.lineTo(124, 82);
-    ctx.closePath();
-    ctx.fill();
-    // Fluffy white snow cap on roof
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 6;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(38, 80);
-    ctx.lineTo(80, 42);
-    ctx.lineTo(122, 80);
-    ctx.stroke();
-
-    // Warm paned windows + doorway
-    ctx.fillStyle = "#9a3412";
-    ctx.fillRect(72, 92, 16, 28);
-    ctx.fillStyle = "#fde047";
-    ctx.fillRect(52, 88, 14, 14);
-    ctx.fillRect(94, 88, 14, 14);
+    fillSky("#151d46", "#34366e", "#8a9ac4");
+    glow(39,38,36,"rgba(250,235,178,.28)");ctx.fillStyle="#fff1bb";ctx.beginPath();ctx.arc(39,37,13,0,Math.PI*2);ctx.fill();ctx.fillStyle="#33366c";ctx.beginPath();ctx.arc(45,33,12,0,Math.PI*2);ctx.fill();
+    [[86,21,1],[119,35,1.3],[141,18,1],[67,54,1],[22,54,1]].forEach(p=>star(...p));
+    pine(22,139,62,30,"#153b38");pine(140,137,69,34,"#123531");pine(47,132,47,23,"#1d4943");pine(119,132,49,24,"#1b453f");
+    ridge(125,[[0,112],[43,97],[78,121],[123,99],[160,114]],"#edf3f1");
+    // Glowing trail and timber cottage
+    ctx.fillStyle="rgba(255,211,125,.24)";ctx.beginPath();ctx.moveTo(69,117);ctx.lineTo(90,117);ctx.lineTo(116,160);ctx.lineTo(43,160);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#7b4934";ctx.fillRect(47,77,66,47);
+    ctx.fillStyle="#50342f";ctx.beginPath();ctx.moveTo(37,82);ctx.lineTo(80,46);ctx.lineTo(123,82);ctx.lineTo(116,87);ctx.lineTo(80,59);ctx.lineTo(44,88);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#f7fbf7";ctx.lineWidth=6;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(39,81);ctx.lineTo(80,47);ctx.lineTo(121,81);ctx.stroke();
+    ctx.fillStyle="#ffdb85";ctx.beginPath();ctx.roundRect(55,91,13,17,2);ctx.fill();ctx.beginPath();ctx.roundRect(92,91,13,17,2);ctx.fill();
+    ctx.strokeStyle="#a35a39";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(61.5,91);ctx.lineTo(61.5,108);ctx.moveTo(55,99.5);ctx.lineTo(68,99.5);ctx.moveTo(98.5,91);ctx.lineTo(98.5,108);ctx.moveTo(92,99.5);ctx.lineTo(105,99.5);ctx.stroke();
+    ctx.fillStyle="#452f2a";ctx.beginPath();ctx.roundRect(75,99,13,25,[6,6,0,0]);ctx.fill();
+    glow(80,104,38,"rgba(255,193,92,.28)");
+    ctx.fillStyle="#5c4037";ctx.fillRect(101,54,8,21);ctx.fillStyle="#f1f4ef";ctx.beginPath();ctx.arc(108,50,5,0,Math.PI*2);ctx.arc(114,41,7,0,Math.PI*2);ctx.fill();
+    snow([[16,86,1],[33,58,1.2],[131,67,1.4],[76,29,1],[126,114,1],[34,145,1.4],[145,145,1]]);
   } else if (presetKey === "preset:study_night") {
-    const room = ctx.createLinearGradient(0, 0, S, S);
-    room.addColorStop(0, "#0b192c");
-    room.addColorStop(0.6, "#172554");
-    room.addColorStop(1, "#312e81");
-    ctx.fillStyle = room;
-    ctx.fillRect(0, 0, S, S);
-
-    // Frosted window looking out at snowy night
-    ctx.fillStyle = "#081226";
-    ctx.fillRect(20, 16, 86, 84);
-    drawStars([[36, 30, 1.3], [78, 26, 1.1], [54, 48, 1], [92, 60, 1.2], [44, 72, 1]]);
-    paintTinyPineSilhouette(ctx, 84, 100, 38, 18, "#0f2e24");
-    ctx.strokeStyle = "#78350f";
-    ctx.lineWidth = 5;
-    ctx.strokeRect(20, 16, 86, 84);
-    ctx.beginPath();
-    ctx.moveTo(63, 16);
-    ctx.lineTo(63, 100);
-    ctx.moveTo(20, 58);
-    ctx.lineTo(106, 58);
-    ctx.stroke();
-
-    // Wooden desk + lamp glow
-    const lampGlow = ctx.createRadialGradient(128, 76, 4, 122, 110, 68);
-    lampGlow.addColorStop(0, "rgba(254, 240, 138, 0.72)");
-    lampGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
-    ctx.fillStyle = lampGlow;
-    ctx.fillRect(54, 42, 106, 118);
-
-    ctx.fillStyle = "#5c2d16";
-    ctx.fillRect(0, 112, S, 48);
-    // Open notebook
-    ctx.fillStyle = "#fffbeb";
-    ctx.fillRect(28, 122, 54, 24);
-    ctx.strokeStyle = "#94a3b8";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(55, 122);
-    ctx.lineTo(55, 146);
-    ctx.moveTo(33, 129);
-    ctx.lineTo(50, 129);
-    ctx.moveTo(60, 129);
-    ctx.lineTo(76, 129);
-    ctx.stroke();
-    // Steaming cocoa mug & desk lamp
-    ctx.fillStyle = "#dc2626";
-    ctx.fillRect(92, 126, 16, 18);
-    ctx.fillStyle = "#475569";
-    ctx.fillRect(128, 92, 4, 34);
-    ctx.fillStyle = "#f59e0b";
-    ctx.beginPath();
-    ctx.moveTo(116, 92);
-    ctx.lineTo(144, 92);
-    ctx.lineTo(138, 74);
-    ctx.lineTo(122, 74);
-    ctx.closePath();
-    ctx.fill();
+    fillSky("#111d35", "#263857", "#654d46");
+    // Deep blue snowy window with mullions
+    const win=ctx.createLinearGradient(18,12,104,100);win.addColorStop(0,"#193b61");win.addColorStop(1,"#85aabc");ctx.fillStyle=win;ctx.beginPath();ctx.roundRect(17,15,92,88,5);ctx.fill();
+    glow(76,46,49,"rgba(185,224,237,.24)");
+    [[32,28,1.2],[83,24,1],[48,49,1],[94,42,1.3],[30,70,1]].forEach(p=>star(...p));
+    pine(83,100,40,19,"#153b38");pine(39,98,32,15,"#1a4840");
+    ctx.fillStyle="#553b30";ctx.lineWidth=5;ctx.strokeStyle="#553b30";ctx.beginPath();ctx.roundRect(16,14,94,90,6);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(63,17);ctx.lineTo(63,101);ctx.moveTo(19,58);ctx.lineTo(107,58);ctx.stroke();
+    // Warm desk and pool of lamplight
+    glow(126,100,69,"rgba(255,197,112,.45)");
+    ctx.fillStyle="#704630";ctx.fillRect(0,112,160,48);ctx.fillStyle="#946140";ctx.fillRect(0,112,160,5);
+    // Open book with ruled pages
+    ctx.fillStyle="#e8ddc5";ctx.beginPath();ctx.moveTo(23,124);ctx.quadraticCurveTo(48,117,71,126);ctx.lineTo(71,148);ctx.quadraticCurveTo(47,139,23,146);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#fff7e7";ctx.beginPath();ctx.moveTo(72,126);ctx.quadraticCurveTo(94,117,116,124);ctx.lineTo(116,146);ctx.quadraticCurveTo(94,139,72,148);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#9aafaf";ctx.lineWidth=1;for(let y=131;y<143;y+=4){ctx.beginPath();ctx.moveTo(29,y);ctx.lineTo(65,y+1);ctx.moveTo(79,y+1);ctx.lineTo(109,y);ctx.stroke();}
+    // Brass desk lamp and cocoa
+    ctx.strokeStyle="#d89b50";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(132,118);ctx.lineTo(132,88);ctx.lineTo(119,76);ctx.stroke();
+    ctx.fillStyle="#e0a553";ctx.beginPath();ctx.moveTo(108,78);ctx.lineTo(145,78);ctx.lineTo(138,60);ctx.lineTo(117,60);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#7c3d42";ctx.beginPath();ctx.roundRect(127,127,18,19,3);ctx.fill();ctx.strokeStyle="#e6c99b";ctx.lineWidth=2;ctx.beginPath();ctx.arc(146,133,5,-Math.PI/2,Math.PI/2);ctx.stroke();
+    ctx.strokeStyle="rgba(255,247,220,.75)";ctx.lineWidth=1.5;[[132,120],[137,119],[142,121]].forEach(([x,y])=>{ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-3,y-5,x,y-8);ctx.stroke();});
+    // Tiny evergreen sprig and warm string lights
+    ctx.strokeStyle="#276748";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(14,110);ctx.quadraticCurveTo(39,100,59,111);ctx.stroke();
+    [[21,108],[35,105],[49,107]].forEach(([x,y],i)=>{ctx.fillStyle=["#f8d47b","#e66a68","#85d3bd"][i];ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill();});
   } else {
-    // preset:starlight — Bethlehem radiance above snowy valley town
-    const g = ctx.createRadialGradient(80, 44, 6, 80, 68, 120);
-    g.addColorStop(0, "#fef08a");
-    g.addColorStop(0.28, "#6366f1");
-    g.addColorStop(0.65, "#1e1b4b");
-    g.addColorStop(1, "#090d1f");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, S, S);
-    drawStars([[18, 22, 1.3], [44, 18, 1], [122, 20, 1.4], [142, 42, 1.1], [28, 58, 1]]);
-
-    // 4-point starflare + diagonal light rays
-    ctx.fillStyle = "#fffbeb";
-    ctx.beginPath();
-    ctx.moveTo(80, 18);
-    ctx.lineTo(86, 38);
-    ctx.lineTo(106, 44);
-    ctx.lineTo(86, 50);
-    ctx.lineTo(80, 70);
-    ctx.lineTo(74, 50);
-    ctx.lineTo(54, 44);
-    ctx.lineTo(74, 38);
-    ctx.closePath();
-    ctx.fill();
-
-    // Valley hills + cottages + glowing windows
-    ctx.fillStyle = "#1e293b";
-    ctx.beginPath();
-    ctx.moveTo(0, 130);
-    ctx.quadraticCurveTo(50, 108, 98, 124);
-    ctx.quadraticCurveTo(132, 134, S, 116);
-    ctx.lineTo(S, S);
-    ctx.lineTo(0, S);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#f1f5f9";
-    ctx.beginPath();
-    ctx.ellipse(80, 152, 95, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    paintTinyPineSilhouette(ctx, 26, 132, 34, 16, "#0f2e24");
-    paintTinyPineSilhouette(ctx, 134, 132, 36, 18, "#0f2e24");
-    ctx.fillStyle = "#334155";
-    ctx.fillRect(58, 114, 18, 18);
-    ctx.fillRect(82, 108, 20, 24);
-    ctx.fillStyle = "#fef08a";
-    ctx.fillRect(63, 120, 6, 6);
-    ctx.fillRect(88, 116, 7, 7);
+    // preset:starlight — a luminous star above a quiet winter village
+    fillSky("#151b44", "#37386e", "#9a9dc5");
+    glow(81,52,76,"rgba(250,214,126,.35)");
+    [[21,25,1],[44,41,1.2],[122,18,1.2],[143,44,1],[111,61,1]].forEach(p=>star(...p));
+    // Long soft rays lead toward the valley
+    ctx.save();ctx.globalAlpha=.16;ctx.fillStyle="#fff1b2";ctx.beginPath();ctx.moveTo(80,31);ctx.lineTo(91,117);ctx.lineTo(72,117);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(80,31);ctx.lineTo(138,116);ctx.lineTo(119,122);ctx.closePath();ctx.fill();ctx.restore();
+    star(80,43,16,"#fff4c7");star(80,43,7,"#fffdf0");
+    ridge(126,[[0,111],[31,96],[59,119],[103,91],[132,112],[160,100]],"#394767");
+    ridge(139,[[0,130],[35,116],[71,134],[111,116],[160,129]],"#26394b");
+    // Little homes tucked into snow, with amber windows
+    [[37,119,15,18],[61,113,19,24],[92,119,17,18],[119,111,20,26]].forEach(([x,y,w,h],i)=>{
+      ctx.fillStyle=i%2?"#526071":"#465467";ctx.fillRect(x,y,w,h);
+      ctx.fillStyle="#647386";ctx.beginPath();ctx.moveTo(x-3,y+2);ctx.lineTo(x+w/2,y-8);ctx.lineTo(x+w+3,y+2);ctx.closePath();ctx.fill();
+      ctx.fillStyle="#ffdf8c";ctx.fillRect(x+4,y+6,4,5);ctx.fillRect(x+w-8,y+6,4,5);
+    });
+    pine(17,145,49,23,"#102f30");pine(148,146,53,25,"#102f30");
+    ctx.fillStyle="#edf2f2";ctx.beginPath();ctx.moveTo(0,143);ctx.quadraticCurveTo(41,132,76,144);ctx.quadraticCurveTo(123,152,160,139);ctx.lineTo(160,160);ctx.lineTo(0,160);ctx.closePath();ctx.fill();
+    glow(80,128,48,"rgba(255,211,133,.22)");
+    snow([[13,79,1.1],[39,71,1],[127,77,1.2],[58,91,1],[105,98,1.3],[29,137,1],[136,141,1.4]]);
   }
+
+  // A subtle paper-like edge gives all six scenes a consistent postcard finish.
+  ctx.save();ctx.strokeStyle="rgba(255,255,255,.14)";ctx.lineWidth=1;ctx.strokeRect(.5,.5,S-1,S-1);ctx.restore();
   return c;
 }
 

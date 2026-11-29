@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.2";
+const APP_VERSION = "5.0.3";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -358,6 +358,10 @@ db.exec(`
 
 try {
   db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES ('app_changelog', 'Nâng cao trải nghiệm người dùng');").run();
+  db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
+    "app_changelog_5.0.3",
+    "Nhiệm vụ đặc biệt Sổ tay theo chu kỳ 3 ngày; nhiệm vụ cây thông nhận 9 chìa khóa; chỉnh bộ lọc, tiến độ và icon; chỉ ghi điểm Đấu trường sau khi nộp bài; thiết kế lại sáu ảnh Polaroid mùa đông."
+  );
 } catch (e) { }
 
 try { db.exec("ALTER TABLE users ADD COLUMN student_id TEXT;"); } catch (e) { }
@@ -2505,7 +2509,7 @@ function recordContribution(
     }
   }
 
-  db.prepare(
+  const contribution = db.prepare(
     "INSERT INTO contribution_events(user_id,event_type,points,reference_type,reference_id,reason) VALUES (?,?,?,?,?,?)",
   ).run(userId, type, points, referenceType, referenceId, reason);
   const nonDoubleTypes = new Set([
@@ -2515,9 +2519,13 @@ function recordContribution(
     "response_restored",
     "admin_adjustment",
   ]);
+  let doubleBonus = 0;
   if (points > 0 && !nonDoubleTypes.has(type)) {
     const doublePts = type === "helpful_received" ? Math.min(1, points) : points;
-    handbook.applyActiveDoubleBonus(db, userId, doublePts, reason || type);
+    doubleBonus = handbook.applyActiveDoubleBonus(db, userId, doublePts, reason || type);
+  }
+  if (Number(points) > 0 && handbook?.recordSpecialQuestProgress) {
+    try { handbook.recordSpecialQuestProgress(db, userId, "activity_points", Number(points) + doubleBonus, `contribution:${contribution.lastInsertRowid}`); } catch (_) { }
   }
 }
 
@@ -6257,6 +6265,9 @@ async function api(request, response, url) {
       db.prepare(
         "INSERT INTO votes(user_id,target_type,target_id,vote_value) VALUES (?,?,?,?) ON CONFLICT(user_id,target_type,target_id) DO UPDATE SET vote_value=?",
       ).run(user.id, targetType, Number(idText), value, value);
+      if (value > 0 && oldValue <= 0) {
+        try { handbook.recordSpecialQuestProgress(db, user.id, "helpful_vote", 1, `${targetType}:${idText}`); } catch (_) { }
+      }
       const delta = value - oldValue;
       if (delta !== 0) {
         recordContribution(
@@ -6266,6 +6277,9 @@ async function api(request, response, url) {
           targetType,
           Number(idText),
         );
+        if (value > 0 && delta > 0) {
+          try { handbook.recordSpecialQuestProgress(db, target.author_id, "helpful_received", 1, `${targetType}:${idText}:${user.id}`); } catch (_) { }
+        }
       }
       if (value > 0 && delta > 0 && target.author_id !== user.id) {
         try {
@@ -7769,6 +7783,9 @@ async function api(request, response, url) {
         newTheme,
         user.id,
       );
+      if ((newCoverImage !== (currentUser.cover_image || "default") || newFrame !== (currentUser.namecard_frame || "default")) && handbook?.recordSpecialQuestProgress) {
+        try { handbook.recordSpecialQuestProgress(db, user.id, "profile", 1, `profile:${Date.now()}`); } catch (_) { }
+      }
       recordUserActivity(user.id);
     } catch (e) {
       if (e.message && (e.message.includes("UNIQUE") || e.message.includes("student_id"))) {
@@ -7806,6 +7823,7 @@ async function api(request, response, url) {
     } catch (e) {
       return error(response, 400, "Không thể yêu thích thẻ tên.");
     }
+    try { handbook.recordSpecialQuestProgress(db, user.id, "namecard_like", 1, String(targetUserId)); } catch (_) { }
 
     const likesRow = db.prepare("SELECT COUNT(*) AS count FROM namecard_likes WHERE to_user_id = ?").get(targetUserId);
     const likesCount = Number(likesRow?.count || 0);
@@ -8706,6 +8724,16 @@ async function api(request, response, url) {
         isSealed
       );
 
+      const todayVNTree = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+      if (!existing && todayVNTree <= "2026-12-24") {
+        const oneTime = db.prepare("INSERT OR IGNORE INTO special_quest_events(user_id,event_key,reference_key) VALUES(?,?,?)")
+          .run(user.id, "special_event:christmas_tree_2026", "first-decoration");
+        if (oneTime.changes) {
+          db.prepare("INSERT OR IGNORE INTO user_chest_wallet(user_id,keys_count) VALUES(?,0)").run(user.id);
+          db.prepare("UPDATE user_chest_wallet SET keys_count=keys_count+9,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(user.id);
+        }
+      }
+
       if (existing) {
         const replaced = [];
         if (existing.photo_data && existing.photo_data !== photoData) replaced.push(existing.photo_data);
@@ -8912,6 +8940,9 @@ async function api(request, response, url) {
           isAdmin(user) ? "approved" : "pending",
           isAdmin(user) ? user.id : null,
         );
+      if (category === "reference") {
+        try { handbook.recordSpecialQuestProgress(db, user.id, "reference", 1, `document:${result.lastInsertRowid}`); } catch (_) { }
+      }
       if (isAdmin(user)) {
         recordContribution(
           user.id,
@@ -9531,6 +9562,8 @@ async function api(request, response, url) {
           last_ping = CURRENT_TIMESTAMP
       `).run(user.id, roomId, nowMs, nowMs);
 
+      try { handbook.recordSpecialQuestProgress(db, user.id, "meeting", 1, roomId); } catch (_) { }
+
       let sharedTasks = [];
       try { sharedTasks = JSON.parse(room.shared_tasks_json || "[]"); } catch (e) { }
       let timerState = null;
@@ -9645,6 +9678,8 @@ async function api(request, response, url) {
           last_ping_ms = excluded.last_ping_ms,
           last_ping = CURRENT_TIMESTAMP
       `).run(user.id, newId, nowMs, nowMs);
+
+      try { handbook.recordSpecialQuestProgress(db, user.id, "meeting", 1, newId); } catch (_) { }
 
       return json(response, 200, {
         success: true,
@@ -10251,6 +10286,14 @@ async function api(request, response, url) {
       WHERE user_id = ? AND date(datetime(completed_at, '+7 hours')) = ?
     `).get(userId, todayVNStudy);
     const totalTodayMinutes = Number(todayMinutesRow?.totalMins || 0);
+    const activeRoomId = String(db.prepare("SELECT room_id FROM study_sessions WHERE user_id=?").get(userId)?.room_id || "");
+    try {
+      const logId = db.prepare("SELECT last_insert_rowid() AS id").get()?.id || Date.now();
+      handbook.recordSpecialQuestProgress(db, userId, "study_minutes", minutes, `study-log:${logId}`);
+      if (activeRoomId.startsWith("lib_") || /Thư viện 24\/7/i.test(String(goal || ""))) {
+        handbook.recordSpecialQuestProgress(db, userId, "library_minutes", minutes, `library-log:${logId}`);
+      }
+    } catch (_) { }
 
     const hasDailyStudyReward = db.prepare(`
       SELECT count(*) as c FROM contribution_events
@@ -11025,7 +11068,8 @@ async function api(request, response, url) {
   if (method === "GET" && pathName === "/api/app-version") {
     let changelogText = "Nâng cao trải nghiệm người dùng";
     try {
-      const row = db.prepare("SELECT value FROM kv_store WHERE key = 'app_changelog'").get();
+      const row = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(`app_changelog_${APP_VERSION}`)
+        || db.prepare("SELECT value FROM kv_store WHERE key = 'app_changelog'").get();
       if (row && row.value) changelogText = row.value;
     } catch (e) { }
     return json(response, 200, {
@@ -12230,6 +12274,7 @@ async function api(request, response, url) {
         if (eyeRow) {
           if (eyeRow.quantity > 1) db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE id = ?").run(eyeRow.id);
           else db.prepare("DELETE FROM user_inventory WHERE id = ?").run(eyeRow.id);
+          try { handbook.recordSpecialQuestProgress(db, user.id, "arena_item", 1, `arena-loadout:${sessionToken}:eye`); } catch (_) { }
           const charges = eyeRow.level === 3 ? 5 : (eyeRow.level === 2 ? 3 : 1);
           loadoutItems.eyeRemaining = charges;
           loadoutItems.eyeTotal = charges;
@@ -12241,6 +12286,7 @@ async function api(request, response, url) {
         if (cloakRow) {
           if (cloakRow.quantity > 1) db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE id = ?").run(cloakRow.id);
           else db.prepare("DELETE FROM user_inventory WHERE id = ?").run(cloakRow.id);
+          try { handbook.recordSpecialQuestProgress(db, user.id, "arena_item", 1, `arena-loadout:${sessionToken}:cloak`); } catch (_) { }
           const fixLimit = cloakRow.level === 3 ? 3 : (cloakRow.level === 2 ? 2 : 1);
           loadoutItems.cloakLimit = fixLimit;
           loadoutItems.cloakLevel = cloakRow.level;
@@ -12412,6 +12458,8 @@ async function api(request, response, url) {
 
     if (invRow.quantity > 1) db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE id = ?").run(invRow.id);
     else db.prepare("DELETE FROM user_inventory WHERE id = ?").run(invRow.id);
+
+    try { handbook.recordSpecialQuestProgress(db, user.id, "arena_item", 1, `arena:${session.id}:q${qIdx}:${invRow.id}`); } catch (_) { }
 
     itemEffects[qKey] = qEffect;
     db.prepare("UPDATE competition_sessions SET item_effects_json = ? WHERE id = ?").run(JSON.stringify(itemEffects), session.id);
@@ -12655,6 +12703,7 @@ async function api(request, response, url) {
       `).run(shuffledQuestions.length, newCorrectCount, newFirstTryCount, newCorrectPoints, newFirstTryBonus, newTimePoints, onTimeBonus > 0 ? 1 : 0, onTimeBonus, totalScore, session.id);
 
       const bestScore = updateUserPhaseBestScore(user.id, session.competition_id, session.phase, totalScore, session.id, onTimeBonus);
+      try { handbook.recordSpecialQuestProgress(db, user.id, "arena_points", totalScore, `arena-session:${session.id}`); } catch (_) { }
 
       const resData = {
         phase: session.phase,
@@ -12795,6 +12844,7 @@ async function api(request, response, url) {
     `).run(newCorrectCount, newCorrectPoints, newFirstTryBonus, newTimePoints, onTimeBonus > 0 ? 1 : 0, onTimeBonus, totalScore, JSON.stringify(activeItems), session.id);
 
     const bestScore = updateUserPhaseBestScore(user.id, session.competition_id, session.phase, totalScore, session.id, onTimeBonus);
+    try { handbook.recordSpecialQuestProgress(db, user.id, "arena_points", totalScore, `arena-session:${session.id}`); } catch (_) { }
     const resData = {
       phase: session.phase,
       totalScore,
