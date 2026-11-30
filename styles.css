@@ -45264,3 +45264,63 @@ body.dark-theme .feedback-close { background:#1e293b;color:#e2e8f0;border-color:
 body.dark-theme .feedback-technical { border-color:#334155; }
 @media(max-width:720px) { .feedback-form { grid-template-columns:1fr;gap:10px;padding:26px 20px 20px; }.feedback-intro h2 { font-size:26px; }.feedback-fields textarea { min-height:130px; } }
 @media(max-width:480px) { .feedback-two-col { grid-template-columns:1fr;gap:0; }.feedback-actions { justify-content:stretch; }.feedback-actions button { flex:1; } }
+
+/* Tags nhận diện vật phẩm giới hạn trong các bộ chọn */
+.limited-item-tag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 4;
+  display: block;
+  width: clamp(42px, 62%, 62px);
+  height: auto;
+  max-height: 25px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
+
+.frame-choice-item.tagged-limited-item .choice-lock-badge,
+.cover-choice-item.tagged-limited-item .choice-lock-badge {
+  top: auto;
+  right: auto;
+  bottom: 30px;
+  left: 4px;
+  z-index: 5;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallpaper-preset-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.wallpaper-preset-group + .wallpaper-preset-group {
+  margin-top: 8px;
+}
+
+.wallpaper-preset-group-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.preset-thumb-color {
+  position: relative;
+}
+
+.preset-thumb-card.tagged-limited-item .limited-item-tag {
+  width: min(58%, 68px);
+  max-height: 28px;
+}
+
+.preset-thumb-card.tagged-limited-item .preset-active-indicator {
+  top: auto;
+  right: 4px;
+  bottom: 4px;
+}

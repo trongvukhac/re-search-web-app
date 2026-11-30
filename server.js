@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.8";
+const APP_VERSION = "5.0.9";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -186,6 +186,8 @@ const MIME = {
 };
 
 fs.mkdirSync(DATABASE_DIR, { recursive: true });
+const PRIVATE_MEDIA_DIR = path.join(DATABASE_DIR, "protected-media");
+fs.mkdirSync(PRIVATE_MEDIA_DIR, { recursive: true });
 const db = new DatabaseSync(DATABASE_PATH);
 db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA cache_size = -16000;");
 try { db.exec("PRAGMA wal_checkpoint(TRUNCATE);"); } catch (e) { }
@@ -354,6 +356,19 @@ db.exec(`
     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_ping TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+  CREATE TABLE IF NOT EXISTS protected_media_assets (
+    asset_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    original_file TEXT NOT NULL,
+    original_type TEXT NOT NULL,
+    preview_file TEXT NOT NULL,
+    preview_type TEXT NOT NULL,
+    original_size INTEGER NOT NULL DEFAULT 0,
+    preview_size INTEGER NOT NULL DEFAULT 0,
+    original_sha256 TEXT NOT NULL,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 try {
@@ -381,6 +396,10 @@ try {
   db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
     "app_changelog_5.0.8",
     "Tối ưu tải bảng xếp hạng; tinh chỉnh hàng tìm kiếm trang chủ; gỡ quảng bá RE:THINK; cải thiện biểu mẫu góp ý và báo lỗi."
+  );
+  db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, ?)").run(
+    "app_changelog_5.0.9",
+    "Thêm tag nhận diện vật phẩm giới hạn AS1; chia hình nền phòng tự học thành nhóm Hệ thống và Giới hạn; bổ sung kho ảnh độc quyền cho nội dung hệ thống."
   );
 } catch (e) { }
 
@@ -4828,6 +4847,126 @@ function awardCompetitionSundayRewards(competitionId) {
 async function api(request, response, url) {
   const pathName = url.pathname;
   const method = request.method;
+  const protectedPreviewMatch = pathName.match(/^\/api\/protected-media\/([a-z0-9][a-z0-9_-]{2,63})\/preview$/i);
+  if (method === "GET" && protectedPreviewMatch) {
+    const asset = db.prepare("SELECT preview_file, preview_type FROM protected_media_assets WHERE asset_id=?").get(protectedPreviewMatch[1]);
+    if (!asset) return error(response, 404, "Không tìm thấy ảnh xem trước.");
+    const previewPath = path.resolve(PRIVATE_MEDIA_DIR, asset.preview_file);
+    if (!previewPath.startsWith(PRIVATE_MEDIA_DIR + path.sep) || !fs.existsSync(previewPath)) {
+      return error(response, 404, "Ảnh xem trước hiện không khả dụng.");
+    }
+    const contentType = asset.preview_type;
+    response.writeHead(200, {
+      "Content-Type": contentType,
+      "Content-Length": fs.statSync(previewPath).size,
+      "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Cross-Origin-Resource-Policy": "same-site",
+    });
+    return response.end(fs.readFileSync(previewPath));
+  }
+
+  if (method === "GET" && pathName === "/api/admin/protected-media") {
+    const user = requireUser(request, response);
+    if (!user || !isSuperAdmin(user)) return user ? error(response, 403, "Chỉ TA/Admin mới có quyền này.") : undefined;
+    const assets = db.prepare(`
+      SELECT asset_id AS id, name, original_type AS originalType, preview_type AS previewType,
+             original_sha256 AS originalSha256, created_at AS createdAt
+      FROM protected_media_assets ORDER BY created_at DESC, asset_id ASC
+    `).all().map((asset) => ({ ...asset, previewUrl: `/api/protected-media/${encodeURIComponent(asset.id)}/preview` }));
+    return json(response, 200, { assets });
+  }
+
+  const protectedMediaAdminMatch = pathName.match(/^\/api\/admin\/protected-media\/([a-z0-9][a-z0-9_-]{2,63})$/i);
+  if (method === "DELETE" && protectedMediaAdminMatch) {
+    const user = requireUser(request, response);
+    if (!user || !isSuperAdmin(user)) return user ? error(response, 403, "Chỉ TA/Admin mới có quyền này.") : undefined;
+    if (!requireCsrf(request, response, user)) return;
+    const asset = db.prepare("SELECT original_file, preview_file FROM protected_media_assets WHERE asset_id=?").get(protectedMediaAdminMatch[1]);
+    if (!asset) return error(response, 404, "Không tìm thấy ảnh trong kho riêng.");
+    for (const filename of [asset.original_file, asset.preview_file]) {
+      const target = path.resolve(PRIVATE_MEDIA_DIR, filename);
+      if (target.startsWith(PRIVATE_MEDIA_DIR + path.sep)) {
+        try { fs.unlinkSync(target); } catch (unlinkError) { if (unlinkError.code !== "ENOENT") throw unlinkError; }
+      }
+    }
+    db.prepare("DELETE FROM protected_media_assets WHERE asset_id=?").run(protectedMediaAdminMatch[1]);
+    return json(response, 200, { ok: true });
+  }
+
+  if (method === "POST" && pathName === "/api/admin/protected-media") {
+    const user = requireUser(request, response);
+    if (!user || !isSuperAdmin(user)) return user ? error(response, 403, "Chỉ TA/Admin mới có quyền này.") : undefined;
+    if (!requireCsrf(request, response, user)) return;
+    if (!rateLimit(`protected-media:${user.id}`, 10, 60 * 60 * 1000)) {
+      return error(response, 429, "Bạn đã tải lên nhiều ảnh độc quyền trong thời gian ngắn.");
+    }
+
+    const body = await readJSON(request, 17_000_000);
+    const assetId = String(body.id || "").trim().toLowerCase();
+    const assetName = String(body.name || "").trim().slice(0, 120);
+    if (!/^[a-z0-9][a-z0-9_-]{2,63}$/.test(assetId) || !assetName) {
+      return error(response, 400, "Mã ảnh cần dài 3–64 ký tự, chỉ gồm chữ thường, số, gạch ngang hoặc gạch dưới; tên ảnh không được để trống.");
+    }
+    if (db.prepare("SELECT 1 FROM protected_media_assets WHERE asset_id=?").get(assetId)) {
+      return error(response, 409, "Mã ảnh này đã được sử dụng.");
+    }
+
+    const parseImageData = (value, maxBytes, label) => {
+      const match = String(value || "").match(/^data:(image\/(?:webp|png|jpeg|jpg));base64,([A-Za-z0-9+/]+={0,2})$/i);
+      if (!match) throw new Error(`${label} không đúng định dạng ảnh hỗ trợ.`);
+      const contentType = match[1].toLowerCase().replace("image/jpg", "image/jpeg");
+      const bytes = Buffer.from(match[2], "base64");
+      if (!bytes.length || bytes.length > maxBytes) throw new Error(`${label} vượt quá giới hạn dung lượng.`);
+      const isWebp = contentType === "image/webp" && bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+      const isPng = contentType === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      const isJpeg = contentType === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      if (!isWebp && !isPng && !isJpeg) throw new Error(`${label} có phần mở đầu tệp không hợp lệ.`);
+      return { contentType, bytes };
+    };
+
+    let original;
+    let preview;
+    try {
+      original = parseImageData(body.originalImage, 10 * 1024 * 1024, "Ảnh gốc");
+      preview = parseImageData(body.previewImage, 1_500_000, "Ảnh xem trước có watermark");
+    } catch (validationError) {
+      return error(response, 400, validationError.message);
+    }
+    const storedBytes = Number(db.prepare("SELECT COALESCE(SUM(original_size + preview_size),0) AS total FROM protected_media_assets").get()?.total || 0);
+    if (storedBytes + original.bytes.length + preview.bytes.length > 200 * 1024 * 1024) {
+      return error(response, 507, "Kho ảnh riêng đã đạt giới hạn 200 MB. Hãy dọn các ảnh không còn dùng trước khi thêm ảnh mới.");
+    }
+
+    const extensionForType = (type) => type === "image/webp" ? "webp" : type === "image/png" ? "png" : "jpg";
+    const originalFile = `${assetId}.source.${extensionForType(original.contentType)}`;
+    const previewFile = `${assetId}.preview.${extensionForType(preview.contentType)}`;
+    const originalPath = path.join(PRIVATE_MEDIA_DIR, originalFile);
+    const previewPath = path.join(PRIVATE_MEDIA_DIR, previewFile);
+    if (fs.existsSync(originalPath) || fs.existsSync(previewPath)) return error(response, 409, "Tệp ảnh có mã này đã tồn tại.");
+
+    try {
+      fs.writeFileSync(originalPath, original.bytes, { flag: "wx", mode: 0o600 });
+      fs.writeFileSync(previewPath, preview.bytes, { flag: "wx", mode: 0o600 });
+      const originalSha256 = crypto.createHash("sha256").update(original.bytes).digest("hex");
+      db.prepare(`
+        INSERT INTO protected_media_assets(asset_id,name,original_file,original_type,preview_file,preview_type,original_size,preview_size,original_sha256,created_by)
+        VALUES(?,?,?,?,?,?,?,?,?,?)
+      `).run(assetId, assetName, originalFile, original.contentType, previewFile, preview.contentType, original.bytes.length, preview.bytes.length, originalSha256, user.id);
+    } catch (saveError) {
+      try { fs.unlinkSync(originalPath); } catch (_) { }
+      try { fs.unlinkSync(previewPath); } catch (_) { }
+      console.error("Protected media save failed:", saveError);
+      return error(response, 500, "Không thể lưu ảnh vào kho riêng trên máy chủ.");
+    }
+
+    return json(response, 201, {
+      ok: true,
+      asset: { id: assetId, name: assetName, previewUrl: `/api/protected-media/${encodeURIComponent(assetId)}/preview`, originalSha256: crypto.createHash("sha256").update(original.bytes).digest("hex") },
+    });
+  }
+
   if (["GET", "HEAD"].includes(method) && pathName.startsWith("/api/audio/")) {
     const trackId = pathName.replace("/api/audio/", "").replace(".mp3", "").split("/").pop();
     if (!AUDIO_TRACK_URLS[trackId]) {

@@ -708,7 +708,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
     return `${m}:${String(sec).padStart(2, "0")}`;
   };
 
-  const displayVer = newVersion || targetUpdateVersion || window.APP_VERSION || "5.0.8";
+  const displayVer = newVersion || targetUpdateVersion || window.APP_VERSION || "5.0.9";
 
   banner.innerHTML = `
     <div style="font-size: 22px;">🚀</div>
@@ -730,7 +730,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
   }, 1000);
 }
 
-window.APP_VERSION = "5.0.8";
+window.APP_VERSION = "5.0.9";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -746,7 +746,7 @@ window.isVersionAfter = isVersionAfter;
 function syncFooterVersionUI() {
   const versionEl = document.getElementById("siteFooterVersion");
   if (!versionEl) return;
-  const currentVer = window.APP_VERSION || "5.0.8";
+  const currentVer = window.APP_VERSION || "5.0.9";
   versionEl.innerHTML = `<em>Phiên bản ${currentVer}</em>`;
 
   // "Chỉ hiện nhật ký kể từ sau bản 4.7.1"
@@ -765,7 +765,7 @@ function syncFooterVersionUI() {
 window.syncFooterVersionUI = syncFooterVersionUI;
 
 async function handleFooterVersionClick(targetVer) {
-  const currentVer = targetVer || window.APP_VERSION || "5.0.8";
+  const currentVer = targetVer || window.APP_VERSION || "5.0.9";
   // Chỉ hiện nhật ký kể từ sau bản 4.7.1
   if (!isVersionAfter(currentVer, "4.7.1")) {
     return;
@@ -795,7 +795,7 @@ window.closeVersionChangelogModal = closeVersionChangelogModal;
 
 async function loadAdminChangelog(version) {
   const select = document.getElementById("adminChangelogVersionSelect");
-  const curVer = String(window.APP_VERSION || "5.0.8").trim();
+  const curVer = String(window.APP_VERSION || "5.0.9").trim();
   if (select && curVer) {
     let curOpt = Array.from(select.options).find(o => o.value === curVer);
     if (!curOpt) {
@@ -831,7 +831,7 @@ window.onAdminChangelogVersionChange = onAdminChangelogVersionChange;
 
 async function saveAdminChangelog() {
   const select = document.getElementById("adminChangelogVersionSelect");
-  const targetVer = select ? select.value : (window.APP_VERSION || "5.0.8");
+  const targetVer = select ? select.value : (window.APP_VERSION || "5.0.9");
   const input = document.getElementById("adminChangelogInput");
   const btn = document.getElementById("btnSaveAdminChangelog");
   const text = input ? input.value.trim() : "";
@@ -8736,6 +8736,10 @@ $$(".admin-tab").forEach((tab) => {
       $("#adminTabDocuments").style.display = "block";
       loadAdminDocuments();
     }
+    if (target === "protected-media") {
+      $("#adminTabProtectedMedia").style.display = "block";
+      loadAdminProtectedMedia();
+    }
     if (target === "competition") {
       $("#adminTabCompetition").style.display = "block";
       loadAdminCompetition();
@@ -8753,6 +8757,173 @@ $$(".admin-tab").forEach((tab) => {
       loadAdminHidden();
     }
   });
+});
+
+function readBlobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Không đọc được ảnh."));
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function createProtectedMediaPreview(file, assetId) {
+  const sourceUrl = await readBlobAsDataUrl(file);
+  const image = await new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Ảnh gốc không đọc được."));
+    img.src = sourceUrl;
+  });
+
+  const canvas = document.createElement("canvas");
+  const maximumBytes = 1_500_000;
+  let scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
+  let previewBlob = null;
+  for (let resizePass = 0; resizePass < 7 && !previewBlob; resizePass++) {
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Trình duyệt không thể tạo bản xem trước.");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const mark = `RE:SEARCH  •  OFFICIAL ART  •  ${assetId.toUpperCase()}`;
+    const fontSize = Math.max(15, Math.round(canvas.width * 0.025));
+    context.save();
+    context.translate(canvas.width / 2, canvas.height / 2);
+    context.rotate(-Math.PI / 7);
+    context.font = `800 ${fontSize}px system-ui, sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.lineWidth = Math.max(2, Math.round(fontSize * 0.14));
+    context.strokeStyle = "rgba(0, 0, 0, 0.38)";
+    context.fillStyle = "rgba(255, 255, 255, 0.76)";
+    const xStep = Math.max(canvas.width * 0.58, 280);
+    const yStep = Math.max(canvas.height * 0.34, 150);
+    for (let y = -canvas.height; y <= canvas.height; y += yStep) {
+      for (let x = -canvas.width; x <= canvas.width; x += xStep) {
+        context.strokeText(mark, x, y);
+        context.fillText(mark, x, y);
+      }
+    }
+    context.restore();
+
+    for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+      const candidate = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+      if (!candidate) throw new Error("Không nén được bản xem trước.");
+      if (candidate.type === "image/png") {
+        // Browser không hỗ trợ WebP; PNG có thể rất lớn, nên chuyển rõ ràng sang JPEG.
+        const jpeg = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+        if (!jpeg) throw new Error("Trình duyệt không xuất được ảnh xem trước.");
+        if (jpeg.size <= maximumBytes) { previewBlob = jpeg; break; }
+      } else if (candidate.size <= maximumBytes) {
+        previewBlob = candidate;
+        break;
+      }
+    }
+    if (!previewBlob) scale *= 0.82;
+  }
+  if (!previewBlob) throw new Error("Không thể tạo bản xem trước dưới 1,5 MB.");
+
+  return {
+    originalImage: sourceUrl,
+    previewImage: await readBlobAsDataUrl(previewBlob),
+  };
+}
+
+async function loadAdminProtectedMedia() {
+  const list = $("#adminProtectedMediaList");
+  if (!list) return;
+  list.textContent = "Đang tải danh sách ảnh…";
+  try {
+    const result = await requestAPI("/api/admin/protected-media");
+    list.replaceChildren();
+    if (!result.assets?.length) {
+      list.textContent = "Kho ảnh riêng chưa có ảnh nào.";
+      return;
+    }
+    for (const asset of result.assets) {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border,#dbe5e1);border-radius:10px;background:var(--surface,#fff)";
+      const image = document.createElement("img");
+      image.src = asset.previewUrl;
+      image.alt = "Bản xem trước có watermark";
+      image.loading = "lazy";
+      image.style.cssText = "width:112px;height:68px;object-fit:cover;border-radius:7px;flex:0 0 auto";
+      const info = document.createElement("div");
+      info.style.cssText = "min-width:0;flex:1";
+      const name = document.createElement("strong");
+      name.textContent = asset.name;
+      const code = document.createElement("div");
+      code.textContent = `${asset.id} · ${asset.previewUrl}`;
+      code.style.cssText = "font-size:12px;color:var(--text-muted,#64748b);overflow-wrap:anywhere;margin-top:4px";
+      info.append(name, code);
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "button button-outline button-sm";
+      copy.textContent = "Sao chép URL";
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(new URL(asset.previewUrl, location.origin).href);
+          toast("Đã sao chép URL bản xem trước.");
+        } catch (_) { toast(asset.previewUrl); }
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "button button-outline button-sm";
+      remove.textContent = "Xóa";
+      remove.addEventListener("click", async () => {
+        if (!confirm(`Xóa ảnh “${asset.name}” khỏi kho riêng? Danh mục đang dùng URL ảnh này sẽ không còn hiển thị ảnh.`)) return;
+        try {
+          await requestAPI(`/api/admin/protected-media/${encodeURIComponent(asset.id)}`, { method: "DELETE" });
+          toast("Đã xóa ảnh khỏi kho riêng.");
+          await loadAdminProtectedMedia();
+        } catch (error) { toast(error.message || "Không thể xóa ảnh."); }
+      });
+      row.append(image, info, copy, remove);
+      list.append(row);
+    }
+  } catch (error) {
+    list.textContent = error.message || "Không tải được kho ảnh.";
+  }
+}
+
+$("#adminProtectedMediaForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const id = $("#adminProtectedMediaId")?.value.trim().toLowerCase();
+  const name = $("#adminProtectedMediaName")?.value.trim();
+  const file = $("#adminProtectedMediaFile")?.files?.[0];
+  const button = $("#adminProtectedMediaSubmit");
+  if (!id || !name || !file) { toast("Nhập mã, tên và chọn ảnh gốc trước khi lưu."); return; }
+  if (!/^[a-z0-9][a-z0-9_-]{2,63}$/.test(id)) { toast("Mã ảnh chỉ gồm chữ thường, số, - hoặc _ (3–64 ký tự)."); return; }
+  if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size > 10 * 1024 * 1024) {
+    toast("Ảnh gốc phải là PNG, JPEG hoặc WebP và không vượt quá 10 MB."); return;
+  }
+  if (button) { button.disabled = true; button.textContent = "Đang tạo watermark và lưu ảnh…"; }
+  try {
+    const prepared = await createProtectedMediaPreview(file, id);
+    const draft = $("#adminProtectedMediaDraftPreview");
+    if (draft) {
+      draft.innerHTML = `<img src="${prepared.previewImage}" alt="Bản xem trước đã đóng watermark" style="display:block;width:100%;height:auto">`;
+      draft.style.display = "block";
+    }
+    await requestAPI("/api/admin/protected-media", {
+      method: "POST",
+      body: JSON.stringify({ id, name, ...prepared }),
+    });
+    toast("Đã lưu ảnh gốc vào kho riêng; ứng dụng chỉ phát bản xem trước có watermark.");
+    form.reset();
+    if (draft) { draft.replaceChildren(); draft.style.display = "none"; }
+    await loadAdminProtectedMedia();
+  } catch (error) {
+    toast(error.message || "Không thể lưu ảnh vào kho riêng.");
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Lưu ảnh gốc và bản xem trước có watermark"; }
+  }
 });
 
 function switchAdminTab(targetTab) {
@@ -9088,7 +9259,8 @@ const FRAME_OPTIONS = [
     name: "Chinh phục bầu trời",
     isLimited: true,
     lockNote: "Phần thưởng Đấu trường Arena mùa AS1 (2026)",
-    expiredLockNote: "Vật phẩm giới hạn Đấu trường Arena mùa AS1 (2026)"
+    expiredLockNote: "Vật phẩm giới hạn Đấu trường Arena mùa AS1 (2026)",
+    tagId: "as1"
   },
   { id: "ton_vinh_phai_dep", name: "Tôn vinh phái đẹp", isLimited: true, lockNote: "Khung nhận được qua hoạt động giới hạn" },
   { id: "bua_tiec_ma_mi", name: "Bữa tiệc ma mị", isLimited: true, lockNote: "Khung nhận được qua hoạt động giới hạn" },
@@ -9130,7 +9302,8 @@ const COVER_PRESETS = [
     value: "covers/chinh-phuc-bau-troi.webp",
     isLimited: true,
     lockNote: "Phần thưởng Đấu trường Arena mùa AS1 (2026)",
-    expiredLockNote: "Vật phẩm giới hạn Đấu trường Arena mùa AS1 (2026)"
+    expiredLockNote: "Vật phẩm giới hạn Đấu trường Arena mùa AS1 (2026)",
+    tagId: "as1"
   },
   { id: "ton_vinh_phai_dep", name: "Tôn vinh phái đẹp", type: "image", value: "covers/ton-vinh-phai-dep.webp", isLimited: true, lockNote: "Ảnh bìa nhận được qua hoạt động giới hạn" },
   { id: "bua_tiec_ma_mi", name: "Bữa tiệc ma mị", type: "image", value: "covers/bua-tiec-ma-mi.webp", isLimited: true, lockNote: "Ảnh bìa nhận được qua hoạt động giới hạn" },
@@ -10259,8 +10432,9 @@ function renderFramePicker() {
 
     const isActive = f.id === currentSelectedFrame;
     return `
-      <div class="frame-choice-item ${isActive ? 'active' : ''} ${isUnlocked ? '' : 'locked'}" data-frame-id="${f.id}" title="${lockTooltip}">
+      <div class="frame-choice-item ${isActive ? 'active' : ''} ${isUnlocked ? '' : 'locked'} ${f.tagId ? 'tagged-limited-item' : ''}" data-frame-id="${f.id}" title="${escapeHTML(lockTooltip)}">
         <div class="frame-choice-preview" data-frame-preview="${f.id}"></div>
+        ${f.tagId === "as1" ? '<img class="limited-item-tag" src="/public/assets/tags/tag-as1.webp" alt="AS1 · Chinh phục bầu trời" title="AS1 · Chinh phục bầu trời">' : ''}
         <span class="choice-label">${f.name}</span>
         ${badgeHtml}
       </div>
@@ -10374,8 +10548,9 @@ function renderCoverPicker() {
     else previewStyle = `background: ${p.value};`;
 
     return `
-      <div class="cover-choice-item ${isActive ? 'active' : ''} ${isUnlocked ? '' : 'locked'}" data-cover-id="${p.id}" title="${lockTooltip}">
+      <div class="cover-choice-item ${isActive ? 'active' : ''} ${isUnlocked ? '' : 'locked'} ${p.tagId ? 'tagged-limited-item' : ''}" data-cover-id="${p.id}" title="${escapeHTML(lockTooltip)}">
         <div class="choice-preview-box" style="${previewStyle}"></div>
+        ${p.tagId === "as1" ? '<img class="limited-item-tag" src="/public/assets/tags/tag-as1.webp" alt="AS1 · Chinh phục bầu trời" title="AS1 · Chinh phục bầu trời">' : ''}
         <span class="choice-label">${p.name}</span>
         ${badgeHtml}
       </div>
@@ -16572,6 +16747,7 @@ function getVisibleWallpaperPresets() {
         type: eb.type || (bgSrc ? "image" : "gradient"),
         src: bgSrc,
         style: eb.style || (bgSrc ? `url(${bgSrc})` : eb.cssBg || ""),
+        tagId: eb.tagId || "",
         isHandbookBg: true,
         isExchangeEvent: Boolean(eb.isExchangeEvent),
         isSeasonReward: Boolean(eb.isSeasonReward)
@@ -16621,35 +16797,8 @@ function renderWallpaperPresets() {
     saveStudySettings(false);
   }
 
-  const existingCards = cont.querySelectorAll(".preset-thumb-card");
-  if (existingCards.length === visiblePresets.length) {
-    existingCards.forEach((card, idx) => {
-      const p = visiblePresets[idx];
-      if (!p) return;
-      const isSelected = studySettings.activeWallpaper === p.id;
-      const isUnlocked = isWallpaperPresetUnlocked(p, streak);
-      const clickAction = isUnlocked
-        ? `applyStudyWallpaperPreset('${p.id}')`
-        : getWallpaperLockToastExpr(p);
-
-      card.classList.toggle("selected", isSelected);
-      card.classList.toggle("locked", !isUnlocked);
-      card.setAttribute("onclick", clickAction);
-      card.title = p.isChristmasFree
-        ? `${p.name} — Mở khóa miễn phí cho tất cả mọi người đến hết 31/12/2026`
-        : `${p.name}${getWallpaperLockTitleSuffix(p, isUnlocked)}`;
-
-      let indicator = card.querySelector(".preset-active-indicator");
-      if (isSelected && !indicator) {
-        card.insertAdjacentHTML("beforeend", '<span class="preset-active-indicator">✓</span>');
-      } else if (!isSelected && indicator) {
-        indicator.remove();
-      }
-    });
-    return;
-  }
-
-  cont.innerHTML = visiblePresets.map(p => {
+  const isLimited = (p) => Boolean(p.isSeasonReward || p.isExchangeEvent || p.isChristmasFree);
+  const renderCard = (p) => {
     const isSelected = studySettings.activeWallpaper === p.id;
     const isUnlocked = isWallpaperPresetUnlocked(p, streak);
     const thumbStyle = (p.type === 'image' && p.src)
@@ -16663,13 +16812,26 @@ function renderWallpaperPresets() {
       : `${p.name}${getWallpaperLockTitleSuffix(p, isUnlocked)}`;
 
     return `
-      <div class="preset-thumb-card ${isSelected ? 'selected' : ''} ${!isUnlocked ? 'locked' : ''}" data-preset-id="${p.id}" onclick="${clickAction}" title="${escapeHTML(titleAttr)}">
+      <div class="preset-thumb-card ${isSelected ? 'selected' : ''} ${!isUnlocked ? 'locked' : ''} ${p.tagId ? 'tagged-limited-item' : ''}" data-preset-id="${escapeHTML(p.id)}" onclick="${clickAction}" title="${escapeHTML(titleAttr)}">
         <div class="preset-thumb-color" style="${thumbStyle}"></div>
+        ${p.tagId === "as1" ? '<img class="limited-item-tag" src="/public/assets/tags/tag-as1.webp" alt="AS1 · Chinh phục bầu trời" title="AS1 · Chinh phục bầu trời">' : ''}
         <span class="preset-thumb-name">${escapeHTML(p.name)}</span>
         ${isSelected ? '<span class="preset-active-indicator">✓</span>' : ''}
       </div>
     `;
-  }).join("");
+  };
+  const systemPresets = visiblePresets.filter((p) => !isLimited(p));
+  const limitedPresets = visiblePresets.filter(isLimited);
+  cont.innerHTML = `
+    <section class="wallpaper-preset-group" aria-label="Hệ thống">
+      <h4 class="wallpaper-preset-group-title">Hệ thống</h4>
+      <div class="preset-thumbs">${systemPresets.map(renderCard).join("")}</div>
+    </section>
+    <section class="wallpaper-preset-group" aria-label="Giới hạn">
+      <h4 class="wallpaper-preset-group-title">Giới hạn</h4>
+      <div class="preset-thumbs">${limitedPresets.map(renderCard).join("")}</div>
+    </section>
+  `;
 }
 
 function applyStudyWallpaperPreset(presetId) {

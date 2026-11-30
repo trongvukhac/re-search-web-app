@@ -182,7 +182,7 @@ function recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount = 1,
 
 const STUDY_WALLPAPER_CATALOG = [
   { key: "thao_nguyen_ky_bi", name: "Thảo nguyên kỳ bí", cssBg: "linear-gradient(135deg, #14532d 0%, #22c55e 50%, #86efac 100%)", imageUrl: "/public/assets/wallpapers/thao-nguyen-ky-bi.webp", isExchangeEvent: true },
-  { key: "sky_observatory", name: "Chinh phục bầu trời", cssBg: "linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #38bdf8 100%)", imageUrl: "/covers/chinh-phuc-bau-troi.webp", isSeasonReward: true }
+  { key: "sky_observatory", name: "Chinh phục bầu trời", tagId: "as1", cssBg: "linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #38bdf8 100%)", imageUrl: "/covers/chinh-phuc-bau-troi.webp", isSeasonReward: true }
 ];
 
 // Chỉ dùng các Khung/Ảnh bìa giới hạn (loại trừ đặc quyền Mùa AS1 và vật phẩm chuỗi)

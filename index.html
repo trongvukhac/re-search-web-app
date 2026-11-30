@@ -129,8 +129,8 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.0.8" />
-  <link rel="stylesheet" href="handbook.css?v=5.0.8" />
+  <link rel="stylesheet" href="styles.css?v=5.0.9" />
+  <link rel="stylesheet" href="handbook.css?v=5.0.9" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -4641,7 +4641,7 @@
           Hỗ trợ: <a href="mailto:support@research.id.vn" class="site-footer-link">support@research.id.vn</a>
         </span>
         <span class="site-footer-version" id="siteFooterVersion" onclick="handleFooterVersionClick()"><em>Phiên bản
-              5.0.8</em></span>
+              5.0.9</em></span>
       </div>
     </div>
   </footer>
@@ -6875,6 +6875,9 @@
       <button type="button" class="auth-tab admin-tab" data-admin-tab="documents">
         Tài liệu & Chủ đề
       </button>
+      <button type="button" class="auth-tab admin-tab" data-admin-tab="protected-media">
+        Kho ảnh độc quyền
+      </button>
       <button type="button" class="auth-tab admin-tab" data-admin-tab="competition">
         Đấu trường tuần
       </button>
@@ -6951,7 +6954,7 @@
             <span>Nhật ký phiên bản (Changelog)</span>
           </h4>
           <span style="font-size: 12px; color: var(--muted, #64748b);">Phiên bản hiện tại: <strong
-              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.0.8</strong></span>
+              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.0.9</strong></span>
         </div>
         <p style="margin: 0 0 10px 0; font-size: 12.5px; color: var(--muted, #64748b); line-height: 1.45;">
           Nhập nội dung cập nhật cho phiên bản. Mặc định là <em>"Nâng cao trải nghiệm người dùng"</em>. Nhật ký chỉ tự
@@ -6963,7 +6966,8 @@
               style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Chọn phiên bản chỉnh sửa:</label>
             <select id="adminChangelogVersionSelect" class="select" onchange="onAdminChangelogVersionChange(this.value)"
               style="padding: 4px 10px; font-size: 13px; border-radius: 6px; font-weight: 600;">
-              <option value="5.0.8" selected>Phiên bản 5.0.8 (Hiện tại)</option>
+              <option value="5.0.9" selected>Phiên bản 5.0.9 (Hiện tại)</option>
+              <option value="5.0.8">Phiên bản 5.0.8</option>
               <option value="5.0.7">Phiên bản 5.0.7</option>
               <option value="5.0.6">Phiên bản 5.0.6</option>
               <option value="5.0.5">Phiên bản 5.0.5</option>
@@ -6997,6 +7001,33 @@
             </button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div id="adminTabProtectedMedia" class="admin-tab-content" style="display: none">
+      <section style="padding: 16px; border: 1px solid var(--border, #dbe5e1); border-radius: 12px; background: var(--surface-2, #f8fafc);">
+        <h3 style="margin: 0 0 8px">Đưa ảnh độc quyền vào kho riêng</h3>
+        <p style="margin: 0 0 14px; color: var(--text-muted, #64748b); font-size: 13px; line-height: 1.5">
+          Ảnh gốc được lưu trên volume dữ liệu của máy chủ, không nằm trong repo và không có URL tải trực tiếp. Ứng dụng chỉ hiển thị bản xem trước đã giảm kích thước và đóng dấu RE:SEARCH. Ảnh người dùng tự tải lên không thuộc kho này.
+        </p>
+        <form id="adminProtectedMediaForm" style="display: grid; gap: 10px; max-width: 620px">
+          <label>Mã ảnh dùng trong danh mục (chữ thường, số, - hoặc _)
+            <input id="adminProtectedMediaId" class="input" required minlength="3" maxlength="64" pattern="[a-z0-9][a-z0-9_-]{2,63}" placeholder="vi-du-bo-suu-tap-moi" />
+          </label>
+          <label>Tên ảnh
+            <input id="adminProtectedMediaName" class="input" required maxlength="120" placeholder="Tên hiển thị cho đội ngũ" />
+          </label>
+          <label>Ảnh gốc (tối đa 10 MB, chỉ lưu riêng trên máy chủ)
+            <input id="adminProtectedMediaFile" class="input" type="file" accept="image/png,image/jpeg,image/webp" required />
+          </label>
+          <div id="adminProtectedMediaDraftPreview" style="display:none; max-width:360px; overflow:hidden; border-radius:10px; border:1px solid var(--border,#dbe5e1)"></div>
+          <button class="button button-primary" type="submit" id="adminProtectedMediaSubmit">Lưu ảnh gốc và bản xem trước có watermark</button>
+        </form>
+      </section>
+      <div style="margin-top: 18px">
+        <h3>Ảnh đã lưu</h3>
+        <p style="color: var(--text-muted, #64748b); font-size: 13px">Dùng đường dẫn bản xem trước trong danh mục khung, ảnh bìa hoặc hình nền mới. Ví dụ: <code>/api/protected-media/ma-anh/preview</code>.</p>
+        <div id="adminProtectedMediaList" style="display:grid; gap:10px"></div>
       </div>
     </div>
 
@@ -9547,7 +9578,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.0.8</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.0.9</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -9811,8 +9842,8 @@
     <div id="hbExchangeBody"></div>
   </dialog>
 
-  <script src="app.js?v=5.0.8" defer></script>
-  <script src="handbook_ui.js?v=5.0.8" defer></script>
+  <script src="app.js?v=5.0.9" defer></script>
+  <script src="handbook_ui.js?v=5.0.9" defer></script>
 </body>
 
 </html>
