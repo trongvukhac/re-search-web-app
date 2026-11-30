@@ -10430,6 +10430,7 @@ function renderFramePicker() {
       badgeHtml = `<span class="choice-unlock-badge">Có sẵn</span>`;
     }
 
+    if (f.tagId === "as1") badgeHtml = badgeHtml.replace("Mùa AS1</span>", "</span>");
     const isActive = f.id === currentSelectedFrame;
     return `
       <div class="frame-choice-item ${isActive ? 'active' : ''} ${isUnlocked ? '' : 'locked'} ${f.tagId ? 'tagged-limited-item' : ''}" data-frame-id="${f.id}" title="${escapeHTML(lockTooltip)}">
@@ -10541,6 +10542,7 @@ function renderCoverPicker() {
       badgeHtml = `<span class="choice-unlock-badge">Có sẵn</span>`;
     }
 
+    if (p.tagId === "as1") badgeHtml = badgeHtml.replace("Mùa AS1</span>", "</span>");
     const isActive = p.id === currentSelectedCover;
     let previewStyle = "";
     if (p.type === "image") previewStyle = `background: url('${p.value}') center / cover no-repeat;`;

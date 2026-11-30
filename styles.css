@@ -45367,3 +45367,36 @@ body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab
   color: #f8fafc !important;
   background: #1e293b !important;
 }
+
+
+/* Keep Namecard Studio category tabs available while scrolling its picker. */
+.studio-panel .sub-tab-pill-group {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  box-shadow: 0 5px 10px rgba(15, 23, 42, .08);
+}
+
+body.dark-theme .studio-panel .sub-tab-pill-group {
+  background: #111c30;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, .3);
+}
+
+@media (max-width: 860px) {
+  .namecard-studio-head {
+    display: none !important;
+  }
+}
+
+/* AS1 artwork already names the event; keep its picker tag compact. */
+.limited-item-tag {
+  width: clamp(34px, 48%, 48px);
+  max-height: 20px;
+}
+
+.preset-thumb-card.tagged-limited-item .limited-item-tag {
+  width: min(42%, 46px);
+  max-height: 19px;
+}
