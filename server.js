@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.9";
+const APP_VERSION = "5.0.10";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -3197,20 +3197,28 @@ const AUDIO_TRACK_URLS = {
   music_1: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/After.Hours.Moody.R.B.Mix.mp3",
   music_2: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/soft.and.smooth.japanese.jazz.mp3",
   music_3: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/summer.lofi.mp3",
-  music_4: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/1.Hour1990s.Tokyo.City.Pop.mp3"
+  music_4: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/1.Hour1990s.Tokyo.City.Pop.mp3",
+
+  // 3 nhạc nền Đấu trường Arena (GitHub Release v5.0-audio)
+  arena_music_1: "https://github.com/trongvukhac/re-search-web-app/releases/download/v5.0-audio/Boutique.mp3",
+  arena_music_2: "https://github.com/trongvukhac/re-search-web-app/releases/download/v5.0-audio/Caviar.Chandeliers.mp3",
+  arena_music_3: "https://github.com/trongvukhac/re-search-web-app/releases/download/v5.0-audio/Golden.Lobby.mp3"
 };
 
 const azureAudioUrlCache = new Map(); // trackId -> { url: string, expiresAt: number }
 const azureAudioInflight = new Map(); // trackId -> Promise<string|null>
 
-function resolveGitHubRedirectOnce(targetUrl, remainingHops = 5) {
+function resolveGitHubRedirectOnce(targetUrl, remainingHops = 5, method = "HEAD") {
   return new Promise((resolve, reject) => {
-    const req = https.get(targetUrl, { headers: { "User-Agent": "RESEARCH-AudioProxy/1.0" } }, (res) => {
-      res.resume(); // Ensure stream data is consumed to free the socket
+    const req = https.request(targetUrl, {
+      method,
+      headers: { "User-Agent": "RESEARCH-AudioProxy/1.0" }
+    }, (res) => {
+      res.resume();
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         const nextUrl = new URL(res.headers.location, targetUrl).toString();
         if (remainingHops > 0) {
-          resolveGitHubRedirectOnce(nextUrl, remainingHops - 1).then(resolve, reject);
+          resolveGitHubRedirectOnce(nextUrl, remainingHops - 1, method).then(resolve, reject);
         } else {
           reject(new Error("Too many audio redirects"));
         }
@@ -3224,19 +3232,22 @@ function resolveGitHubRedirectOnce(targetUrl, remainingHops = 5) {
       req.destroy(new Error("GitHub redirect request timed out"));
     });
     req.on("error", reject);
+    req.end();
   });
 }
 
 async function resolveGitHubRedirect(ghUrl, maxRetries = 2) {
   let lastErr = null;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      if (attempt > 0) {
-        await new Promise(r => setTimeout(r, 600 * attempt));
+  for (const method of ["HEAD", "GET"]) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        if (attempt > 0) {
+          await new Promise(r => setTimeout(r, 600 * attempt));
+        }
+        return await resolveGitHubRedirectOnce(ghUrl, 5, method);
+      } catch (err) {
+        lastErr = err;
       }
-      return await resolveGitHubRedirectOnce(ghUrl);
-    } catch (err) {
-      lastErr = err;
     }
   }
   throw lastErr || new Error("GitHub redirect failed");
@@ -3409,7 +3420,9 @@ async function streamAudioTrack(request, response, trackId) {
 }
 
 async function prewarmAudioUrls() {
-  const trackIds = Object.keys(AUDIO_TRACK_URLS);
+  // Arena tracks are resolved on first playback so unused music assets do not
+  // create background transfers every time the audio URL cache refreshes.
+  const trackIds = Object.keys(AUDIO_TRACK_URLS).filter(id => !id.startsWith("arena_music_"));
   const batchSize = 6;
   for (let i = 0; i < trackIds.length; i += batchSize) {
     const batch = trackIds.slice(i, i + batchSize);

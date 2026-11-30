@@ -20081,6 +20081,41 @@ dialog.quiz-arena-modal,
 .quiz-exit-wrap {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.quiz-arena-music-btn {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(52, 211, 153, .38);
+  border-radius: 999px;
+  background: rgba(16, 185, 129, .12);
+  color: #a7f3d0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.quiz-arena-music-btn:hover,
+.quiz-arena-music-btn.is-playing {
+  background: rgba(16, 185, 129, .24);
+  border-color: rgba(52, 211, 153, .72);
+  color: #ecfdf5;
+}
+
+.quiz-arena-music-btn > span {
+  line-height: 1;
 }
 
 .quiz-header-bottom-row {
@@ -20969,6 +21004,22 @@ dialog.quiz-arena-modal,
     gap: 4px;
     white-space: nowrap;
     flex-shrink: 0;
+  }
+
+  .quiz-arena-music-btn {
+    min-height: 29px;
+    padding: 0 7px;
+    gap: 3px;
+    font-size: 10px;
+  }
+
+  .quiz-arena-music-btn > span {
+    display: none;
+  }
+
+  .quiz-arena-music-btn {
+    width: 30px;
+    padding: 0;
   }
 
   .quiz-timer-center {
@@ -45462,6 +45513,143 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
   max-height: 19px;
 }
 
+/* A compressed desktop nav at tablet and high-zoom widths avoids clipping in classic mode. */
+@media (min-width: 801px) and (max-width: 1150px) {
+  html.nav-style-classic header#siteHeader .desktop-nav,
+  body.nav-style-classic header#siteHeader .desktop-nav {
+    margin-left: 8px !important;
+    margin-right: 8px !important;
+    min-width: 0;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-nav-links,
+  body.nav-style-classic header#siteHeader .desktop-nav-links {
+    gap: 2px !important;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-nav-links .nav-link,
+  body.nav-style-classic header#siteHeader .desktop-nav-links .nav-link {
+    gap: 0 !important;
+    padding: 6px 7px !important;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-nav-links .nav-link-text,
+  body.nav-style-classic header#siteHeader .desktop-nav-links .nav-link-text {
+    display: none !important;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-nav-links .nav-link-icon,
+  body.nav-style-classic header#siteHeader .desktop-nav-links .nav-link-icon {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Keep every classic-header control inside the viewport at tablet and zoomed widths. */
+@media (min-width: 801px) and (max-width: 1450px) {
+  html.nav-style-classic header#siteHeader.site-header,
+  body.nav-style-classic header#siteHeader.site-header {
+    padding-left: clamp(12px, 2.2vw, 30px) !important;
+    padding-right: clamp(12px, 2.2vw, 30px) !important;
+  }
+
+  html.nav-style-classic header#siteHeader .site-header-inner,
+  body.nav-style-classic header#siteHeader .site-header-inner {
+    justify-content: flex-start !important;
+    gap: clamp(8px, 1vw, 14px) !important;
+    min-width: 0 !important;
+  }
+
+  html.nav-style-classic header#siteHeader .brand,
+  body.nav-style-classic header#siteHeader .brand {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-nav,
+  body.nav-style-classic header#siteHeader .desktop-nav {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-nav-links,
+  body.nav-style-classic header#siteHeader .desktop-nav-links {
+    min-width: 0 !important;
+    justify-content: center !important;
+    gap: clamp(0px, .35vw, 5px) !important;
+    white-space: nowrap !important;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-nav-links .nav-link,
+  body.nav-style-classic header#siteHeader .desktop-nav-links .nav-link {
+    padding: 5px clamp(4px, .65vw, 9px) !important;
+    font-size: clamp(11px, .88vw, 13px) !important;
+    flex: 0 1 auto !important;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-nav-links .nav-link.active,
+  body.nav-style-classic header#siteHeader .desktop-nav-links .nav-link.active {
+    padding-left: clamp(5px, .75vw, 11px) !important;
+    padding-right: clamp(5px, .75vw, 11px) !important;
+  }
+
+  html.nav-style-classic header#siteHeader .header-actions,
+  body.nav-style-classic header#siteHeader .header-actions {
+    flex: 0 0 auto !important;
+    gap: clamp(2px, .45vw, 7px) !important;
+    margin-left: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  html.nav-style-classic header#siteHeader .notification-trigger-wrap,
+  html.nav-style-classic header#siteHeader .quick-user-menu-wrap,
+  body.nav-style-classic header#siteHeader .notification-trigger-wrap,
+  body.nav-style-classic header#siteHeader .quick-user-menu-wrap {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    position: relative !important;
+  }
+
+  html.nav-style-classic header#siteHeader .profile-chip,
+  body.nav-style-classic header#siteHeader .profile-chip {
+    min-width: 0 !important;
+    max-width: clamp(112px, 15vw, 205px) !important;
+    padding-right: 8px !important;
+    gap: 5px !important;
+    flex: 0 1 auto !important;
+  }
+
+  html.nav-style-classic header#siteHeader .profile-chip .profile-chip-text,
+  body.nav-style-classic header#siteHeader .profile-chip .profile-chip-text {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    display: block !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  html.nav-style-classic header#siteHeader .profile-chip .profile-chip-text b,
+  body.nav-style-classic header#siteHeader .profile-chip .profile-chip-text b {
+    display: none !important;
+  }
+
+  html.nav-style-classic header#siteHeader .desktop-search,
+  html.nav-style-classic header#siteHeader .nav-notification-btn,
+  html.nav-style-classic header#siteHeader .quick-menu-btn,
+  body.nav-style-classic header#siteHeader .desktop-search,
+  body.nav-style-classic header#siteHeader .nav-notification-btn,
+  body.nav-style-classic header#siteHeader .quick-menu-btn {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+}
+
 
 /* Keep the hero copy on the left and pair its two companion cards on the right
    at the compact desktop widths reached by 125%/150% browser zoom. */
@@ -45469,20 +45657,40 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
   display: contents;
 }
 
-@media (min-width: 901px) and (max-width: 1250px) {
+@media (min-width: 801px) and (max-width: 1250px) {
   #homeShowcaseRow.home-hero-3col {
     grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr) !important;
     grid-template-rows: auto !important;
     gap: clamp(12px, 1.5vw, 20px);
     align-items: start !important;
+    min-width: 0;
+    overflow: visible;
+  }
+
+  #homeShowcaseRow > .hero-copy {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    align-self: start !important;
   }
 
   #homeShowcaseRow > .home-hero-widgets {
     display: grid !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
     gap: clamp(8px, 1vw, 12px);
     min-width: 0;
+    align-self: start;
+    margin-top: 0 !important;
+  }
+
+  #homeHeroWidgets > #bannerStackCard,
+  #homeHeroWidgets > .contribution-card {
+    grid-row: 1 !important;
+    align-self: start !important;
+    margin: 0 !important;
+    transform: none !important;
   }
 
   #homeHeroWidgets #bannerStackCard {
@@ -45497,6 +45705,9 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
 
   #homeHeroWidgets .contribution-card {
     min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
     padding: 12px 10px;
   }
 
@@ -45513,12 +45724,62 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
     padding: 4px 6px;
     font-size: 10px;
   }
+
+  #homeShowcaseRow .hero-copy,
+  #homeShowcaseRow .hero-copy h1,
+  #homeHeroWidgets > *,
+  #homeHeroWidgets #bannerStackCard {
+    min-width: 0;
+  }
 }
 
-@media (min-width: 901px) and (max-width: 980px) {
+@media (min-width: 1251px) and (max-width: 1500px) {
   #homeShowcaseRow.home-hero-3col {
-    grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr) !important;
-    gap: 10px;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) !important;
+    grid-template-rows: auto !important;
+    align-items: start !important;
+    gap: clamp(16px, 2vw, 28px);
+  }
+
+  #homeShowcaseRow > .hero-copy {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+  }
+
+  #homeShowcaseRow > .home-hero-widgets {
+    display: grid !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+    min-width: 0;
+    align-self: start;
+    margin: 0 !important;
+  }
+
+  #homeHeroWidgets > #bannerStackCard,
+  #homeHeroWidgets > .contribution-card {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    grid-row: 1 !important;
+    align-self: start !important;
+    margin: 0 !important;
+    transform: none !important;
+    box-sizing: border-box;
+  }
+
+  #homeHeroWidgets #bannerStackCard {
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+  }
+}
+
+@media (min-width: 801px) and (max-width: 980px) {
+  #homeShowcaseRow.home-hero-3col {
+    grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr) !important;
+    gap: 12px;
   }
 
   #homeHeroWidgets > * {

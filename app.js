@@ -357,9 +357,146 @@ const compState = {
   adminQuestions: [],
 
   // Audio
-  audioCtx: null
+  audioCtx: null,
+  arenaMusicAudio: null,
+  arenaMusicTrackId: null,
+  arenaMusicSessionToken: null,
+  arenaMusicLastTrackId: null,
+  arenaMusicEnabled: (function () {
+    try { return localStorage.getItem("re_arena_music_enabled") !== "0"; } catch (e) { return true; }
+  })()
 };
 window.compState = compState;
+
+const ARENA_MUSIC_TRACKS = ["arena_music_1", "arena_music_2", "arena_music_3"];
+
+function getArenaMusicTrackIndex(sessionToken) {
+  const token = String(sessionToken || "");
+  let hash = 2166136261;
+  for (let i = 0; i < token.length; i++) {
+    hash ^= token.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % ARENA_MUSIC_TRACKS.length;
+}
+
+function getArenaMusicSessionKey(sessionToken) {
+  const token = String(sessionToken || "");
+  let hash = 0;
+  for (let i = 0; i < token.length; i++) hash = (Math.imul(hash, 31) + token.charCodeAt(i)) >>> 0;
+  return `re_arena_music_session_${hash.toString(36)}`;
+}
+
+function syncArenaMusicToggle() {
+  const button = document.getElementById("quizArenaMusicToggleBtn");
+  if (!button) return;
+  const isPlaying = Boolean(compState.arenaMusicAudio && !compState.arenaMusicAudio.paused);
+  button.classList.toggle("is-playing", isPlaying);
+  button.setAttribute("aria-pressed", String(isPlaying));
+  button.setAttribute("aria-label", isPlaying ? "Tắt nhạc Arena" : "Bật nhạc Arena");
+  button.title = isPlaying ? "Tắt nhạc Arena" : "Bật nhạc Arena";
+  button.innerHTML = `${isPlaying ? "♫" : "♪"}<span>${isPlaying ? "Nhạc bật" : "Nhạc tắt"}</span>`;
+}
+
+function ensureArenaMusicAudio(trackId) {
+  if (!compState.arenaMusicAudio) {
+    const audio = new Audio();
+    audio.loop = true;
+    audio.preload = "none";
+    audio.playsInline = true;
+    audio.volume = 0.22;
+    audio.addEventListener("play", syncArenaMusicToggle);
+    audio.addEventListener("pause", syncArenaMusicToggle);
+    audio.addEventListener("ended", syncArenaMusicToggle);
+    audio.addEventListener("error", () => {
+      syncArenaMusicToggle();
+      console.warn("Arena music could not be loaded:", audio.currentSrc || audio.src);
+    });
+    compState.arenaMusicAudio = audio;
+  }
+
+  const audio = compState.arenaMusicAudio;
+  if (trackId && compState.arenaMusicTrackId !== trackId) {
+    audio.pause();
+    audio.src = `/api/audio/${trackId}.mp3`;
+    audio.load();
+    compState.arenaMusicTrackId = trackId;
+  }
+  return audio;
+}
+
+async function playArenaMusic(sessionToken, isResumed = false) {
+  if (sessionToken) {
+    compState.arenaMusicSessionToken = sessionToken;
+    if (!isResumed || !compState.arenaMusicTrackId) {
+      let selectedTrack = null;
+      const sessionKey = getArenaMusicSessionKey(sessionToken);
+      if (isResumed) {
+        try { selectedTrack = sessionStorage.getItem(sessionKey); } catch (e) { }
+      }
+      if (!ARENA_MUSIC_TRACKS.includes(selectedTrack)) {
+        let trackIndex = getArenaMusicTrackIndex(sessionToken);
+        if (!isResumed) {
+          let previousTrack = compState.arenaMusicLastTrackId;
+          try { previousTrack = localStorage.getItem("re_arena_music_last_track") || previousTrack; } catch (e) { }
+          if (ARENA_MUSIC_TRACKS[trackIndex] === previousTrack) {
+            trackIndex = (trackIndex + 1 + Math.floor(Math.random() * (ARENA_MUSIC_TRACKS.length - 1))) % ARENA_MUSIC_TRACKS.length;
+          }
+        }
+        selectedTrack = ARENA_MUSIC_TRACKS[trackIndex];
+      }
+      compState.arenaMusicTrackId = selectedTrack;
+      compState.arenaMusicLastTrackId = selectedTrack;
+      try {
+        sessionStorage.setItem(sessionKey, selectedTrack);
+        if (!isResumed) localStorage.setItem("re_arena_music_last_track", selectedTrack);
+      } catch (e) { }
+    }
+  }
+  if (!compState.arenaMusicEnabled) {
+    if (compState.arenaMusicAudio) compState.arenaMusicAudio.pause();
+    syncArenaMusicToggle();
+    return;
+  }
+  const audio = ensureArenaMusicAudio(compState.arenaMusicTrackId);
+  if (!audio.src) return;
+  try {
+    await audio.play();
+  } catch (err) {
+    // Autoplay policies may require the player button to be tapped once.
+    if (err?.name !== "NotAllowedError") console.warn("Arena music playback failed:", err);
+  }
+  syncArenaMusicToggle();
+}
+
+function stopArenaMusic(resetTrack = false) {
+  const audio = compState.arenaMusicAudio;
+  if (audio) audio.pause();
+  if (resetTrack) {
+    compState.arenaMusicTrackId = null;
+    compState.arenaMusicSessionToken = null;
+  }
+  syncArenaMusicToggle();
+}
+
+function toggleArenaMusic() {
+  const isPlaying = Boolean(compState.arenaMusicAudio && !compState.arenaMusicAudio.paused);
+  compState.arenaMusicEnabled = !isPlaying;
+  try { localStorage.setItem("re_arena_music_enabled", compState.arenaMusicEnabled ? "1" : "0"); } catch (e) { }
+  if (isPlaying) {
+    stopArenaMusic();
+  } else {
+    playArenaMusic(compState.sessionToken, true);
+  }
+}
+window.toggleArenaMusic = toggleArenaMusic;
+
+// Bind after the arena markup exists so mobile Safari taps reliably reach the control.
+document.getElementById("quizArenaMusicToggleBtn")?.addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  toggleArenaMusic();
+});
 
 let sundayCeremonySoundPlayed = false;
 let sundayInteractionCleanup = null;
@@ -709,7 +846,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
     return `${m}:${String(sec).padStart(2, "0")}`;
   };
 
-  const displayVer = newVersion || targetUpdateVersion || window.APP_VERSION || "5.0.9";
+  const displayVer = newVersion || targetUpdateVersion || window.APP_VERSION || "5.0.10";
 
   banner.innerHTML = `
     <div style="font-size: 22px;">🚀</div>
@@ -731,7 +868,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
   }, 1000);
 }
 
-window.APP_VERSION = "5.0.9";
+window.APP_VERSION = "5.0.10";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -747,7 +884,7 @@ window.isVersionAfter = isVersionAfter;
 function syncFooterVersionUI() {
   const versionEl = document.getElementById("siteFooterVersion");
   if (!versionEl) return;
-  const currentVer = window.APP_VERSION || "5.0.9";
+  const currentVer = window.APP_VERSION || "5.0.10";
   versionEl.innerHTML = `<em>Phiên bản ${currentVer}</em>`;
 
   // "Chỉ hiện nhật ký kể từ sau bản 4.7.1"
@@ -766,7 +903,7 @@ function syncFooterVersionUI() {
 window.syncFooterVersionUI = syncFooterVersionUI;
 
 async function handleFooterVersionClick(targetVer) {
-  const currentVer = targetVer || window.APP_VERSION || "5.0.9";
+  const currentVer = targetVer || window.APP_VERSION || "5.0.10";
   // Chỉ hiện nhật ký kể từ sau bản 4.7.1
   if (!isVersionAfter(currentVer, "4.7.1")) {
     return;
@@ -796,7 +933,7 @@ window.closeVersionChangelogModal = closeVersionChangelogModal;
 
 async function loadAdminChangelog(version) {
   const select = document.getElementById("adminChangelogVersionSelect");
-  const curVer = String(window.APP_VERSION || "5.0.9").trim();
+  const curVer = String(window.APP_VERSION || "5.0.10").trim();
   if (select && curVer) {
     let curOpt = Array.from(select.options).find(o => o.value === curVer);
     if (!curOpt) {
@@ -832,7 +969,7 @@ window.onAdminChangelogVersionChange = onAdminChangelogVersionChange;
 
 async function saveAdminChangelog() {
   const select = document.getElementById("adminChangelogVersionSelect");
-  const targetVer = select ? select.value : (window.APP_VERSION || "5.0.9");
+  const targetVer = select ? select.value : (window.APP_VERSION || "5.0.10");
   const input = document.getElementById("adminChangelogInput");
   const btn = document.getElementById("btnSaveAdminChangelog");
   const text = input ? input.value.trim() : "";
@@ -2110,7 +2247,7 @@ function applySession(user) {
   $$(".profile-chip-text").forEach(
     (el) =>
     (el.innerHTML = user
-      ? `<span class="${getNameClass(streakTier)}" title="${escapeHTML(rawDisplayName)}">${escapeHTML(trimmedDisplayName)}</span> <b>${roleDisplay}</b>`
+      ? `<span class="${getNameClass(streakTier)}" title="${escapeHTML(rawDisplayName)}">${escapeHTML(trimmedDisplayName)}</span>`
       : "Đăng nhập"),
   );
   if (typeof window.syncAdaptiveGlassHeaderMetrics === "function") {
@@ -18626,12 +18763,17 @@ function initAdaptiveGlassHeader() {
   });
 
   let isCompact = false;
+  let isCompactByWidth = false;
   let isPeeking = false;
   let peekScrollY = 0;
   let suppressPeekAutoCloseUntil = 0;
   let scrollTopPeekTimer = null;
   let morphEffectTimer = null;
   let lastSyncedCompactKey = "";
+
+  function isNavCompact() {
+    return isCompact || isCompactByWidth;
+  }
 
   const NAV_ROUTE_META = {
     home: { label: "Trang chủ" },
@@ -18711,10 +18853,10 @@ function initAdaptiveGlassHeader() {
 
   function syncFocusOrder() {
     const desktop = isDesktopGlassViewport();
-    const compactCollapsed = desktop && isCompact && !isPeeking;
+    const compactCollapsed = desktop && isNavCompact() && !isPeeking;
     compactBtn.setAttribute("tabindex", compactCollapsed ? "0" : "-1");
     compactBtn.setAttribute("aria-hidden", String(!compactCollapsed));
-    compactBtn.setAttribute("aria-expanded", String(Boolean(desktop && isCompact && isPeeking)));
+    compactBtn.setAttribute("aria-expanded", String(Boolean(desktop && isNavCompact() && isPeeking)));
     navLinks.querySelectorAll("a").forEach((link) => {
       if (compactCollapsed) {
         link.setAttribute("tabindex", "-1");
@@ -18790,7 +18932,7 @@ function initAdaptiveGlassHeader() {
       isDetailActive &&
       isDesktopGlassViewport() &&
       !document.body.classList.contains("study-zen-fullscreen") &&
-      isCompact &&
+      isNavCompact() &&
       y > 50;
     topNav.classList.toggle("is-header-docked", desktopDock);
     topNav.classList.toggle("is-peek-suppressed", desktopDock && isPeeking);
@@ -18806,7 +18948,7 @@ function initAdaptiveGlassHeader() {
       clearTimeout(scrollTopPeekTimer);
       scrollTopPeekTimer = null;
     }
-    const nextPeek = Boolean(open) && isCompact && isDesktopGlassViewport();
+    const nextPeek = Boolean(open) && isNavCompact() && isDesktopGlassViewport();
     const changed = nextPeek !== isPeeking;
     isPeeking = nextPeek;
     if (nextPeek) {
@@ -18815,7 +18957,7 @@ function initAdaptiveGlassHeader() {
     header.classList.toggle("is-nav-peek", nextPeek);
     syncFocusOrder();
     syncPostDetailTopNavState();
-    if (changed && isCompact) {
+    if (changed && isNavCompact()) {
       triggerNavMorph(nextPeek ? "expand" : "compact");
       if (nextPeek) {
         syncNavActiveGlider(true);
@@ -18831,7 +18973,7 @@ function initAdaptiveGlassHeader() {
       if (scrollTopPeekTimer) clearTimeout(scrollTopPeekTimer);
       scrollTopPeekTimer = setTimeout(() => {
         scrollTopPeekTimer = null;
-        if (isCompact && (window.scrollY || window.pageYOffset || 0) >= 24) {
+        if (isNavCompact() && (window.scrollY || window.pageYOffset || 0) >= 24) {
           setNavPeekOpen(false);
         }
       }, 680);
@@ -18859,6 +19001,7 @@ function initAdaptiveGlassHeader() {
       header.classList.remove("is-compact", "is-nav-peek", "is-scrolled", "is-chip-collapsed");
       document.body.classList.remove("detail-dock-tight", "detail-dock-compact-bc");
       isCompact = false;
+      isCompactByWidth = false;
       isPeeking = false;
       syncFocusOrder();
       syncPostDetailTopNavState();
@@ -18868,6 +19011,7 @@ function initAdaptiveGlassHeader() {
       header.classList.remove("is-compact", "is-nav-peek", "is-chip-collapsed");
       document.body.classList.remove("detail-dock-tight", "detail-dock-compact-bc");
       isCompact = false;
+      isCompactByWidth = false;
       isPeeking = false;
       syncFocusOrder();
       syncPostDetailTopNavState();
@@ -18882,7 +19026,7 @@ function initAdaptiveGlassHeader() {
     let naturalChipTextW = 0;
     if (profileChipText) {
       const currentScrollW = profileChipText.scrollWidth || 0;
-      if (currentScrollW > 0 && !header.classList.contains("is-chip-collapsed") && !isCompact) {
+      if (currentScrollW > 0 && !header.classList.contains("is-chip-collapsed") && !isNavCompact()) {
         profileChipText._lastNaturalW = currentScrollW;
       }
       const rawNaturalW = profileChipText._lastNaturalW || currentScrollW;
@@ -18902,18 +19046,24 @@ function initAdaptiveGlassHeader() {
     // Collision check for normal expanded view:
     // Required minimum room: brandW + navExpandedW + fullExpandedActionsW + 40px gaps
     const requiredFullW = brandW + navExpandedW + fullExpandedActionsW + 40;
+    const compactNavRequiredW = brandW + navExpandedW + compactActionsW + 64;
+    const nextWidthCompact = innerW > 0 && innerW < compactNavRequiredW;
+    const widthCompactChanged = nextWidthCompact !== isCompactByWidth;
+    isCompactByWidth = nextWidthCompact;
+    header.classList.toggle("is-compact", isNavCompact());
+    if (widthCompactChanged && !isNavCompact()) setNavPeekOpen(false);
     const isChipCurrentlyCollapsed = header.classList.contains("is-chip-collapsed");
     const shouldCollapse = isChipCurrentlyCollapsed
       ? (innerW < requiredFullW + 24) // Hysteresis buffer
       : (innerW < requiredFullW);
 
-    if (shouldCollapse && !isCompact) {
+    if (shouldCollapse && !isNavCompact()) {
       header.classList.add("is-chip-collapsed");
-    } else if (!shouldCollapse && !isCompact) {
+    } else if (!shouldCollapse && !isNavCompact()) {
       header.classList.remove("is-chip-collapsed");
     }
 
-    const isCollapsedNow = header.classList.contains("is-chip-collapsed") || isCompact;
+    const isCollapsedNow = header.classList.contains("is-chip-collapsed") || isNavCompact();
     const effectiveActionsW = isCollapsedNow
       ? compactActionsW
       : Math.max(fullExpandedActionsW, headerActions ? Math.ceil(headerActions.getBoundingClientRect().width) : fullExpandedActionsW);
@@ -18960,7 +19110,7 @@ function initAdaptiveGlassHeader() {
       suppressPeekAutoCloseUntil = 0;
       setNavPeekOpen(false);
     }
-    header.classList.toggle("is-compact", nextCompact);
+    header.classList.toggle("is-compact", isNavCompact());
     syncFocusOrder();
     syncPostDetailTopNavState();
     triggerNavMorph(nextCompact ? "compact" : "expand");
@@ -19026,7 +19176,7 @@ function initAdaptiveGlassHeader() {
   compactBtn.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!isCompact || !isDesktopGlassViewport()) return;
+    if (!isNavCompact() || !isDesktopGlassViewport()) return;
     if (typeof window.closeQuickUserMenu === "function") {
       window.closeQuickUserMenu();
     }
@@ -21415,6 +21565,10 @@ async function startPracticeQuiz(targetPhase) {
     const quizModal = $("#competitionQuizModal");
     if (!quizModal) return;
 
+    const arenaMusicBtn = $("#quizArenaMusicToggleBtn");
+    if (arenaMusicBtn) arenaMusicBtn.style.display = "none";
+    stopArenaMusic();
+
     $("#quizPlayView").style.display = "flex";
     $("#quizResultView").style.display = "none";
 
@@ -21889,6 +22043,9 @@ async function executeStartQuizSession(targetPhase) {
     } catch (err) {
       console.warn("Could not open competitionQuizModal:", err);
     }
+    const arenaMusicBtn = $("#quizArenaMusicToggleBtn");
+    if (arenaMusicBtn) arenaMusicBtn.style.display = "";
+    playArenaMusic(res.sessionToken, Boolean(res.isResumed));
     renderQuizQuestion();
     startQuizTimer();
   } catch (e) {
@@ -21988,6 +22145,9 @@ function cancelQuizExit() {
       quizModal.showModal();
     } catch (e) { }
   }
+  if (!compState.practice?.active && compState.sessionToken) {
+    playArenaMusic(compState.sessionToken, true);
+  }
 }
 
 async function confirmQuizExit() {
@@ -22022,6 +22182,8 @@ async function confirmQuizExit() {
 
   const quizModal = $("#competitionQuizModal");
   if (quizModal && quizModal.open) quizModal.close();
+
+  stopArenaMusic();
 
   if (confirmBtn) {
     confirmBtn.disabled = false;
@@ -22315,6 +22477,8 @@ async function finishQuizSessionTimeExpired() {
 function showQuizFinalResult(result, options = {}) {
   if (compState.quizTimerInterval) clearInterval(compState.quizTimerInterval);
 
+  if (!options.isHistorical && !result?.isHistorical) stopArenaMusic();
+
   $("#quizPlayView").style.display = "none";
   $("#quizResultView").style.display = "flex";
 
@@ -22349,7 +22513,7 @@ function showQuizFinalResult(result, options = {}) {
   const remainingSec = result?.remainingSeconds ?? compState.quizRemainingSeconds;
   const timePts = result?.timePoints ?? remainingSec;
   const curPhase = Number(options.phase || result?.phase || compState.currentQuizSession?.phase || 1);
-  const maxScore = (curPhase === 3) ? 1100 : 1150;
+  const maxScore = (curPhase === 3) ? 1500 : 1250;
   if ($("#resultMaxScoreLabel")) $("#resultMaxScoreLabel").textContent = `/ ${maxScore}`;
 
   if ($("#resultTotalScore")) $("#resultTotalScore").textContent = totalScore;
@@ -22428,6 +22592,7 @@ function closeQuizAndGoHome() {
   }
   const modal = $("#competitionQuizModal");
   if (modal) modal.close();
+  stopArenaMusic();
   if (compState.confettiAnimationId) cancelAnimationFrame(compState.confettiAnimationId);
   loadWeeklyCompetitionStatus();
   if (typeof loadWeeklyCompetitionOverview === "function") {
@@ -22441,6 +22606,7 @@ function closeQuizAndOpenLeaderboard() {
   }
   const modal = $("#competitionQuizModal");
   if (modal) modal.close();
+  stopArenaMusic();
   if (compState.confettiAnimationId) cancelAnimationFrame(compState.confettiAnimationId);
   if (typeof loadWeeklyCompetitionOverview === "function") {
     loadWeeklyCompetitionOverview();
