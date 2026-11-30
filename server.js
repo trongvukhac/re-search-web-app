@@ -2257,20 +2257,53 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
   // Đồng bộ toàn bộ khiên vào user_inventory & dùng khiên sắp hết hạn nhất trước
   handbook.reconcileUserShields(db, userId, 8);
   let autoShieldUsed = false;
-  const invShieldsBefore = handbook.getInventoryShieldsCount(db, userId);
-  if (!activityMap.has(yesterday) && !restoreMap.has(yesterday) && invShieldsBefore > 0) {
-    const wasRealActivityBefore = activityMap.has(dayBefore) && !restoreMap.has(dayBefore);
+  const missingDates = [];
+  let priorStreakDate = null;
+  let probeDate = new Date(yesterdayDate);
+  // Tìm ngược qua các ngày bị lỡ cho tới ngày hoạt động/được khiên bảo vệ gần nhất.
+  // Giới hạn 32 ngày: số khiên tối đa thấp hơn nhiều, nên khoảng trống dài hơn chắc chắn sẽ đứt chuỗi.
+  for (let i = 0; i < 32; i++) {
+    const dateStr = formatYMD(probeDate);
+    if (activityMap.has(dateStr) || restoreMap.has(dateStr)) {
+      priorStreakDate = dateStr;
+      break;
+    }
+    missingDates.push(dateStr);
+    probeDate.setDate(probeDate.getDate() - 1);
+  }
 
-    if (wasRealActivityBefore) {
-      const consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId);
-      if (consumedInvShield) {
-        db.prepare("INSERT OR IGNORE INTO streak_restores(user_id, restored_date) VALUES (?,?)").run(userId, yesterday);
-        restoreMap.set(yesterday, new Date().toISOString());
-        autoShieldUsed = true;
-        const leftInv = handbook.getInventoryShieldsCount(db, userId);
-        const sLabel = handbook.ITEM_METADATA[consumedInvShield.item_key]?.name || "Khiên bảo vệ";
-        logShieldTransaction(userId, 'use', 1, leftInv, `Dùng ${sLabel} bảo vệ chuỗi ngày ${formatDMY(yesterday)}`);
+  if (priorStreakDate && missingDates.length > 0) {
+    missingDates.reverse();
+    // Một ngày đã được khiên cứu ngay trước khoảng trống đồng nghĩa người dùng đã dùng khiên
+    // ở ngày liền trước; ngày lỡ tiếp theo bắt buộc cần Khiên Long Lanh.
+    let requiresRadiant = restoreMap.has(priorStreakDate);
+
+    for (let i = 0; i < missingDates.length; i++) {
+      const restoreDate = missingDates[i];
+      let consumedInvShield;
+
+      if (requiresRadiant) {
+        consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId, { requiredItemKey: "shield_radiant" });
+      } else {
+        // Giữ Khiên Long Lanh làm lựa chọn cuối nếu có ngày bỏ lỡ liền sau đó.
+        const protectRadiantForNextMiss = i < missingDates.length - 1;
+        consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId, protectRadiantForNextMiss ? { excludedItemKey: "shield_radiant" } : {});
+        // Nếu chỉ còn Khiên Long Lanh thì vẫn dùng để bảo vệ ngày đầu tiên.
+        if (!consumedInvShield && protectRadiantForNextMiss) {
+          consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId);
+        }
       }
+
+      // Không có đúng loại khiên cần thiết: dừng tại ngày này để chuỗi đứt tại đây.
+      if (!consumedInvShield) break;
+
+      db.prepare("INSERT OR IGNORE INTO streak_restores(user_id, restored_date) VALUES (?,?)").run(userId, restoreDate);
+      restoreMap.set(restoreDate, new Date().toISOString());
+      autoShieldUsed = true;
+      const leftInv = handbook.getInventoryShieldsCount(db, userId);
+      const sLabel = handbook.ITEM_METADATA[consumedInvShield.item_key]?.name || "Khiên bảo vệ";
+      logShieldTransaction(userId, 'use', 1, leftInv, `Dùng ${sLabel} bảo vệ chuỗi ngày ${formatDMY(restoreDate)}`);
+      requiresRadiant = true;
     }
   }
 

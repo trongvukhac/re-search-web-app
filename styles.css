@@ -4858,8 +4858,10 @@ body.dark-theme .btn-admin-streak-preset:hover {
 }
 
 .shield-slots-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, 38px);
   gap: 8px;
+  flex: 0 0 auto;
 }
 
 .shield-slot {
@@ -5163,6 +5165,10 @@ body.dark-theme .btn-admin-streak-preset:hover {
     width: 32px;
     height: 32px;
     font-size: 15px;
+  }
+
+  .shield-slots-row {
+    grid-template-columns: repeat(4, 32px);
   }
 
   .shield-history-list {

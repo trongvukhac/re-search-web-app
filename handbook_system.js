@@ -573,14 +573,14 @@ function getInventoryShieldsCount(db, userId, skipPurge = false) {
   return Number(row?.total || 0);
 }
 
-function getLowestPriorityShieldRow(db, userId) {
+function getLowestPriorityShieldRow(db, userId, { requiredItemKey = null, excludedItemKey = null } = {}) {
   return db.prepare(`
     SELECT id, item_key, rarity, quantity, expires_at
     FROM user_inventory
     WHERE user_id = ? AND category = 'khien' AND quantity > 0
+      AND (? IS NULL OR item_key = ?)
+      AND (? IS NULL OR item_key != ?)
     ORDER BY
-      CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END ASC,
-      CASE WHEN expires_at IS NULL THEN 999999999.0 ELSE julianday(expires_at) END ASC,
       CASE rarity
         WHEN 'common' THEN 1
         WHEN 'rare' THEN 2
@@ -588,9 +588,11 @@ function getLowestPriorityShieldRow(db, userId) {
         WHEN 'legendary' THEN 4
         ELSE 5
       END ASC,
+      CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END ASC,
+      CASE WHEN expires_at IS NULL THEN 999999999.0 ELSE julianday(expires_at) END ASC,
       id ASC
     LIMIT 1
-  `).get(userId);
+  `).get(userId, requiredItemKey, requiredItemKey, excludedItemKey, excludedItemKey);
 }
 
 function decrementInventoryRow(db, row) {
@@ -713,9 +715,9 @@ function grantShieldWithCapacity(db, userId, itemKey, level, durationDays, rarit
   return reconcileUserShields(db, userId, cap);
 }
 
-function consumeSoonestInventoryShield(db, userId) {
+function consumeSoonestInventoryShield(db, userId, options = {}) {
   purgeExpiredInventory(db, userId);
-  const shieldRow = getLowestPriorityShieldRow(db, userId);
+  const shieldRow = getLowestPriorityShieldRow(db, userId, options);
   if (!shieldRow) return false;
   decrementInventoryRow(db, shieldRow);
   const left = getInventoryShieldsCount(db, userId);
