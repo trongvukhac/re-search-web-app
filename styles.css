@@ -45409,14 +45409,15 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
 }
 
 @media (min-width: 901px) and (max-width: 1250px) {
-  #homeShowcaseRow {
-    grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  #homeShowcaseRow.home-hero-3col {
+    grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr) !important;
+    grid-template-rows: auto !important;
     gap: clamp(12px, 1.5vw, 20px);
-    align-items: start;
+    align-items: start !important;
   }
 
   #homeShowcaseRow > .home-hero-widgets {
-    display: grid;
+    display: grid !important;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
     gap: clamp(8px, 1vw, 12px);
@@ -45424,13 +45425,13 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
   }
 
   #homeHeroWidgets #bannerStackCard {
-    width: 100%;
-    max-width: none;
+    width: 100% !important;
+    max-width: none !important;
     min-width: 0;
-    height: auto;
-    min-height: 0;
-    max-height: none;
-    aspect-ratio: 16 / 9;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 16 / 9 !important;
   }
 
   #homeHeroWidgets .contribution-card {
@@ -45454,8 +45455,8 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
 }
 
 @media (min-width: 901px) and (max-width: 980px) {
-  #homeShowcaseRow {
-    grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  #homeShowcaseRow.home-hero-3col {
+    grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr) !important;
     gap: 10px;
   }
 
