@@ -1542,7 +1542,10 @@ function handleHandbookApi(ctx) {
         pointsEarned: syncedPts,
         count: t.count || 0,
         isEnergyDone: (t.energyEarned || 0) >= cfg.maxEnergyPerDay,
-        isFullyDone: (t.energyEarned || 0) >= cfg.maxEnergyPerDay && (cfg.maxPointsPerDay === 0 || syncedPts >= cfg.maxPointsPerDay)
+        // For post/reply tasks, one successful action completes the task. Their
+        // activity-point cap may require a second action, but that is a separate reward cap.
+        isFullyDone: (t.energyEarned || 0) >= cfg.maxEnergyPerDay &&
+          (Boolean(cfg.contribEventType) || cfg.maxPointsPerDay === 0 || syncedPts >= cfg.maxPointsPerDay)
       };
     });
 

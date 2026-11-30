@@ -12640,6 +12640,8 @@ async function api(request, response, url) {
 
     const body = await readJSON(request);
     const requestedPhase = Number(body?.phase || body?.targetPhase);
+    const eyeInvId = Number(body?.eyeInvId || 0);
+    const cloakInvId = Number(body?.cloakInvId || 0);
     const isValidCatchUp = Boolean(
       timeState.canCatchUp &&
       requestedPhase &&
@@ -12657,6 +12659,10 @@ async function api(request, response, url) {
     let activeSession = db.prepare(
       "SELECT * FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND status = 'in_progress'"
     ).get(user.id, comp.id);
+
+    if (activeSession && (eyeInvId > 0 || cloakInvId > 0)) {
+      return error(response, 400, "Lượt thi đang dở được tiếp tục với vật phẩm đã trang bị từ trước; không thể đổi trang bị giữa lượt.");
+    }
 
     let sessionPhase = currentPhase;
 
@@ -12736,34 +12742,34 @@ async function api(request, response, url) {
       const attemptNumber = Math.min(getArenaPhaseMaxAttempts(comp, phase), completedCountForPhase + 1);
       const isOnTime = isPhaseOnTimeWindow(comp, phase, vnNow) ? 1 : 0;
 
-      const eyeInvId = Number(body?.eyeInvId || 0);
-      const cloakInvId = Number(body?.cloakInvId || 0);
-
       // Xử lý vật phẩm cả trận (Mắt thần / Áo choàng tiên tri) — cho phép trang bị ở cả Lượt 1 & Lượt 2
       const loadoutItems = {};
+      const eyeRow = eyeInvId > 0
+        ? db.prepare("SELECT * FROM user_inventory WHERE id = ? AND user_id = ? AND item_key = 'arena_eye' AND quantity > 0").get(eyeInvId, user.id)
+        : null;
+      const cloakRow = cloakInvId > 0
+        ? db.prepare("SELECT * FROM user_inventory WHERE id = ? AND user_id = ? AND item_key = 'arena_cloak' AND quantity > 0").get(cloakInvId, user.id)
+        : null;
+      if (eyeInvId > 0 && !eyeRow) return error(response, 400, "Mắt thần đã thay đổi hoặc không còn trong túi đồ. Vui lòng mở lại xác nhận lượt thi.");
+      if (cloakInvId > 0 && !cloakRow) return error(response, 400, "Áo choàng tiên tri đã thay đổi hoặc không còn trong túi đồ. Vui lòng mở lại xác nhận lượt thi.");
+
       if (eyeInvId > 0) {
-        const eyeRow = db.prepare("SELECT * FROM user_inventory WHERE id = ? AND user_id = ? AND item_key = 'arena_eye' AND quantity > 0").get(eyeInvId, user.id);
-        if (eyeRow) {
-          if (eyeRow.quantity > 1) db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE id = ?").run(eyeRow.id);
-          else db.prepare("DELETE FROM user_inventory WHERE id = ?").run(eyeRow.id);
-          try { handbook.recordSpecialQuestProgress(db, user.id, "arena_item", 1, `arena-loadout:${sessionToken}:eye`); } catch (_) { }
-          const charges = eyeRow.level === 3 ? 5 : (eyeRow.level === 2 ? 3 : 1);
-          loadoutItems.eyeRemaining = charges;
-          loadoutItems.eyeTotal = charges;
-          loadoutItems.eyeLevel = eyeRow.level;
-        }
+        if (eyeRow.quantity > 1) db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE id = ?").run(eyeRow.id);
+        else db.prepare("DELETE FROM user_inventory WHERE id = ?").run(eyeRow.id);
+        try { handbook.recordSpecialQuestProgress(db, user.id, "arena_item", 1, `arena-loadout:${sessionToken}:eye`); } catch (_) { }
+        const charges = eyeRow.level === 3 ? 5 : (eyeRow.level === 2 ? 3 : 1);
+        loadoutItems.eyeRemaining = charges;
+        loadoutItems.eyeTotal = charges;
+        loadoutItems.eyeLevel = eyeRow.level;
       }
       if (cloakInvId > 0) {
-        const cloakRow = db.prepare("SELECT * FROM user_inventory WHERE id = ? AND user_id = ? AND item_key = 'arena_cloak' AND quantity > 0").get(cloakInvId, user.id);
-        if (cloakRow) {
-          if (cloakRow.quantity > 1) db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE id = ?").run(cloakRow.id);
-          else db.prepare("DELETE FROM user_inventory WHERE id = ?").run(cloakRow.id);
-          try { handbook.recordSpecialQuestProgress(db, user.id, "arena_item", 1, `arena-loadout:${sessionToken}:cloak`); } catch (_) { }
-          const fixLimit = cloakRow.level === 3 ? 3 : (cloakRow.level === 2 ? 2 : 1);
-          loadoutItems.cloakLimit = fixLimit;
-          loadoutItems.cloakLevel = cloakRow.level;
-          loadoutItems.cloakUsed = false;
-        }
+        if (cloakRow.quantity > 1) db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE id = ?").run(cloakRow.id);
+        else db.prepare("DELETE FROM user_inventory WHERE id = ?").run(cloakRow.id);
+        try { handbook.recordSpecialQuestProgress(db, user.id, "arena_item", 1, `arena-loadout:${sessionToken}:cloak`); } catch (_) { }
+        const fixLimit = cloakRow.level === 3 ? 3 : (cloakRow.level === 2 ? 2 : 1);
+        loadoutItems.cloakLimit = fixLimit;
+        loadoutItems.cloakLevel = cloakRow.level;
+        loadoutItems.cloakUsed = false;
       }
 
       db.prepare(`
@@ -13042,10 +13048,14 @@ async function api(request, response, url) {
     const isQuestionExpired = isTimeoutRequest || (!isWithinNetworkGrace && effectiveRemaining <= 0);
     const isCorrect = !isQuestionExpired && (normalizedOption === question.correctOption);
 
-    // Mắt thần: tiêu hao 1 lượt cho mỗi lần bấm chọn, nếu sai cho chọn lại
+    // Mắt thần chỉ tiêu hao khi người chơi bật biểu tượng mắt cho lần xác nhận này.
     let eyeRevealUsed = false;
     let eyeRemainingNow = Number(activeItems.eyeRemaining || 0);
-    if (!isQuestionExpired && eyeRemainingNow > 0) {
+    const useEye = body.useEye === true;
+    if (!isQuestionExpired && useEye && eyeRemainingNow <= 0) {
+      return error(response, 400, "Mắt thần đã hết lượt sử dụng.");
+    }
+    if (!isQuestionExpired && useEye && eyeRemainingNow > 0) {
       eyeRevealUsed = true;
       eyeRemainingNow -= 1;
       activeItems.eyeRemaining = eyeRemainingNow;

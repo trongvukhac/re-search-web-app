@@ -341,6 +341,7 @@ const compState = {
   currentQIndex: 0,
   questionTries: 0,
   isSubmittingAnswer: false,
+  eyeEnabledForAnswer: false,
   quizRemainingSeconds: 600,
   quizLiveStars: 0,
   quizTotalCorrect: 0,
@@ -22100,6 +22101,7 @@ function renderQuizQuestion() {
   if (!q) return;
 
   compState.selectedOption = null;
+  compState.eyeEnabledForAnswer = false;
   const counter = $("#quizQuestionCounter");
   const questionText = $("#quizQuestionText");
   if (counter) counter.textContent = `Câu ${compState.currentQIndex + 1} / ${compState.activeQuestions.length}`;
@@ -22256,9 +22258,17 @@ async function submitBlindQuizAnswer(chosenOption, isTimeoutAuto = false) {
         sessionToken: compState.sessionToken,
         questionId: q.id,
         questionIndex: compState.currentQIndex + 1,
-        selectedOption: chosenOption || "TIMEOUT"
+        selectedOption: chosenOption || "TIMEOUT",
+        useEye: Boolean(compState.eyeEnabledForAnswer && !isTimeoutAuto)
       })
     });
+
+    if (res.eyeRemaining != null && compState.activeItems) {
+      compState.activeItems.eyeRemaining = Number(res.eyeRemaining);
+      if (res.eyeReveal && !res.isCorrect) compState.eyeEnabledForAnswer = false;
+      if (typeof window.hbSyncArenaEyeToggle === "function") window.hbSyncArenaEyeToggle();
+      if (typeof window.hbRenderArenaInMatchBar === "function") window.hbRenderArenaInMatchBar();
+    }
 
     if (typeof window.hbHandleArenaAnswerSpecial === "function" && window.hbHandleArenaAnswerSpecial(res, chosenOption)) {
       return;

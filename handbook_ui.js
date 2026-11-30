@@ -1697,7 +1697,7 @@
     const meta = typeof it?.metaJson === "string" ? (() => { try { return JSON.parse(it.metaJson); } catch { return {}; } })() : (it?.meta || {});
     if (k.startsWith("arena_eye")) {
       const charges = Number(meta.charges || (lv === 3 ? 5 : (lv === 2 ? 3 : 1)));
-      return { effect: `Báo & chọn lại câu sai (${charges} lần/trận)`, baseTitle: "Mắt thần", limitText: `Cấp ${lv} · ${charges} lần` };
+      return { effect: `Bật mắt trước khi xác nhận để kiểm tra đáp án (${charges} lượt/trận)`, baseTitle: "Mắt thần", limitText: `Cấp ${lv} · ${charges} lượt` };
     }
     if (k.startsWith("arena_cloak")) {
       const fixLimit = Number(meta.fixLimit || lv);
@@ -1842,6 +1842,8 @@
     const eff = window.compState?.currentQuestionEffects || {};
     hbState.hammerActive = Boolean(eff.hammerActive);
     hbState.freezeUntilMs = 0;
+    if (window.compState) window.compState.eyeEnabledForAnswer = false;
+    window.hbSyncArenaEyeToggle();
 
     if (Array.isArray(eff.disabledOptions) && eff.disabledOptions.length > 0) {
       eff.disabledOptions.forEach((opt) => hbDisableQuizOption(opt));
@@ -1885,6 +1887,32 @@
     }
   }
 
+  window.hbSyncArenaEyeToggle = function () {
+    const button = document.getElementById("arenaEyeToggleBtn");
+    const comp = window.compState;
+    if (!button || !comp) return;
+    const remaining = Number(comp.activeItems?.eyeRemaining || 0);
+    const available = remaining > 0 && !(comp.practice && comp.practice.active);
+    const enabled = available && Boolean(comp.eyeEnabledForAnswer);
+    button.style.display = available ? "inline-flex" : "none";
+    button.classList.toggle("active", enabled);
+    button.setAttribute("aria-pressed", enabled ? "true" : "false");
+    button.setAttribute("aria-label", enabled ? "Tắt Mắt thần cho lần xác nhận này" : "Bật Mắt thần cho lần xác nhận này");
+    button.title = enabled
+      ? `Mắt thần đang bật · xác nhận sẽ tiêu hao 1 lượt (${remaining} lượt còn lại)`
+      : `Mắt thần đang tắt · bấm để kiểm tra đáp án (${remaining} lượt còn lại)`;
+  };
+
+  window.hbToggleArenaEye = function () {
+    const comp = window.compState;
+    if (!comp || Number(comp.activeItems?.eyeRemaining || 0) <= 0) {
+      if (typeof window.toast === "function") window.toast("Mắt thần không còn lượt sử dụng.");
+      return;
+    }
+    comp.eyeEnabledForAnswer = !comp.eyeEnabledForAnswer;
+    window.hbSyncArenaEyeToggle();
+  };
+
   function renderArenaInMatchBar() {
     const bar = document.getElementById("arenaInMatchItemBar");
     if (!bar || !window.compState || (window.compState.practice && window.compState.practice.active)) {
@@ -1918,6 +1946,7 @@
 
     bar.innerHTML = pills.join("") + (btnsHtml || (!pills.length ? `<span class="arena-inmatch-empty">Chưa có vật phẩm hỗ trợ Đấu trường (Mở Rương để nhận)</span>` : ""));
   }
+  window.hbRenderArenaInMatchBar = renderArenaInMatchBar;
 
   window.hbUseArenaMatchItem = async function (invId) {
     if (!window.compState?.sessionToken) return;
