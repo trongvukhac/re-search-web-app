@@ -45402,29 +45402,24 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
 }
 
 
-/* Keep the banner and dynamic-achievement card paired at desktop zoom sizes.
-   At the default wide layout they remain independent grid items on the right. */
+/* Keep the hero copy on the left and pair its two companion cards on the right
+   at the compact desktop widths reached by 125%/150% browser zoom. */
 .home-hero-widgets {
   display: contents;
 }
 
-@media (min-width: 981px) and (max-width: 2500px) {
+@media (min-width: 901px) and (max-width: 1250px) {
   #homeShowcaseRow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-
-  #homeShowcaseRow > .hero-copy {
-    grid-column: 1;
-    max-width: 1000px;
+    grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+    gap: clamp(12px, 1.5vw, 20px);
+    align-items: start;
   }
 
   #homeShowcaseRow > .home-hero-widgets {
     display: grid;
-    grid-column: 1;
-    grid-template-columns: minmax(0, 1.35fr) minmax(300px, .9fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
-    gap: 20px;
+    gap: clamp(8px, 1vw, 12px);
     min-width: 0;
   }
 
@@ -45437,17 +45432,39 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
     max-height: none;
     aspect-ratio: 16 / 9;
   }
-}
 
-@media (max-width: 980px) {
-  #homeShowcaseRow {
-    grid-template-columns: minmax(0, 1fr);
+  #homeHeroWidgets .contribution-card {
+    min-width: 0;
+    padding: 12px 10px;
   }
 
-  #homeShowcaseRow > .home-hero-widgets {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+  #homeHeroWidgets .streak-hero {
+    gap: 8px;
+  }
+
+  #homeHeroWidgets .streak-number {
+    font-size: 30px;
+  }
+
+  #homeHeroWidgets .streak-shield-badge {
+    gap: 4px;
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 980px) {
+  #homeShowcaseRow {
+    grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+    gap: 10px;
+  }
+
+  #homeHeroWidgets > * {
     min-width: 0;
+  }
+
+  #homeHeroWidgets .streak-flame-wrap {
+    transform: scale(.82);
+    transform-origin: center;
   }
 }
