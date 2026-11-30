@@ -6597,20 +6597,53 @@ function initMobileFabSpeedDial() {
         const image = new Image();
         image.onerror = () => reject(new Error("Ảnh đính kèm không hợp lệ."));
         image.onload = () => {
-          const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
           const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-          let quality = 0.78;
-          const encode = () => {
-            const dataUrl = canvas.toDataURL("image/webp", quality);
-            const base64 = dataUrl.split(",")[1] || "";
-            if (base64.length > 530000 && quality > 0.4) { quality -= 0.12; encode(); return; }
-            if (base64.length > 530000) { reject(new Error("Ảnh sau nén vẫn vượt mức 400 KB. Vui lòng chọn ảnh khác hoặc giảm số ảnh gửi.")); return; }
-            resolve({ filename: `${file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "screenshot"}.webp`, content: base64, contentType: "image/webp" });
+          const maxDimension = 1400;
+          let scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+          const qualitySteps = [0.82, 0.7, 0.58, 0.46, 0.36];
+          let resizePass = 0;
+          const encode = async () => {
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            const context = canvas.getContext("2d");
+            if (!context) { reject(new Error("Không thể xử lý ảnh trên trình duyệt này.")); return; }
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+            // Some Safari versions ignore the requested WebP format and return PNG.
+            // Use the actual Blob type so the quality setting always applies.
+            let blobType = "image/webp";
+            for (const quality of qualitySteps) {
+              const blob = await new Promise((resolveBlob) => canvas.toBlob(resolveBlob, blobType, quality));
+              if (!blob) { reject(new Error("Trình duyệt không thể nén ảnh này.")); return; }
+              if (blob.type === "image/webp" || blob.type === "image/jpeg") {
+                blobType = blob.type;
+                if (blob.size <= 400000) {
+                  const encoded = new FileReader();
+                  encoded.onerror = () => reject(new Error("Không thể đọc ảnh sau khi nén."));
+                  encoded.onload = () => {
+                    const base64 = String(encoded.result || "").split(",")[1] || "";
+                    const extension = blobType === "image/webp" ? "webp" : "jpg";
+                    resolve({ filename: `${file.name.replace(/\.[^.]+$/, "").slice(0, 60) || "screenshot"}.${extension}`, content: base64, contentType: blobType });
+                  };
+                  encoded.readAsDataURL(blob);
+                  return;
+                }
+                continue;
+              }
+              // Unsupported WebP falls back to PNG in some browsers; retry explicitly as JPEG.
+              blobType = "image/jpeg";
+              break;
+            }
+
+            if (resizePass < 8) {
+              resizePass += 1;
+              scale *= 0.85;
+              encode();
+              return;
+            }
+            reject(new Error("Không thể nén ảnh xuống dưới 400 KB. Vui lòng thử ảnh khác hoặc giảm số ảnh gửi."));
           };
-          encode();
+          encode().catch(() => reject(new Error("Đã xảy ra lỗi khi nén ảnh.")));
         };
         image.src = String(reader.result || "");
       };

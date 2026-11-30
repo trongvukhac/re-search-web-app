@@ -4837,15 +4837,17 @@ async function api(request, response, url) {
     const attachments = [];
     for (const file of files) {
       const content = String(file?.content || "");
-      if (file?.contentType !== "image/webp" || !/^[A-Za-z0-9+/]+={0,2}$/.test(content)) return error(response, 400, "Tệp đính kèm không hợp lệ.");
+      if (!(["image/webp", "image/jpeg"].includes(file?.contentType)) || !/^[A-Za-z0-9+/]+={0,2}$/.test(content)) return error(response, 400, "Tệp đính kèm không hợp lệ.");
       const bytes = Buffer.from(content, "base64");
       totalAttachmentBytes += bytes.length;
       if (bytes.length > 400000 || totalAttachmentBytes > 1200000) return error(response, 400, "Ảnh đính kèm vượt quá 400 KB mỗi ảnh hoặc 1,2 MB tổng cộng.");
-      if (bytes.subarray(0, 4).toString("ascii") !== "RIFF" || bytes.subarray(8, 12).toString("ascii") !== "WEBP") return error(response, 400, "Ảnh đính kèm không đúng định dạng.");
+      const isWebp = file.contentType === "image/webp" && bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+      const isJpeg = file.contentType === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      if (!isWebp && !isJpeg) return error(response, 400, "Ảnh đính kèm không đúng định dạng.");
       attachments.push({
-        filename: `${String(file.filename || "screenshot").replace(/\.[^.]*$/, "").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 75)}.webp`,
+        filename: `${String(file.filename || "screenshot").replace(/\.[^.]*$/, "").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 75)}.${isWebp ? "webp" : "jpg"}`,
         content,
-        contentType: "image/webp",
+        contentType: file.contentType,
       });
     }
     const sent = await sendSupportFeedbackEmail({ name, email, device, message, technical, type, attachments, version: APP_VERSION });
