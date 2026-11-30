@@ -416,11 +416,12 @@ function ensureArenaMusicAudio(trackId) {
   }
 
   const audio = compState.arenaMusicAudio;
-  if (trackId && compState.arenaMusicTrackId !== trackId) {
+  if (trackId && audio.dataset.arenaTrackId !== trackId) {
     audio.pause();
     audio.src = `/api/audio/${trackId}.mp3`;
-    audio.load();
+    audio.dataset.arenaTrackId = trackId;
     compState.arenaMusicTrackId = trackId;
+    audio.load();
   }
   return audio;
 }
