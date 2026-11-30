@@ -14220,6 +14220,18 @@ const server = http.createServer(async (request, response) => {
       `http://${request.headers.host || "localhost"}`,
     );
 
+    // Use the apex domain as the single OAuth origin. Facebook and other
+    // referrers may share www.research.id.vn links, while Google GIS is only
+    // authorized for research.id.vn. Preserve the full path and query string.
+    if (url.hostname.toLowerCase() === "www.research.id.vn") {
+      response.writeHead(308, {
+        Location: `https://research.id.vn${url.pathname}${url.search}`,
+        "Cache-Control": "public, max-age=3600",
+      });
+      response.end();
+      return;
+    }
+
     if (isMaintenanceMode()) {
       const viewer = sessionFrom(request);
       const isAdminSession = Boolean(viewer && viewer.role === "admin");
