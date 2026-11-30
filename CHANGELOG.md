@@ -7,7 +7,7 @@ Tất cả các thay đổi đáng chú ý của dự án **RE:SEARCH — Cộng
 ## [5.0.9] - 2026-11-30
 ### Tag vật phẩm giới hạn và kho ảnh độc quyền
 - **Vật phẩm giới hạn**: thêm tag AS1 “Chinh phục bầu trời” trong danh sách chọn khung namecard, ảnh bìa và hình nền phòng tự học; tag chỉ hiển thị ở thẻ vật phẩm.
-- **Hình nền phòng tự học**: chia thành hai nhóm Hệ thống và Giới hạn, gồm các hình nền sự kiện đang khả dụng.
+- **Hình nền phòng tự học**: chia thành hai tab Hệ thống và Giới hạn, gồm các hình nền sự kiện đang khả dụng; tăng tương phản thẻ nền tối khi bật giao diện tối hoặc hình nền tùy chỉnh.
 - **Ảnh hệ thống độc quyền**: bổ sung kho riêng lưu ảnh gốc ngoài thư mục công khai và chỉ phát bản xem trước có watermark; ảnh người dùng tự tải lên giữ nguyên cơ chế hiện có.
 
 ## [5.0.8] - 2026-11-30

@@ -45293,23 +45293,6 @@ body.dark-theme .feedback-technical { border-color:#334155; }
   white-space: nowrap;
 }
 
-.wallpaper-preset-group {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.wallpaper-preset-group + .wallpaper-preset-group {
-  margin-top: 8px;
-}
-
-.wallpaper-preset-group-title {
-  margin: 0;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 750;
-}
-
 .preset-thumb-color {
   position: relative;
 }
@@ -45323,4 +45306,64 @@ body.dark-theme .feedback-technical { border-color:#334155; }
   top: auto;
   right: 4px;
   bottom: 4px;
+}
+
+
+/* Wallpaper collection uses the same two-tab pattern as Namecard Studio. */
+.wallpaper-preset-tabs {
+  margin: 0 0 12px;
+}
+
+.wallpaper-preset-tab-panel[hidden] {
+  display: none !important;
+}
+
+.wallpaper-preset-tab-panel.active {
+  display: block;
+}
+
+body.dark-theme dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-card {
+  color: #e2e8f0 !important;
+  background: #111a24 !important;
+  border-color: #334155 !important;
+}
+
+body.dark-theme dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-name {
+  color: #e2e8f0 !important;
+}
+
+body.dark-theme dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-card.selected {
+  background: #16352f !important;
+  border-color: #10b981 !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-card {
+  color: #f1f5f9 !important;
+  background: rgba(15, 23, 42, .92) !important;
+  border-color: rgba(255, 255, 255, .24) !important;
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-name {
+  color: #f1f5f9 !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-card.selected {
+  background: rgba(16, 84, 65, .94) !important;
+  border-color: #34d399 !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs {
+  background: rgba(15, 23, 42, .9) !important;
+  border-color: rgba(255, 255, 255, .24) !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs .sub-tab-pill {
+  color: #cbd5e1 !important;
+}
+
+body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs .sub-tab-pill.active {
+  color: #f8fafc !important;
+  background: #1e293b !important;
 }

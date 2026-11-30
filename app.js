@@ -16784,8 +16784,9 @@ function getWallpaperLockTitleSuffix(p, isUnlocked) {
 }
 
 function renderWallpaperPresets() {
-  const cont = $("#wallpaperPresetsList");
-  if (!cont) return;
+  const systemList = $("#wallpaperPresetsSystemList");
+  const limitedList = $("#wallpaperPresetsLimitedList");
+  if (!systemList || !limitedList) return;
   const streak = getUserStudyStreak();
   const visiblePresets = getVisibleWallpaperPresets();
 
@@ -16820,19 +16821,25 @@ function renderWallpaperPresets() {
       </div>
     `;
   };
-  const systemPresets = visiblePresets.filter((p) => !isLimited(p));
-  const limitedPresets = visiblePresets.filter(isLimited);
-  cont.innerHTML = `
-    <section class="wallpaper-preset-group" aria-label="Hệ thống">
-      <h4 class="wallpaper-preset-group-title">Hệ thống</h4>
-      <div class="preset-thumbs">${systemPresets.map(renderCard).join("")}</div>
-    </section>
-    <section class="wallpaper-preset-group" aria-label="Giới hạn">
-      <h4 class="wallpaper-preset-group-title">Giới hạn</h4>
-      <div class="preset-thumbs">${limitedPresets.map(renderCard).join("")}</div>
-    </section>
-  `;
+  systemList.innerHTML = visiblePresets.filter((p) => !isLimited(p)).map(renderCard).join("");
+  limitedList.innerHTML = visiblePresets.filter(isLimited).map(renderCard).join("");
 }
+
+window.switchWallpaperPresetTab = function (tabKey) {
+  const isLimited = tabKey === "limited";
+  const systemPanel = $("#wallpaperPresetsSystemPanel");
+  const limitedPanel = $("#wallpaperPresetsLimitedPanel");
+  if (!systemPanel || !limitedPanel) return;
+  systemPanel.classList.toggle("active", !isLimited);
+  limitedPanel.classList.toggle("active", isLimited);
+  systemPanel.hidden = isLimited;
+  limitedPanel.hidden = !isLimited;
+  document.querySelectorAll(".wallpaper-preset-tabs [data-wallpaper-tab]").forEach((button) => {
+    const active = button.dataset.wallpaperTab === (isLimited ? "limited" : "system");
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+};
 
 function applyStudyWallpaperPreset(presetId) {
   const streak = getUserStudyStreak();
