@@ -14888,22 +14888,26 @@ async function joinStudySpace(roomId, pinCode = null, skipConfirm = false) {
 }
 
 function confirmLeaveCurrentRoom() {
-  const modal = document.getElementById("studyExitConfirmModal");
-  if (modal && typeof modal.showModal === 'function') {
-    modal.showModal();
-  } else if (confirm("Bạn có chắc chắn muốn rời khỏi phòng học hiện tại?")) {
-    executeLeaveCurrentRoom();
-  }
+  // Nút rời phòng là một thao tác hoàn chỉnh; không yêu cầu bấm xác nhận lần hai.
+  if (isLeavingStudyRoom) return;
+  executeLeaveCurrentRoom();
 }
 
 async function executeLeaveCurrentRoom() {
   if (isLeavingStudyRoom) return;
+  const roomIdAtStart = currentStudyRoomId || "commons";
+  if (roomIdAtStart === "commons" || roomIdAtStart === "none") return;
+
   isLeavingStudyRoom = true;
   studyRoomContextRevision++;
-  const modal = document.getElementById("studyExitConfirmModal");
-  if (modal && typeof modal.close === 'function' && modal.open) {
-    modal.close();
-  }
+  const leaveButtons = [
+    ...document.querySelectorAll("#btnLeaveSpace, .study-btn-leave")
+  ];
+  leaveButtons.forEach((button) => {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.dataset.originalLeaveLabel = button.textContent.trim();
+  });
 
   // Dừng đồng bộ nền để một yêu cầu cũ không đưa người dùng trở lại phòng.
   await pauseStudyTimer(false);
@@ -14914,11 +14918,16 @@ async function executeLeaveCurrentRoom() {
   try {
     const leaveResult = await requestAPI("/api/study/rooms/leave", {
       method: "POST",
-      body: JSON.stringify({ roomId: currentStudyRoomId })
+      body: JSON.stringify({ roomId: roomIdAtStart })
     });
     if (!leaveResult?.success) throw new Error(leaveResult?.error || "Máy chủ chưa xác nhận rời phòng.");
   } catch (e) {
     isLeavingStudyRoom = false;
+    leaveButtons.forEach((button) => {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+      delete button.dataset.originalLeaveLabel;
+    });
     studyRoomContextRevision++;
     toast("Chưa thể rời phòng. Vui lòng thử lại sau khi kết nối ổn định.");
     fetchStudyLounge();
@@ -14928,6 +14937,11 @@ async function executeLeaveCurrentRoom() {
   currentStudyRoomId = "commons";
   currentStudyRoomData = null;
   isLeavingStudyRoom = false;
+  leaveButtons.forEach((button) => {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    delete button.dataset.originalLeaveLabel;
+  });
   try {
     localStorage.removeItem("research_study_room_id");
   } catch (e) { }
