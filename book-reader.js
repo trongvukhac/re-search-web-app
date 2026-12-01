@@ -365,6 +365,14 @@
     $("#customizeBookModal")?.close();
     await refreshShelfData();
     notify(`Đã đưa "${book.title}" lên Kệ sách.`);
+    if (window.session && typeof window.requestAPI === "function") {
+      window.requestAPI("/api/handbook/heartbeat", {
+        method: "POST",
+        body: JSON.stringify({ visibleSeconds: 0, action: "special_shelf_upload", refKey: book.id })
+      }).then(() => {
+        if (typeof window.loadHandbookState === "function") window.loadHandbookState(true);
+      }).catch(() => {});
+    }
     openNextCustomizeModal();
   }
 

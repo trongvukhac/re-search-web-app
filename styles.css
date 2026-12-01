@@ -7008,28 +7008,84 @@ dialog::backdrop {
 .hb-reward-notice {
   position: fixed;
   z-index: 10020;
-  top: 22px;
-  right: 22px;
+  top: 76px;
+  right: 20px;
   width: min(390px, calc(100vw - 28px));
-  padding: 20px 48px 18px 20px;
-  border: 1px solid rgba(255,255,255,.78);
+  padding: 18px 46px 16px 18px;
+  border: 1px solid rgba(34, 197, 94, 0.35);
   border-radius: 20px;
   color: #173b2a;
   background: linear-gradient(135deg, #fffef4, #e7fff0 68%, #dcfce7);
-  box-shadow: 0 20px 55px rgba(12, 55, 31, .28), 0 0 0 5px rgba(34,197,94,.12);
+  box-shadow: 0 20px 55px rgba(12, 55, 31, 0.24), 0 0 0 4px rgba(34, 197, 94, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   opacity: 0;
   transform: translateX(calc(100% + 40px));
-  transition: transform .42s cubic-bezier(.2,.9,.25,1.2), opacity .25s ease;
+  transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.2), opacity 0.25s ease;
   pointer-events: none;
 }
 .hb-reward-notice.is-visible { opacity: 1; transform: translateX(0); pointer-events: auto; }
-.hb-reward-notice > strong { display:block; margin-bottom:12px; font-size:16px; }
-.hb-reward-notice > div { display:grid; gap:8px; }
-.hb-reward-notice > div > span { display:flex; align-items:center; gap:9px; font-size:13px; }
-.hb-reward-notice > div b { color:#08783a; font-size:16px; }
-.hb-reward-close { position:absolute; top:8px; right:10px; border:0; background:transparent; color:#52685a; font-size:25px; line-height:1; cursor:pointer; }
-.hb-reward-points-icon { display:grid; place-items:center; width:32px; height:32px; border-radius:11px; color:#fff; background:#f59e0b; font-size:22px; font-style:normal; }
-@media (max-width: 600px) { .hb-reward-notice { top:12px; right:12px; } }
+.hb-reward-notice > strong { display: block; margin-bottom: 11px; font-size: 15px; font-weight: 800; }
+.hb-reward-notice > .hb-reward-list,
+.hb-reward-notice > div { display: grid; gap: 8px; }
+.hb-reward-notice > .hb-reward-list > span,
+.hb-reward-notice > div > span { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; }
+.hb-reward-notice > .hb-reward-list b,
+.hb-reward-notice > div b { color: #08783a; font-size: 15px; font-weight: 800; }
+.hb-reward-notice .hb-reward-item-row.rarity-rare b { color: #0284c7; }
+.hb-reward-notice .hb-reward-item-row.rarity-epic b { color: #7c3aed; }
+.hb-reward-notice .hb-reward-item-row.rarity-legendary b { color: #d97706; }
+.hb-reward-notice .hb-reward-item-row.rarity-mythic b { color: #dc2626; }
+.hb-reward-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #52685a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.hb-reward-close:hover { background: rgba(15, 23, 42, 0.12); }
+
+html.dark-theme .hb-reward-notice,
+body.dark-theme .hb-reward-notice {
+  color: #f1f5f9;
+  border-color: rgba(74, 222, 128, 0.38);
+  background: linear-gradient(135deg, rgba(22, 34, 44, 0.96), rgba(16, 46, 33, 0.96) 72%, rgba(20, 56, 38, 0.96));
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(34, 197, 94, 0.14);
+}
+html.dark-theme .hb-reward-notice > .hb-reward-list b,
+html.dark-theme .hb-reward-notice > div b,
+body.dark-theme .hb-reward-notice > .hb-reward-list b,
+body.dark-theme .hb-reward-notice > div b { color: #4ade80; }
+html.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-rare b,
+body.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-rare b { color: #38bdf8; }
+html.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-epic b,
+body.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-epic b { color: #c084fc; }
+html.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-legendary b,
+body.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-legendary b { color: #fbbf24; }
+html.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-mythic b,
+body.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-mythic b { color: #f87171; }
+html.dark-theme .hb-reward-close,
+body.dark-theme .hb-reward-close {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+html.dark-theme .hb-reward-close:hover,
+body.dark-theme .hb-reward-close:hover { background: rgba(255, 255, 255, 0.18); }
+
+@media (max-width: 600px) {
+  .hb-reward-notice {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: 12px;
+  }
+}
 
 /* ==========================================================================
    DESKTOP ZOOM (>= 125%) / COMPACT SCREENS (<= 1080px)

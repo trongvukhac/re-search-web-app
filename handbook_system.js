@@ -51,7 +51,8 @@ const SPECIAL_QUESTS = [
   { key: "namecard_likes", label: "Yêu thích {target} thẻ tên", targets: [3, 4, 5, 6], group: "namecard" },
   { key: "special_chest_item", label: "Nhận vật phẩm xanh lam hoặc tím từ rương", targets: [1], group: "rare_chest" },
   { key: "meeting_room", label: "Tạo hoặc tham gia một phòng học nhóm", targets: [1], group: "meeting" },
-  { key: "profile_decor", label: "Thay đổi ảnh bìa hoặc khung thẻ tên", targets: [1], group: "profile" }
+  { key: "profile_decor", label: "Thay đổi ảnh bìa hoặc khung thẻ tên", targets: [1], group: "profile" },
+  { key: "shelf_books", label: "Tải {target} sách lên Kệ sách của tôi", targets: [3], group: "shelf" }
 ];
 
 function getSpecialQuestCycle(db, now = new Date(), excludeQuestKey = "") {
@@ -150,7 +151,8 @@ function recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount = 1,
     study_minutes: ["study_minutes", "library_minutes"], handbook_energy: ["energy"], handbook_tasks: ["task_done"],
     library_minutes: ["library_minutes"], read_docs: ["document_read"], helpful_votes: ["helpful_vote"], streak_lights: ["streak"], helpful_received: ["helpful_received"],
     arena_points: ["arena_points"], arena_items: ["arena_item"], chest_opens: ["chest_open"], activity_points: ["activity_points"],
-    submit_reference: ["reference"], namecard_likes: ["namecard_like"], special_chest_item: ["rare_chest"], meeting_room: ["meeting"], profile_decor: ["profile"]
+    submit_reference: ["reference"], namecard_likes: ["namecard_like"], special_chest_item: ["rare_chest"], meeting_room: ["meeting"], profile_decor: ["profile"],
+    shelf_books: ["shelf_upload"]
   };
   if (!eligibleEvents[quest.quest_key]?.includes(eventKey)) return { ok: true, progress: null };
   if (quest.quest_key === "special_chest_item" && eventKey === "rare_chest" && (eventDetails?.itemKey !== quest.questData.itemKey || eventDetails?.rarity !== quest.questData.rarity)) return { ok: true, progress: null };
@@ -1550,7 +1552,9 @@ function handleHandbookApi(ctx) {
     });
 
     const specialQuest = getSpecialQuestCycle(db);
-    if (specialQuest.quest_key === "meeting_room") {
+    db.prepare("INSERT OR IGNORE INTO user_special_quest_progress(user_id,cycle_key) VALUES(?,?)").run(user.id, specialQuest.cycle_key);
+    let specialProgress = db.prepare("SELECT progress,completed_at,reward_claimed_at FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(user.id, specialQuest.cycle_key);
+    if (specialQuest.quest_key === "meeting_room" && !specialProgress?.completed_at && !specialProgress?.reward_claimed_at) {
       const createdRoom = db.prepare(`
         SELECT id FROM study_rooms
         WHERE created_by=? AND type='meeting'
@@ -1559,14 +1563,10 @@ function handleHandbookApi(ctx) {
       `).get(user.id, specialQuest.starts_at, specialQuest.ends_at);
       if (createdRoom) {
         const ref = `meeting:create:${createdRoom.id}`;
-        const result = recordSpecialQuestProgress(db, user.id, "meeting", 1, ref);
-        if (result?.duplicate) {
-          recordSpecialQuestProgress(db, user.id, "meeting", 1, `${ref}:reconcile:${Date.now()}`);
-        }
+        recordSpecialQuestProgress(db, user.id, "meeting", 1, ref);
+        specialProgress = db.prepare("SELECT progress,completed_at,reward_claimed_at FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(user.id, specialQuest.cycle_key);
       }
     }
-    db.prepare("INSERT OR IGNORE INTO user_special_quest_progress(user_id,cycle_key) VALUES(?,?)").run(user.id, specialQuest.cycle_key);
-    const specialProgress = db.prepare("SELECT progress,completed_at,reward_claimed_at FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(user.id, specialQuest.cycle_key);
     specialQuest.progress = Number(specialProgress?.progress || 0);
     specialQuest.completed = Boolean(specialProgress?.completed_at);
     specialQuest.rewardClaimed = Boolean(specialProgress?.reward_claimed_at);
@@ -1575,6 +1575,9 @@ function handleHandbookApi(ctx) {
     specialQuest.rewardLabel = specialQuest.reward.type === "keys" ? `${specialQuest.reward.amount} chìa khóa`
       : specialQuest.reward.type === "points" ? `${specialQuest.reward.amount} điểm hoạt động`
         : (ITEM_METADATA[specialQuest.reward.itemKey]?.name || specialQuest.reward.itemKey);
+    specialQuest.rewardItemName = specialQuest.reward?.type === "item"
+      ? (ITEM_METADATA[specialQuest.reward.itemKey]?.name || specialQuest.reward.itemKey)
+      : null;
     const christmasCutoff = "2026-12-24";
     const christmasClaimed = Boolean(db.prepare("SELECT 1 FROM special_quest_events WHERE user_id=? AND event_key='special_event:christmas_tree_2026' AND reference_key='first-decoration'").get(user.id));
     const specialEvent = getVNDateKey() <= christmasCutoff ? {
@@ -1676,6 +1679,12 @@ function handleHandbookApi(ctx) {
       if (eventAction === "special_read_doc" && refId > 0) {
         const validDoc = db.prepare("SELECT id FROM documents WHERE id=? AND status='approved'").get(refId);
         if (validDoc) recordSpecialQuestProgress(db, user.id, "document_read", 1, `document:${refId}`);
+      }
+      if (eventAction === "special_shelf_upload") {
+        const refKey = String(body.refKey || refId || Date.now()).trim().slice(0, 120);
+        if (refKey) {
+          recordSpecialQuestProgress(db, user.id, "shelf_upload", 1, `shelf:${refKey}`);
+        }
       }
 
       const freshRow = getOrCreateDailyLog(db, user.id, dateKey);

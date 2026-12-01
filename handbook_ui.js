@@ -9,6 +9,7 @@
   const hbState = {
     data: null,
     rewardSnapshot: null,
+    suppressNextRewardNotice: false,
     rewardNoticeTimer: null,
     selectedSpace: "all",
     loading: false,
@@ -402,25 +403,64 @@
   /* ------------------------------------------------------------------------
      API & ĐỒNG BỘ TRẠNG THÁI
      ------------------------------------------------------------------------ */
+  function buildInventoryCountsMap(inv) {
+    const map = new Map();
+    (Array.isArray(inv) ? inv : []).forEach((it) => {
+      if (!it || !it.itemKey) return;
+      const prev = map.get(it.itemKey) || { qty: 0, name: it.name || it.itemKey, rarity: it.rarity || "common" };
+      prev.qty += Number(it.quantity || 0);
+      map.set(it.itemKey, prev);
+    });
+    return map;
+  }
+
   async function loadHandbookState(quiet = false) {
     if (hbState.loading && quiet) return hbState.data;
     hbState.loading = true;
     try {
       const res = await window.requestAPI("/api/handbook/state");
       if (res) {
+        const curUserId = window.session?.id || null;
         const nextSnapshot = {
+          userId: curUserId,
           energy: Number(res.totalEnergy || 0),
           keys: Number(res.keysCount || 0),
-          points: (res.tasks || []).reduce((sum, task) => sum + Number(task.pointsEarned || 0), 0)
+          points: (res.tasks || []).reduce((sum, task) => sum + Number(task.pointsEarned || 0), 0),
+          specialQuestDoneKey: res.specialQuest?.completed ? String(res.specialQuest.cycle_key || "") : "",
+          specialEventDone: Boolean(res.specialEvent?.completed),
+          items: buildInventoryCountsMap(res.inventory)
         };
-        if (hbState.rewardSnapshot && res.authenticated) {
+        const prev = hbState.rewardSnapshot;
+        if (prev && res.authenticated && prev.userId === curUserId && !hbState.suppressNextRewardNotice) {
+          const itemDeltas = [];
+          nextSnapshot.items.forEach((info, itemKey) => {
+            const prevQty = prev.items?.get(itemKey)?.qty || 0;
+            const diff = info.qty - prevQty;
+            if (diff > 0) {
+              itemDeltas.push({ itemKey, name: info.name, rarity: info.rarity, qty: diff });
+            }
+          });
+          let extraPoints = 0;
+          let questTitle = "";
+          if (nextSnapshot.specialQuestDoneKey && nextSnapshot.specialQuestDoneKey !== prev.specialQuestDoneKey) {
+            questTitle = "Hoàn thành Nhiệm vụ đặc biệt!";
+            if (res.specialQuest?.reward?.type === "points") {
+              extraPoints += Number(res.specialQuest.reward.amount || 0);
+            }
+          }
+          if (!prev.specialEventDone && nextSnapshot.specialEventDone) {
+            questTitle = questTitle || "Hoàn thành Nhiệm vụ sự kiện!";
+          }
           const delta = {
-            energy: Math.max(0, nextSnapshot.energy - hbState.rewardSnapshot.energy),
-            keys: Math.max(0, nextSnapshot.keys - hbState.rewardSnapshot.keys),
-            points: Math.max(0, nextSnapshot.points - hbState.rewardSnapshot.points)
+            energy: Math.max(0, nextSnapshot.energy - prev.energy),
+            keys: Math.max(0, nextSnapshot.keys - prev.keys),
+            points: Math.max(0, nextSnapshot.points - prev.points) + extraPoints,
+            items: itemDeltas,
+            questTitle
           };
           showRewardNotice(delta);
         }
+        hbState.suppressNextRewardNotice = false;
         hbState.rewardSnapshot = res.authenticated ? nextSnapshot : null;
         hbState.data = res;
         window.handbookUnlockedStudyBackgrounds = res.unlockedStudyBackgrounds || [];
@@ -474,13 +514,35 @@
     }
     if (isGuestHandbookState(data)) { panel.hidden = true; return; }
     panel.hidden = false;
+    const prevScrollEl = panel.querySelector(".hb-tracker-panel");
+    const prevScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
     const doneCount = tasks.filter((task) => task.isFullyDone).length;
-    const pct = Math.min(100, Math.round(Number(data.totalEnergy || 0)));
+    const energyTarget = Number(data.energyTarget || 100);
+    const totalEnergy = Number(data.totalEnergy || 0);
+    const pct = Math.min(100, Math.round((totalEnergy / Math.max(1, energyTarget)) * 100));
     const taskRows = tasks.map((task) => `<div class="hb-tracker-task ${task.isFullyDone ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span>${escapeHtml(task.label)}</span><b aria-label="${task.isFullyDone ? "Đã hoàn thành" : "Chưa hoàn thành"}">${task.isFullyDone ? "✓" : "○"}</b></div>`).join("");
+    const sq = data.specialQuest;
+    const se = data.specialEvent;
+    const miniSpecialHtml = (sq || se) ? `
+      <div class="hb-tracker-mini-quests">
+        ${sq ? `<div class="hb-tracker-mini-quest ${sq.completed ? "is-complete" : ""}">
+          <span>${SVG_ICONS.sparkle(16)}</span>
+          <span class="hb-tracker-mini-qlabel" title="${escapeHtml(sq.label)}">${escapeHtml(sq.label)}</span>
+          <b>${sq.completed ? "✓" : `${Number(sq.progress || 0)}/${Number(sq.target || 0)}`}</b>
+        </div>` : ""}
+        ${se ? `<div class="hb-tracker-mini-quest is-event ${se.completed ? "is-complete" : ""}">
+          <span>${SVG_ICONS.christmasTree(16)}</span>
+          <span class="hb-tracker-mini-qlabel" title="${escapeHtml(se.label)}">${escapeHtml(se.label)}</span>
+          <b>${se.completed ? "✓" : "Mở"}</b>
+        </div>` : ""}
+      </div>
+    ` : "";
     const opensInwardArrow = panel.dataset.side === "left" ? "›" : "‹";
     const closeArrow = panel.dataset.side === "left" ? "‹" : "›";
-    panel.innerHTML = `<button type="button" class="hb-tracker-handle" title="Sổ tay năng động" aria-label="Mở bảng theo dõi Sổ tay">${SVG_ICONS.energy(25)}<span class="hb-tracker-arrow">${opensInwardArrow}</span></button><div class="hb-tracker-panel"><div class="hb-tracker-head"><span>${SVG_ICONS.energy(22)}<b>Sổ tay năng động</b></span><button type="button" class="hb-tracker-close" title="Đóng bảng">${closeArrow}</button></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${data.totalEnergy || 0}/100</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hoàn tất</div><div class="hb-tracker-tasks">${taskRows}</div></div></div>`;
+    panel.innerHTML = `<button type="button" class="hb-tracker-handle" title="Sổ tay năng động" aria-label="Mở bảng theo dõi Sổ tay">${SVG_ICONS.energy(25)}<span class="hb-tracker-arrow">${opensInwardArrow}</span></button><div class="hb-tracker-panel"><div class="hb-tracker-head"><span>${SVG_ICONS.energy(22)}<b>Sổ tay năng động</b></span><button type="button" class="hb-tracker-close" title="Đóng bảng" aria-label="Đóng bảng">${closeArrow}</button></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${totalEnergy}/${energyTarget}</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hàng ngày hoàn tất</div>${miniSpecialHtml}<div class="hb-tracker-tasks">${taskRows}</div><button type="button" class="hb-tracker-open-btn" onclick="document.getElementById('hbFloatingTracker')?.classList.remove('is-open');if(typeof go==='function')go('handbook');">Mở Sổ tay đầy đủ →</button></div></div>`;
+    const newScrollEl = panel.querySelector(".hb-tracker-panel");
+    if (newScrollEl && prevScrollTop > 0) newScrollEl.scrollTop = prevScrollTop;
     const syncSideArrows = () => {
       const onLeft = panel.dataset.side === "left";
       const handleArrow = panel.querySelector(".hb-tracker-arrow");
@@ -537,7 +599,8 @@
   }
 
   function showRewardNotice(delta) {
-    if (!delta.energy && !delta.keys && !delta.points) return;
+    const items = Array.isArray(delta.items) ? delta.items : [];
+    if (!delta.energy && !delta.keys && !delta.points && items.length === 0) return;
     let notice = document.getElementById("hbRewardNotice");
     if (!notice) {
       notice = document.createElement("div");
@@ -548,14 +611,19 @@
     }
     const parts = [];
     if (delta.keys) parts.push(`<span>${SVG_ICONS.key(32)}<b>+${delta.keys}</b> chìa khóa</span>`);
-    if (delta.points) parts.push(`<span><i class="hb-reward-points-icon">★</i><b>+${delta.points}</b> điểm hoạt động</span>`);
+    if (delta.points) parts.push(`<span>${SVG_ICONS.points(32)}<b>+${delta.points}</b> điểm hoạt động</span>`);
     if (delta.energy) parts.push(`<span>${SVG_ICONS.energy(32)}<b>+${delta.energy}</b> năng lượng</span>`);
-    notice.innerHTML = `<button class="hb-reward-close" aria-label="Đóng thông báo">×</button><strong>Chúc mừng! Bạn đã nhận được</strong><div>${parts.join("")}</div>`;
+    items.forEach((it) => {
+      parts.push(`<span class="hb-reward-item-row rarity-${escapeHtml(it.rarity || "common")}">${getItemIconSVG(it.itemKey, 32)}<b>+${it.qty}</b> ${escapeHtml(it.name)}</span>`);
+    });
+    const heading = delta.questTitle || "Chúc mừng! Bạn đã nhận được";
+    const closeSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+    notice.innerHTML = `<button type="button" class="hb-reward-close" aria-label="Đóng thông báo">${closeSvg}</button><strong>${escapeHtml(heading)}</strong><div class="hb-reward-list">${parts.join("")}</div>`;
     notice.querySelector(".hb-reward-close").onclick = () => notice.classList.remove("is-visible");
     notice.classList.remove("is-visible");
     requestAnimationFrame(() => notice.classList.add("is-visible"));
     clearTimeout(hbState.rewardNoticeTimer);
-    hbState.rewardNoticeTimer = setTimeout(() => notice.classList.remove("is-visible"), 5000);
+    hbState.rewardNoticeTimer = setTimeout(() => notice.classList.remove("is-visible"), 5200);
   }
 
   /* ------------------------------------------------------------------------
@@ -788,7 +856,7 @@
     }).join("");
     const special = data.specialQuest;
     const specialPct = special ? Math.min(100, Math.round((Number(special.progress || 0) / Math.max(1, Number(special.target || 1))) * 100)) : 0;
-    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(special.rewardLabel || "Phần thưởng ngẫu nhiên")}</strong>${window.session?.role === "admin" ? `<button type="button" class="hb-special-reroll" onclick="hbRerollSpecialQuestForTest()" title="Đổi nhiệm vụ kiểm thử">Đổi để thử</button>` : ""}</div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div></article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status">${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</div></article>` : ""}`;
+    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(special.rewardLabel || "Phần thưởng ngẫu nhiên")}</strong>${window.session?.role === "admin" ? `<button type="button" class="hb-special-reroll" onclick="hbRerollSpecialQuestForTest()" title="Đổi nhiệm vụ kiểm thử">Đổi để thử</button>` : ""}</div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div></article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status"><span>${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</span>${!data.specialEvent.completed ? `<button type="button" class="hb-special-event-cta" onclick="if(typeof go==='function')go('christmas-tree')">Trang trí ngay →</button>` : ""}</div></article>` : ""}`;
 
     el.innerHTML = `
       <div class="hb-card-head">
@@ -805,7 +873,7 @@
       </div>
 
       <div class="hb-tasks-grid">
-        ${tasksHtml}${specialHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
+        ${specialHtml}${tasksHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
       </div>
     `;
     updateSpecialQuestCountdowns();
@@ -1448,6 +1516,7 @@
         </div>
       `;
 
+      hbState.suppressNextRewardNotice = true;
       await loadHandbookState(true);
       if (typeof window.hydrateServer === "function") window.hydrateServer();
     } catch (e) {
