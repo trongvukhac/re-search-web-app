@@ -331,6 +331,13 @@
     taskStudy: (size = 18) => squircleIcon(size, "#9B6BFF", "#6D28D9", "#DDD6FE", `
       <circle cx="32" cy="32" r="17" fill="#FFFFFF"/>
       <path d="M32 22v10l6.5 4" stroke="#8B5CF6" stroke-width="4" stroke-linecap="round"/>
+    `),
+    taskArena: (size = 18) => squircleIcon(size, "#F43F5E", "#BE123C", "#FECDD3", `
+      <path d="M21 44l22-22 3 3-22 22zM43 44L21 22l3-3 22 22z" fill="#9F1239" opacity="0.28" transform="translate(1.2,2.2)"/>
+      <path d="M20 43l21-21 3 3-21 21z" fill="#FFFFFF"/>
+      <path d="M44 43L23 22l-3 3 21 21z" fill="#FFFFFF"/>
+      <path d="M16 40l8 8-3 3-8-8zM48 40l-8 8 3 3 8-8z" fill="#FFE4E6"/>
+      <circle cx="32" cy="17" r="4" fill="#FDE047"/>
     `)
   };
 
@@ -365,6 +372,7 @@
     if (taskKey === "light_streak" || taskKey === "streak") return SVG_ICONS.flame(16);
     if (taskKey === "study_25m") return SVG_ICONS.taskStudy(16);
     if (taskKey === "create_post" || taskKey === "reply_post") return SVG_ICONS.taskPost(16);
+    if (taskKey === "arena_play") return SVG_ICONS.taskArena(16);
     return SVG_ICONS.book(16);
   }
 
@@ -521,7 +529,11 @@
     const energyTarget = Number(data.energyTarget || 100);
     const totalEnergy = Number(data.totalEnergy || 0);
     const pct = Math.min(100, Math.round((totalEnergy / Math.max(1, energyTarget)) * 100));
-    const taskRows = tasks.map((task) => `<div class="hb-tracker-task ${task.isFullyDone ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span>${escapeHtml(task.label)}</span><b aria-label="${task.isFullyDone ? "Đã hoàn thành" : "Chưa hoàn thành"}">${task.isFullyDone ? "✓" : "○"}</b></div>`).join("");
+    const taskRows = tasks.map((task) => {
+      const done = Boolean(task.isFullyDone);
+      const prog = task.progressText ? `<span class="hb-tracker-task-prog">${escapeHtml(task.progressText)}</span>` : "";
+      return `<div class="hb-tracker-task ${done ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span class="hb-tracker-task-label">${escapeHtml(task.label)}</span>${prog}<span class="hb-task-status" aria-label="${done ? "Đã hoàn thành" : "Chưa hoàn thành"}">${done ? SVG_ICONS.check(11) : ""}</span></div>`;
+    }).join("");
     const sq = data.specialQuest;
     const se = data.specialEvent;
     const miniSpecialHtml = (sq || se) ? `
@@ -529,18 +541,18 @@
         ${sq ? `<div class="hb-tracker-mini-quest ${sq.completed ? "is-complete" : ""}">
           <span>${SVG_ICONS.sparkle(16)}</span>
           <span class="hb-tracker-mini-qlabel" title="${escapeHtml(sq.label)}">${escapeHtml(sq.label)}</span>
-          <b>${sq.completed ? "✓" : `${Number(sq.progress || 0)}/${Number(sq.target || 0)}`}</b>
+          ${sq.completed ? `<span class="hb-task-status">${SVG_ICONS.check(11)}</span>` : `<b>${Number(sq.progress || 0)}/${Number(sq.target || 0)}</b>`}
         </div>` : ""}
         ${se ? `<div class="hb-tracker-mini-quest is-event ${se.completed ? "is-complete" : ""}">
           <span>${SVG_ICONS.christmasTree(16)}</span>
           <span class="hb-tracker-mini-qlabel" title="${escapeHtml(se.label)}">${escapeHtml(se.label)}</span>
-          <b>${se.completed ? "✓" : "Mở"}</b>
+          ${se.completed ? `<span class="hb-task-status">${SVG_ICONS.check(11)}</span>` : `<b>Mở</b>`}
         </div>` : ""}
       </div>
     ` : "";
     const opensInwardArrow = panel.dataset.side === "left" ? "›" : "‹";
     const closeArrow = panel.dataset.side === "left" ? "‹" : "›";
-    panel.innerHTML = `<button type="button" class="hb-tracker-handle" title="Sổ tay năng động" aria-label="Mở bảng theo dõi Sổ tay">${SVG_ICONS.energy(25)}<span class="hb-tracker-arrow">${opensInwardArrow}</span></button><div class="hb-tracker-panel"><div class="hb-tracker-head"><span>${SVG_ICONS.energy(22)}<b>Sổ tay năng động</b></span><button type="button" class="hb-tracker-close" title="Đóng bảng" aria-label="Đóng bảng">${closeArrow}</button></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${totalEnergy}/${energyTarget}</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hàng ngày hoàn tất</div>${miniSpecialHtml}<div class="hb-tracker-tasks">${taskRows}</div><button type="button" class="hb-tracker-open-btn" onclick="document.getElementById('hbFloatingTracker')?.classList.remove('is-open');if(typeof go==='function')go('handbook');">Mở Sổ tay đầy đủ →</button></div></div>`;
+    panel.innerHTML = `<button type="button" class="hb-tracker-handle" title="Sổ tay năng động" aria-label="Mở bảng theo dõi Sổ tay">${SVG_ICONS.energy(25)}<span class="hb-tracker-arrow">${opensInwardArrow}</span></button><div class="hb-tracker-panel"><div class="hb-tracker-head"><span>${SVG_ICONS.energy(22)}<b>Sổ tay năng động</b></span><button type="button" class="hb-tracker-close" title="Đóng bảng" aria-label="Đóng bảng">${closeArrow}</button></div><div class="hb-tracker-content"><div class="hb-tracker-stats"><span>${SVG_ICONS.energy(17)} ${totalEnergy}/${energyTarget}</span><span>${SVG_ICONS.key(17)} ${data.keysCount || 0}</span></div><div class="hb-tracker-bar"><i style="width:${pct}%"></i></div><div class="hb-tracker-count">${doneCount}/${tasks.length} nhiệm vụ hàng ngày hoàn tất</div>${miniSpecialHtml}<div class="hb-tracker-tasks">${taskRows}</div><button type="button" class="hb-tracker-open-btn" onclick="document.getElementById('hbFloatingTracker')?.classList.remove('is-open');if(typeof go==='function')go('handbook');">Mở Sổ tay khám phá →</button></div></div>`;
     const newScrollEl = panel.querySelector(".hb-tracker-panel");
     if (newScrollEl && prevScrollTop > 0) newScrollEl.scrollTop = prevScrollTop;
     const syncSideArrows = () => {
@@ -610,17 +622,34 @@
       document.body.appendChild(notice);
     }
     const parts = [];
-    if (delta.keys) parts.push(`<span>${SVG_ICONS.key(32)}<b>+${delta.keys}</b> chìa khóa</span>`);
-    if (delta.points) parts.push(`<span>${SVG_ICONS.points(32)}<b>+${delta.points}</b> điểm hoạt động</span>`);
-    if (delta.energy) parts.push(`<span>${SVG_ICONS.energy(32)}<b>+${delta.energy}</b> năng lượng</span>`);
+    if (delta.keys) {
+      parts.push(`<div class="hb-reward-card-row"><span class="hb-reward-icon-wrap">${SVG_ICONS.key(30)}</span><div class="hb-reward-card-meta"><b>+${delta.keys} Chìa khóa</b><small>Dùng để mở Rương may mắn</small></div></div>`);
+    }
+    if (delta.points) {
+      parts.push(`<div class="hb-reward-card-row"><span class="hb-reward-icon-wrap">${SVG_ICONS.points(30)}</span><div class="hb-reward-card-meta"><b>+${delta.points} Điểm hoạt động</b><small>Cộng vào bảng xếp hạng tuần</small></div></div>`);
+    }
+    if (delta.energy) {
+      parts.push(`<div class="hb-reward-card-row"><span class="hb-reward-icon-wrap">${SVG_ICONS.energy(30)}</span><div class="hb-reward-card-meta"><b>+${delta.energy} Năng lượng</b><small>Tích lũy năng lượng Sổ tay</small></div></div>`);
+    }
     items.forEach((it) => {
-      parts.push(`<span class="hb-reward-item-row rarity-${escapeHtml(it.rarity || "common")}">${getItemIconSVG(it.itemKey, 32)}<b>+${it.qty}</b> ${escapeHtml(it.name)}</span>`);
+      const rar = it.rarity || "common";
+      parts.push(`<div class="hb-reward-card-row hb-reward-item-row rarity-${escapeHtml(rar)}"><span class="hb-reward-icon-wrap">${getItemIconSVG(it.itemKey, 30)}</span><div class="hb-reward-card-meta"><b>+${it.qty} ${escapeHtml(it.name)}</b><small>${escapeHtml(rarityLabel(rar))}</small></div></div>`);
     });
     const heading = delta.questTitle || "Chúc mừng! Bạn đã nhận được";
-    const closeSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-    notice.innerHTML = `<button type="button" class="hb-reward-close" aria-label="Đóng thông báo">${closeSvg}</button><strong>${escapeHtml(heading)}</strong><div class="hb-reward-list">${parts.join("")}</div>`;
+    const closeSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+    notice.innerHTML = `
+      <div class="hb-reward-aura" aria-hidden="true"></div>
+      <button type="button" class="hb-reward-close" aria-label="Đóng thông báo">${closeSvg}</button>
+      <div class="hb-reward-head">
+        <span class="hb-reward-badge">${SVG_ICONS.sparkle(14)} PHẦN THƯỞNG</span>
+        <strong>${escapeHtml(heading)}</strong>
+      </div>
+      <div class="hb-reward-list">${parts.join("")}</div>
+      <div class="hb-reward-timer-bar" aria-hidden="true"><i></i></div>
+    `;
     notice.querySelector(".hb-reward-close").onclick = () => notice.classList.remove("is-visible");
     notice.classList.remove("is-visible");
+    void notice.offsetWidth;
     requestAnimationFrame(() => notice.classList.add("is-visible"));
     clearTimeout(hbState.rewardNoticeTimer);
     hbState.rewardNoticeTimer = setTimeout(() => notice.classList.remove("is-visible"), 5200);
@@ -839,6 +868,9 @@
       const ptsCapNote = t.points > 0 && t.maxPointsPerDay > t.points
         ? `<span>(${t.pointsEarned}/${t.maxPointsPerDay})</span>`
         : "";
+      const progBadge = t.progressText
+        ? `<span class="hb-task-prog-pill ${done ? "is-done" : ""}">${escapeHtml(t.progressText)}</span>`
+        : "";
       return `
         <div class="hb-task-item ${done ? "is-done" : ""}" title="${escapeHtml(t.label)}">
           <span class="hb-task-icon-wrap">${getTaskIconSVG(t.key)}</span>
@@ -848,6 +880,7 @@
               <span class="hb-metric-inline hb-badge-nl">+${t.energy} ${SVG_ICONS.energy(13)}</span>
               ${ptsLabel}
               ${ptsCapNote}
+              ${progBadge}
             </div>
           </div>
           <span class="hb-task-status">${done ? SVG_ICONS.check(11) : ""}</span>
@@ -873,6 +906,7 @@
       </div>
 
       <div class="hb-tasks-grid">
+        ${tasksHtml}${specialHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
         ${specialHtml}${tasksHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
       </div>
     `;

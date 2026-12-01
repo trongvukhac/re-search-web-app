@@ -1490,6 +1490,7 @@ function handleHandbookApi(ctx) {
     // Tự động ghi nhận đăng nhập hôm nay khi tải Sổ tay khám phá
     recordDailyTaskProgress(db, user.id, "login", 0);
 
+    let totalStudyMinsToday = 0;
     try {
       const todayStudyCheck = getVNDateKey();
       const studySum = db.prepare(`
@@ -1497,7 +1498,8 @@ function handleHandbookApi(ctx) {
         FROM study_logs
         WHERE user_id = ? AND date(datetime(completed_at, '+7 hours')) = ?
       `).get(user.id, todayStudyCheck);
-      if (Number(studySum?.totalMins || 0) >= 25) {
+      totalStudyMinsToday = Number(studySum?.totalMins || 0);
+      if (totalStudyMinsToday >= 25) {
         recordDailyTaskProgress(db, user.id, "study_25m", 0);
 
         // Reconcile the activity-points reward too. This covers study segments
@@ -1533,20 +1535,45 @@ function handleHandbookApi(ctx) {
     `).all(user.id, todayKey);
     const contribMap = new Map(dailyContribRows.map(r => [r.event_type, Number(r.pts || 0)]));
 
+    const activeMinsToday = Math.floor(Number(todayLog.active_seconds || 0) / 60);
     const tasks = DAILY_TASKS_CONFIG.map(cfg => {
       const t = tasksState[cfg.key] || { energyEarned: 0, pointsEarned: 0, count: 0 };
       const syncedPts = cfg.contribEventType
         ? Math.min(cfg.maxPointsPerDay, (contribMap.get(cfg.contribEventType) || 0) + (contribMap.get(`handbook_${cfg.key}`) || 0))
         : (t.pointsEarned || 0);
+      const isEnergyDone = (t.energyEarned || 0) >= cfg.maxEnergyPerDay;
+      let progressCurrent = isEnergyDone ? 1 : 0;
+      let progressTarget = 1;
+      let progressUnit = "";
+      if (cfg.key === "study_25m") {
+        progressTarget = 25;
+        progressCurrent = isEnergyDone ? 25 : Math.min(25, totalStudyMinsToday);
+        progressUnit = "phút";
+      } else if (cfg.key === "active_60m") {
+        progressTarget = 60;
+        progressCurrent = isEnergyDone ? 60 : Math.min(60, activeMinsToday);
+        progressUnit = "phút";
+      } else if (cfg.key === "light_streak") {
+        progressTarget = 5;
+        progressCurrent = isEnergyDone ? 5 : Math.min(5, activeMinsToday);
+        progressUnit = "phút";
+      }
+      const progressText = progressUnit
+        ? `${progressCurrent}/${progressTarget} ${progressUnit}`
+        : `${progressCurrent}/${progressTarget}`;
       return {
         ...cfg,
         energyEarned: t.energyEarned || 0,
         pointsEarned: syncedPts,
         count: t.count || 0,
-        isEnergyDone: (t.energyEarned || 0) >= cfg.maxEnergyPerDay,
+        progressCurrent,
+        progressTarget,
+        progressUnit,
+        progressText,
+        isEnergyDone,
         // For post/reply tasks, one successful action completes the task. Their
         // activity-point cap may require a second action, but that is a separate reward cap.
-        isFullyDone: (t.energyEarned || 0) >= cfg.maxEnergyPerDay &&
+        isFullyDone: isEnergyDone &&
           (Boolean(cfg.contribEventType) || cfg.maxPointsPerDay === 0 || syncedPts >= cfg.maxPointsPerDay)
       };
     });

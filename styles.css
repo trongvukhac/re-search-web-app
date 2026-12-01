@@ -7010,68 +7010,187 @@ dialog::backdrop {
   z-index: 10020;
   top: 76px;
   right: 20px;
-  width: min(390px, calc(100vw - 28px));
-  padding: 18px 46px 16px 18px;
-  border: 1px solid rgba(34, 197, 94, 0.35);
+  width: min(380px, calc(100vw - 24px));
+  padding: 14px 16px 16px;
+  border: 1.5px solid rgba(34, 197, 94, 0.45);
   border-radius: 20px;
-  color: #173b2a;
-  background: linear-gradient(135deg, #fffef4, #e7fff0 68%, #dcfce7);
-  box-shadow: 0 20px 55px rgba(12, 55, 31, 0.24), 0 0 0 4px rgba(34, 197, 94, 0.12);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  color: #143324;
+  background: linear-gradient(145deg, rgba(255, 254, 246, 0.98) 0%, rgba(236, 253, 245, 0.98) 55%, rgba(209, 250, 229, 0.98) 100%);
+  box-shadow: 0 22px 56px rgba(6, 78, 59, 0.25), 0 0 0 4px rgba(34, 197, 94, 0.12);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  overflow: hidden;
   opacity: 0;
-  transform: translateX(calc(100% + 40px));
-  transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.2), opacity 0.25s ease;
+  transform: translate3d(calc(100% + 40px), 0, 0) scale(0.95);
+  transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15), opacity 0.25s ease;
   pointer-events: none;
 }
-.hb-reward-notice.is-visible { opacity: 1; transform: translateX(0); pointer-events: auto; }
-.hb-reward-notice > strong { display: block; margin-bottom: 11px; font-size: 15px; font-weight: 800; }
-.hb-reward-notice > .hb-reward-list,
-.hb-reward-notice > div { display: grid; gap: 8px; }
-.hb-reward-notice > .hb-reward-list > span,
-.hb-reward-notice > div > span { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; }
-.hb-reward-notice > .hb-reward-list b,
-.hb-reward-notice > div b { color: #08783a; font-size: 15px; font-weight: 800; }
-.hb-reward-notice .hb-reward-item-row.rarity-rare b { color: #0284c7; }
-.hb-reward-notice .hb-reward-item-row.rarity-epic b { color: #7c3aed; }
-.hb-reward-notice .hb-reward-item-row.rarity-legendary b { color: #d97706; }
-.hb-reward-notice .hb-reward-item-row.rarity-mythic b { color: #dc2626; }
+.hb-reward-notice.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+.hb-reward-aura {
+  position: absolute;
+  top: -40px;
+  right: -30px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.28) 0%, rgba(34, 197, 94, 0.12) 45%, transparent 72%);
+  pointer-events: none;
+}
+.hb-reward-head {
+  position: relative;
+  padding-right: 34px;
+  margin-bottom: 10px;
+}
+.hb-reward-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(34, 197, 94, 0.18));
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+.hb-reward-head strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.hb-reward-list {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+.hb-reward-card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.hb-reward-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+.hb-reward-card-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.hb-reward-card-meta b {
+  color: #047857;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.hb-reward-card-meta small {
+  font-size: 11px;
+  color: #52685a;
+  font-weight: 600;
+}
+.hb-reward-card-row.rarity-rare { border-color: rgba(14, 165, 233, 0.35); background: rgba(240, 249, 255, 0.85); }
+.hb-reward-card-row.rarity-rare b { color: #0284c7; }
+.hb-reward-card-row.rarity-epic { border-color: rgba(139, 92, 246, 0.38); background: rgba(245, 243, 255, 0.85); }
+.hb-reward-card-row.rarity-epic b { color: #7c3aed; }
+.hb-reward-card-row.rarity-legendary { border-color: rgba(245, 158, 11, 0.45); background: rgba(255, 251, 235, 0.9); }
+.hb-reward-card-row.rarity-legendary b { color: #d97706; }
+.hb-reward-card-row.rarity-mythic { border-color: rgba(239, 68, 68, 0.48); background: rgba(254, 242, 242, 0.9); }
+.hb-reward-card-row.rarity-mythic b { color: #dc2626; }
 .hb-reward-close {
   position: absolute;
   top: 10px;
   right: 10px;
+  z-index: 2;
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.06);
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.07);
   color: #52685a;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
-.hb-reward-close:hover { background: rgba(15, 23, 42, 0.12); }
+.hb-reward-close:hover { background: rgba(15, 23, 42, 0.14); }
+.hb-reward-timer-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(16, 185, 129, 0.14);
+}
+.hb-reward-timer-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #10b981, #f59e0b);
+  transform-origin: left center;
+}
+.hb-reward-notice.is-visible .hb-reward-timer-bar i {
+  animation: hbRewardShrink 5.2s linear forwards;
+}
+@keyframes hbRewardShrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
 
 html.dark-theme .hb-reward-notice,
 body.dark-theme .hb-reward-notice {
   color: #f1f5f9;
-  border-color: rgba(74, 222, 128, 0.38);
-  background: linear-gradient(135deg, rgba(22, 34, 44, 0.96), rgba(16, 46, 33, 0.96) 72%, rgba(20, 56, 38, 0.96));
-  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.42);
+  background: linear-gradient(145deg, rgba(19, 31, 41, 0.97) 0%, rgba(16, 44, 33, 0.97) 60%, rgba(20, 56, 39, 0.97) 100%);
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.55), 0 0 0 4px rgba(34, 197, 94, 0.15);
 }
-html.dark-theme .hb-reward-notice > .hb-reward-list b,
-html.dark-theme .hb-reward-notice > div b,
-body.dark-theme .hb-reward-notice > .hb-reward-list b,
-body.dark-theme .hb-reward-notice > div b { color: #4ade80; }
-html.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-rare b,
-body.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-rare b { color: #38bdf8; }
-html.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-epic b,
-body.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-epic b { color: #c084fc; }
-html.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-legendary b,
-body.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-legendary b { color: #fbbf24; }
-html.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-mythic b,
-body.dark-theme .hb-reward-notice .hb-reward-item-row.rarity-mythic b { color: #f87171; }
+html.dark-theme .hb-reward-badge,
+body.dark-theme .hb-reward-badge {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.4);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.2), rgba(34, 197, 94, 0.2));
+}
+html.dark-theme .hb-reward-card-row,
+body.dark-theme .hb-reward-card-row {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(74, 222, 128, 0.22);
+}
+html.dark-theme .hb-reward-icon-wrap,
+body.dark-theme .hb-reward-icon-wrap {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+html.dark-theme .hb-reward-card-meta b,
+body.dark-theme .hb-reward-card-meta b { color: #4ade80; }
+html.dark-theme .hb-reward-card-meta small,
+body.dark-theme .hb-reward-card-meta small { color: #94a3b8; }
+html.dark-theme .hb-reward-card-row.rarity-rare b,
+body.dark-theme .hb-reward-card-row.rarity-rare b { color: #38bdf8; }
+html.dark-theme .hb-reward-card-row.rarity-epic b,
+body.dark-theme .hb-reward-card-row.rarity-epic b { color: #c084fc; }
+html.dark-theme .hb-reward-card-row.rarity-legendary b,
+body.dark-theme .hb-reward-card-row.rarity-legendary b { color: #fbbf24; }
+html.dark-theme .hb-reward-card-row.rarity-mythic b,
+body.dark-theme .hb-reward-card-row.rarity-mythic b { color: #f87171; }
 html.dark-theme .hb-reward-close,
 body.dark-theme .hb-reward-close {
   background: rgba(255, 255, 255, 0.1);
@@ -45897,15 +46016,71 @@ dialog::backdrop {
 @media (max-width: 820px) {
   .doc-viewer-body {
     flex-direction: column;
+    position: relative;
   }
   .doc-viewer-body .doc-discussion-panel {
+    position: absolute !important;
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
-    height: 48% !important;
-    max-height: 50% !important;
+    height: 86% !important;
+    max-height: 86% !important;
     border-left: none !important;
     border-top: 1px solid var(--line, #e2e8f0) !important;
+    border-radius: 16px 16px 0 0 !important;
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28) !important;
+    z-index: 40 !important;
   }
+  .doc-discussion-toggle-btn {
+    z-index: 50 !important;
+  }
+  .doc-discussion-footer {
+    padding: 8px 64px 10px 10px !important;
+  }
+}
+
+/* Cơ chế thu gọn / mở rộng Rich Text cho Thảo luận tài liệu (đồng bộ modal phản hồi bài đăng) */
+#docDiscussionForm.reply-bar {
+  padding: 0;
+  gap: 8px;
+}
+#docDiscussionForm.reply-bar.collapsed .reply-pill {
+  background: var(--surface-2, #e9ece8);
+  padding-right: 4px;
+}
+#docDiscussionForm.reply-bar.collapsed .ql-editor {
+  font-size: 14px;
+  padding: 9px 12px;
+}
+#docDiscussionForm.reply-bar.collapsed .ql-editor.ql-blank::before {
+  right: 68px;
+  font-size: 13px;
+}
+#docDiscussionForm.reply-bar.expanded .ql-container {
+  min-height: 76px;
+}
+#docDiscussionForm.reply-bar.expanded .ql-editor {
+  max-height: 150px;
+}
+#docDiscussionForm.reply-bar.expanded .btn-send::after {
+  content: "Gửi";
+}
+html.dark-theme #docDiscussionForm.reply-bar.collapsed .reply-pill,
+body.dark-theme #docDiscussionForm.reply-bar.collapsed .reply-pill {
+  background: rgba(255, 255, 255, 0.08);
+}
+html.dark-theme #docDiscussionForm.reply-bar.expanded .ql-toolbar,
+body.dark-theme #docDiscussionForm.reply-bar.expanded .ql-toolbar {
+  background: #1e2832;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html.dark-theme #docDiscussionForm.reply-bar.expanded .ql-container,
+body.dark-theme #docDiscussionForm.reply-bar.expanded .ql-container {
+  background: #182028;
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .doc-pdf-shelf-popup {

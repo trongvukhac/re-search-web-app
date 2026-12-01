@@ -5083,10 +5083,29 @@ window.toggleDocDiscussion = function () {
   updateDocDiscussionUIState();
   if (isDocDiscussionOpen) {
     loadDocComments(currentViewingDocId);
+    if (typeof collapseDocReplyTools === "function") collapseDocReplyTools();
     setTimeout(() => {
       const editor = ensureDocCommentEditor();
       if (editor) editor.focus();
     }, 150);
+  }
+};
+
+window.expandDocReplyTools = function () {
+  const form = document.getElementById("docDiscussionForm");
+  if (form) {
+    form.classList.remove("collapsed");
+    form.classList.add("expanded");
+    const editor = document.querySelector("#docCommentEditor .ql-editor");
+    if (editor) editor.focus();
+  }
+};
+
+window.collapseDocReplyTools = function () {
+  const form = document.getElementById("docDiscussionForm");
+  if (form) {
+    form.classList.remove("expanded");
+    form.classList.add("collapsed");
   }
 };
 
@@ -5272,6 +5291,7 @@ window.handleSendDocComment = async function (e) {
     if (editor) {
       editor.setText("");
     }
+    if (typeof collapseDocReplyTools === "function") collapseDocReplyTools();
     toast("Đã gửi thảo luận thành công! 🎉");
     await loadDocComments(currentViewingDocId);
     if (typeof loadContributions === "function") loadContributions();
