@@ -19325,6 +19325,27 @@ initAdaptiveGlassHeader();
 // =========================================================================
 const HOME_BANNERS_CONFIG = [
   {
+    id: "platform-intro",
+    title: "RE:SEARCH — Khám phá và kiến tạo tri thức.",
+    image: "public/assets/banner-platform-intro.jpg?v=20261202_1",
+    priority: 100,
+    action: null
+  },
+  {
+    id: "personal-shelf-2026",
+    title: "Kệ sách cá nhân — Lưu trữ, đọc và ghi chú tài liệu PDF ngay trên RE:SEARCH!",
+    image: "public/assets/banner-personal-shelf.jpg?v=20261202_1",
+    priority: 98,
+    expiresAt: new Date("2027-01-15T23:59:59+07:00").getTime(),
+    action: () => {
+      if (typeof go === "function") go("documents");
+      setTimeout(() => {
+        const shelfTab = document.querySelector('.tab[data-doc-filter="shelf"]');
+        if (shelfTab) shelfTab.click();
+      }, 60);
+    }
+  },
+  {
     id: "thao-nguyen-ky-bi-2026",
     title: "Rương báu giới hạn Thảo nguyên kỳ bí — Đổi thưởng: 01/12/2026 - 30/12/2026",
     image: "public/assets/banner-thao-nguyen-ky-bi.webp?v=20261127_1",

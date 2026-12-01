@@ -658,12 +658,41 @@
   /* ------------------------------------------------------------------------
      THANH NĂNG LƯỢNG TRONG THẺ THÀNH TÍCH NĂNG ĐỘNG (#homeContributionCard)
      ------------------------------------------------------------------------ */
+  let contribRotatorTimer = null;
+  function initContribBottomRotator() {
+    const rotator = document.getElementById("contribBottomRotator");
+    if (!rotator) return;
+    if (contribRotatorTimer) clearInterval(contribRotatorTimer);
+    const setPane = (paneName) => {
+      rotator.querySelectorAll(".contrib-rotator-pane").forEach((p) => {
+        p.classList.toggle("is-active", p.dataset.pane === paneName);
+      });
+    };
+    setPane("week");
+    contribRotatorTimer = setInterval(() => {
+      const energyBar = document.getElementById("homeContribEnergyBar");
+      if (!energyBar || !energyBar.innerHTML.trim()) {
+        setPane("week");
+        return;
+      }
+      const weekPane = rotator.querySelector('.contrib-rotator-pane[data-pane="week"]');
+      const nextPane = weekPane && weekPane.classList.contains("is-active") ? "energy" : "week";
+      setPane(nextPane);
+    }, 15000);
+  }
+
   function renderHomeBentoMini(data) {
     const el = document.getElementById("homeContribEnergyBar");
     if (!el) return;
     if (isGuestHandbookState(data)) {
       el.innerHTML = "";
       el.onclick = null;
+      const rotator = document.getElementById("contribBottomRotator");
+      if (rotator) {
+        rotator.querySelectorAll(".contrib-rotator-pane").forEach((p) => {
+          p.classList.toggle("is-active", p.dataset.pane === "week");
+        });
+      }
       return;
     }
 
@@ -2287,6 +2316,7 @@
      ------------------------------------------------------------------------ */
   document.addEventListener("DOMContentLoaded", () => {
     window.hbHydrateRuleItemIcons();
+    initContribBottomRotator();
     startSilentActivityObservers();
     setTimeout(() => {
       loadHandbookState(true);

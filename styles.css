@@ -15515,8 +15515,8 @@ body.dark-theme .doc-viewer-save-btn.is-saved {
   width: 100%;
   max-width: 430px;
   min-width: 0;
-  height: 240px;
-  max-height: 240px;
+  height: auto;
+  aspect-ratio: 16 / 9;
   border-radius: 16px;
   overflow: hidden;
   background: #0d1e18;
@@ -45967,6 +45967,59 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
   }
 }
 
+
+/* Luân phiên 15s giữa Chuỗi tuần (7 ô T2-CN) & Năng lượng hôm nay trong Thẻ thành tích năng động */
+.contrib-bottom-rotator {
+  position: relative;
+  min-height: 54px;
+  margin-top: 6px;
+}
+
+.contrib-rotator-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.contrib-rotator-pane.is-active {
+  position: relative;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.contrib-rotator-pane .week-strip {
+  width: 100%;
+  margin-top: 0 !important;
+}
+
+/* Căn chiều cao Thẻ thành tích năng động tương đương Banner trang chủ (16:9) */
+@media (min-width: 801px) {
+  #homeHeroWidgets > #bannerStackCard {
+    aspect-ratio: 16 / 9 !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  #homeHeroWidgets > .contribution-card {
+    align-self: stretch !important;
+    height: 100%;
+    min-height: 242px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-sizing: border-box;
+  }
+
+  #homeShowcaseRow > .home-hero-widgets {
+    align-items: stretch !important;
+  }
+}
 
 /* ==========================================================================
    RE:SEARCH DOCUMENT VIEWER SPLIT PANEL & PDF SHELF POPUP

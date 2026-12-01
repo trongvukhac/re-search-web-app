@@ -131,8 +131,10 @@
 
   <link rel="stylesheet" href="styles.css?v=5.1.0" />
   <link rel="stylesheet" href="handbook.css?v=5.0.10-r1" />
-  <link rel="stylesheet" href="styles.css?v=5.1.0-r2" />
-  <link rel="stylesheet" href="handbook.css?v=5.1.0-r2" />
+  <link rel="stylesheet" href="styles.css?v=5.1.0-r1" />
+  <link rel="stylesheet" href="handbook.css?v=5.1.0-r1" />
+  <link rel="stylesheet" href="styles.css?v=5.1.0-r3" />
+  <link rel="stylesheet" href="handbook.css?v=5.1.0-r3" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -237,6 +239,16 @@
             <!-- Rendered dynamically -->
           </div>
           <div class="doc-discussion-footer">
+            <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)" class="doc-reply-bar doc-reply-bar-rich">
+              <div class="doc-reply-rich-top">
+                <div class="doc-reply-avatar-dropdown" id="docAnonDropdownTrigger"
+                  onclick="toggleDocAnonymousDropdown(event)" title="Chọn chế độ gửi (Công khai / Ẩn danh)">
+                  <span class="avatar avatar-sm" id="docReplyAvatarLabel">?</span>
+                  <span class="dropdown-arrow">▼</span>
+                  <div id="docAnonymousDropdown" class="dropdown-menu">
+                    <div onclick="setDocAnonymousReply(false, event)">Thảo luận công khai</div>
+                    <div onclick="setDocAnonymousReply(true, event)">Thảo luận ẩn danh 🎭</div>
+                  </div>
             <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)" class="reply-bar collapsed doc-reply-bar">
               <div class="reply-avatar-dropdown doc-reply-avatar-dropdown" id="docAnonDropdownTrigger"
                 onclick="toggleDocAnonymousDropdown(event)" title="Chọn chế độ gửi (Công khai / Ẩn danh)">
@@ -246,7 +258,16 @@
                   <div onclick="setDocAnonymousReply(false, event)">Thảo luận công khai</div>
                   <div onclick="setDocAnonymousReply(true, event)">Thảo luận ẩn danh 🎭</div>
                 </div>
+                <span class="doc-reply-rich-hint">Soạn thảo Rich Text</span>
+                <button type="submit" class="doc-btn-send" id="btnSendDocComment" aria-label="Gửi thảo luận"
+                  title="Gửi thảo luận">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                  </svg>
+                  <span>Gửi</span>
+                </button>
               </div>
+              <div class="doc-reply-quill-wrap">
               <div class="reply-pill">
                 <div id="docCommentEditor"></div>
                 <div class="reply-actions">
@@ -986,7 +1007,16 @@
             title="Kéo ngang để xem các banner khác">
             <div class="banner-viewport" id="bannerViewport">
               <div class="banner-track" id="bannerTrack">
-                <div class="banner-slide" data-banner-id="xmas-tree-2026" data-index="1">
+                <div class="banner-slide no-action" data-banner-id="platform-intro" data-index="0"
+                  style="cursor: default;">
+                  <img src="public/assets/banner-platform-intro.jpg?v=20261202_1" class="banner-image"
+                    alt="RE:SEARCH — Khám phá và kiến tạo tri thức" />
+                </div>
+                <div class="banner-slide" data-banner-id="personal-shelf-2026" data-index="1">
+                  <img src="public/assets/banner-personal-shelf.jpg?v=20261202_1" class="banner-image"
+                    alt="Kệ sách cá nhân — Lưu trữ, đọc và ghi chú tài liệu PDF" />
+                </div>
+                <div class="banner-slide" data-banner-id="xmas-tree-2026" data-index="2">
                   <img src="public/assets/banner-xmas-tree.webp?v=20261112_1" class="banner-image"
                     alt="Trang trí Cây thông Giáng sinh Cộng đồng RE:SEARCH 2026" />
                 </div>
@@ -1065,8 +1095,14 @@
                   </path>
                 </svg> Khôi phục chuỗi</button>
             </div>
-            <div class="week-strip" id="activityGrid" aria-label="Hoạt động trong tuần"></div>
-            <div id="homeContribEnergyBar" class="hb-contrib-energy-wrap"></div>
+            <div class="contrib-bottom-rotator" id="contribBottomRotator">
+              <div class="contrib-rotator-pane is-active" data-pane="week">
+                <div class="week-strip" id="activityGrid" aria-label="Hoạt động trong tuần"></div>
+              </div>
+              <div class="contrib-rotator-pane" data-pane="energy">
+                <div id="homeContribEnergyBar" class="hb-contrib-energy-wrap"></div>
+              </div>
+            </div>
           </aside>
         </div>
       </div>
@@ -8583,6 +8619,17 @@
           <span class="method-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"></circle>
+          <p>Quy tắc này giúp cơ điều tiết của mắt được thả lỏng, giảm mỏi mắt, khô mắt và bảo vệ thị lực tối ưu cho các
+            phiên nghiên cứu tài liệu kéo dài.</p>
+        </div>
+      </div>
+
+      <!-- Card 3: Presets Pomodoro khoa học -->
+      <div class="method-card">
+        <div class="method-card-title">
+          <span class="method-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
           </span>
@@ -10166,8 +10213,8 @@
   </dialog>
 
   <script src="book-reader.js?v=5.1.0-r1" defer></script>
-  <script src="app.js?v=5.1.0-r2" defer></script>
-  <script src="handbook_ui.js?v=5.1.0-r2" defer></script>
+  <script src="app.js?v=5.1.0-r3" defer></script>
+  <script src="handbook_ui.js?v=5.1.0-r3" defer></script>
 </body>
 
 </html>
