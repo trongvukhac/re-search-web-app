@@ -3278,7 +3278,13 @@ function renderActivityRow(r) {
   const getActionText = () => {
     switch (r.action) {
       case "web_active": return escapeHTML(stripHtml(r.reason) || "Hoạt động sôi nổi trên web 5 phút để thắp sáng chuỗi");
-      case "post_created": return `Đã đăng bài thảo luận${getSnippet()}`;
+      case "post_created": {
+        const refPlain = stripHtml(r.referenceContent || "");
+        if (refPlain.startsWith("Trích dẫn từ ")) {
+          return `Đã chia sẻ một trích dẫn${getSnippet()}`;
+        }
+        return `Đã đăng bài thảo luận${getSnippet()}`;
+      }
       case "response_created": return `Đã phản hồi${getSnippet()}`;
       case "helpful_received": return `Bài thảo luận${getSnippet()} nhận được lượt Vote`;
       case "document_approved": return `Tài liệu${getSnippet()} đã được duyệt`;
@@ -3431,12 +3437,13 @@ function postCard(post) {
         ${post.community.privacy === 'private' ? '<span class="comm-tag-lock" title="Cộng đồng riêng tư"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>' : ''}
       </span>`
     : "";
+  const isQuoteSharePost = String(post.title || "").startsWith("Trích dẫn từ ") || String(post.content || "").includes("Nguồn:") && String(post.content || "").includes("<blockquote");
   return `<article class="post-card ${post.authorRole === "admin" ? "admin-post" : ""}" data-post-id="${post.id}" style="position: relative;">
     ${adminBtns}${editBtn}
     <span class="avatar avatar-xs ${getAvatarClass(post.streakTier, post.anonymous, post.authorRole)}" ${ncAttr}>${post.initials}</span>
     <div>
       <div class="post-meta" style="${post.lecturerRecommended ? 'margin: 0 0 2px 0;' : 'margin: 4px 0 2px 0;'}">
-        <div style="line-height: 1.2;">${pinnedIcon}<b class="${getNameClass(post.streakTier)}" ${ncAttr}>${escapeHTML(post.author)}</b>${post.authorRole === "lecturer" ? ' <span style="color: var(--primary); font-weight: 700; margin-left: 4px; font-size: 11px;">[Giảng viên]</span>' : ""}${post.anonymous ? " · Ẩn danh" : ""} · ${post.time}${getEditedIndicator(post.editedAt)}</div>
+        <div style="line-height: 1.2;">${pinnedIcon}<b class="${getNameClass(post.streakTier)}" ${ncAttr}>${escapeHTML(post.author)}</b>${post.authorRole === "lecturer" ? ' <span style="color: var(--primary); font-weight: 700; margin-left: 4px; font-size: 11px;">[Giảng viên]</span>' : ""}${post.anonymous ? " · Ẩn danh" : ""}${isQuoteSharePost ? ' <span style="color: var(--orange, #c58536); font-weight: 600;">đã chia sẻ một trích dẫn</span>' : ""} · ${post.time}${getEditedIndicator(post.editedAt)}</div>
         ${commBadge ? `<div class="post-author-comm-row">${commBadge}</div>` : ""}
         ${post.lecturerRecommended ? '<div style="font-size: 11px; color: var(--primary); font-weight: 600; margin-top: 3px; display: flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg> Giảng viên đề xuất</div>' : ''}
       </div>
@@ -3798,6 +3805,19 @@ function renderHome() {
   }
 }
 function renderDocuments() {
+  const gridEl = $("#documentGrid");
+  const shelfEl = $("#personalShelfView");
+  if (currentDocFilter === "shelf") {
+    if (gridEl) gridEl.style.display = "none";
+    if (shelfEl) shelfEl.style.display = "flex";
+    if (window.REBookReader && typeof window.REBookReader.refreshShelf === "function") {
+      window.REBookReader.refreshShelf();
+    }
+    return;
+  }
+  if (gridEl) gridEl.style.display = "";
+  if (shelfEl) shelfEl.style.display = "none";
+
   let list = documents.filter(
     (d) => currentDocFilter === "all" || d.type === currentDocFilter,
   );
@@ -3955,6 +3975,12 @@ window.viewDocumentById = async function (docId) {
     const viewerEditBtn = $("#docViewerEditBtn");
     if (viewerEditBtn) {
       viewerEditBtn.style.display = canEditDoc ? "" : "none";
+    }
+    const pdfHint = $("#docPdfShelfHint");
+    if (pdfHint) {
+      const isPdfDoc = String(doc.format || "").toUpperCase() === "PDF" || /\.pdf(\?|$)/i.test(previewUrl);
+      const dismissed = sessionStorage.getItem("re_pdf_shelf_hint_dismissed") === "1";
+      pdfHint.style.display = (isPdfDoc && !dismissed) ? "flex" : "none";
     }
     const modal = $("#documentViewerModal");
     if (modal && typeof modal.showModal === "function") {
@@ -4674,6 +4700,19 @@ function openQuestion() {
   $("#questionTitle").focus();
 }
 
+window.RE_FORUM_SHARE_QUOTE = function (quoteText, noteText, bookTitle, pageNum) {
+  if (typeof questionEditor === "undefined" || !questionEditor) return;
+  const parts = [];
+  if (quoteText) {
+    parts.push(`<blockquote>“${escapeHTML(quoteText)}”</blockquote>`);
+  }
+  if (noteText) {
+    parts.push(`<p>${escapeHTML(noteText)}</p>`);
+  }
+  parts.push(`<p><em>Nguồn: ${escapeHTML(bookTitle || "Tài liệu")} (trang ${Number(pageNum) || 1})</em></p><p></p>`);
+  questionEditor.clipboard.dangerouslyPasteHTML(parts.join(""));
+};
+
 // --- WEB ACTIVITY TRACKER (HOẠT ĐỘNG 5 PHÚT GIỮ CHUỖI) ---
 let webActivityTrackerInterval = null;
 let lastUserInteractionTime = Date.now();
@@ -5014,6 +5053,30 @@ if (detailModalEl) {
 let currentViewingDocId = null;
 let isDocDiscussionOpen = false;
 
+window.dismissDocPdfShelfHint = function () {
+  const pdfHint = $("#docPdfShelfHint");
+  if (pdfHint) pdfHint.style.display = "none";
+  try { sessionStorage.setItem("re_pdf_shelf_hint_dismissed", "1"); } catch (e) { }
+};
+
+window.openPersonalShelfFromViewer = function () {
+  const modal = $("#documentViewerModal");
+  if (modal && modal.open) modal.close();
+  go("documents");
+  const shelfTab = document.querySelector('.tab[data-doc-filter="shelf"]');
+  if (shelfTab) shelfTab.click();
+};
+
+let docCommentEditorInstance = null;
+function ensureDocCommentEditor() {
+  if (docCommentEditorInstance) return docCommentEditorInstance;
+  const host = document.getElementById("docCommentEditor");
+  if (host && typeof Quill !== "undefined") {
+    docCommentEditorInstance = initEditor("docCommentEditor", "Hỏi hoặc chia sẻ ý kiến về tài liệu...");
+  }
+  return docCommentEditorInstance;
+}
+
 window.toggleDocDiscussion = function () {
   if (!currentViewingDocId) return;
   isDocDiscussionOpen = !isDocDiscussionOpen;
@@ -5021,8 +5084,8 @@ window.toggleDocDiscussion = function () {
   if (isDocDiscussionOpen) {
     loadDocComments(currentViewingDocId);
     setTimeout(() => {
-      const input = $("#docCommentInput");
-      if (input) input.focus();
+      const editor = ensureDocCommentEditor();
+      if (editor) editor.focus();
     }, 150);
   }
 };
@@ -5165,7 +5228,7 @@ function renderDocCommentsList(comments) {
             ${delBtn}
           </div>
         </div>
-        <div class="doc-comment-content">${escapeHTML(c.content)}</div>
+        <div class="doc-comment-content ql-editor">${DOMPurify.sanitize(c.content)}</div>
       </div>
     `;
   }).join("");
@@ -5181,9 +5244,20 @@ window.handleSendDocComment = async function (e) {
     return;
   }
   if (!currentViewingDocId) return;
-  const input = $("#docCommentInput");
+  const editor = ensureDocCommentEditor();
   const anonCheck = $("#docCommentAnon");
-  const content = input ? input.value.trim() : "";
+  let content = "";
+  if (editor) {
+    const plain = editor.getText().trim();
+    if (!plain) {
+      toast("Vui lòng nhập nội dung thảo luận.");
+      return;
+    }
+    content = editor.root.innerHTML.trim();
+  } else {
+    const input = $("#docCommentInput");
+    content = input ? input.value.trim() : "";
+  }
   if (!content) return;
   const isAnonymous = anonCheck ? anonCheck.checked : false;
 
@@ -5195,9 +5269,8 @@ window.handleSendDocComment = async function (e) {
       method: "POST",
       body: JSON.stringify({ content, isAnonymous })
     });
-    if (input) {
-      input.value = "";
-      input.style.height = "";
+    if (editor) {
+      editor.setText("");
     }
     toast("Đã gửi thảo luận thành công! 🎉");
     await loadDocComments(currentViewingDocId);

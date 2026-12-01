@@ -129,7 +129,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.0.10-r1" />
+  <link rel="stylesheet" href="styles.css?v=5.1.0" />
   <link rel="stylesheet" href="handbook.css?v=5.0.10-r1" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -208,50 +208,59 @@
           </button>
         </div>
       </div>
-      <iframe id="viewerIframe" class="doc-viewer-iframe"></iframe>
-
-      <!-- Document Discussion Panel (Right half on Desktop, 80% bottom sheet on Mobile) -->
-      <div id="docDiscussionPanel" class="doc-discussion-panel" style="display: none;">
-        <div class="doc-discussion-header">
-          <div class="doc-discussion-title-wrap">
-            <svg class="icon-chat-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-            <span class="doc-discussion-heading">Thảo luận tài liệu</span>
-            <span class="doc-discussion-count-pill" id="docCommentCountBadge">0</span>
+      <div class="doc-viewer-body">
+        <div class="doc-viewer-stage">
+          <iframe id="viewerIframe" class="doc-viewer-iframe"></iframe>
+          <div id="docPdfShelfHint" class="doc-pdf-shelf-popup" role="status" style="display: none;">
+            <span class="doc-pdf-shelf-popup-text">Tải về và đưa lên Kệ sách để có trải nghiệm đọc tốt hơn</span>
+            <button type="button" class="button button-primary button-sm doc-pdf-shelf-popup-btn" onclick="openPersonalShelfFromViewer()">Mở Kệ sách</button>
+            <button type="button" class="doc-pdf-shelf-popup-close" onclick="dismissDocPdfShelfHint()" aria-label="Đóng gợi ý">✕</button>
           </div>
-          <p class="doc-discussion-hint">Hỏi đáp &amp; trao đổi trực tiếp về tài liệu</p>
         </div>
-        <div class="doc-discussion-body" id="docDiscussionList">
-          <!-- Rendered dynamically -->
-        </div>
-        <div class="doc-discussion-footer">
-          <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)" class="doc-reply-bar">
-            <div class="doc-reply-avatar-dropdown" id="docAnonDropdownTrigger"
-              onclick="toggleDocAnonymousDropdown(event)" title="Chọn chế độ gửi (Công khai / Ẩn danh)">
-              <span class="avatar avatar-sm" id="docReplyAvatarLabel">?</span>
-              <span class="dropdown-arrow">▼</span>
-              <div id="docAnonymousDropdown" class="dropdown-menu">
-                <div onclick="setDocAnonymousReply(false, event)">Thảo luận công khai</div>
-                <div onclick="setDocAnonymousReply(true, event)">Thảo luận ẩn danh 🎭</div>
-              </div>
+
+        <!-- Document Discussion Panel (Separate side panel, never covers document) -->
+        <div id="docDiscussionPanel" class="doc-discussion-panel" style="display: none;">
+          <div class="doc-discussion-header">
+            <div class="doc-discussion-title-wrap">
+              <svg class="icon-chat-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+              <span class="doc-discussion-heading">Thảo luận tài liệu</span>
+              <span class="doc-discussion-count-pill" id="docCommentCountBadge">0</span>
             </div>
-            <div class="doc-reply-pill">
-              <textarea id="docCommentInput" class="doc-reply-textarea"
-                placeholder="Hỏi hoặc chia sẻ ý kiến về tài liệu... (Enter để gửi, Shift+Enter xuống dòng)" rows="1"
-                required></textarea>
-              <div class="doc-reply-actions">
+            <p class="doc-discussion-hint">Hỏi đáp &amp; trao đổi trực tiếp về tài liệu (hỗ trợ Rich Text)</p>
+          </div>
+          <div class="doc-discussion-body" id="docDiscussionList">
+            <!-- Rendered dynamically -->
+          </div>
+          <div class="doc-discussion-footer">
+            <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)" class="doc-reply-bar doc-reply-bar-rich">
+              <div class="doc-reply-rich-top">
+                <div class="doc-reply-avatar-dropdown" id="docAnonDropdownTrigger"
+                  onclick="toggleDocAnonymousDropdown(event)" title="Chọn chế độ gửi (Công khai / Ẩn danh)">
+                  <span class="avatar avatar-sm" id="docReplyAvatarLabel">?</span>
+                  <span class="dropdown-arrow">▼</span>
+                  <div id="docAnonymousDropdown" class="dropdown-menu">
+                    <div onclick="setDocAnonymousReply(false, event)">Thảo luận công khai</div>
+                    <div onclick="setDocAnonymousReply(true, event)">Thảo luận ẩn danh 🎭</div>
+                  </div>
+                </div>
+                <span class="doc-reply-rich-hint">Soạn thảo Rich Text</span>
                 <button type="submit" class="doc-btn-send" id="btnSendDocComment" aria-label="Gửi thảo luận"
                   title="Gửi thảo luận">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
                   </svg>
+                  <span>Gửi</span>
                 </button>
               </div>
-            </div>
-            <input type="checkbox" id="docCommentAnon" style="display: none;" />
-          </form>
+              <div class="doc-reply-quill-wrap">
+                <div id="docCommentEditor"></div>
+              </div>
+              <input type="checkbox" id="docCommentAnon" style="display: none;" />
+            </form>
+          </div>
         </div>
       </div>
 
@@ -1550,9 +1559,43 @@
           Tất cả tài liệu</button><button class="tab" data-doc-filter="course">Tài liệu môn học</button><button
           class="tab" data-doc-filter="reference">
           Tài liệu tham khảo
+        </button><button class="tab tab-shelf" data-doc-filter="shelf">
+          Kệ sách của tôi
         </button>
       </div>
       <div class="document-grid" id="documentGrid"></div>
+
+      <!-- Personal Local PDF Library (Shelf) -->
+      <div id="personalShelfView" class="personal-shelf-view" style="display: none;">
+        <div class="shelf-privacy-card">
+          <div class="shelf-privacy-copy">
+            <strong>Lưu trữ cục bộ trên trình duyệt</strong>
+            <span>File PDF, tiến độ đọc, bookmark và ghi chú cá nhân được lưu riêng trên thiết bị này, không tải lên máy chủ RE:SEARCH.</span>
+          </div>
+          <label class="button button-primary shelf-upload-btn" for="shelfPdfInput">
+            <span>+ Thêm sách PDF</span>
+          </label>
+          <input type="file" id="shelfPdfInput" accept=".pdf,application/pdf" multiple hidden />
+        </div>
+
+        <div id="shelfContinueBar" class="shelf-continue-bar" style="display: none;"></div>
+
+        <div class="shelf-subtabs" role="tablist">
+          <button type="button" class="shelf-subtab active" data-shelf-subtab="books">Sách của tôi (<span id="shelfBookCount">0</span>)</button>
+          <button type="button" class="shelf-subtab" data-shelf-subtab="quotes">Sổ tay Trích câu (<span id="shelfQuoteCount">0</span>)</button>
+          <button type="button" class="shelf-subtab" data-shelf-subtab="notes">Ghi chú học tập (<span id="shelfNoteCount">0</span>)</button>
+        </div>
+
+        <div id="shelfDropZone" class="shelf-dropzone" data-shelf-panel="books">
+          <div id="shelfBookGrid" class="shelf-book-grid"></div>
+        </div>
+        <div id="shelfQuotesPanel" class="shelf-notebook-panel" data-shelf-panel="quotes" style="display: none;">
+          <div id="shelfQuotesList" class="shelf-cards-list"></div>
+        </div>
+        <div id="shelfNotesPanel" class="shelf-notebook-panel" data-shelf-panel="notes" style="display: none;">
+          <div id="shelfNotesList" class="shelf-cards-list"></div>
+        </div>
+      </div>
     </section>
 
     <section id="study" class="page" data-page="study">
@@ -4643,7 +4686,7 @@
           Hỗ trợ: <a href="mailto:support@research.id.vn" class="site-footer-link">support@research.id.vn</a>
         </span>
         <span class="site-footer-version" id="siteFooterVersion" onclick="handleFooterVersionClick()"><em>Phiên bản
-              5.0.10</em></span>
+              5.1.0</em></span>
       </div>
     </div>
   </footer>
@@ -6956,7 +6999,7 @@
             <span>Nhật ký phiên bản (Changelog)</span>
           </h4>
           <span style="font-size: 12px; color: var(--muted, #64748b);">Phiên bản hiện tại: <strong
-              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.0.10</strong></span>
+              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.1.0</strong></span>
         </div>
         <p style="margin: 0 0 10px 0; font-size: 12.5px; color: var(--muted, #64748b); line-height: 1.45;">
           Nhập nội dung cập nhật cho phiên bản. Mặc định là <em>"Nâng cao trải nghiệm người dùng"</em>. Nhật ký chỉ tự
@@ -6968,7 +7011,8 @@
               style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Chọn phiên bản chỉnh sửa:</label>
             <select id="adminChangelogVersionSelect" class="select" onchange="onAdminChangelogVersionChange(this.value)"
               style="padding: 4px 10px; font-size: 13px; border-radius: 6px; font-weight: 600;">
-              <option value="5.0.10" selected>Phiên bản 5.0.10 (Hiện tại)</option>
+              <option value="5.1.0" selected>Phiên bản 5.1.0 (Hiện tại)</option>
+              <option value="5.0.10">Phiên bản 5.0.10</option>
               <option value="5.0.9">Phiên bản 5.0.9</option>
               <option value="5.0.8">Phiên bản 5.0.8</option>
               <option value="5.0.7">Phiên bản 5.0.7</option>
@@ -9612,7 +9656,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.0.10</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.1.0</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -9876,7 +9920,256 @@
     <div id="hbExchangeBody"></div>
   </dialog>
 
-  <script src="app.js?v=5.0.10-r2" defer></script>
+  <!-- RE:SEARCH Book Reader Dialog (Local PDF Book Experience) -->
+  <dialog id="bookReaderModal" class="book-reader-dialog" aria-labelledby="brBookTitle">
+    <div class="br-shell" data-paper="ivory" data-mode="spread">
+      <header class="br-topbar">
+        <div class="br-topbar-left">
+          <button type="button" class="br-btn br-btn-ghost" id="brCloseBtn" title="Quay lại kệ sách">
+            ← <span>Kệ sách</span>
+          </button>
+          <div class="br-title-wrap">
+            <h1 id="brBookTitle" class="br-book-title">Đang tải sách...</h1>
+          </div>
+        </div>
+
+        <div class="br-topbar-center">
+          <div class="br-control-group" aria-label="Điều hướng trang">
+            <button type="button" class="br-icon-btn" id="brPrevBtn" title="Trang trước (←)">‹</button>
+            <label class="br-page-jump">
+              <input type="number" id="brPageInput" min="1" value="1" aria-label="Số trang hiện tại" />
+              <span>/ <strong id="brTotalPages">0</strong></span>
+            </label>
+            <button type="button" class="br-icon-btn" id="brNextBtn" title="Trang sau (→)">›</button>
+          </div>
+
+          <div class="br-control-group" aria-label="Thu phóng">
+            <button type="button" class="br-icon-btn" id="brZoomOutBtn" title="Thu nhỏ">−</button>
+            <span id="brZoomVal" class="br-zoom-val">100%</span>
+            <button type="button" class="br-icon-btn" id="brZoomInBtn" title="Phóng to">+</button>
+          </div>
+
+          <div class="br-control-group br-mode-group" role="group" aria-label="Chế độ hiển thị">
+            <button type="button" class="br-mode-btn active" data-br-mode="spread" title="Đọc 2 mặt như sách"><span>2 mặt</span></button>
+            <button type="button" class="br-mode-btn" data-br-mode="scroll" title="Cuộn dọc 1 mặt"><span>Cuộn dọc</span></button>
+          </div>
+
+          <div class="br-paper-group" role="group" aria-label="Màu giấy đọc">
+            <button type="button" class="br-paper-swatch" data-br-paper="white" title="Giấy trắng"></button>
+            <button type="button" class="br-paper-swatch active" data-br-paper="ivory" title="Giấy ngà (dịu mắt)"></button>
+            <button type="button" class="br-paper-swatch" data-br-paper="night" title="Đọc đêm (chữ trắng)"></button>
+          </div>
+        </div>
+
+        <div class="br-topbar-right">
+          <button type="button" class="br-btn br-btn-outline" id="brBookmarkBtn" title="Đánh dấu trang hiện tại">
+            <span>Bookmark</span>
+          </button>
+          <button type="button" class="br-btn br-btn-outline" id="brQuoteBtn" title="Trích câu hay từ trang này">
+            <span>Trích câu</span>
+          </button>
+          <button type="button" class="br-btn br-btn-outline" id="brNoteBtn" title="Ghi chú &amp; Highlight trang này">
+            <span>Ghi chú</span>
+          </button>
+          <button type="button" class="br-btn br-btn-outline" id="brDrawerToggleBtn" title="Mở danh sách Ghi chú &amp; Bookmark">
+            <span>Sổ tay</span> <span id="brDrawerBadge">0</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="br-workspace">
+        <main class="br-stage" id="brStage">
+          <div id="brLoadingOverlay" class="br-loading" style="display: none;">
+            <div class="br-spinner"></div>
+            <span>Đang mở trang sách...</span>
+          </div>
+
+          <!-- 2-Page Spread View -->
+          <div id="brSpreadView" class="br-spread-view">
+            <button type="button" class="br-turn-btn br-turn-prev" id="brSpreadPrev" aria-label="Lật trang trước">‹</button>
+            <div class="br-book-frame" id="brBookFrame">
+              <div class="br-page-slot br-page-left" id="brLeftSlot">
+                <canvas id="brCanvasLeft"></canvas>
+                <div class="br-page-num" id="brLeftPageNum"></div>
+                <button type="button" id="brLeftRibbon" class="br-ribbon-bookmark" data-bookmark-style="classic-emerald"
+                  title="Kéo thả để đặt bookmark ở bất kỳ vị trí nào · Bấm đúp để gỡ" aria-label="Bookmark trang trái" style="display: none;"></button>
+              </div>
+              <div class="br-spine" aria-hidden="true"></div>
+              <div class="br-page-slot br-page-right" id="brRightSlot">
+                <canvas id="brCanvasRight"></canvas>
+                <div class="br-page-num" id="brRightPageNum"></div>
+                <button type="button" id="brRightRibbon" class="br-ribbon-bookmark" data-bookmark-style="classic-emerald"
+                  title="Kéo thả để đặt bookmark ở bất kỳ vị trí nào · Bấm đúp để gỡ" aria-label="Bookmark trang phải" style="display: none;"></button>
+              </div>
+              <div id="brFlipOverlay" class="br-flip-overlay" aria-hidden="true">
+                <div class="br-flip-face br-flip-front">
+                  <canvas id="brFlipCanvas"></canvas>
+                </div>
+                <div class="br-flip-face br-flip-back">
+                  <canvas id="brFlipBackCanvas"></canvas>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="br-turn-btn br-turn-next" id="brSpreadNext" aria-label="Lật trang sau">›</button>
+          </div>
+
+          <!-- 1-Page Vertical Scroll View -->
+          <div id="brScrollView" class="br-scroll-view" style="display: none;"></div>
+        </main>
+
+        <!-- Side Drawer for Bookmarks & Notes (Does not cover book in desktop flex) -->
+        <aside id="brSideDrawer" class="br-side-drawer" style="display: none;">
+          <div class="br-drawer-head">
+            <div class="br-drawer-tabs">
+              <button type="button" class="br-drawer-tab active" data-br-drawer-tab="notes">Ghi chú (<span id="brDrawerNoteCount">0</span>)</button>
+              <button type="button" class="br-drawer-tab" data-br-drawer-tab="bookmarks">Bookmark (<span id="brDrawerBmCount">0</span>)</button>
+            </div>
+            <button type="button" class="br-icon-btn" id="brDrawerCloseBtn" aria-label="Đóng ngăn kéo">✕</button>
+          </div>
+          <div class="br-drawer-body" id="brDrawerList"></div>
+        </aside>
+      </div>
+
+      <footer class="br-footer">
+        <span id="brProgressText">Còn 0 trang · đã đọc 0%</span>
+        <div class="br-progress-track">
+          <div id="brProgressFill" class="br-progress-fill" style="width: 0%;"></div>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- Quote & Highlight Note Modal -->
+  <dialog id="quoteNoteModal" class="quote-note-dialog" aria-labelledby="qnModalTitle">
+    <div class="qn-container">
+      <header class="qn-head">
+        <div class="qn-tabs">
+          <button type="button" class="qn-tab active" data-qn-tab="quote">Trích câu hay</button>
+          <button type="button" class="qn-tab" data-qn-tab="note">Ghi chú học tập</button>
+        </div>
+        <h1 id="qnModalTitle" class="sr-only">Trích câu hay và Ghi chú</h1>
+        <button type="button" class="close-modal" id="qnCloseBtn" aria-label="Đóng">✕</button>
+      </header>
+
+      <div class="qn-body">
+        <!-- Left: Sentence Picker from active PDF page(s) -->
+        <div class="qn-picker-col">
+          <div class="qn-col-label">
+            <span>1. Chạm vào câu muốn chọn</span>
+            <span id="qnPageBadge" class="qn-page-badge">TRANG 1</span>
+          </div>
+          <div id="qnSentenceList" class="qn-sentence-box"></div>
+          <div class="qn-col-label" style="margin-top: 10px;">
+            <span>2. Sửa lại đoạn trích nếu cần</span>
+            <span id="qnCharCount" class="qn-char-count">0/280 ký tự</span>
+          </div>
+          <textarea id="qnTextInput" class="qn-textarea" rows="3" placeholder="Chạm vào một câu bên trên hoặc tự nhập đoạn trích..."></textarea>
+        </div>
+
+        <!-- Right: Quote Card Preview OR Highlight Note Form -->
+        <div class="qn-action-col">
+          <div id="qnQuotePane" class="qn-pane">
+            <div class="qn-card-preview-wrap">
+              <div id="qnQuoteCard" class="qn-quote-card" data-card-theme="ivory">
+                <div class="qn-quote-mark">❝</div>
+                <p id="qnCardText" class="qn-card-text">Chạm vào một câu bên trái để tạo thẻ trích dẫn.</p>
+                <div class="qn-card-footer">
+                  <div class="qn-card-book" id="qnCardBook">Tên sách</div>
+                  <div class="qn-card-page" id="qnCardPage">trang 1</div>
+                  <div class="qn-card-brand">
+                    <span id="qnCardAuthor">Trích bởi Bạn</span>
+                    <span>RE:SEARCH</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="qn-theme-row">
+              <button type="button" class="qn-theme-pill active" data-qn-theme="ivory">Giấy ngà</button>
+              <button type="button" class="qn-theme-pill" data-qn-theme="night">Đọc đêm</button>
+              <button type="button" class="qn-theme-pill" data-qn-theme="sage">Lá trà</button>
+              <button type="button" class="qn-theme-pill" data-qn-theme="sunset">Hoàng hôn</button>
+            </div>
+            <label class="qn-author-toggle">
+              <input type="checkbox" id="qnShowAuthorCheck" checked />
+              <span>Ghi tên bạn trên thẻ</span>
+            </label>
+            <div class="qn-btn-row">
+              <button type="button" class="button button-outline button-sm" id="qnSaveQuoteBtn">Lưu vào sổ tay</button>
+              <button type="button" class="button button-outline button-sm" id="qnDownloadImgBtn">Tải ảnh</button>
+              <button type="button" class="button button-primary button-sm" id="qnShareForumBtn">Chia sẻ lên Diễn đàn</button>
+            </div>
+          </div>
+
+          <div id="qnNotePane" class="qn-pane" style="display: none;">
+            <div class="qn-note-box">
+              <label class="qn-col-label" style="margin-bottom: 6px;">Màu đánh dấu (Highlight)</label>
+              <div class="qn-hl-colors">
+                <button type="button" class="qn-hl-btn active" data-hl-color="amber" title="Vàng ấm">Vàng</button>
+                <button type="button" class="qn-hl-btn" data-hl-color="emerald" title="Xanh ngọc">Xanh</button>
+                <button type="button" class="qn-hl-btn" data-hl-color="rose" title="Hồng">Hồng</button>
+                <button type="button" class="qn-hl-btn" data-hl-color="violet" title="Tím">Tím</button>
+              </div>
+              <label class="qn-col-label" for="qnNoteExplain" style="margin-top: 14px; margin-bottom: 6px;">
+                Giải thích / Ghi nhớ cá nhân (Đoạn này nói về gì?)
+              </label>
+              <textarea id="qnNoteExplain" class="qn-textarea qn-note-explain" rows="6"
+                placeholder="Ví dụ: Luận điểm chính về greenwashing — dùng cho phần Cơ sở lý thuyết chương 2..."></textarea>
+              <p class="qn-note-privacy">Ghi chú được lưu cục bộ trên máy của bạn theo đúng cuốn sách &amp; số trang này.</p>
+              <div class="qn-btn-row" style="margin-top: auto;">
+                <button type="button" class="button button-primary" id="qnSaveNoteBtn" style="width: 100%;">Lưu ghi chú vào sách</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Customize Book Cover & Title Modal -->
+  <dialog id="customizeBookModal" class="customize-book-dialog" aria-labelledby="cbModalTitle">
+    <div class="cb-container">
+      <header class="cb-head">
+        <h2 id="cbModalTitle" class="cb-title">Tuỳ chỉnh sách trước khi đưa lên Kệ</h2>
+        <button type="button" class="close-modal" id="cbCloseBtn" aria-label="Đóng">✕</button>
+      </header>
+      <div class="cb-body">
+        <div class="cb-preview-col">
+          <div id="cbCoverPreview" class="shelf-book-cover cb-cover-preview" data-cover-theme="emerald">
+            <span class="shelf-book-cover-badge" id="cbPageBadge">PDF</span>
+            <div class="shelf-book-cover-title" id="cbPreviewTitle">Tên sách</div>
+          </div>
+        </div>
+        <div class="cb-form-col">
+          <label class="cb-label" for="cbTitleInput">Tên sách hiển thị</label>
+          <input type="text" id="cbTitleInput" class="cb-input" maxlength="140" placeholder="Nhập tên sách..." />
+
+          <span class="cb-label" style="margin-top: 12px;">Chọn màu bìa sách</span>
+          <div class="cb-theme-swatches" id="cbThemeSwatches">
+            <button type="button" class="cb-swatch active" data-cb-theme="emerald" style="background: linear-gradient(145deg, #123d30, #1f5c47);" title="Xanh rừng RE:SEARCH"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="leather" style="background: linear-gradient(145deg, #5c3a21, #8b5a2b);" title="Nâu da cổ điển"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="navy" style="background: linear-gradient(145deg, #172554, #1e3a8a);" title="Xanh navy"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="burgundy" style="background: linear-gradient(145deg, #581c2c, #881337);" title="Đỏ rượu vang"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="charcoal" style="background: linear-gradient(145deg, #1e293b, #334155);" title="Than chì"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="amber" style="background: linear-gradient(145deg, #92400e, #c58536);" title="Vàng đồng"></button>
+          </div>
+
+          <div class="cb-cover-upload-row">
+            <label class="button button-outline button-sm" for="cbCoverFileInput">Tải ảnh bìa tuỳ chọn</label>
+            <button type="button" class="button button-outline button-sm" id="cbClearCoverImgBtn" style="display: none;">Bỏ ảnh bìa</button>
+            <input type="file" id="cbCoverFileInput" accept="image/*" hidden />
+          </div>
+
+          <div class="cb-actions">
+            <button type="button" class="button button-outline" id="cbCancelBtn">Huỷ</button>
+            <button type="button" class="button button-primary" id="cbSaveBtn">Đưa lên Kệ sách</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="book-reader.js?v=5.1.0" defer></script>
+  <script src="app.js?v=5.1.0" defer></script>
   <script src="handbook_ui.js?v=5.0.10-r1" defer></script>
 </body>
 

@@ -4,6 +4,13 @@ Tất cả các thay đổi đáng chú ý của dự án **RE:SEARCH — Cộng
 
 ---
 
+## [5.1.0] - 2026-12-01
+### Kệ sách cá nhân, Trình đọc sách PDF & Thảo luận Rich Text
+- **Kệ sách của tôi (Local-first)**: cho phép thêm file PDF cục bộ (lưu hoàn toàn trong IndexedDB của trình duyệt, không tải lên máy chủ), tuỳ chỉnh tên sách và bìa sách tỷ lệ chuẩn `3:4` (6 màu bìa hoặc ảnh tải lên riêng).
+- **Trình đọc sách (Book Reader)**: hỗ trợ đọc 2 mặt với hiệu ứng lật trang 3D hai mặt trên desktop, tự động dùng chế độ 1 mặt cuộn dọc trên mobile, zoom, nhảy trang và 3 bộ lọc màu giấy (Giấy trắng, Giấy ngà, Đọc đêm tương phản cao).
+- **Bookmark & Ghi chú học tập**: gắn bookmark theo từng trang và kéo thả tự do mọi vị trí trên trang; chạm chọn câu trên trang PDF để tạo thẻ Trích câu hay (lưu sổ tay, tải ảnh PNG, chia sẻ bản nháp lên Diễn đàn kèm nhận diện chia sẻ trích dẫn) hoặc lưu Ghi chú highlight kèm giải thích cá nhân.
+- **Kho tài liệu chung**: tách khung Thảo luận tài liệu sang bảng bên cạnh để không che nội dung, hỗ trợ soạn thảo Rich Text (Quill) và hiển thị popup gợi ý nhỏ cho tài liệu PDF.
+
 ## [5.0.9] - 2026-11-30
 ### Tag vật phẩm giới hạn và kho ảnh độc quyền
 - **Vật phẩm giới hạn**: thêm tag AS1 “Chinh phục bầu trời” trong danh sách chọn khung namecard, ảnh bìa và hình nền phòng tự học; tag chỉ hiển thị ở thẻ vật phẩm, thay cho nhãn chữ Mùa AS1.

@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.0.10";
+const APP_VERSION = "5.1.0";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -14150,8 +14150,8 @@ function serveStatic(request, response, url) {
     return error(response, 404, "Không tìm thấy trang.");
   }
 
-  // Đối với file .js, chỉ cho phép app.js, handbook_ui.js, sw.js hoặc script trong public/
-  if (extension === ".js" && relative !== "/app.js" && relative !== "/handbook_ui.js" && relative !== "/sw.js" && !relative.startsWith("/public/")) {
+  // Đối với file .js, chỉ cho phép app.js, book-reader.js, handbook_ui.js, sw.js hoặc script trong public/
+  if (extension === ".js" && relative !== "/app.js" && relative !== "/book-reader.js" && relative !== "/handbook_ui.js" && relative !== "/sw.js" && !relative.startsWith("/public/")) {
     return error(response, 404, "Không tìm thấy trang.");
   }
 
