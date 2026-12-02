@@ -174,7 +174,31 @@ function recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount = 1,
       grantActivityPointsWithDouble(db, userId, "special_quest_reward", reward.amount, "special_quest", quest.cycle_key, `Nhiệm vụ đặc biệt: +${reward.amount} điểm hoạt động`);
     } else {
       const meta = ITEM_METADATA[reward.itemKey] || {};
-      addInventoryStackItem(db, userId, reward.itemKey, reward.level, 1, { rarity: reward.rarity, meta: {} });
+      const lv = Math.max(1, Number(reward.level) || 1);
+      if (reward.itemKey && reward.itemKey.startsWith("shield_")) {
+        const shieldRow = db.prepare("SELECT custom_streak FROM user_streak_shields WHERE user_id = ?").get(userId);
+        const maxShields = getMaxShieldsForStreak(shieldRow?.custom_streak || 0);
+        grantShieldWithCapacity(
+          db,
+          userId,
+          reward.itemKey,
+          lv,
+          meta.durationDays || null,
+          reward.rarity || meta.rarity || "common",
+          maxShields,
+          1
+        );
+      } else if (reward.itemKey && reward.itemKey.startsWith("pts_")) {
+        const unitPts = parseInt(reward.itemKey.split("_")[1], 10) || 1;
+        grantActivityPointsWithDouble(db, userId, "special_quest_reward", unitPts, "special_quest", quest.cycle_key, `Nhiệm vụ đặc biệt: +${unitPts} điểm hoạt động`);
+      } else {
+        const extra = { rarity: reward.rarity || meta.rarity || "common", meta: {} };
+        if (reward.itemKey === "arena_hourglass") extra.meta.freezeSeconds = lv * 5;
+        else if (reward.itemKey === "arena_eye") extra.meta.charges = lv === 3 ? 5 : (lv === 2 ? 3 : 1);
+        else if (reward.itemKey === "arena_cloak") extra.meta.fixLimit = lv;
+        else if (reward.itemKey && reward.itemKey.startsWith("double_pts_")) extra.bonusCap = meta.bonusCap || (lv * 5);
+        addInventoryStackItem(db, userId, reward.itemKey, lv, 1, extra);
+      }
       reward.itemName = meta.name || reward.itemKey;
     }
     db.prepare("UPDATE user_special_quest_progress SET reward_claimed_at=CURRENT_TIMESTAMP WHERE user_id=? AND cycle_key=?").run(userId, quest.cycle_key);
@@ -260,8 +284,8 @@ const ITEM_METADATA = {
   pts_3: { name: "3 Điểm hoạt động", category: "diem", rarity: "rare", desc: "Cộng trực tiếp 3 điểm hoạt động vào bảng xếp hạng tuần.", whereUsed: "Hệ thống điểm" },
   pts_5: { name: "5 Điểm hoạt động", category: "diem", rarity: "epic", desc: "Cộng trực tiếp 5 điểm hoạt động vào bảng xếp hạng tuần.", whereUsed: "Hệ thống điểm" },
 
-  shield_normal: { name: "Khiên Thường", category: "khien", rarity: "common", durationDays: 3, desc: "Kích hoạt ngay khi nhận. Tự động bảo vệ chuỗi nếu lỡ bỏ lỡ 1 ngày (Hạn 3 ngày).", whereUsed: "Chuỗi học tập" },
-  shield_sparkle: { name: "Khiên Lấp Lánh", category: "khien", rarity: "rare", durationDays: 7, desc: "Kích hoạt ngay khi nhận. Khiên cao cấp bảo vệ chuỗi (Hạn 7 ngày).", whereUsed: "Chuỗi học tập" },
+  shield_normal: { name: "Khiên Thường", category: "khien", rarity: "common", durationDays: 7, desc: "Kích hoạt ngay khi nhận. Tự động bảo vệ chuỗi nếu lỡ bỏ lỡ 1 ngày (Hạn 7 ngày).", whereUsed: "Chuỗi học tập" },
+  shield_sparkle: { name: "Khiên Lấp Lánh", category: "khien", rarity: "rare", durationDays: 14, desc: "Kích hoạt ngay khi nhận. Khiên cao cấp bảo vệ chuỗi (Hạn 14 ngày).", whereUsed: "Chuỗi học tập" },
   shield_radiant: { name: "Khiên Long Lanh", category: "khien", rarity: "legendary", durationDays: 30, desc: "Kích hoạt ngay khi nhận. Siêu hiếm bảo vệ chuỗi bền bỉ suốt 30 ngày.", whereUsed: "Chuỗi học tập" },
   shield_milestone: { name: "Khiên Bền Bỉ", category: "khien", rarity: "rare", durationDays: null, desc: "Khiên vĩnh viễn không hết hạn nhận từ quà khởi đầu hoặc đạt mốc chuỗi.", whereUsed: "Chuỗi học tập" },
 
@@ -291,8 +315,8 @@ const GACHA_TABLE = [
   { itemKey: "pts_5", level: 1, qty: 5, weight: 12, rarity: "epic" },
 
   // 2. Khiên bảo vệ chuỗi (3 ngày, 7 ngày, 30 ngày - Siêu hiếm)
-  { itemKey: "shield_normal", level: 1, qty: 1, durationDays: 3, weight: 125, rarity: "common" },
-  { itemKey: "shield_sparkle", level: 2, qty: 1, durationDays: 7, weight: 32, rarity: "rare" },
+  { itemKey: "shield_normal", level: 1, qty: 1, durationDays: 7, weight: 125, rarity: "common" },
+  { itemKey: "shield_sparkle", level: 2, qty: 1, durationDays: 14, weight: 32, rarity: "rare" },
   { itemKey: "shield_radiant", level: 3, qty: 1, durationDays: 30, weight: 6, rarity: "legendary" },
 
   // 3. Vật phẩm hỗ trợ Đấu trường - Thường & Phổ thông
@@ -524,7 +548,7 @@ function initHandbookTables(db) {
   // Đồng bộ kích hoạt ngay lập tức cho mọi khiên đang tồn tại & chuyển khiên cũ trước cập nhật thành Khiên Thường
   try {
     const nowIso = new Date().toISOString();
-    const legacyExpiresIso = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    const legacyExpiresIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     db.prepare(`
       UPDATE user_inventory
       SET activated_at = COALESCE(activated_at, created_at, ?)
@@ -537,7 +561,7 @@ function initHandbookTables(db) {
           level = 1,
           expires_at = COALESCE(expires_at, ?),
           activated_at = COALESCE(activated_at, ?),
-          meta_json = '{"source":"legacy_migrated","durationDays":3}'
+          meta_json = '{"source":"legacy_migrated","durationDays":7}'
       WHERE item_key = 'shield_milestone' AND meta_json LIKE '%milestone_migrated%'
     `).run(legacyExpiresIso, nowIso);
   } catch (e) { }
@@ -628,9 +652,9 @@ function reconcileUserShields(db, userId, maxShields = 3) {
           for (let i = 0; i < legacyCount; i++) {
             addInventoryStackItem(db, userId, "shield_normal", 1, 1, {
               rarity: "common",
-              durationDays: 3,
+              durationDays: 7,
               activatedAt: nowIso,
-              meta: { source: "legacy_migrated", durationDays: 3 }
+              meta: { source: "legacy_migrated", durationDays: 7 }
             });
           }
         }
@@ -1041,8 +1065,8 @@ function formatRolledDisplayName(entry, extraMeta = {}) {
   if (entry.itemKey === "arena_hourglass") return `${base} (${entry.freezeSeconds}s)`;
   if (entry.itemKey === "arena_eye") return `${base} Cấp ${entry.level === 1 ? "I" : entry.level === 2 ? "II" : "III"} (${entry.charges} lượt)`;
   if (entry.itemKey === "arena_cloak") return `${base} Cấp ${entry.level === 1 ? "I" : entry.level === 2 ? "II" : "III"} (${entry.fixLimit} câu)`;
-  if (entry.itemKey === "shield_normal") return `${base} (3 ngày)`;
-  if (entry.itemKey === "shield_sparkle") return `${base} (7 ngày)`;
+  if (entry.itemKey === "shield_normal") return `${base} (7 ngày)`;
+  if (entry.itemKey === "shield_sparkle") return `${base} (14 ngày)`;
   if (entry.itemKey === "shield_radiant") return `${base} (30 ngày)`;
   if (entry.itemKey === "shield_milestone") return `${base} (Vĩnh viễn)`;
   if (entry.itemKey === "trial_decor") return `${extraMeta.decorName || base} (${entry.durationDays} ngày)`;
