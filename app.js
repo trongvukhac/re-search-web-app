@@ -395,7 +395,7 @@ function syncArenaMusicToggle() {
   button.setAttribute("aria-pressed", String(isPlaying));
   button.setAttribute("aria-label", isPlaying ? "Tắt nhạc Arena" : "Bật nhạc Arena");
   button.title = isPlaying ? "Tắt nhạc Arena" : "Bật nhạc Arena";
-  button.innerHTML = `${isPlaying ? "♫" : "♪"}<span>${isPlaying ? "Nhạc bật" : "Nhạc tắt"}</span>`;
+  button.innerHTML = `<span>${isPlaying ? "Bật" : "Tắt"}</span>`;
 }
 
 function ensureArenaMusicAudio(trackId) {
@@ -491,6 +491,140 @@ function toggleArenaMusic() {
   }
 }
 window.toggleArenaMusic = toggleArenaMusic;
+
+function applySavedArenaTheme() {
+  const modal = document.getElementById("competitionQuizModal");
+  const playView = document.getElementById("quizPlayView");
+  let theme = "forest";
+  try { theme = localStorage.getItem("re_arena_theme") || "forest"; } catch (e) { }
+  if (modal) modal.setAttribute("data-arena-theme", theme);
+  if (playView) playView.setAttribute("data-arena-theme", theme);
+  document.querySelectorAll("#quizArenaThemeGrid .quiz-theme-card").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-arena-theme") === theme);
+  });
+}
+
+function setArenaTheme(themeId) {
+  const clean = ["forest", "plum", "cosmos", "ocean"].includes(themeId) ? themeId : "forest";
+  try { localStorage.setItem("re_arena_theme", clean); } catch (e) { }
+  applySavedArenaTheme();
+}
+window.setArenaTheme = setArenaTheme;
+
+function syncArenaSfxToggle() {
+  let muted = false;
+  try { muted = localStorage.getItem("re_arena_sfx_muted") === "1"; } catch (e) { }
+  compState.sfxMuted = muted;
+  const btn = document.getElementById("quizArenaSfxToggleBtn");
+  if (!btn) return;
+  btn.classList.toggle("is-playing", !muted);
+  btn.setAttribute("aria-pressed", String(!muted));
+  btn.innerHTML = `<span>${muted ? "Tắt" : "Bật"}</span>`;
+}
+
+function toggleArenaSfx() {
+  const nextMuted = !compState.sfxMuted;
+  compState.sfxMuted = nextMuted;
+  try { localStorage.setItem("re_arena_sfx_muted", nextMuted ? "1" : "0"); } catch (e) { }
+  syncArenaSfxToggle();
+}
+window.toggleArenaSfx = toggleArenaSfx;
+
+function syncQuizPlayerHeader() {
+  applySavedArenaTheme();
+  syncArenaSfxToggle();
+  const user = (typeof session !== "undefined" && session)
+    ? session
+    : ((typeof currentUser !== "undefined" && currentUser) ? currentUser : null);
+  const displayName = user?.displayName || user?.display_name || user?.realName || "Thành viên";
+  const avatarVal = user?.initials || user?.avatar || (String(displayName).trim().charAt(0).toUpperCase() || "R");
+  const streakTier = Number(user?.streakTier || 0);
+  const avatarTierCls = typeof getAvatarClass === "function" ? getAvatarClass(streakTier, false, user?.role) : "";
+  const nameTierCls = typeof getNameClass === "function" ? getNameClass(streakTier) : "";
+
+  const nameEl = document.getElementById("quizPlayerName");
+  const menuNameEl = document.getElementById("quizMenuPlayerName");
+  if (nameEl) {
+    nameEl.textContent = displayName;
+    nameEl.className = "quiz-player-name" + (nameTierCls ? ` ${nameTierCls}` : "");
+  }
+  if (menuNameEl) {
+    menuNameEl.textContent = displayName;
+    menuNameEl.className = nameTierCls || "";
+  }
+
+  [
+    { el: document.getElementById("quizPlayerAvatar"), extra: "" },
+    { el: document.getElementById("quizMenuPlayerAvatar"), extra: " lg" }
+  ].forEach(({ el, extra }) => {
+    if (!el) return;
+    el.className = `quiz-player-avatar avatar${extra}${avatarTierCls ? ` ${avatarTierCls}` : ""}`;
+    if (typeof avatarVal === "string" && (/^(https?:)?\//i.test(avatarVal) || avatarVal.startsWith("data:"))) {
+      el.innerHTML = `<img src="${escapeHTML(avatarVal)}" alt="${escapeHTML(displayName)}">`;
+    } else {
+      el.textContent = avatarVal;
+    }
+  });
+}
+
+function toggleQuizArenaMenu(forceOpen) {
+  const overlay = document.getElementById("quizArenaMenuOverlay");
+  if (!overlay) return;
+  const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : overlay.style.display === "none";
+  if (shouldOpen) {
+    const total = Array.isArray(compState.activeQuestions) ? compState.activeQuestions.length : 0;
+    const idx = Number(compState.currentQIndex) || 0;
+    const answered = Math.min(total, idx);
+    const remaining = Math.max(0, total - idx);
+    const pct = total > 0 ? Math.max(5, Math.round(((idx + 1) / total) * 100)) : 0;
+
+    const fillEl = document.getElementById("quizMenuProgressFill");
+    const remEl = document.getElementById("quizMenuRemainingText");
+    const phaseEl = document.getElementById("quizMenuPhaseLabel");
+    const phaseBadge = document.getElementById("quizPhaseBadge");
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (remEl) remEl.textContent = total > 0 ? `Câu ${idx + 1}/${total} · Còn ${remaining} câu` : "Đang tải...";
+    if (phaseEl && phaseBadge) phaseEl.textContent = phaseBadge.textContent || "Đấu trường";
+    syncQuizPlayerHeader();
+    syncArenaMusicToggle();
+    overlay.style.display = "flex";
+  } else {
+    overlay.style.display = "none";
+  }
+}
+window.toggleQuizArenaMenu = toggleQuizArenaMenu;
+
+function syncQuizFullscreenIcon() {
+  const btn = document.getElementById("quizFullscreenBtn");
+  if (!btn) return;
+  const isFs = Boolean(document.fullscreenElement);
+  const exp = btn.querySelector(".quiz-fs-expand");
+  const comp = btn.querySelector(".quiz-fs-compress");
+  if (exp) exp.style.display = isFs ? "none" : "block";
+  if (comp) comp.style.display = isFs ? "block" : "none";
+  btn.title = isFs ? "Thoát toàn màn hình" : "Toàn màn hình";
+}
+
+async function toggleQuizFullscreen() {
+  const playView = document.getElementById("quizPlayView");
+  const modal = document.getElementById("competitionQuizModal");
+  const target = playView || modal;
+  if (!target) return;
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else if (target.requestFullscreen) {
+      await target.requestFullscreen();
+    } else if (target.webkitRequestFullscreen) {
+      target.webkitRequestFullscreen();
+    }
+  } catch (e) {
+    console.warn("Fullscreen toggle unavailable:", e);
+  }
+  syncQuizFullscreenIcon();
+}
+window.toggleQuizFullscreen = toggleQuizFullscreen;
+document.addEventListener("fullscreenchange", syncQuizFullscreenIcon);
 
 // Bind after the arena markup exists so mobile Safari taps reliably reach the control.
 document.getElementById("quizArenaMusicToggleBtn")?.addEventListener("click", (event) => {
@@ -869,7 +1003,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
   }, 1000);
 }
 
-window.APP_VERSION = "5.0.10";
+window.APP_VERSION = "5.2.1";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -1988,7 +2122,7 @@ window.openStreakShieldModal = async function () {
       for (let k = 0; k < q; k++) expandedShields.push(sh);
     }
     while (expandedShields.length < count) {
-      expandedShields.push({ itemKey: "shield_normal", name: "Khiên Thường", rarity: "common", isPermanent: false, remainingDays: 3 });
+      expandedShields.push({ itemKey: "shield_normal", name: "Khiên Thường", rarity: "common", isPermanent: false, remainingDays: 7 });
     }
 
     const slotsEl = document.getElementById("shieldModalSlots");
@@ -8792,8 +8926,8 @@ const ADMIN_GIFT_ITEM_OPTIONS = [
   { key: "double_pts_1", name: "Thẻ x2 Điểm (Cấp I)", hasLevel: false },
   { key: "double_pts_2", name: "Thẻ x2 Điểm (Cấp II)", hasLevel: false },
   { key: "double_pts_3", name: "Thẻ x2 Điểm (Cấp III)", hasLevel: false },
-  { key: "shield_normal", name: "Khiên Thường (3 ngày)", hasLevel: false },
-  { key: "shield_sparkle", name: "Khiên Lấp Lánh (7 ngày)", hasLevel: false },
+  { key: "shield_normal", name: "Khiên Thường (7 ngày)", hasLevel: false },
+  { key: "shield_sparkle", name: "Khiên Lấp Lánh (14 ngày)", hasLevel: false },
   { key: "shield_radiant", name: "Khiên Long Lanh (30 ngày)", hasLevel: false },
   { key: "shield_milestone", name: "Khiên Bền Bỉ (Vĩnh viễn)", hasLevel: false },
   { key: "pts_1", name: "1 Điểm hoạt động", hasLevel: false },
@@ -19857,6 +19991,7 @@ window.initHomeBannerStack = initHomeBannerStack;
 
 
 function playCompSound(type) {
+  if (compState.sfxMuted) return;
   try {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return;
@@ -21686,10 +21821,13 @@ async function startPracticeQuiz(targetPhase) {
 
     $("#quizPlayView").style.display = "flex";
     $("#quizResultView").style.display = "none";
+    const menuOverlay = $("#quizArenaMenuOverlay");
+    if (menuOverlay) menuOverlay.style.display = "none";
+    syncQuizPlayerHeader();
 
     const phaseBadge = $("#quizPhaseBadge");
     if (phaseBadge) {
-      phaseBadge.textContent = `🎯 Luyện tập GĐ ${phase}`;
+      phaseBadge.textContent = `Luyện tập GĐ ${phase}`;
       phaseBadge.classList.add("practice-mode");
     }
 
@@ -21711,7 +21849,7 @@ async function startPracticeQuiz(targetPhase) {
     if (timerDisplay) timerDisplay.classList.remove("low-time");
 
     const starsBadge = $("#quizLiveStars");
-    if (starsBadge) starsBadge.textContent = `🎯 0 / ${res.questions.length}`;
+    if (starsBadge) starsBadge.textContent = `0 / ${res.questions.length}`;
 
     const practiceNavBar = $("#quizPracticeNavBar");
     if (practiceNavBar) practiceNavBar.style.display = "flex";
@@ -21744,7 +21882,7 @@ function renderPracticeQuestion() {
 
   const counter = $("#quizQuestionCounter");
   const questionText = $("#quizQuestionText");
-  if (counter) counter.textContent = `Câu ${compState.currentQIndex + 1} / ${compState.activeQuestions.length}`;
+  if (counter) counter.textContent = `${compState.currentQIndex + 1} / ${compState.activeQuestions.length}`;
   if (questionText) questionText.textContent = q.questionText;
   const optA = $("#quizOptA");
   const optB = $("#quizOptB");
@@ -22122,6 +22260,9 @@ async function executeStartQuizSession(targetPhase) {
 
     $("#quizPlayView").style.display = "flex";
     $("#quizResultView").style.display = "none";
+    const menuOverlay = $("#quizArenaMenuOverlay");
+    if (menuOverlay) menuOverlay.style.display = "none";
+    syncQuizPlayerHeader();
 
     const practiceNavBar = $("#quizPracticeNavBar");
     if (practiceNavBar) practiceNavBar.style.display = "none";
@@ -22143,7 +22284,7 @@ async function executeStartQuizSession(targetPhase) {
 
     if (res.phase) {
       const phaseBadge = $("#quizPhaseBadge");
-      const bonusTag = res.isOnTime ? " (+50⭐ đúng hạn)" : (res.isCatchUp ? " (Làm bù)" : "");
+      const bonusTag = res.isOnTime ? " (+50 đúng hạn)" : (res.isCatchUp ? " (Làm bù)" : "");
       if (phaseBadge) {
         phaseBadge.classList.remove("practice-mode");
         phaseBadge.textContent = `Chặng ${res.phase}${bonusTag}`;
@@ -22162,13 +22303,48 @@ async function executeStartQuizSession(targetPhase) {
     if (arenaMusicBtn) arenaMusicBtn.style.display = "";
     playArenaMusic(res.sessionToken, Boolean(res.isResumed));
     renderQuizQuestion();
-    startQuizTimer();
+    runQuizReadyCountdown(() => {
+      startQuizTimer();
+    });
   } catch (e) {
     toast(e.message || "Không thể bắt đầu lượt thi.");
   }
 }
 
+function runQuizReadyCountdown(onDone) {
+  const overlay = document.getElementById("quizReadyCountdownOverlay");
+  const numEl = document.getElementById("quizReadyCountdownNum");
+  if (!overlay || !numEl) {
+    if (typeof onDone === "function") onDone();
+    return;
+  }
+  if (compState.readyCountdownTimer) {
+    clearInterval(compState.readyCountdownTimer);
+    compState.readyCountdownTimer = null;
+  }
+  let sec = 5;
+  numEl.textContent = String(sec);
+  overlay.style.display = "flex";
+  compState.readyCountdownTimer = setInterval(() => {
+    sec -= 1;
+    if (sec <= 0) {
+      clearInterval(compState.readyCountdownTimer);
+      compState.readyCountdownTimer = null;
+      overlay.style.display = "none";
+      if (typeof onDone === "function") onDone();
+      return;
+    }
+    numEl.textContent = String(sec);
+    numEl.style.animation = "none";
+    void numEl.offsetWidth;
+    numEl.style.animation = "";
+  }, 1000);
+}
+
 function promptQuizExit() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => { });
+  }
   const exitModal = $("#quizExitConfirmModal");
   if (!exitModal) return;
 
@@ -22369,7 +22545,7 @@ function updateQuizTimerUI() {
 
   const starsBadge = $("#quizLiveStars");
   if (starsBadge && !compState.practice?.active) {
-    starsBadge.textContent = "🔒 Đáp án ẩn";
+    starsBadge.textContent = "Đáp án ẩn";
   }
 }
 
@@ -22381,7 +22557,7 @@ function renderQuizQuestion() {
   compState.eyeEnabledForAnswer = false;
   const counter = $("#quizQuestionCounter");
   const questionText = $("#quizQuestionText");
-  if (counter) counter.textContent = `Câu ${compState.currentQIndex + 1} / ${compState.activeQuestions.length}`;
+  if (counter) counter.textContent = `${compState.currentQIndex + 1} / ${compState.activeQuestions.length}`;
   if (questionText) questionText.textContent = q.questionText;
   const optA = $("#quizOptA");
   const optB = $("#quizOptB");

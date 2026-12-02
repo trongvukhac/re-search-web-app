@@ -129,12 +129,8 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.1.0" />
-  <link rel="stylesheet" href="handbook.css?v=5.0.10-r1" />
-  <link rel="stylesheet" href="styles.css?v=5.1.0-r1" />
-  <link rel="stylesheet" href="handbook.css?v=5.1.0-r1" />
-  <link rel="stylesheet" href="styles.css?v=5.1.0-r3" />
-  <link rel="stylesheet" href="handbook.css?v=5.1.0-r5" />
+  <link rel="stylesheet" href="styles.css?v=5.2.1" />
+  <link rel="stylesheet" href="handbook.css?v=5.2.1" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -217,8 +213,10 @@
           <iframe id="viewerIframe" class="doc-viewer-iframe"></iframe>
           <div id="docPdfShelfHint" class="doc-pdf-shelf-popup" role="status" style="display: none;">
             <span class="doc-pdf-shelf-popup-text">Tải về và đưa lên Kệ sách để có trải nghiệm đọc tốt hơn</span>
-            <button type="button" class="button button-primary button-sm doc-pdf-shelf-popup-btn" onclick="openPersonalShelfFromViewer()">Mở Kệ sách</button>
-            <button type="button" class="doc-pdf-shelf-popup-close" onclick="dismissDocPdfShelfHint()" aria-label="Đóng gợi ý">✕</button>
+            <button type="button" class="button button-primary button-sm doc-pdf-shelf-popup-btn"
+              onclick="openPersonalShelfFromViewer()">Mở Kệ sách</button>
+            <button type="button" class="doc-pdf-shelf-popup-close" onclick="dismissDocPdfShelfHint()"
+              aria-label="Đóng gợi ý">✕</button>
           </div>
         </div>
 
@@ -239,7 +237,8 @@
             <!-- Rendered dynamically -->
           </div>
           <div class="doc-discussion-footer">
-            <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)" class="doc-reply-bar doc-reply-bar-rich">
+            <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)"
+              class="doc-reply-bar doc-reply-bar-rich">
               <div class="doc-reply-rich-top">
                 <div class="doc-reply-avatar-dropdown" id="docAnonDropdownTrigger"
                   onclick="toggleDocAnonymousDropdown(event)" title="Chọn chế độ gửi (Công khai / Ẩn danh)">
@@ -249,54 +248,70 @@
                     <div onclick="setDocAnonymousReply(false, event)">Thảo luận công khai</div>
                     <div onclick="setDocAnonymousReply(true, event)">Thảo luận ẩn danh 🎭</div>
                   </div>
-            <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)" class="reply-bar collapsed doc-reply-bar">
-              <div class="reply-avatar-dropdown doc-reply-avatar-dropdown" id="docAnonDropdownTrigger"
-                onclick="toggleDocAnonymousDropdown(event)" title="Chọn chế độ gửi (Công khai / Ẩn danh)">
-                <span class="avatar avatar-sm" id="docReplyAvatarLabel">?</span>
-                <span class="dropdown-arrow"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
-                <div id="docAnonymousDropdown" class="dropdown-menu">
-                  <div onclick="setDocAnonymousReply(false, event)">Thảo luận công khai</div>
-                  <div onclick="setDocAnonymousReply(true, event)">Thảo luận ẩn danh 🎭</div>
+                  <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)"
+                    class="reply-bar collapsed doc-reply-bar">
+                    <div class="reply-avatar-dropdown doc-reply-avatar-dropdown" id="docAnonDropdownTrigger"
+                      onclick="toggleDocAnonymousDropdown(event)" title="Chọn chế độ gửi (Công khai / Ẩn danh)">
+                      <span class="avatar avatar-sm" id="docReplyAvatarLabel">?</span>
+                      <span class="dropdown-arrow"><svg width="10" height="10" viewBox="0 0 24 24" fill="none"
+                          stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg></span>
+                      <div id="docAnonymousDropdown" class="dropdown-menu">
+                        <div onclick="setDocAnonymousReply(false, event)">Thảo luận công khai</div>
+                        <div onclick="setDocAnonymousReply(true, event)">Thảo luận ẩn danh 🎭</div>
+                      </div>
+                      <span class="doc-reply-rich-hint">Soạn thảo Rich Text</span>
+                      <button type="submit" class="doc-btn-send" id="btnSendDocComment" aria-label="Gửi thảo luận"
+                        title="Gửi thảo luận">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                          <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                        </svg>
+                        <span>Gửi</span>
+                      </button>
+                    </div>
+                    <div class="doc-reply-quill-wrap">
+                      <div class="reply-pill">
+                        <div id="docCommentEditor"></div>
+                        <div class="reply-actions">
+                          <button type="button" class="btn-expand-tools" onclick="expandDocReplyTools()"
+                            title="Mở rộng công cụ Rich Text"><svg width="14" height="14" viewBox="0 0 24 24"
+                              fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                              stroke-linejoin="round">
+                              <line x1="12" y1="5" x2="12" y2="19" />
+                              <line x1="5" y1="12" x2="19" y2="12" />
+                            </svg></button>
+                          <button type="button" class="btn-collapse-tools" onclick="collapseDocReplyTools()">Thu
+                            gọn</button>
+                          <button type="submit" class="btn-send" id="btnSendDocComment" aria-label="Gửi thảo luận"
+                            title="Gửi thảo luận"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                              stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                              <line x1="22" y1="2" x2="11" y2="13" />
+                              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                            </svg></button>
+                        </div>
+                      </div>
+                      <input type="checkbox" id="docCommentAnon" style="display: none;" />
+                  </form>
                 </div>
-                <span class="doc-reply-rich-hint">Soạn thảo Rich Text</span>
-                <button type="submit" class="doc-btn-send" id="btnSendDocComment" aria-label="Gửi thảo luận"
-                  title="Gửi thảo luận">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
-                  </svg>
-                  <span>Gửi</span>
-                </button>
               </div>
-              <div class="doc-reply-quill-wrap">
-              <div class="reply-pill">
-                <div id="docCommentEditor"></div>
-                <div class="reply-actions">
-                  <button type="button" class="btn-expand-tools" onclick="expandDocReplyTools()" title="Mở rộng công cụ Rich Text"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-                  <button type="button" class="btn-collapse-tools" onclick="collapseDocReplyTools()">Thu gọn</button>
-                  <button type="submit" class="btn-send" id="btnSendDocComment" aria-label="Gửi thảo luận" title="Gửi thảo luận"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
-                </div>
-              </div>
-              <input type="checkbox" id="docCommentAnon" style="display: none;" />
-            </form>
           </div>
-        </div>
-      </div>
 
-      <!-- Floating Discussion Button: Toggles Discussion & Transforms to '✕' -->
-      <button type="button" id="docDiscussionToggleBtn" class="doc-discussion-toggle-btn"
-        onclick="toggleDocDiscussion()" title="Thảo luận tài liệu" aria-label="Thảo luận tài liệu">
-        <span class="doc-btn-icon-chat" id="docBtnIconChat">
-          <svg class="icon-chat-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-          </svg>
-          <span class="doc-btn-badge" id="docFabBadge" style="display: none;">0</span>
-        </span>
-        <span class="doc-btn-icon-close" id="docBtnIconClose" style="display: none;">
-          ✕
-        </span>
-      </button>
-    </div>
+          <!-- Floating Discussion Button: Toggles Discussion & Transforms to '✕' -->
+          <button type="button" id="docDiscussionToggleBtn" class="doc-discussion-toggle-btn"
+            onclick="toggleDocDiscussion()" title="Thảo luận tài liệu" aria-label="Thảo luận tài liệu">
+            <span class="doc-btn-icon-chat" id="docBtnIconChat">
+              <svg class="icon-chat-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+              <span class="doc-btn-badge" id="docFabBadge" style="display: none;">0</span>
+            </span>
+            <span class="doc-btn-icon-close" id="docBtnIconClose" style="display: none;">
+              ✕
+            </span>
+          </button>
+        </div>
   </dialog>
   <dialog id="externalLinkModal" class="doc-viewer-dialog external-link-dialog" style="
         position: fixed;
@@ -975,8 +990,10 @@
 
           <h1>Khám phá và kiến tạo tri thức.</h1>
           <div class="hero-intro">
-            <p>RE:SEARCH là nền tảng kết nối và chia sẻ tri thức dành cho sinh viên, nơi người học có cơ hội cùng trao đổi, chia sẻ góc nhìn, khám phá kiến thức và phát triển những ý tưởng mới.</p>
-            <p>Không chỉ là nơi tìm kiếm lời giải đáp. RE:SEARCH mang đến không gian nơi mỗi cá nhân được tự do học hỏi, đóng góp và cùng nhau tạo nên một cộng đồng tri thức năng động.</p>
+            <p>RE:SEARCH là nền tảng kết nối và chia sẻ tri thức dành cho sinh viên, nơi người học có cơ hội cùng trao
+              đổi, chia sẻ góc nhìn, khám phá kiến thức và phát triển những ý tưởng mới.</p>
+            <p>Không chỉ là nơi tìm kiếm lời giải đáp. RE:SEARCH mang đến không gian nơi mỗi cá nhân được tự do học hỏi,
+              đóng góp và cùng nhau tạo nên một cộng đồng tri thức năng động.</p>
           </div>
           <div class="hero-actions">
             <button class="button button-primary" id="askFromHome">
@@ -1085,8 +1102,8 @@
             <div id="restoreStreakContainer" style="display: none; margin-bottom: 12px; text-align: center;">
               <button class="button button-primary button-sm"
                 style="background: #f76707; border: none; width: 100%; justify-content: center; display: inline-flex; align-items: center;"
-                onclick="restoreStreak()"><svg class="ui-btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                onclick="restoreStreak()"><svg class="ui-btn-icon" width="14" height="14" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path
                     d="M8.5 14.5A2.5 2.5 0 0 0 11 17c1.38 0 2.5-1.12 2.5-2.5 0-.61-.22-1.17-.58-1.61L12 12l-.92.89c-.36.44-.58 1-.58 1.61z">
                   </path>
@@ -1239,7 +1256,8 @@
           </div>
 
           <div class="home-lb-refresh-notice" id="homeLbRefreshNotice">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
@@ -1603,7 +1621,8 @@
         <div class="shelf-privacy-card">
           <div class="shelf-privacy-copy">
             <strong>Lưu trữ cục bộ trên trình duyệt</strong>
-            <span>File PDF, tiến độ đọc, bookmark và ghi chú cá nhân được lưu riêng trên thiết bị này, không tải lên máy chủ RE:SEARCH.</span>
+            <span>File PDF, tiến độ đọc, bookmark và ghi chú cá nhân được lưu riêng trên thiết bị này, không tải lên máy
+              chủ RE:SEARCH.</span>
           </div>
           <label class="button button-primary shelf-upload-btn" for="shelfPdfInput">
             <span>+ Thêm sách PDF</span>
@@ -1614,9 +1633,12 @@
         <div id="shelfContinueBar" class="shelf-continue-bar" style="display: none;"></div>
 
         <div class="shelf-subtabs" role="tablist">
-          <button type="button" class="shelf-subtab active" data-shelf-subtab="books">Sách của tôi (<span id="shelfBookCount">0</span>)</button>
-          <button type="button" class="shelf-subtab" data-shelf-subtab="quotes">Sổ tay Trích câu (<span id="shelfQuoteCount">0</span>)</button>
-          <button type="button" class="shelf-subtab" data-shelf-subtab="notes">Ghi chú học tập (<span id="shelfNoteCount">0</span>)</button>
+          <button type="button" class="shelf-subtab active" data-shelf-subtab="books">Sách của tôi (<span
+              id="shelfBookCount">0</span>)</button>
+          <button type="button" class="shelf-subtab" data-shelf-subtab="quotes">Sổ tay Trích câu (<span
+              id="shelfQuoteCount">0</span>)</button>
+          <button type="button" class="shelf-subtab" data-shelf-subtab="notes">Ghi chú học tập (<span
+              id="shelfNoteCount">0</span>)</button>
         </div>
 
         <div id="shelfDropZone" class="shelf-dropzone" data-shelf-panel="books">
@@ -3302,7 +3324,8 @@
                   </table>
                 </div>
                 <div class="arena-rewards-highlight">
-                  Điểm hoạt động được tính theo thứ hạng từng chặng và chốt trao đồng loạt khi tổng kết tuần (Chủ Nhật 12:00). Người đạt Top 1 cả ba chặng có thể nhận tối đa
+                  Điểm hoạt động được tính theo thứ hạng từng chặng và chốt trao đồng loạt khi tổng kết tuần (Chủ Nhật
+                  12:00). Người đạt Top 1 cả ba chặng có thể nhận tối đa
                   <strong>20 điểm hoạt động/tuần</strong>.
                 </div>
 
@@ -4719,7 +4742,7 @@
           Hỗ trợ: <a href="mailto:support@research.id.vn" class="site-footer-link">support@research.id.vn</a>
         </span>
         <span class="site-footer-version" id="siteFooterVersion" onclick="handleFooterVersionClick()"><em>Phiên bản
-              5.1.0</em></span>
+            5.2.1</em></span>
       </div>
     </div>
   </footer>
@@ -4923,26 +4946,42 @@
         <span class="feedback-eyebrow">GÓP Ý / BÁO LỖI</span>
         <h2>Gửi phản hồi</h2>
         <p>Chia sẻ đề xuất hoặc cho chúng tôi biết điều gì chưa hoạt động như mong đợi.</p>
-        <div class="feedback-note"><strong>Cho biết thiết bị và trình duyệt bạn đang sử dụng.</strong><br>Nếu báo lỗi, hãy mô tả lần lượt các thao tác để đội ngũ có thể kiểm tra và xử lý.</div>
+        <div class="feedback-note"><strong>Cho biết thiết bị và trình duyệt bạn đang sử dụng.</strong><br>Nếu báo lỗi,
+          hãy mô tả lần lượt các thao tác để đội ngũ có thể kiểm tra và xử lý.</div>
         <label for="feedbackDevice">Thiết bị và trình duyệt <small>(đã điền sẵn, sửa nếu chưa đúng)</small></label>
         <input id="feedbackDevice" name="device" maxlength="160" required />
         <label for="feedbackVersion">Phiên bản hiện tại <small>(tự điền, không thể chỉnh sửa)</small></label>
         <input id="feedbackVersion" name="version" readonly aria-readonly="true" />
         <label for="feedbackType">Loại phản hồi</label>
-        <select id="feedbackType" name="type"><option value="bug">Báo lỗi</option><option value="suggestion">Góp ý</option></select>
+        <select id="feedbackType" name="type">
+          <option value="bug">Báo lỗi</option>
+          <option value="suggestion">Góp ý</option>
+        </select>
       </div>
       <div class="feedback-fields">
         <div class="feedback-two-col">
-          <label>Họ và tên <small>(không bắt buộc)</small><input id="feedbackName" name="name" maxlength="100" autocomplete="name" /></label>
-          <label>Email phản hồi <small>(bắt buộc)</small><input id="feedbackEmail" name="email" type="email" maxlength="254" autocomplete="email" required /></label>
+          <label>Họ và tên <small>(không bắt buộc)</small><input id="feedbackName" name="name" maxlength="100"
+              autocomplete="name" /></label>
+          <label>Email phản hồi <small>(bắt buộc)</small><input id="feedbackEmail" name="email" type="email"
+              maxlength="254" autocomplete="email" required /></label>
         </div>
-        <label>Nội dung<textarea id="feedbackMessage" name="message" minlength="10" maxlength="5000" required placeholder="Chia sẻ đề xuất hoặc mô tả nội dung, thao tác cần được xem xét..."></textarea></label>
-        <small class="feedback-help">Nếu phản hồi về một nội dung cụ thể, hãy nêu vị trí và mô tả phần cần được xem xét.</small>
-        <label>Ảnh chụp màn hình <small>(không bắt buộc · tối đa 3 ảnh, tự nén tối đa 400 KB/ảnh)</small><input id="feedbackImages" type="file" accept="image/*" multiple /></label>
-        <details class="feedback-technical"><summary>Thông tin kỹ thuật tự gửi kèm</summary><p id="feedbackTechnicalInfo"></p></details>
+        <label>Nội dung<textarea id="feedbackMessage" name="message" minlength="10" maxlength="5000" required
+            placeholder="Chia sẻ đề xuất hoặc mô tả nội dung, thao tác cần được xem xét..."></textarea></label>
+        <small class="feedback-help">Nếu phản hồi về một nội dung cụ thể, hãy nêu vị trí và mô tả phần cần được xem
+          xét.</small>
+        <label>Ảnh chụp màn hình <small>(không bắt buộc · tối đa 3 ảnh, tự nén tối đa 400 KB/ảnh)</small><input
+            id="feedbackImages" type="file" accept="image/*" multiple /></label>
+        <details class="feedback-technical">
+          <summary>Thông tin kỹ thuật tự gửi kèm</summary>
+          <p id="feedbackTechnicalInfo"></p>
+        </details>
         <p class="feedback-privacy">Che hoặc cắt bỏ thông tin cá nhân trong ảnh chụp trước khi gửi.</p>
-        <label class="feedback-consent"><input id="feedbackConsent" type="checkbox" required /><span>Tôi đồng ý gửi email liên hệ, nội dung phản hồi, ảnh đính kèm và thông tin kỹ thuật tới bộ phận hỗ trợ <strong>support@research.id.vn</strong> để được phản hồi và hỗ trợ.</span></label>
-        <div class="feedback-actions"><button type="button" class="button button-quiet" id="feedbackCancel">Quay lại</button><button type="submit" class="button button-primary" id="feedbackSubmit">Gửi phản hồi</button></div>
+        <label class="feedback-consent"><input id="feedbackConsent" type="checkbox" required /><span>Tôi đồng ý gửi
+            email liên hệ, nội dung phản hồi, ảnh đính kèm và thông tin kỹ thuật tới bộ phận hỗ trợ
+            <strong>support@research.id.vn</strong> để được phản hồi và hỗ trợ.</span></label>
+        <div class="feedback-actions"><button type="button" class="button button-quiet" id="feedbackCancel">Quay
+            lại</button><button type="submit" class="button button-primary" id="feedbackSubmit">Gửi phản hồi</button>
+        </div>
       </div>
     </form>
   </dialog>
@@ -7032,7 +7071,7 @@
             <span>Nhật ký phiên bản (Changelog)</span>
           </h4>
           <span style="font-size: 12px; color: var(--muted, #64748b);">Phiên bản hiện tại: <strong
-              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.1.0</strong></span>
+              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.2.1</strong></span>
         </div>
         <p style="margin: 0 0 10px 0; font-size: 12.5px; color: var(--muted, #64748b); line-height: 1.45;">
           Nhập nội dung cập nhật cho phiên bản. Mặc định là <em>"Nâng cao trải nghiệm người dùng"</em>. Nhật ký chỉ tự
@@ -7044,7 +7083,7 @@
               style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Chọn phiên bản chỉnh sửa:</label>
             <select id="adminChangelogVersionSelect" class="select" onchange="onAdminChangelogVersionChange(this.value)"
               style="padding: 4px 10px; font-size: 13px; border-radius: 6px; font-weight: 600;">
-              <option value="5.1.0" selected>Phiên bản 5.1.0 (Hiện tại)</option>
+              <option value="5.2.1" selected>Phiên bản 5.2.1 (Hiện tại)</option>
               <option value="5.0.10">Phiên bản 5.0.10</option>
               <option value="5.0.9">Phiên bản 5.0.9</option>
               <option value="5.0.8">Phiên bản 5.0.8</option>
@@ -7085,28 +7124,38 @@
     </div>
 
     <div id="adminTabProtectedMedia" class="admin-tab-content" style="display: none">
-      <section style="padding: 16px; border: 1px solid var(--border, #dbe5e1); border-radius: 12px; background: var(--surface-2, #f8fafc);">
+      <section
+        style="padding: 16px; border: 1px solid var(--border, #dbe5e1); border-radius: 12px; background: var(--surface-2, #f8fafc);">
         <h3 style="margin: 0 0 8px">Đưa ảnh độc quyền vào kho riêng</h3>
         <p style="margin: 0 0 14px; color: var(--text-muted, #64748b); font-size: 13px; line-height: 1.5">
-          Ảnh gốc được lưu trên volume dữ liệu của máy chủ, không nằm trong repo và không có URL tải trực tiếp. Ứng dụng chỉ hiển thị bản xem trước đã giảm kích thước và đóng dấu RE:SEARCH. Ảnh người dùng tự tải lên không thuộc kho này.
+          Ảnh gốc được lưu trên volume dữ liệu của máy chủ, không nằm trong repo và không có URL tải trực tiếp. Ứng dụng
+          chỉ hiển thị bản xem trước đã giảm kích thước và đóng dấu RE:SEARCH. Ảnh người dùng tự tải lên không thuộc kho
+          này.
         </p>
         <form id="adminProtectedMediaForm" style="display: grid; gap: 10px; max-width: 620px">
           <label>Mã ảnh dùng trong danh mục (chữ thường, số, - hoặc _)
-            <input id="adminProtectedMediaId" class="input" required minlength="3" maxlength="64" pattern="[a-z0-9][a-z0-9_-]{2,63}" placeholder="vi-du-bo-suu-tap-moi" />
+            <input id="adminProtectedMediaId" class="input" required minlength="3" maxlength="64"
+              pattern="[a-z0-9][a-z0-9_-]{2,63}" placeholder="vi-du-bo-suu-tap-moi" />
           </label>
           <label>Tên ảnh
-            <input id="adminProtectedMediaName" class="input" required maxlength="120" placeholder="Tên hiển thị cho đội ngũ" />
+            <input id="adminProtectedMediaName" class="input" required maxlength="120"
+              placeholder="Tên hiển thị cho đội ngũ" />
           </label>
           <label>Ảnh gốc (tối đa 10 MB, chỉ lưu riêng trên máy chủ)
-            <input id="adminProtectedMediaFile" class="input" type="file" accept="image/png,image/jpeg,image/webp" required />
+            <input id="adminProtectedMediaFile" class="input" type="file" accept="image/png,image/jpeg,image/webp"
+              required />
           </label>
-          <div id="adminProtectedMediaDraftPreview" style="display:none; max-width:360px; overflow:hidden; border-radius:10px; border:1px solid var(--border,#dbe5e1)"></div>
-          <button class="button button-primary" type="submit" id="adminProtectedMediaSubmit">Lưu ảnh gốc và bản xem trước có watermark</button>
+          <div id="adminProtectedMediaDraftPreview"
+            style="display:none; max-width:360px; overflow:hidden; border-radius:10px; border:1px solid var(--border,#dbe5e1)">
+          </div>
+          <button class="button button-primary" type="submit" id="adminProtectedMediaSubmit">Lưu ảnh gốc và bản xem
+            trước có watermark</button>
         </form>
       </section>
       <div style="margin-top: 18px">
         <h3>Ảnh đã lưu</h3>
-        <p style="color: var(--text-muted, #64748b); font-size: 13px">Dùng đường dẫn bản xem trước trong danh mục khung, ảnh bìa hoặc hình nền mới. Ví dụ: <code>/api/protected-media/ma-anh/preview</code>.</p>
+        <p style="color: var(--text-muted, #64748b); font-size: 13px">Dùng đường dẫn bản xem trước trong danh mục khung,
+          ảnh bìa hoặc hình nền mới. Ví dụ: <code>/api/protected-media/ma-anh/preview</code>.</p>
         <div id="adminProtectedMediaList" style="display:grid; gap:10px"></div>
       </div>
     </div>
@@ -8390,8 +8439,10 @@
               <span class="perk-badge" id="badgeWallPresetLock">🔒 14d</span>
             </div>
             <div class="sub-tab-pill-group wallpaper-preset-tabs" role="tablist" aria-label="Danh mục hình nền">
-              <button type="button" class="sub-tab-pill active" role="tab" aria-selected="true" data-wallpaper-tab="system" onclick="switchWallpaperPresetTab('system')">Hệ thống</button>
-              <button type="button" class="sub-tab-pill" role="tab" aria-selected="false" data-wallpaper-tab="limited" onclick="switchWallpaperPresetTab('limited')">Giới hạn</button>
+              <button type="button" class="sub-tab-pill active" role="tab" aria-selected="true"
+                data-wallpaper-tab="system" onclick="switchWallpaperPresetTab('system')">Hệ thống</button>
+              <button type="button" class="sub-tab-pill" role="tab" aria-selected="false" data-wallpaper-tab="limited"
+                onclick="switchWallpaperPresetTab('limited')">Giới hạn</button>
             </div>
             <section class="wallpaper-preset-tab-panel active" id="wallpaperPresetsSystemPanel" role="tabpanel">
               <div class="preset-thumbs" id="wallpaperPresetsSystemList"></div>
@@ -8507,21 +8558,24 @@
               <span>Độ rõ, độ sáng nền &amp; độ trong giao diện</span>
             </div>
             <div class="wallpaper-dim-slider-box">
-              <span title="0% là mờ nhất, 100% là rõ nét" style="font-size: 13px; color: var(--ink); min-width: 90px;">Độ rõ nền:</span>
+              <span title="0% là mờ nhất, 100% là rõ nét"
+                style="font-size: 13px; color: var(--ink); min-width: 90px;">Độ rõ nền:</span>
               <input type="range" id="wallpaperClaritySlider" min="0" max="100" step="5" value="100"
                 oninput="handleWallpaperClarityChange(this.value)" style="flex: 1; cursor: pointer;" />
               <span id="wallpaperClarityVal"
                 style="font-size: 12px; font-weight: 700; width: 36px; text-align: right; color: var(--ink);">100%</span>
             </div>
             <div class="wallpaper-dim-slider-box" style="margin-top: 8px;">
-              <span title="0% là tối nhất, 100% là sáng nhất" style="font-size: 13px; color: var(--ink); min-width: 90px;">Độ sáng nền:</span>
+              <span title="0% là tối nhất, 100% là sáng nhất"
+                style="font-size: 13px; color: var(--ink); min-width: 90px;">Độ sáng nền:</span>
               <input type="range" id="wallpaperBrightnessSlider" min="0" max="100" step="5" value="65"
                 oninput="handleWallpaperBrightnessChange(this.value)" style="flex: 1; cursor: pointer;" />
               <span id="wallpaperBrightnessVal"
                 style="font-size: 12px; font-weight: 700; width: 36px; text-align: right; color: var(--ink);">65%</span>
             </div>
             <div class="wallpaper-dim-slider-box" style="margin-top: 8px;">
-              <span title="0% đục hoàn toàn, 100% kính mờ trong suốt" style="font-size: 13px; color: var(--ink); min-width: 90px;">Độ mờ giao diện:</span>
+              <span title="0% đục hoàn toàn, 100% kính mờ trong suốt"
+                style="font-size: 13px; color: var(--ink); min-width: 90px;">Độ mờ giao diện:</span>
               <input type="range" id="studyCardGlassSlider" min="0" max="100" step="5" value="50"
                 oninput="handleCardGlassChange(this.value)" style="flex: 1; cursor: pointer;" />
               <span id="studyCardGlassVal"
@@ -8567,6 +8621,7 @@
       <!-- Card 1: Flowtime -->
       <div class="method-card">
         <div class="method-card-title">
+          ... [truncated for diff preview]
           <span class="method-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M2 12h20M2 12a10 10 0 0 1 10-10v20A10 10 0 0 1 2 12z"></path>
@@ -8619,8 +8674,9 @@
           <span class="method-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"></circle>
-          <p>Quy tắc này giúp cơ điều tiết của mắt được thả lỏng, giảm mỏi mắt, khô mắt và bảo vệ thị lực tối ưu cho các
-            phiên nghiên cứu tài liệu kéo dài.</p>
+              <p>Quy tắc này giúp cơ điều tiết của mắt được thả lỏng, giảm mỏi mắt, khô mắt và bảo vệ thị lực tối ưu cho
+                các
+                phiên nghiên cứu tài liệu kéo dài.</p>
         </div>
       </div>
 
@@ -8945,173 +9001,287 @@
       </div>
     </div>
   </dialog>
-  <!-- MODAL ĐẤU TRƯỜNG QUIZ 10 PHÚT -->
-  <dialog id="competitionQuizModal" class="quiz-arena-modal"
-    style="max-width: 900px; width: 95vw; height: min(92vh, 92dvh, 860px); padding: 0;">
+  <!-- MODAL ĐẤU TRƯỜNG QUIZ 10 PHÚT (FULLSCREEN WAYGROUND STYLE) -->
+  <dialog id="competitionQuizModal" class="quiz-arena-modal">
     <!-- QUIZ GAMEPLAY VIEW -->
     <div id="quizPlayView" class="quiz-play-container" oncontextmenu="return false;" oncopy="return false;"
       oncut="return false;" onselectstart="return false;" ondragstart="return false;">
+      <!-- TOP BAR TỐI GIẢN -->
       <div class="quiz-header-bar">
-        <!-- DÒNG TRÊN: CHẶNG, SỐ CÂU, NÚT THOÁT -->
-        <div class="quiz-header-top-row">
-          <div class="quiz-info-left">
-            <span class="quiz-phase-badge" id="quizPhaseBadge">Chặng 1</span>
-            <span class="quiz-q-counter" id="quizQuestionCounter">Câu 1 / 10</span>
+        <div class="quiz-info-left">
+          <span class="quiz-phase-badge" id="quizPhaseBadge">Chặng 1</span>
+          <div class="quiz-timer-display" id="quizTimerDisplay" title="Thời gian còn lại">
+            <div class="quiz-timer-bar" id="quizTimerProgressBar" style="width: 100%;"></div>
+            <span class="timer-icon"><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg></span>
+            <span id="quizTimerDigits">01:00</span>
           </div>
-          <div class="quiz-exit-wrap">
-            <button type="button" class="quiz-arena-music-btn" id="quizArenaMusicToggleBtn"
-              aria-label="Tắt nhạc Arena" aria-pressed="true" title="Tắt nhạc Arena">
-              ♪<span>Nhạc tắt</span>
+          <span class="quiz-stars-badge" id="quizLiveStars">0</span>
+        </div>
+
+        <div class="quiz-exit-wrap">
+          <button type="button" class="quiz-icon-ctrl-btn" id="quizArenaMenuBtn" onclick="toggleQuizArenaMenu(true)"
+            aria-label="Mở menu tiến trình và cài đặt" title="Menu &amp; Cài đặt">
+            <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="6" x2="20" y2="6"></line>
+              <line x1="4" y1="12" x2="20" y2="12"></line>
+              <line x1="4" y1="18" x2="20" y2="18"></line>
+            </svg>
+          </button>
+          <button type="button" class="quiz-icon-ctrl-btn" id="quizFullscreenBtn" onclick="toggleQuizFullscreen()"
+            aria-label="Phóng to toàn màn hình" title="Toàn màn hình">
+            <svg class="ui-icon quiz-fs-expand" width="18" height="18" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg class="ui-icon quiz-fs-compress" width="18" height="18" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+              style="display:none;">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- VÙNG GIỮA CUỘN TỰ DO: CÂU HỎI & 4 ĐÁP ÁN XẾP DỌC -->
+      <div class="quiz-body-content">
+        <div class="quiz-penalty-toast" id="quizPenaltyToast" style="display: none;">-30s</div>
+        <div class="quiz-bonus-toast" id="quizBonusToast" style="display: none;">+50</div>
+
+        <div class="quiz-stage-inner">
+          <div class="quiz-question-card" id="quizQuestionCard">
+            <span class="quiz-q-counter-pill" id="quizQuestionCounter">1 / 10</span>
+            <div class="quiz-question-top-bar">
+              <div class="q-tries-pill" id="quizTriesPill">
+                <span class="tries-dot active"></span>
+                <span class="tries-dot"></span>
+                <span class="tries-dot"></span>
+                <span class="tries-text" id="quizTriesText">Lần thử 1/3 (Sai: -30s)</span>
+              </div>
+              <div class="quiz-question-tools">
+                <button type="button" class="quiz-hint-btn" id="quizHintBtn" onclick="toggleQuizHint()"
+                  title="Xem lời giải thích đáp án (Hint)" aria-label="Xem lời giải thích">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 18h6"></path>
+                    <path d="M10 22h4"></path>
+                    <path
+                      d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <h3 class="quiz-question-text" id="quizQuestionText">Nội dung câu hỏi đang tải...</h3>
+
+            <!-- KHUNG LỜI GIẢI THÍCH (HINT) -->
+            <div class="quiz-hint-box" id="quizHintBox" style="display: none;">
+              <div class="quiz-hint-box-header">
+                <span class="quiz-hint-tag"><svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                    style="margin-right: 4px;">
+                    <path d="M9 18h6"></path>
+                    <path d="M10 22h4"></path>
+                    <path
+                      d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z">
+                    </path>
+                  </svg> Lời giải thích &amp; Gợi ý (Hint)</span>
+                <button type="button" class="quiz-hint-close-btn" onclick="toggleQuizHint(false)" aria-label="Đóng"><svg
+                    class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg></button>
+              </div>
+              <div class="quiz-hint-body" id="quizHintContent">
+                Nội dung lời giải thích...
+              </div>
+            </div>
+          </div>
+
+          <div class="quiz-options-grid" id="quizOptionsGrid">
+            <button type="button" class="quiz-option-btn" data-option="A" onclick="selectQuizOption('A')">
+              <span class="opt-letter">A</span>
+              <span class="opt-text" id="quizOptA">Đáp án A</span>
             </button>
-            <button type="button" class="quiz-exit-btn" id="quizExitBtn" onclick="promptQuizExit()"
-              title="Tạm dừng & Thoát bài thi (Lưu tiến trình)">
-              <span class="exit-btn-text">Tạm dừng &amp; Thoát</span>
+            <button type="button" class="quiz-option-btn" data-option="B" onclick="selectQuizOption('B')">
+              <span class="opt-letter">B</span>
+              <span class="opt-text" id="quizOptB">Đáp án B</span>
             </button>
+            <button type="button" class="quiz-option-btn" data-option="C" onclick="selectQuizOption('C')">
+              <span class="opt-letter">C</span>
+              <span class="opt-text" id="quizOptC">Đáp án C</span>
+            </button>
+            <button type="button" class="quiz-option-btn" data-option="D" onclick="selectQuizOption('D')">
+              <span class="opt-letter">D</span>
+              <span class="opt-text" id="quizOptD">Đáp án D</span>
+            </button>
+          </div>
+
+          <!-- KHUNG SỬA ĐÁP ÁN SAI KHI DÙNG ÁO CHOÀNG TIÊN TRI -->
+          <div id="arenaCloakReviewPanel" style="display: none;"></div>
+        </div>
+      </div>
+
+      <!-- BOTTOM BAR: AVATAR/TÊN (TRÁI) · ICON ITEMS TỐI GIẢN (GIỮA) · QUA CÂU TIẾP THEO (PHẢI) -->
+      <div class="quiz-bottom-bar">
+        <div class="quiz-player-info" id="quizPlayerInfo">
+          <div class="quiz-player-avatar" id="quizPlayerAvatar">R</div>
+          <div class="quiz-player-meta">
+            <span class="quiz-player-name" id="quizPlayerName">Người chơi</span>
           </div>
         </div>
 
-        <!-- DÒNG DƯỚI: THỜI GIAN ĐẾM NGƯỢC (THANH + SỐ GIÂY) & SỐ ĐIỂM -->
-        <div class="quiz-header-bottom-row">
-          <div class="quiz-timer-center">
-            <div class="quiz-timer-track">
-              <div class="quiz-timer-bar" id="quizTimerProgressBar" style="width: 100%;"></div>
-            </div>
-            <div class="quiz-timer-display" id="quizTimerDisplay">
-              <span class="timer-icon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <polyline points="12 6 12 12 16 14"></polyline>
-                </svg></span>
-              <span id="quizTimerDigits">01:00</span>
-            </div>
+        <div class="quiz-bottom-items-dock" id="quizBottomItemsDock">
+          <div class="arena-items-group" id="arenaEquippedItemsGroup" style="display: none;">
+            <button type="button" class="arena-item-icon-btn" id="arenaEyeToggleBtn" onclick="hbToggleArenaEye()"
+              style="display:none" aria-label="Bật Mắt thần cho lần xác nhận này" aria-pressed="false"
+              title="Mắt thần đang tắt">
+              <svg class="quiz-eye-icon-closed" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 3l18 18"></path>
+                <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
+                <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.2 3.1"></path>
+                <path d="M6.2 6.2C4.3 7.5 3 9.4 2.5 12c1 2.5 4.5 7 9.5 7 1.1 0 2.1-.2 3-.6"></path>
+              </svg>
+              <svg class="quiz-eye-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <span class="arena-item-badge" id="arenaEyeBadge"></span>
+            </button>
+            <div id="arenaCloakIndicator" style="display: none;"></div>
           </div>
-          <div class="quiz-score-right">
-            <span class="quiz-stars-badge" id="quizLiveStars">⭐ 0</span>
+          <span class="arena-items-divider" id="arenaItemsDivider" style="display: none;" aria-hidden="true">|</span>
+          <div class="arena-inmatch-bar" id="arenaInMatchItemBar" style="display: none;"></div>
+        </div>
+
+        <div class="quiz-bottom-actions">
+          <!-- NÚT CHỐT ĐÁP ÁN & QUA CÂU TIẾP THEO (CHẾ ĐỘ THI THẬT) -->
+          <div class="quiz-exam-action-bar" id="quizExamActionBar" style="display: none;">
+            <button type="button" class="quiz-confirm-next-btn" id="quizConfirmNextBtn" onclick="confirmQuizAnswer()"
+              disabled>
+              <span id="quizConfirmNextText">Qua câu tiếp theo</span>
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </div>
+
+          <!-- KHUNG ĐIỀU HƯỚNG CHẾ ĐỘ LUYỆN TẬP -->
+          <div class="quiz-practice-nav-bar" id="quizPracticeNavBar" style="display: none;">
+            <button type="button" class="button button-outline quiz-practice-nav-btn" id="quizPracticePrevBtn"
+              onclick="navigatePracticeQuestion(-1)">
+              <span>←</span> Câu trước
+            </button>
+            <div class="quiz-practice-q-palette" id="quizPracticeQPalette">
+              <!-- Render 1..10 nút câu -->
+            </div>
+            <button type="button" class="button button-primary quiz-practice-nav-btn" id="quizPracticeNextBtn"
+              onclick="navigatePracticeQuestion(1)">
+              <span id="quizPracticeNextBtnText">Câu sau</span> <span>→</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <div class="quiz-body-content">
-        <div class="quiz-penalty-toast" id="quizPenaltyToast" style="display: none;">-30s</div>
-        <div class="quiz-bonus-toast" id="quizBonusToast" style="display: none;">+50 ⭐</div>
+      <!-- MENU OVERLAY (TIẾN TRÌNH, NHẠC, THEME NỀN, THOÁT) -->
+      <div class="quiz-menu-overlay" id="quizArenaMenuOverlay" style="display: none;">
+        <div class="quiz-menu-panel">
+          <button type="button" class="quiz-menu-close-btn" onclick="toggleQuizArenaMenu(false)"
+            aria-label="Đóng menu">&times;</button>
 
-        <div class="quiz-question-card" id="quizQuestionCard">
-          <div class="quiz-question-top-bar">
-            <div class="q-tries-pill" id="quizTriesPill">
-              <span class="tries-dot active"></span>
-              <span class="tries-dot"></span>
-              <span class="tries-dot"></span>
-              <span class="tries-text" id="quizTriesText">Lần thử 1/3 (Sai: -30s)</span>
+          <div class="quiz-menu-user-row">
+            <div class="quiz-player-avatar lg" id="quizMenuPlayerAvatar">R</div>
+            <div class="quiz-menu-user-info">
+              <strong id="quizMenuPlayerName">Người chơi</strong>
+              <span class="quiz-menu-user-tag" id="quizMenuPhaseLabel">Chặng 1</span>
             </div>
-            <div class="quiz-question-tools">
-              <button type="button" class="quiz-eye-toggle-btn" id="arenaEyeToggleBtn" onclick="hbToggleArenaEye()"
-                style="display:none" aria-label="Bật Mắt thần cho lần xác nhận này" aria-pressed="false"
-                title="Mắt thần đang tắt">
-                <svg class="quiz-eye-icon-closed" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 3l18 18"></path>
-                  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
-                  <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.2 3.1"></path>
-                  <path d="M6.2 6.2C4.3 7.5 3 9.4 2.5 12c1 2.5 4.5 7 9.5 7 1.1 0 2.1-.2 3-.6"></path>
-                </svg>
-                <svg class="quiz-eye-icon-open" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"></path>
-                  <circle cx="12" cy="12" r="3"></circle>
-                </svg>
+          </div>
+
+          <div class="quiz-menu-progress-box">
+            <div class="quiz-menu-progress-icons">
+              <span>🏃</span>
+              <span>🏁</span>
+            </div>
+            <div class="quiz-menu-progress-track">
+              <div class="quiz-menu-progress-fill" id="quizMenuProgressFill" style="width: 10%;"></div>
+            </div>
+            <div class="quiz-menu-progress-labels">
+              <span>Bắt đầu</span>
+              <span id="quizMenuRemainingText">Còn 9 câu hỏi</span>
+              <span>Kết thúc</span>
+            </div>
+          </div>
+
+          <div class="quiz-menu-cta-row">
+            <button type="button" class="quiz-menu-resume-btn" onclick="toggleQuizArenaMenu(false)">Tiếp tục</button>
+            <button type="button" class="quiz-exit-btn quiz-menu-exit-btn" id="quizExitBtn" onclick="promptQuizExit()">
+              <span class="exit-btn-text">Lưu &amp; Thoát Hoạt động</span>
+            </button>
+          </div>
+
+          <div class="quiz-menu-section">
+            <h4>Cài đặt</h4>
+            <div class="quiz-menu-setting-row">
+              <span>♫ Nhạc nền Arena</span>
+              <button type="button" class="quiz-arena-music-btn quiz-menu-switch" id="quizArenaMusicToggleBtn"
+                aria-label="Tắt nhạc Arena" aria-pressed="true">
+                <span>Bật</span>
               </button>
-              <button type="button" class="quiz-hint-btn" id="quizHintBtn" onclick="toggleQuizHint()"
-                title="Xem lời giải thích đáp án (Hint)" aria-label="Xem lời giải thích">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 18h6"></path>
-                  <path d="M10 22h4"></path>
-                  <path
-                    d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z">
-                  </path>
-                </svg>
+            </div>
+            <div class="quiz-menu-setting-row">
+              <span>🔊 Hiệu ứng âm thanh</span>
+              <button type="button" class="quiz-menu-switch is-playing" id="quizArenaSfxToggleBtn"
+                onclick="toggleArenaSfx()" aria-pressed="true">
+                <span>Bật</span>
               </button>
             </div>
           </div>
-          <h3 class="quiz-question-text" id="quizQuestionText">Nội dung câu hỏi đang tải...</h3>
 
-          <!-- KHUNG LỜI GIẢI THÍCH (HINT) - CHỈ KHI BẤM NÚT BÓNG ĐÈN MỚI HIỆN -->
-          <div class="quiz-hint-box" id="quizHintBox" style="display: none;">
-            <div class="quiz-hint-box-header">
-              <span class="quiz-hint-tag"><svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                  style="margin-right: 4px;">
-                  <path d="M9 18h6"></path>
-                  <path d="M10 22h4"></path>
-                  <path
-                    d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z">
-                  </path>
-                </svg> Lời giải thích &amp; Gợi ý (Hint)</span>
-              <button type="button" class="quiz-hint-close-btn" onclick="toggleQuizHint(false)" aria-label="Đóng"><svg
-                  class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg></button>
-            </div>
-            <div class="quiz-hint-body" id="quizHintContent">
-              Nội dung lời giải thích...
+          <div class="quiz-menu-section">
+            <h4>Chủ đề nền</h4>
+            <div class="quiz-theme-grid" id="quizArenaThemeGrid">
+              <button type="button" class="quiz-theme-card active" data-arena-theme="forest"
+                onclick="setArenaTheme('forest')">
+                <span class="quiz-theme-swatch" style="background: linear-gradient(135deg, #0d281f, #144d38);"></span>
+                <span>Xanh rừng</span>
+              </button>
+              <button type="button" class="quiz-theme-card" data-arena-theme="plum" onclick="setArenaTheme('plum')">
+                <span class="quiz-theme-swatch" style="background: linear-gradient(135deg, #3b0a2a, #5e1345);"></span>
+                <span>Tím mận</span>
+              </button>
+              <button type="button" class="quiz-theme-card" data-arena-theme="cosmos" onclick="setArenaTheme('cosmos')">
+                <span class="quiz-theme-swatch" style="background: linear-gradient(135deg, #0f172a, #1e1b4b);"></span>
+                <span>Vũ trụ</span>
+              </button>
+              <button type="button" class="quiz-theme-card" data-arena-theme="ocean" onclick="setArenaTheme('ocean')">
+                <span class="quiz-theme-swatch" style="background: linear-gradient(135deg, #082f49, #0f4c5c);"></span>
+                <span>Biển sâu</span>
+              </button>
             </div>
           </div>
         </div>
-
-        <div class="quiz-options-grid" id="quizOptionsGrid">
-          <button type="button" class="quiz-option-btn" data-option="A" onclick="selectQuizOption('A')">
-            <span class="opt-letter">A</span>
-            <span class="opt-text" id="quizOptA">Đáp án A</span>
-          </button>
-          <button type="button" class="quiz-option-btn" data-option="B" onclick="selectQuizOption('B')">
-            <span class="opt-letter">B</span>
-            <span class="opt-text" id="quizOptB">Đáp án B</span>
-          </button>
-          <button type="button" class="quiz-option-btn" data-option="C" onclick="selectQuizOption('C')">
-            <span class="opt-letter">C</span>
-            <span class="opt-text" id="quizOptC">Đáp án C</span>
-          </button>
-          <button type="button" class="quiz-option-btn" data-option="D" onclick="selectQuizOption('D')">
-            <span class="opt-letter">D</span>
-            <span class="opt-text" id="quizOptD">Đáp án D</span>
-          </button>
+      </div>
+      <!-- OVERLAY ĐẾM NGƯỢC 5 GIÂY SẴN SÀNG -->
+      <div class="quiz-ready-overlay" id="quizReadyCountdownOverlay" style="display: none;">
+        <div class="quiz-ready-box">
+          <p class="quiz-ready-label">Bắt đầu lượt thi sau</p>
+          <div class="quiz-ready-number" id="quizReadyCountdownNum">5</div>
         </div>
-
-        <!-- NÚT CHỐT ĐÁP ÁN & QUA CÂU TIẾP THEO (CHẾ ĐỘ THI THẬT) -->
-        <div class="quiz-exam-action-bar" id="quizExamActionBar" style="display: none;">
-          <button type="button" class="quiz-confirm-next-btn" id="quizConfirmNextBtn" onclick="confirmQuizAnswer()"
-            disabled>
-            <span id="quizConfirmNextText">Qua câu tiếp theo</span>
-            <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-              <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-          </button>
-        </div>
-
-        <!-- KHUNG ĐIỀU HƯỚNG CHẾ ĐỘ LUYỆN TẬP: CHUYỂN CÂU TRƯỚC / SAU & BẢNG SỐ CÂU 1..10 -->
-        <div class="quiz-practice-nav-bar" id="quizPracticeNavBar" style="display: none;">
-          <button type="button" class="button button-outline quiz-practice-nav-btn" id="quizPracticePrevBtn"
-            onclick="navigatePracticeQuestion(-1)">
-            <span>←</span> Câu trước
-          </button>
-          <div class="quiz-practice-q-palette" id="quizPracticeQPalette">
-            <!-- Render 1..10 nút câu -->
-          </div>
-          <button type="button" class="button button-primary quiz-practice-nav-btn" id="quizPracticeNextBtn"
-            onclick="navigatePracticeQuestion(1)">
-            <span id="quizPracticeNextBtnText">Câu sau</span> <span>→</span>
-          </button>
-        </div>
-
-        <!-- THANH VẬT PHẨM HỖ TRỢ TRONG TRẬN ĐẤU TRƯỜNG (NẰM DƯỚI CÙNG MODAL, XẾP NHIỀU DÒNG) -->
-        <div class="arena-inmatch-bar" id="arenaInMatchItemBar" style="display: none;"></div>
-
-        <!-- KHUNG SỬA ĐÁP ÁN SAI KHI DÙNG ÁO CHOÀNG TIÊN TRI -->
-        <div id="arenaCloakReviewPanel" style="display: none;"></div>
       </div>
     </div>
 
@@ -9178,19 +9348,19 @@
         </p>
 
         <div class="result-actions">
-            <button type="button" class="button button-outline" onclick="closeQuizAndGoHome()"><svg class="ui-btn-icon"
-                width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                <polyline points="9 22 9 12 15 12 15 22"></polyline>
-              </svg> Về trang chủ</button>
-            <button type="button" class="button button-primary" onclick="closeQuizAndOpenLeaderboard()"><svg
-                class="ui-btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="20" x2="18" y2="10"></line>
-                <line x1="12" y1="20" x2="12" y2="4"></line>
-                <line x1="6" y1="20" x2="6" y2="14"></line>
-              </svg> Xem bảng xếp hạng</button>
+          <button type="button" class="button button-outline" onclick="closeQuizAndGoHome()"><svg class="ui-btn-icon"
+              width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+              <polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg> Về trang chủ</button>
+          <button type="button" class="button button-primary" onclick="closeQuizAndOpenLeaderboard()"><svg
+              class="ui-btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg> Xem bảng xếp hạng</button>
         </div>
       </div>
   </dialog>
@@ -9357,7 +9527,8 @@
             </svg></div>
           <div class="guarantee-text" id="quizExitGuaranteeText">
             <div>Xác nhận thoát để lưu tiến trình và tạm dừng đồng hồ. Bạn có thể quay lại tiếp tục lượt thi. Tối đa
-              <strong>2 lần thoát</strong>; lần thứ 3, hệ thống sẽ kết thúc bài thi và chốt điểm.</div>
+              <strong>2 lần thoát</strong>; lần thứ 3, hệ thống sẽ kết thúc bài thi và chốt điểm.
+            </div>
             <div style="font-size: 12px; color: #f59e0b; margin-top: 6px;">⏱️ Đồng hồ vẫn tiếp tục chạy khi hộp thoại
               đang mở. Thời gian chỉ tạm dừng sau khi xác nhận thoát.</div>
           </div>
@@ -9700,7 +9871,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.1.0</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.2.1</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -9994,13 +10165,16 @@
           </div>
 
           <div class="br-control-group br-mode-group" role="group" aria-label="Chế độ hiển thị">
-            <button type="button" class="br-mode-btn active" data-br-mode="spread" title="Đọc 2 mặt như sách"><span>2 mặt</span></button>
-            <button type="button" class="br-mode-btn" data-br-mode="scroll" title="Cuộn dọc 1 mặt"><span>Cuộn dọc</span></button>
+            <button type="button" class="br-mode-btn active" data-br-mode="spread" title="Đọc 2 mặt như sách"><span>2
+                mặt</span></button>
+            <button type="button" class="br-mode-btn" data-br-mode="scroll" title="Cuộn dọc 1 mặt"><span>Cuộn
+                dọc</span></button>
           </div>
 
           <div class="br-paper-group" role="group" aria-label="Màu giấy đọc">
             <button type="button" class="br-paper-swatch" data-br-paper="white" title="Giấy trắng"></button>
-            <button type="button" class="br-paper-swatch active" data-br-paper="ivory" title="Giấy ngà (dịu mắt)"></button>
+            <button type="button" class="br-paper-swatch active" data-br-paper="ivory"
+              title="Giấy ngà (dịu mắt)"></button>
             <button type="button" class="br-paper-swatch" data-br-paper="night" title="Đọc đêm (chữ trắng)"></button>
           </div>
         </div>
@@ -10015,7 +10189,8 @@
           <button type="button" class="br-btn br-btn-outline" id="brNoteBtn" title="Ghi chú &amp; Highlight trang này">
             <span>Ghi chú</span>
           </button>
-          <button type="button" class="br-btn br-btn-outline" id="brDrawerToggleBtn" title="Mở danh sách Ghi chú &amp; Bookmark">
+          <button type="button" class="br-btn br-btn-outline" id="brDrawerToggleBtn"
+            title="Mở danh sách Ghi chú &amp; Bookmark">
             <span>Sổ tay</span> <span id="brDrawerBadge">0</span>
           </button>
         </div>
@@ -10030,20 +10205,24 @@
 
           <!-- 2-Page Spread View -->
           <div id="brSpreadView" class="br-spread-view">
-            <button type="button" class="br-turn-btn br-turn-prev" id="brSpreadPrev" aria-label="Lật trang trước">‹</button>
+            <button type="button" class="br-turn-btn br-turn-prev" id="brSpreadPrev"
+              aria-label="Lật trang trước">‹</button>
             <div class="br-book-frame" id="brBookFrame">
               <div class="br-page-slot br-page-left" id="brLeftSlot">
                 <canvas id="brCanvasLeft"></canvas>
                 <div class="br-page-num" id="brLeftPageNum"></div>
                 <button type="button" id="brLeftRibbon" class="br-ribbon-bookmark" data-bookmark-style="classic-emerald"
-                  title="Kéo thả để đặt bookmark ở bất kỳ vị trí nào · Bấm đúp để gỡ" aria-label="Bookmark trang trái" style="display: none;"></button>
+                  title="Kéo thả để đặt bookmark ở bất kỳ vị trí nào · Bấm đúp để gỡ" aria-label="Bookmark trang trái"
+                  style="display: none;"></button>
               </div>
               <div class="br-spine" aria-hidden="true"></div>
               <div class="br-page-slot br-page-right" id="brRightSlot">
                 <canvas id="brCanvasRight"></canvas>
                 <div class="br-page-num" id="brRightPageNum"></div>
-                <button type="button" id="brRightRibbon" class="br-ribbon-bookmark" data-bookmark-style="classic-emerald"
-                  title="Kéo thả để đặt bookmark ở bất kỳ vị trí nào · Bấm đúp để gỡ" aria-label="Bookmark trang phải" style="display: none;"></button>
+                <button type="button" id="brRightRibbon" class="br-ribbon-bookmark"
+                  data-bookmark-style="classic-emerald"
+                  title="Kéo thả để đặt bookmark ở bất kỳ vị trí nào · Bấm đúp để gỡ" aria-label="Bookmark trang phải"
+                  style="display: none;"></button>
               </div>
               <div id="brFlipOverlay" class="br-flip-overlay" aria-hidden="true">
                 <div class="br-flip-face br-flip-front">
@@ -10054,7 +10233,8 @@
                 </div>
               </div>
             </div>
-            <button type="button" class="br-turn-btn br-turn-next" id="brSpreadNext" aria-label="Lật trang sau">›</button>
+            <button type="button" class="br-turn-btn br-turn-next" id="brSpreadNext"
+              aria-label="Lật trang sau">›</button>
           </div>
 
           <!-- 1-Page Vertical Scroll View -->
@@ -10065,8 +10245,10 @@
         <aside id="brSideDrawer" class="br-side-drawer" style="display: none;">
           <div class="br-drawer-head">
             <div class="br-drawer-tabs">
-              <button type="button" class="br-drawer-tab active" data-br-drawer-tab="notes">Ghi chú (<span id="brDrawerNoteCount">0</span>)</button>
-              <button type="button" class="br-drawer-tab" data-br-drawer-tab="bookmarks">Bookmark (<span id="brDrawerBmCount">0</span>)</button>
+              <button type="button" class="br-drawer-tab active" data-br-drawer-tab="notes">Ghi chú (<span
+                  id="brDrawerNoteCount">0</span>)</button>
+              <button type="button" class="br-drawer-tab" data-br-drawer-tab="bookmarks">Bookmark (<span
+                  id="brDrawerBmCount">0</span>)</button>
             </div>
             <button type="button" class="br-icon-btn" id="brDrawerCloseBtn" aria-label="Đóng ngăn kéo">✕</button>
           </div>
@@ -10107,7 +10289,8 @@
             <span>2. Sửa lại đoạn trích nếu cần</span>
             <span id="qnCharCount" class="qn-char-count">0/280 ký tự</span>
           </div>
-          <textarea id="qnTextInput" class="qn-textarea" rows="3" placeholder="Chạm vào một câu bên trên hoặc tự nhập đoạn trích..."></textarea>
+          <textarea id="qnTextInput" class="qn-textarea" rows="3"
+            placeholder="Chạm vào một câu bên trên hoặc tự nhập đoạn trích..."></textarea>
         </div>
 
         <!-- Right: Quote Card Preview OR Highlight Note Form -->
@@ -10140,7 +10323,8 @@
             <div class="qn-btn-row">
               <button type="button" class="button button-outline button-sm" id="qnSaveQuoteBtn">Lưu vào sổ tay</button>
               <button type="button" class="button button-outline button-sm" id="qnDownloadImgBtn">Tải ảnh</button>
-              <button type="button" class="button button-primary button-sm" id="qnShareForumBtn">Chia sẻ lên Diễn đàn</button>
+              <button type="button" class="button button-primary button-sm" id="qnShareForumBtn">Chia sẻ lên Diễn
+                đàn</button>
             </div>
           </div>
 
@@ -10158,9 +10342,11 @@
               </label>
               <textarea id="qnNoteExplain" class="qn-textarea qn-note-explain" rows="6"
                 placeholder="Ví dụ: Luận điểm chính về greenwashing — dùng cho phần Cơ sở lý thuyết chương 2..."></textarea>
-              <p class="qn-note-privacy">Ghi chú được lưu cục bộ trên máy của bạn theo đúng cuốn sách &amp; số trang này.</p>
+              <p class="qn-note-privacy">Ghi chú được lưu cục bộ trên máy của bạn theo đúng cuốn sách &amp; số trang
+                này.</p>
               <div class="qn-btn-row" style="margin-top: auto;">
-                <button type="button" class="button button-primary" id="qnSaveNoteBtn" style="width: 100%;">Lưu ghi chú vào sách</button>
+                <button type="button" class="button button-primary" id="qnSaveNoteBtn" style="width: 100%;">Lưu ghi chú
+                  vào sách</button>
               </div>
             </div>
           </div>
@@ -10189,17 +10375,24 @@
 
           <span class="cb-label" style="margin-top: 12px;">Chọn màu bìa sách</span>
           <div class="cb-theme-swatches" id="cbThemeSwatches">
-            <button type="button" class="cb-swatch active" data-cb-theme="emerald" style="background: linear-gradient(145deg, #123d30, #1f5c47);" title="Xanh rừng RE:SEARCH"></button>
-            <button type="button" class="cb-swatch" data-cb-theme="leather" style="background: linear-gradient(145deg, #5c3a21, #8b5a2b);" title="Nâu da cổ điển"></button>
-            <button type="button" class="cb-swatch" data-cb-theme="navy" style="background: linear-gradient(145deg, #172554, #1e3a8a);" title="Xanh navy"></button>
-            <button type="button" class="cb-swatch" data-cb-theme="burgundy" style="background: linear-gradient(145deg, #581c2c, #881337);" title="Đỏ rượu vang"></button>
-            <button type="button" class="cb-swatch" data-cb-theme="charcoal" style="background: linear-gradient(145deg, #1e293b, #334155);" title="Than chì"></button>
-            <button type="button" class="cb-swatch" data-cb-theme="amber" style="background: linear-gradient(145deg, #92400e, #c58536);" title="Vàng đồng"></button>
+            <button type="button" class="cb-swatch active" data-cb-theme="emerald"
+              style="background: linear-gradient(145deg, #123d30, #1f5c47);" title="Xanh rừng RE:SEARCH"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="leather"
+              style="background: linear-gradient(145deg, #5c3a21, #8b5a2b);" title="Nâu da cổ điển"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="navy"
+              style="background: linear-gradient(145deg, #172554, #1e3a8a);" title="Xanh navy"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="burgundy"
+              style="background: linear-gradient(145deg, #581c2c, #881337);" title="Đỏ rượu vang"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="charcoal"
+              style="background: linear-gradient(145deg, #1e293b, #334155);" title="Than chì"></button>
+            <button type="button" class="cb-swatch" data-cb-theme="amber"
+              style="background: linear-gradient(145deg, #92400e, #c58536);" title="Vàng đồng"></button>
           </div>
 
           <div class="cb-cover-upload-row">
             <label class="button button-outline button-sm" for="cbCoverFileInput">Tải ảnh bìa tuỳ chọn</label>
-            <button type="button" class="button button-outline button-sm" id="cbClearCoverImgBtn" style="display: none;">Bỏ ảnh bìa</button>
+            <button type="button" class="button button-outline button-sm" id="cbClearCoverImgBtn"
+              style="display: none;">Bỏ ảnh bìa</button>
             <input type="file" id="cbCoverFileInput" accept="image/*" hidden />
           </div>
 
@@ -10212,9 +10405,9 @@
     </div>
   </dialog>
 
-  <script src="book-reader.js?v=5.1.0-r1" defer></script>
-  <script src="app.js?v=5.1.0-r3" defer></script>
-  <script src="handbook_ui.js?v=5.1.0-r4" defer></script>
+  <script src="book-reader.js?v=5.2.1" defer></script>
+  <script src="app.js?v=5.2.1" defer></script>
+  <script src="handbook_ui.js?v=5.2.1" defer></script>
 </body>
 
 </html>

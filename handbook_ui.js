@@ -208,6 +208,33 @@
       <path d="M25 39.5c2-2.2 4.5-3.5 7-3.5s5 1.3 7 3.5H25z" fill="#5EEAD4"/>
       <rect x="19" y="13" width="26" height="4.5" rx="2.2" fill="#FFFFFF"/>
       <rect x="19" y="45" width="26" height="4.5" rx="2.2" fill="#FFFFFF"/>
+      <text x="32" y="29" text-anchor="middle" font-size="11" font-weight="900" fill="#0F766E" font-family="system-ui,sans-serif">5s</text>
+    `),
+    hourglass2: (size = 24) => squircleIcon(size, "#3B82F6", "#1D4ED8", "#BAE6FD", `
+      <g fill="#1E3A8A" opacity="0.28" transform="translate(1.5,2.5)">
+        <rect x="18" y="12.5" width="28" height="4.8" rx="2.2"/>
+        <rect x="18" y="45.5" width="28" height="4.8" rx="2.2"/>
+        <path d="M21 17.3c0 8.7 8.5 10.2 8.5 14s-8.5 5.3-8.5 14.2h22c0-8.9-8.5-10.4-8.5-14.2s8.5-5.3 8.5-14H21z"/>
+      </g>
+      <path d="M21 17.3c0 8.7 8.5 10.2 8.5 14s-8.5 5.3-8.5 14.2h22c0-8.9-8.5-10.4-8.5-14.2s8.5-5.3 8.5-14H21z" fill="#DBEAFE" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M24.5 44.5h15c-1-4.2-3.8-6.8-7.5-6.8s-6.5 2.6-7.5 6.8z" fill="#2563EB"/>
+      <rect x="18" y="12.5" width="28" height="4.8" rx="2.2" fill="#FFFFFF"/>
+      <rect x="18" y="45.5" width="28" height="4.8" rx="2.2" fill="#FFFFFF"/>
+      <circle cx="48" cy="18" r="2.2" fill="#93C5FD"/>
+      <text x="32" y="29" text-anchor="middle" font-size="10.5" font-weight="900" fill="#1D4ED8" font-family="system-ui,sans-serif">10s</text>
+    `),
+    hourglass3: (size = 24) => squircleIcon(size, "#F59E0B", "#B45309", "#FDE68A", `
+      <g fill="#78350F" opacity="0.28" transform="translate(1.5,2.5)">
+        <rect x="17.5" y="12" width="29" height="5" rx="2.5"/>
+        <rect x="17.5" y="46" width="29" height="5" rx="2.5"/>
+        <path d="M20.5 17c0 9 9 10.5 9 14.5s-9 5.5-9 14.5h23c0-9-9-10.5-9-14.5s9-5.5 9-14.5h-23z"/>
+      </g>
+      <path d="M20.5 17c0 9 9 10.5 9 14.5s-9 5.5-9 14.5h23c0-9-9-10.5-9-14.5s9-5.5 9-14.5h-23z" fill="#FEF3C7" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M23.5 45h17c-1.2-5-4.3-8-8.5-8s-7.3 3-8.5 8z" fill="#D97706"/>
+      <rect x="17.5" y="12" width="29" height="5" rx="2.5" fill="#FFFFFF"/>
+      <rect x="17.5" y="46" width="29" height="5" rx="2.5" fill="#FFFFFF"/>
+      <path d="M47 16l1.3 2.7 2.7 1.3-2.7 1.3L47 24l-1.3-2.7L43 20l2.7-1.3z" fill="#FEF08A"/>
+      <text x="32" y="29" text-anchor="middle" font-size="10.5" font-weight="900" fill="#B45309" font-family="system-ui,sans-serif">15s</text>
     `),
     lamp: (size = 24) => squircleIcon(size, "#F59E0B", "#B45309", "#FDE68A", `
       <g fill="#92400E" opacity="0.28" transform="translate(1.5,2.5)">
@@ -341,7 +368,7 @@
     `)
   };
 
-  function getItemIconSVG(itemKey, size = 26) {
+  function getItemIconSVG(itemKey, size = 26, level = 1) {
     if (!itemKey) return SVG_ICONS.points(size);
     if (itemKey.startsWith("pts_") || itemKey.startsWith("points")) return SVG_ICONS.points(size);
     if (itemKey === "shield_radiant") return SVG_ICONS.shieldRadiant(size);
@@ -350,7 +377,12 @@
     if (itemKey.startsWith("shield")) return SVG_ICONS.shield(size);
     if (itemKey === "arena_loupe_1" || itemKey === "arena_magnifier_1") return SVG_ICONS.magnifier1(size);
     if (itemKey === "arena_loupe_2" || itemKey === "arena_magnifier_2") return SVG_ICONS.magnifier2(size);
-    if (itemKey.startsWith("arena_hourglass")) return SVG_ICONS.hourglass(size);
+    if (itemKey.startsWith("arena_hourglass")) {
+      const lv = Number(level) || (itemKey.endsWith("_3") ? 3 : (itemKey.endsWith("_2") ? 2 : 1));
+      if (lv >= 3) return SVG_ICONS.hourglass3(size);
+      if (lv === 2) return SVG_ICONS.hourglass2(size);
+      return SVG_ICONS.hourglass(size);
+    }
     if (itemKey === "arena_lamp") return SVG_ICONS.lamp(size);
     if (itemKey === "arena_hammer") return SVG_ICONS.hammer(size);
     if (itemKey.startsWith("arena_eye")) return SVG_ICONS.eye(size);
@@ -949,7 +981,7 @@
       const hours = Math.floor((totalSec % 86400) / 3600);
       const mins = Math.floor((totalSec % 3600) / 60);
       const secs = totalSec % 60;
-      el.textContent = days ? `${days}n ${hours}g ${mins}p` : `${String(hours).padStart(2,"0")}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`;
+      el.textContent = days ? `${days}n ${hours}g ${mins}p` : `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     });
   }
   setInterval(updateSpecialQuestCountdowns, 1000);
@@ -2018,20 +2050,38 @@
     }
   }
 
+  function syncArenaItemsDivider() {
+    const equippedGroup = document.getElementById("arenaEquippedItemsGroup");
+    const eyeBtn = document.getElementById("arenaEyeToggleBtn");
+    const cloakEl = document.getElementById("arenaCloakIndicator");
+    const inMatchBar = document.getElementById("arenaInMatchItemBar");
+    const divider = document.getElementById("arenaItemsDivider");
+    const isPractice = Boolean(window.compState?.practice?.active);
+    const hasEye = !isPractice && eyeBtn && eyeBtn.style.display !== "none";
+    const hasCloak = !isPractice && cloakEl && cloakEl.style.display !== "none";
+    const hasEquipped = Boolean(hasEye || hasCloak);
+    const hasInMatch = !isPractice && inMatchBar && inMatchBar.style.display !== "none";
+    if (equippedGroup) equippedGroup.style.display = hasEquipped ? "flex" : "none";
+    if (divider) divider.style.display = (hasEquipped && hasInMatch) ? "inline-flex" : "none";
+  }
+
   window.hbSyncArenaEyeToggle = function () {
     const button = document.getElementById("arenaEyeToggleBtn");
+    const badge = document.getElementById("arenaEyeBadge");
     const comp = window.compState;
     if (!button || !comp) return;
     const remaining = Number(comp.activeItems?.eyeRemaining || 0);
     const available = remaining > 0 && !(comp.practice && comp.practice.active);
     const enabled = available && Boolean(comp.eyeEnabledForAnswer);
     button.style.display = available ? "inline-flex" : "none";
+    if (badge) badge.textContent = available ? String(remaining) : "";
     button.classList.toggle("active", enabled);
     button.setAttribute("aria-pressed", enabled ? "true" : "false");
     button.setAttribute("aria-label", enabled ? "Tắt Mắt thần cho lần xác nhận này" : "Bật Mắt thần cho lần xác nhận này");
     button.title = enabled
       ? `Mắt thần đang bật · xác nhận sẽ tiêu hao 1 lượt (${remaining} lượt còn lại)`
       : `Mắt thần đang tắt · bấm để kiểm tra đáp án (${remaining} lượt còn lại)`;
+    syncArenaItemsDivider();
   };
 
   window.hbToggleArenaEye = function () {
@@ -2046,36 +2096,50 @@
 
   function renderArenaInMatchBar() {
     const bar = document.getElementById("arenaInMatchItemBar");
+    const cloakEl = document.getElementById("arenaCloakIndicator");
     if (!bar || !window.compState || (window.compState.practice && window.compState.practice.active)) {
       if (bar) bar.style.display = "none";
+      if (cloakEl) cloakEl.style.display = "none";
+      syncArenaItemsDivider();
       return;
     }
 
-    bar.style.display = "flex";
     const inv = (window.compState.arenaInventory || []).filter((x) => !x.itemKey.startsWith("arena_eye") && !x.itemKey.startsWith("arena_cloak") && x.quantity > 0);
     const active = window.compState.activeItems || {};
 
-    const pills = [];
-    if (active.eyeRemaining > 0) {
-      pills.push(`<span class="arena-buff-pill">${SVG_ICONS.eye(14)} Mắt thần: còn ${active.eyeRemaining}</span>`);
-    }
+    // Nhóm 1 (cùng Mắt thần): Áo choàng tiên tri trang bị trước trận
     const cloakCap = Number(active.cloakLimit || active.cloakRemaining || 0);
-    if (cloakCap > 0 && !active.cloakUsed) {
-      pills.push(`<span class="arena-buff-pill">${SVG_ICONS.cloak(14)} Áo choàng: sửa ${cloakCap} câu</span>`);
+    if (cloakEl) {
+      if (cloakCap > 0 && !active.cloakUsed) {
+        cloakEl.style.display = "inline-flex";
+        cloakEl.innerHTML = `<span class="arena-buff-pill" title="Áo choàng tiên tri: sửa tối đa ${cloakCap} câu">${SVG_ICONS.cloak(20)}<span class="arena-item-badge">${cloakCap}</span></span>`;
+      } else {
+        cloakEl.innerHTML = "";
+        cloakEl.style.display = "none";
+      }
     }
+
+    // Nhóm 2: Các item còn lại (Búa thần + vật phẩm dùng trong trận)
+    const pills = [];
     if (hbState.hammerActive) {
-      pills.push(`<span class="arena-buff-pill">${SVG_ICONS.hammer(14)} Búa thần: Đang bật</span>`);
+      pills.push(`<span class="arena-buff-pill" title="Búa thần đang bật">${SVG_ICONS.hammer(20)}</span>`);
     }
 
     const btnsHtml = inv.map((item) => `
-      <button type="button" class="arena-use-item-btn" onclick="hbUseArenaMatchItem(${item.id})" title="${escapeHtml(item.name)}">
-        ${getItemIconSVG(item.itemKey, 18)}
-        <span>${escapeHtml(item.name)}</span>
-        <span style="opacity:0.75;">x${item.quantity}</span>
+      <button type="button" class="arena-use-item-btn" onclick="hbUseArenaMatchItem(${item.id})" title="${escapeHtml(item.name)}" aria-label="${escapeHtml(item.name)}">
+        ${getItemIconSVG(item.itemKey, 20, item.level || 1)}
+        <span class="arena-item-badge">x${item.quantity}</span>
       </button>
     `).join("");
 
-    bar.innerHTML = pills.join("") + (btnsHtml || (!pills.length ? `<span class="arena-inmatch-empty">Chưa có vật phẩm hỗ trợ Đấu trường (Mở Rương để nhận)</span>` : ""));
+    if (!pills.length && !btnsHtml) {
+      bar.innerHTML = "";
+      bar.style.display = "none";
+    } else {
+      bar.style.display = "flex";
+      bar.innerHTML = pills.join("") + btnsHtml;
+    }
+    syncArenaItemsDivider();
   }
   window.hbRenderArenaInMatchBar = renderArenaInMatchBar;
 

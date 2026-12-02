@@ -33,7 +33,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.1.0";
+const APP_VERSION = "5.2.1";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -1807,6 +1807,145 @@ try {
 
   // Khởi tạo bảng Sổ tay năng động, Túi đồ & Rương may mắn
   handbook.initHandbookTables(db);
+
+  // Khôi phục một lần: (1) khiên vĩnh viễn bị hết hạn nhầm từ bản 28/11 và (2) chuỗi cao (>= 7 ngày) bị đứt từ 28/11
+  try {
+    const recoveryKey = "streak_shield_recovery_2026_12_02";
+    const alreadyRecovered = db.prepare("SELECT 1 FROM kv_store WHERE key = ?").get(recoveryKey);
+    if (!alreadyRecovered) {
+      const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+      const [ty, tm, td] = todayVN.split("-").map(Number);
+      const yDate = new Date(Date.UTC(ty, tm - 1, td));
+      yDate.setUTCDate(yDate.getUTCDate() - 1);
+      const yesterdayVN = yDate.toISOString().slice(0, 10);
+
+      const addDaysYMD = (ymd, delta) => {
+        const [y, m, d] = ymd.split("-").map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d + delta));
+        return dt.toISOString().slice(0, 10);
+      };
+
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const users = db.prepare("SELECT id, role FROM users").all();
+        const insertRestore = db.prepare("INSERT OR IGNORE INTO streak_restores (user_id, restored_date) VALUES (?, ?)");
+        let restoredStreaksCount = 0;
+        let restoredShieldsUsers = 0;
+
+        for (const u of users) {
+          if (u.id === 89 || u.role === "admin" || u.role === "ta") continue;
+
+          const acts = db.prepare("SELECT activity_date FROM activity_days WHERE user_id = ?").all(u.id).map(r => r.activity_date);
+          const ress = db.prepare("SELECT restored_date FROM streak_restores WHERE user_id = ?").all(u.id).map(r => r.restored_date);
+          const actSet = new Set(acts);
+          const resSet = new Set(ress);
+          const combinedSet = new Set([...acts, ...ress]);
+
+          // 1. Tìm chuỗi cao (>= 7 ngày hoạt động thực) còn hoạt động từ 2026-11-28 trở đi nhưng bị gián đoạn trước hôm qua
+          let anchorDate = null;
+          let maxRunFrom28 = 0;
+          let probe = "2026-11-28";
+          while (probe <= yesterdayVN) {
+            if (combinedSet.has(probe)) {
+              // Đếm ngược độ dài chuỗi tính đến ngày probe
+              let runLen = 0;
+              let back = probe;
+              while (combinedSet.has(back)) {
+                if (actSet.has(back)) runLen++;
+                back = addDaysYMD(back, -1);
+              }
+              if (runLen >= 7 && runLen >= maxRunFrom28) {
+                maxRunFrom28 = runLen;
+                anchorDate = probe;
+              }
+            }
+            probe = addDaysYMD(probe, 1);
+          }
+
+          if (anchorDate && anchorDate < yesterdayVN) {
+            let gapDays = [];
+            let cur = addDaysYMD(anchorDate, 1);
+            while (cur <= yesterdayVN) {
+              if (!combinedSet.has(cur)) {
+                gapDays.push(cur);
+              }
+              cur = addDaysYMD(cur, 1);
+            }
+            if (gapDays.length > 0) {
+              for (const gd of gapDays) {
+                insertRestore.run(u.id, gd);
+              }
+              restoredStreaksCount++;
+            }
+          }
+
+          // 2. Khôi phục khiên bị mất do lỗi hết hạn 3 ngày (cấp lại Khiên Thường 7 ngày)
+          const shieldRow = db.prepare("SELECT shields, shields_migrated FROM user_streak_shields WHERE user_id = ?").get(u.id);
+          if (shieldRow && shieldRow.shields_migrated) {
+            const currentInv = handbook.getInventoryShieldsCount(db, u.id);
+            const lastLog = db.prepare("SELECT balance_after FROM streak_shield_logs WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(u.id);
+            const expectedFromLog = lastLog ? Number(lastLog.balance_after) || 0 : 0;
+            const maxCap = handbook.getMaxShieldsForStreak(maxRunFrom28);
+            const targetShields = Math.min(maxCap, expectedFromLog);
+            if (targetShields > currentInv) {
+              const missing = targetShields - currentInv;
+              const after = handbook.grantShieldWithCapacity(db, u.id, "shield_normal", 1, 7, "common", maxCap, missing);
+              logShieldTransaction(u.id, "add", missing, after, "Khôi phục khiên sau lỗi hết hạn hệ thống (hạn 7 ngày)");
+              restoredShieldsUsers++;
+            }
+          }
+        }
+
+        db.prepare("INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?)").run(
+          recoveryKey,
+          JSON.stringify({ at: new Date().toISOString(), restoredStreaksCount, restoredShieldsUsers })
+        );
+        db.exec("COMMIT");
+        console.log(`[Recovery] streak_shield_recovery_2026_12_02: restoredStreaks=${restoredStreaksCount}, restoredShieldsUsers=${restoredShieldsUsers}`);
+      } catch (innerErr) {
+        try { db.exec("ROLLBACK"); } catch (_) { }
+        throw innerErr;
+      }
+    }
+  } catch (e) { console.error("[Migration streak_shield_recovery_2026_12_02]", e); }
+
+  // Gửi thư đền bù 6 chìa khoá cho toàn bộ tài khoản sau sự cố khiên giữ chuỗi
+  try {
+    const compKey = "shield_compensation_mail_2026_12_02";
+    const alreadySent = db.prepare("SELECT 1 FROM kv_store WHERE key = ?").get(compKey);
+    if (!alreadySent) {
+      const adminRow = db.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1").get();
+      const actorId = adminRow ? adminRow.id : null;
+      const allUsers = db.prepare("SELECT id FROM users").all();
+      const mailTitle = "Thư đền bù từ RE:SEARCH";
+      const mailContent = "Hệ thống khiên giữ chuỗi vừa qua đã gặp sự cố và hiện đã được khắc phục. Dưới đây là phần quà nhỏ, cảm ơn bạn đã đồng hành cùng RE:SEARCH.";
+
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        for (const u of allUsers) {
+          const claim = handbook.createHandbookGiftClaim(db, {
+            targetUserId: u.id,
+            actorId,
+            rewardKind: "keys",
+            itemKey: "keys",
+            level: 1,
+            quantity: 6
+          });
+          const giftLink = `#gift-claim/${claim.id}?cta=${encodeURIComponent(claim.ctaLabel)}`;
+          createNotification(u.id, "activity", "handbook", mailTitle, mailContent, giftLink, actorId);
+        }
+        db.prepare("INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?)").run(
+          compKey,
+          JSON.stringify({ at: new Date().toISOString(), totalUsers: allUsers.length })
+        );
+        db.exec("COMMIT");
+        console.log(`[Compensation] shield_compensation_mail_2026_12_02: sent 6 keys to ${allUsers.length} users`);
+      } catch (innerErr) {
+        try { db.exec("ROLLBACK"); } catch (_) { }
+        throw innerErr;
+      }
+    }
+  } catch (e) { console.error("[Migration shield_compensation_mail_2026_12_02]", e); }
 
   // Backfill quà cây thông cho người đã trang trí trước khi nhiệm vụ sự kiện được thêm.
   // Marker duy nhất giúp không phát lại chìa khóa cho người đã nhận.
