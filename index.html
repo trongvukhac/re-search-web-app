@@ -8621,6 +8621,7 @@
       <!-- Card 1: Flowtime -->
       <div class="method-card">
         <div class="method-card-title">
+          ... [truncated for diff preview]
           <span class="method-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M2 12h20M2 12a10 10 0 0 1 10-10v20A10 10 0 0 1 2 12z"></path>
@@ -9018,7 +9019,7 @@
               </svg></span>
             <span id="quizTimerDigits">01:00</span>
           </div>
-          <span class="quiz-stars-badge" id="quizLiveStars">⭐ 0</span>
+          <span class="quiz-stars-badge" id="quizLiveStars">0</span>
         </div>
 
         <div class="quiz-exit-wrap">
@@ -9055,7 +9056,7 @@
       <!-- VÙNG GIỮA CUỘN TỰ DO: CÂU HỎI & 4 ĐÁP ÁN XẾP DỌC -->
       <div class="quiz-body-content">
         <div class="quiz-penalty-toast" id="quizPenaltyToast" style="display: none;">-30s</div>
-        <div class="quiz-bonus-toast" id="quizBonusToast" style="display: none;">+50 ⭐</div>
+        <div class="quiz-bonus-toast" id="quizBonusToast" style="display: none;">+50</div>
 
         <div class="quiz-stage-inner">
           <div class="quiz-question-card" id="quizQuestionCard">
@@ -9142,23 +9143,27 @@
         </div>
 
         <div class="quiz-bottom-items-dock" id="quizBottomItemsDock">
-          <button type="button" class="arena-item-icon-btn" id="arenaEyeToggleBtn" onclick="hbToggleArenaEye()"
-            style="display:none" aria-label="Bật Mắt thần cho lần xác nhận này" aria-pressed="false"
-            title="Mắt thần đang tắt">
-            <svg class="quiz-eye-icon-closed" width="20" height="20" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 3l18 18"></path>
-              <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
-              <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.2 3.1"></path>
-              <path d="M6.2 6.2C4.3 7.5 3 9.4 2.5 12c1 2.5 4.5 7 9.5 7 1.1 0 2.1-.2 3-.6"></path>
-            </svg>
-            <svg class="quiz-eye-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-            </svg>
-            <span class="arena-item-badge" id="arenaEyeBadge"></span>
-          </button>
+          <div class="arena-items-group" id="arenaEquippedItemsGroup" style="display: none;">
+            <button type="button" class="arena-item-icon-btn" id="arenaEyeToggleBtn" onclick="hbToggleArenaEye()"
+              style="display:none" aria-label="Bật Mắt thần cho lần xác nhận này" aria-pressed="false"
+              title="Mắt thần đang tắt">
+              <svg class="quiz-eye-icon-closed" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 3l18 18"></path>
+                <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
+                <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.2 3.1"></path>
+                <path d="M6.2 6.2C4.3 7.5 3 9.4 2.5 12c1 2.5 4.5 7 9.5 7 1.1 0 2.1-.2 3-.6"></path>
+              </svg>
+              <svg class="quiz-eye-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <span class="arena-item-badge" id="arenaEyeBadge"></span>
+            </button>
+            <div id="arenaCloakIndicator" style="display: none;"></div>
+          </div>
+          <span class="arena-items-divider" id="arenaItemsDivider" style="display: none;" aria-hidden="true">|</span>
           <div class="arena-inmatch-bar" id="arenaInMatchItemBar" style="display: none;"></div>
         </div>
 
@@ -9269,6 +9274,13 @@
               </button>
             </div>
           </div>
+        </div>
+      </div>
+      <!-- OVERLAY ĐẾM NGƯỢC 5 GIÂY SẴN SÀNG -->
+      <div class="quiz-ready-overlay" id="quizReadyCountdownOverlay" style="display: none;">
+        <div class="quiz-ready-box">
+          <p class="quiz-ready-label">Bắt đầu lượt thi sau</p>
+          <div class="quiz-ready-number" id="quizReadyCountdownNum">5</div>
         </div>
       </div>
     </div>
@@ -9859,7 +9871,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.1.0</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.2.1</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -10393,9 +10405,9 @@
     </div>
   </dialog>
 
-  <script src="book-reader.js?v=5.1.0-r1" defer></script>
-  <script src="app.js?v=5.1.0-r3" defer></script>
-  <script src="handbook_ui.js?v=5.1.0-r4" defer></script>
+  <script src="book-reader.js?v=5.2.1" defer></script>
+  <script src="app.js?v=5.2.1" defer></script>
+  <script src="handbook_ui.js?v=5.2.1" defer></script>
 </body>
 
 </html>
