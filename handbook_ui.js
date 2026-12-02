@@ -935,7 +935,6 @@
       </div>
 
       <div class="hb-tasks-grid">
-        ${tasksHtml}${specialHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
         ${specialHtml}${tasksHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
       </div>
     `;
