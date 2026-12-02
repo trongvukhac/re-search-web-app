@@ -208,7 +208,6 @@
       <path d="M25 39.5c2-2.2 4.5-3.5 7-3.5s5 1.3 7 3.5H25z" fill="#5EEAD4"/>
       <rect x="19" y="13" width="26" height="4.5" rx="2.2" fill="#FFFFFF"/>
       <rect x="19" y="45" width="26" height="4.5" rx="2.2" fill="#FFFFFF"/>
-      <text x="32" y="29" text-anchor="middle" font-size="11" font-weight="900" fill="#0F766E" font-family="system-ui,sans-serif">5s</text>
     `),
     hourglass2: (size = 24) => squircleIcon(size, "#3B82F6", "#1D4ED8", "#BAE6FD", `
       <g fill="#1E3A8A" opacity="0.28" transform="translate(1.5,2.5)">
@@ -218,10 +217,10 @@
       </g>
       <path d="M21 17.3c0 8.7 8.5 10.2 8.5 14s-8.5 5.3-8.5 14.2h22c0-8.9-8.5-10.4-8.5-14.2s8.5-5.3 8.5-14H21z" fill="#DBEAFE" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
       <path d="M24.5 44.5h15c-1-4.2-3.8-6.8-7.5-6.8s-6.5 2.6-7.5 6.8z" fill="#2563EB"/>
+      <path d="M26 21.5h12c-.7 3-2.6 4.8-6 4.8s-5.3-1.8-6-4.8z" fill="#93C5FD"/>
       <rect x="18" y="12.5" width="28" height="4.8" rx="2.2" fill="#FFFFFF"/>
       <rect x="18" y="45.5" width="28" height="4.8" rx="2.2" fill="#FFFFFF"/>
-      <circle cx="48" cy="18" r="2.2" fill="#93C5FD"/>
-      <text x="32" y="29" text-anchor="middle" font-size="10.5" font-weight="900" fill="#1D4ED8" font-family="system-ui,sans-serif">10s</text>
+      <circle cx="48" cy="18" r="2.4" fill="#93C5FD"/>
     `),
     hourglass3: (size = 24) => squircleIcon(size, "#F59E0B", "#B45309", "#FDE68A", `
       <g fill="#78350F" opacity="0.28" transform="translate(1.5,2.5)">
@@ -231,10 +230,10 @@
       </g>
       <path d="M20.5 17c0 9 9 10.5 9 14.5s-9 5.5-9 14.5h23c0-9-9-10.5-9-14.5s9-5.5 9-14.5h-23z" fill="#FEF3C7" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
       <path d="M23.5 45h17c-1.2-5-4.3-8-8.5-8s-7.3 3-8.5 8z" fill="#D97706"/>
+      <path d="M25.5 21h13c-.8 3.5-2.8 5.6-6.5 5.6s-5.7-2.1-6.5-5.6z" fill="#FBBF24"/>
       <rect x="17.5" y="12" width="29" height="5" rx="2.5" fill="#FFFFFF"/>
       <rect x="17.5" y="46" width="29" height="5" rx="2.5" fill="#FFFFFF"/>
       <path d="M47 16l1.3 2.7 2.7 1.3-2.7 1.3L47 24l-1.3-2.7L43 20l2.7-1.3z" fill="#FEF08A"/>
-      <text x="32" y="29" text-anchor="middle" font-size="10.5" font-weight="900" fill="#B45309" font-family="system-ui,sans-serif">15s</text>
     `),
     lamp: (size = 24) => squircleIcon(size, "#F59E0B", "#B45309", "#FDE68A", `
       <g fill="#92400E" opacity="0.28" transform="translate(1.5,2.5)">
@@ -665,7 +664,7 @@
     }
     items.forEach((it) => {
       const rar = it.rarity || "common";
-      parts.push(`<div class="hb-reward-card-row hb-reward-item-row rarity-${escapeHtml(rar)}"><span class="hb-reward-icon-wrap">${getItemIconSVG(it.itemKey, 30)}</span><div class="hb-reward-card-meta"><b>+${it.qty} ${escapeHtml(it.name)}</b><small>${escapeHtml(rarityLabel(rar))}</small></div></div>`);
+      parts.push(`<div class="hb-reward-card-row hb-reward-item-row rarity-${escapeHtml(rar)}"><span class="hb-reward-icon-wrap">${getItemIconSVG(it.itemKey, 30, it.level || 1)}</span><div class="hb-reward-card-meta"><b>+${it.qty} ${escapeHtml(it.name)}</b><small>${escapeHtml(rarityLabel(rar))}</small></div></div>`);
     });
     const heading = delta.questTitle || "Chúc mừng! Bạn đã nhận được";
     const closeSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
@@ -1078,7 +1077,7 @@
     const invHtml = inv.length
       ? inv.map((item) => `
           <button type="button" class="hb-inv-slot rarity-${item.rarity || "common"}" onclick="hbOpenItemDetail(${item.id})" title="${escapeHtml(item.name)} (${rarityLabel(item.rarity)})">
-            ${getItemIconSVG(item.itemKey, 25)}
+            ${getItemIconSVG(item.itemKey, 25, item.level || 1)}
             <span class="hb-inv-qty">${item.quantity}</span>
           </button>
         `).join("")
@@ -1339,7 +1338,7 @@
           <div class="hb-rates-items">
             ${items.map((it) => `
               <div class="hb-rate-row" title="${escapeHtml(it.desc || it.name)}">
-                ${getItemIconSVG(it.itemKey, 22)}
+                ${getItemIconSVG(it.itemKey, 22, it.level || 1)}
                 <span class="hb-rate-name">${escapeHtml(it.name)}</span>
                 <span class="hb-rate-pct">${it.ratePercent}%</span>
               </div>
@@ -1475,7 +1474,7 @@
     body.innerHTML = `
       <div class="hb-item-detail-wrap">
         <div class="hb-item-detail-top">
-          <div class="hb-item-detail-icon-box">${getItemIconSVG(item.itemKey, 42)}</div>
+          <div class="hb-item-detail-icon-box">${getItemIconSVG(item.itemKey, 42, item.level || 1)}</div>
           <div class="hb-item-detail-meta">
             <h3>${escapeHtml(item.name)}</h3>
             <div class="hb-item-detail-badges">
@@ -1592,7 +1591,7 @@
               : `Nhận x${r.quantity || 1}`;
         return `
           <div class="hb-gacha-card rarity-${r.rarity || "common"} ${r.rarity === "legendary" ? "is-high-tier" : ""} ${r.rarity === "mythic" ? "is-top-tier" : ""}" style="animation-delay: ${idx * 65}ms;">
-            <div>${getItemIconSVG(r.itemKey, 36)}</div>
+            <div>${getItemIconSVG(r.itemKey, 36, r.level || 1)}</div>
             <div class="hb-gacha-card-name">${escapeHtml(r.name)}</div>
             <div class="hb-gacha-card-sub">${escapeHtml(subTxt)}</div>
             ${r.isConverted ? `<span class="hb-gacha-converted">+${r.convertedPoints} quy đổi</span>` : ""}
@@ -1931,7 +1930,7 @@
         const tip = `${it.name} (${rarityLabel(rar)} · ${sum.limitText}) — ${it.desc || sum.effect}`;
         return `
             <div class="arena-inmatch-chip rarity-${rar}" title="${escapeHtml(tip)}">
-              ${getItemIconSVG(it.itemKey, 16)}
+              ${getItemIconSVG(it.itemKey, 16, it.level || 1)}
               <div class="arena-inmatch-chip-body">
                 <div class="arena-inmatch-chip-top">
                   <span class="arena-inmatch-chip-name">${escapeHtml(it.name)}</span>
@@ -2369,7 +2368,7 @@
       if (key === "key") {
         el.innerHTML = SVG_ICONS.key(size);
       } else {
-        el.innerHTML = getItemIconSVG(key, size);
+        el.innerHTML = getItemIconSVG(key, size, Number(el.dataset.itemLevel || 1));
       }
     });
   };
