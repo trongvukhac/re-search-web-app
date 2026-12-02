@@ -9528,6 +9528,7 @@ window.votePost = async (id, value) => {
     });
     toast("Đã ghi nhận lượt Vote.");
     hydrateServer();
+    if (typeof window.loadHandbookState === "function") window.loadHandbookState(true);
     if ($("#postDetail")?.classList.contains("active-page")) {
       setTimeout(() => openDetail(id, false), 100);
     }
@@ -9545,6 +9546,7 @@ window.voteResponse = async (id, value) => {
     });
     toast("Đã ghi nhận lượt Vote.");
     hydrateServer();
+    if (typeof window.loadHandbookState === "function") window.loadHandbookState(true);
     const postId = window.currentDetailPostId || $("#detailContent")?.getAttribute("data-current-post");
     if (postId) {
       setTimeout(() => openDetail(postId, false), 100);

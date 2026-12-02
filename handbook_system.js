@@ -2135,6 +2135,7 @@ module.exports = {
   STUDY_WALLPAPER_CATALOG,
   ITEM_METADATA,
   initHandbookTables,
+  recordSpecialQuestProgress,
   getMaxShieldsForStreak,
   reconcileUserShields,
   grantShieldWithCapacity,
