@@ -45863,9 +45863,20 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
   #homeHeroWidgets > #bannerStackCard,
   #homeHeroWidgets > .contribution-card {
     grid-row: 1 !important;
-    align-self: start !important;
     margin: 0 !important;
     transform: none !important;
+  }
+
+  #homeHeroWidgets > #bannerStackCard {
+    align-self: start !important;
+  }
+
+  #homeHeroWidgets > .contribution-card {
+    align-self: stretch !important;
+    height: 100% !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }
 
   #homeHeroWidgets #bannerStackCard {
@@ -45939,10 +45950,21 @@ body.dark-theme .studio-panel .sub-tab-pill-group {
     max-width: none !important;
     min-width: 0 !important;
     grid-row: 1 !important;
-    align-self: start !important;
     margin: 0 !important;
     transform: none !important;
     box-sizing: border-box;
+  }
+
+  #homeHeroWidgets > #bannerStackCard {
+    align-self: start !important;
+  }
+
+  #homeHeroWidgets > .contribution-card {
+    align-self: stretch !important;
+    height: 100% !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }
 
   #homeHeroWidgets #bannerStackCard {
