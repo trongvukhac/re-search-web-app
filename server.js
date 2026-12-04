@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /* RE:SEARCH local application server — Node.js 24+ (no third-party runtime). */
 const http = require("node:http");
-const https = require("node:https");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -33,7 +32,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.2.1";
+const APP_VERSION = "5.2.2";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -3313,7 +3312,7 @@ function bootstrapAdmin() {
 }
 bootstrapAdmin();
 
-/* --- DIRECT AUDIO STREAMING PROXY (GitHub Releases -> Azure Blob Storage with Range / Partial Content support) --- */
+/* --- AUDIO ASSETS: redirect clients to GitHub Releases to keep large streams off Fly egress --- */
 const AUDIO_TRACK_URLS = {
   // 4 Âm thanh môi trường
   env_1: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Campfire.by.the.Forest.Riverbank.mp3",
@@ -3344,232 +3343,22 @@ const AUDIO_TRACK_URLS = {
   arena_music_3: "https://github.com/trongvukhac/re-search-web-app/releases/download/v5.0-audio/Golden.Lobby.mp3"
 };
 
-const azureAudioUrlCache = new Map(); // trackId -> { url: string, expiresAt: number }
-const azureAudioInflight = new Map(); // trackId -> Promise<string|null>
+function streamAudioTrack(request, response, trackId) {
+  const targetUrl = AUDIO_TRACK_URLS[trackId];
+  if (!targetUrl) {
+    return error(response, 404, "Không tìm thấy tệp âm thanh.");
+  }
 
-function resolveGitHubRedirectOnce(targetUrl, remainingHops = 5, method = "HEAD") {
-  return new Promise((resolve, reject) => {
-    const req = https.request(targetUrl, {
-      method,
-      headers: { "User-Agent": "RESEARCH-AudioProxy/1.0" }
-    }, (res) => {
-      res.resume();
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        const nextUrl = new URL(res.headers.location, targetUrl).toString();
-        if (remainingHops > 0) {
-          resolveGitHubRedirectOnce(nextUrl, remainingHops - 1, method).then(resolve, reject);
-        } else {
-          reject(new Error("Too many audio redirects"));
-        }
-      } else if (res.statusCode === 200) {
-        resolve(targetUrl);
-      } else {
-        reject(new Error(`GitHub redirect failed with status ${res.statusCode}`));
-      }
-    });
-    req.setTimeout(15000, () => {
-      req.destroy(new Error("GitHub redirect request timed out"));
-    });
-    req.on("error", reject);
-    req.end();
+  // Keep the legacy /api/audio route for existing clients, but never stream
+  // large audio files through Fly. The browser follows this lightweight
+  // redirect and downloads the release asset directly from GitHub.
+  response.writeHead(302, {
+    Location: targetUrl,
+    "Cache-Control": "public, max-age=86400",
+    "X-Content-Type-Options": "nosniff"
   });
+  response.end();
 }
-
-async function resolveGitHubRedirect(ghUrl, maxRetries = 2) {
-  let lastErr = null;
-  for (const method of ["HEAD", "GET"]) {
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        if (attempt > 0) {
-          await new Promise(r => setTimeout(r, 600 * attempt));
-        }
-        return await resolveGitHubRedirectOnce(ghUrl, 5, method);
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-  }
-  throw lastErr || new Error("GitHub redirect failed");
-}
-
-async function getAudioAzureUrl(trackId, forceRefresh = false) {
-  const cached = azureAudioUrlCache.get(trackId);
-  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
-    return cached.url;
-  }
-  const ghUrl = AUDIO_TRACK_URLS[trackId];
-  if (!ghUrl) return null;
-
-  if (!forceRefresh && azureAudioInflight.has(trackId)) {
-    return await azureAudioInflight.get(trackId);
-  }
-
-  const inflight = (async () => {
-    try {
-      const directUrl = await resolveGitHubRedirect(ghUrl);
-      azureAudioUrlCache.set(trackId, {
-        url: directUrl,
-        expiresAt: Date.now() + 15 * 60 * 1000 // Cache 15 mins (Azure SAS token typically expires in 60 mins)
-      });
-      return directUrl;
-    } catch (err) {
-      console.error(`Failed to resolve GitHub redirect for ${trackId}:`, err.message);
-      // If refresh failed but we have a stale cached URL, keep using it as fallback
-      if (cached && cached.url) {
-        return cached.url;
-      }
-      return null;
-    } finally {
-      azureAudioInflight.delete(trackId);
-    }
-  })();
-
-  azureAudioInflight.set(trackId, inflight);
-  return await inflight;
-}
-
-async function fetchAzureAudioStream(trackId, reqMethod, headers, isRetry = false) {
-  const directUrl = await getAudioAzureUrl(trackId, isRetry);
-  if (!directUrl) return null;
-
-  return new Promise((resolve, reject) => {
-    try {
-      const parsed = new URL(directUrl);
-      const options = {
-        method: reqMethod,
-        hostname: parsed.hostname,
-        path: parsed.pathname + parsed.search,
-        headers
-      };
-
-      const azureReq = https.request(options, async (azureRes) => {
-        // Clear socket timeout as soon as response headers arrive from Azure.
-        // During media streaming, browser buffering can pause reads for minutes;
-        // an active socket timeout will prematurely destroy the stream!
-        azureReq.setTimeout(0);
-        azureReq.removeAllListeners("timeout");
-
-        // If expired SAS token or upstream error (401/403/404/416/5xx), drain and retry once with a fresh resolved URL
-        if (azureRes.statusCode >= 400 && !isRetry) {
-          azureRes.resume();
-          azureReq.destroy();
-          azureAudioUrlCache.delete(trackId);
-          try {
-            const retried = await fetchAzureAudioStream(trackId, reqMethod, headers, true);
-            return resolve(retried);
-          } catch (e) {
-            return resolve(null);
-          }
-        }
-        resolve({ statusCode: azureRes.statusCode, headers: azureRes.headers, stream: azureRes, req: azureReq });
-      });
-
-      // 20-second timeout strictly for the initial connection and header response
-      azureReq.setTimeout(20000, () => {
-        azureReq.destroy(new Error("Azure audio stream connection timed out"));
-      });
-
-      azureReq.on("error", (err) => {
-        if (!isRetry) {
-          azureAudioUrlCache.delete(trackId);
-        }
-        reject(err);
-      });
-
-      azureReq.end();
-    } catch (e) {
-      reject(e);
-    }
-  });
-}
-
-async function streamAudioTrack(request, response, trackId) {
-  try {
-    const headers = {};
-    if (request.headers.range) {
-      headers["Range"] = request.headers.range;
-    }
-
-    const reqMethod = request.method === "HEAD" ? "HEAD" : "GET";
-    const result = await fetchAzureAudioStream(trackId, reqMethod, headers);
-    if (!result) {
-      return error(response, 404, "Không tìm thấy tệp âm thanh.");
-    }
-
-    const { statusCode, headers: azureHeaders, stream, req: azureReq } = result;
-    if (!statusCode || statusCode >= 400) {
-      try { stream.resume(); } catch (e) { }
-      try { azureReq.destroy(); } catch (e) { }
-      return error(response, 502, "Không thể phát tệp âm thanh từ máy chủ lưu trữ.");
-    }
-
-    // Disable socket timeouts for audio streaming requests
-    if (request.socket) {
-      request.socket.setTimeout(0);
-      request.socket.setKeepAlive(true, 10000);
-      request.socket.setNoDelay(true);
-    }
-    if (response.socket) {
-      response.socket.setTimeout(0);
-    }
-
-    const resHeaders = {
-      "Content-Type": "audio/mpeg",
-      "Content-Disposition": "inline",
-      "Accept-Ranges": "bytes",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Range, Accept-Encoding",
-      "Access-Control-Expose-Headers": "Content-Range, Content-Length, Accept-Ranges",
-      "Cache-Control": "public, max-age=86400",
-      "X-Content-Type-Options": "nosniff"
-    };
-
-    if (azureHeaders["content-range"]) {
-      resHeaders["Content-Range"] = azureHeaders["content-range"];
-    }
-    if (azureHeaders["content-length"]) {
-      resHeaders["Content-Length"] = azureHeaders["content-length"];
-    }
-
-    response.writeHead(statusCode || 200, resHeaders);
-    if (reqMethod === "HEAD") {
-      response.end();
-    } else {
-      stream.pipe(response);
-    }
-
-    stream.on("error", (err) => {
-      console.warn(`Azure audio stream error (${trackId}):`, err.message);
-      try { response.end(); } catch (e) { }
-    });
-
-    response.on("error", (err) => {
-      try { azureReq.destroy(); } catch (e) { }
-    });
-
-    request.on("close", () => {
-      try { azureReq.destroy(); } catch (e) { }
-    });
-  } catch (err) {
-    console.error(`Audio stream handler error (${trackId}):`, err.message);
-    if (!response.headersSent) {
-      error(response, 500, "Không thể tải tệp âm thanh.");
-    }
-  }
-}
-
-async function prewarmAudioUrls() {
-  // Arena tracks are resolved on first playback so unused music assets do not
-  // create background transfers every time the audio URL cache refreshes.
-  const trackIds = Object.keys(AUDIO_TRACK_URLS).filter(id => !id.startsWith("arena_music_"));
-  const batchSize = 6;
-  for (let i = 0; i < trackIds.length; i += batchSize) {
-    const batch = trackIds.slice(i, i + batchSize);
-    await Promise.allSettled(batch.map(id => getAudioAzureUrl(id, false).catch(() => null)));
-  }
-}
-prewarmAudioUrls().catch(() => { });
-setInterval(prewarmAudioUrls, 10 * 60 * 1000);
 
 // =========================================================================
 // HOẠT ĐỘNG THI ĐUA ĐỊNH KỲ HÀNG TUẦN (WEEKLY COMPETITION MODULE)
