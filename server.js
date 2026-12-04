@@ -11464,10 +11464,9 @@ async function api(request, response, url) {
 
   // --- APP VERSION CHECK ---
   if (method === "GET" && pathName === "/api/app-version") {
-    let changelogText = "Nâng cao trải nghiệm người dùng";
+    let changelogText = "Tối ưu tải âm thanh và giảm chi phí vận hành Fly.io.";
     try {
-      const row = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(`app_changelog_${APP_VERSION}`)
-        || db.prepare("SELECT value FROM kv_store WHERE key = 'app_changelog'").get();
+      const row = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(`app_changelog_${APP_VERSION}`);
       if (row && row.value) changelogText = row.value;
     } catch (e) { }
     return json(response, 200, {
