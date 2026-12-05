@@ -771,8 +771,17 @@
     hbPlayEntranceAnimations(true);
   }
 
-  const streakStamp = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2c.6 4-1.7 5.7-3.1 7.5-1.1 1.4-1.4 2.7-.9 4-1.5-.6-2.4-2-2.4-4-2.3 2-3.1 4.1-3.1 6.2a8 8 0 0 0 16 0C20 10 16.2 6 13.5 2Z"/></svg>`;
-  const shieldStamp = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>`;
+  function calendarStamp(mark) {
+    return `<svg class="hb-cal-stamp" width="22" height="18" viewBox="0 0 32 26" fill="none" aria-hidden="true">
+      <path d="M3.1 8.5C5.4 3.7 12.1 1.5 18 2.1c6 .5 10.8 3.4 12 8.4m-.3 3.2c-.6 5.6-6.5 9.7-13.6 10.1C9.2 24.2 3.4 21 2.1 16.5c-.6-1.9-.5-3.9.2-5.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <ellipse cx="16" cy="13" rx="11.3" ry="8.2" stroke="currentColor" stroke-width=".8" stroke-dasharray="12 1 6 1.5 3 1"/>
+      <path d="M7.5 13h1.6m13.8 0h1.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      <g transform="translate(8 4) scale(.67)">${mark}</g>
+    </svg>`;
+  }
+
+  const streakStamp = calendarStamp(`<path fill="currentColor" d="M13.5 2c.6 4-1.7 5.7-3.1 7.5-1.1 1.4-1.4 2.7-.9 4-1.5-.6-2.4-2-2.4-4-2.3 2-3.1 4.1-3.1 6.2a8 8 0 0 0 16 0C20 10 16.2 6 13.5 2Z"/>`);
+  const shieldStamp = calendarStamp(`<path stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>`);
   let restoringStreak = false;
 
   async function restoreCalendarStreak(event) {
@@ -824,7 +833,7 @@
       return `<div class="${classes.join(" ")}" title="${description}">
         <span aria-hidden="true">${d.day}</span>
         <span class="sr-only">${description}</span>
-        ${stamp ? `<span class="hb-cal-stamp">${stamp}</span>` : ""}
+        ${stamp}
       </div>`;
     }).join("");
 
@@ -863,7 +872,7 @@
 
       <div class="hb-calendar-header">
         <span>Mật độ năng lượng</span>
-        <div class="hb-calendar-legend" title="Nhạt đến đậm theo mức năng lượng">
+        <div class="hb-calendar-legend" role="img" aria-label="Các mức năng lượng: 0, 1–49, 50–99, 100–149 và từ 150" title="Từ 0 đến 150 năng lượng trở lên">
           <span class="hb-legend-dot" style="background: var(--hb-cal-0)"></span>
           <span class="hb-legend-dot" style="background: var(--hb-cal-1)"></span>
           <span class="hb-legend-dot" style="background: var(--hb-cal-2)"></span>

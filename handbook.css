@@ -13,10 +13,9 @@
   --hb-accent-bright: #16a34a;
   --hb-accent-gold: #d97706;
   --hb-cal-0: #e9eeea;
-  --hb-cal-1: #bbf7d0;
-  --hb-cal-2: #4ade80;
-  --hb-cal-3: #16a34a;
-  --hb-cal-4: #14532d;
+  --hb-cal-text: #102722;
+  --hb-cal-mid-strength: 46%;
+  --hb-cal-high-strength: 63%;
 }
 
 html.dark-theme,
@@ -32,10 +31,9 @@ body.dark-theme,
   --hb-accent: #34d399;
   --hb-accent-bright: #22c55e;
   --hb-cal-0: #23303d;
-  --hb-cal-1: #14532d;
-  --hb-cal-2: #15803d;
-  --hb-cal-3: #22c55e;
-  --hb-cal-4: #86efac;
+  --hb-cal-text: #f0f5fb;
+  --hb-cal-mid-strength: 33%;
+  --hb-cal-high-strength: 40%;
 }
 
 /* ==========================================================================
@@ -380,26 +378,95 @@ html.dark-theme .hb-exchange-banner-card {
 }
 
 .hb-area-streak[data-streak-tier] {
-  --hb-streak-color: #4f9975;
-  --hb-streak-ink: color-mix(in srgb, var(--hb-streak-color) 58%, var(--ink));
-  --hb-cal-1: color-mix(in srgb, var(--hb-streak-color) 16%, var(--hb-card-bg));
-  --hb-cal-2: color-mix(in srgb, var(--hb-streak-color) 30%, var(--hb-card-bg));
-  --hb-cal-3: color-mix(in srgb, var(--hb-streak-color) 47%, var(--hb-card-bg));
-  --hb-cal-4: color-mix(in srgb, var(--hb-streak-color) 65%, var(--hb-card-bg));
+  /* Các tông chính lấy từ ngọn lửa của từng bậc chuỗi. */
+  --hb-streak-deep: #0e3324;
+  --hb-streak-main: #2d7a58;
+  --hb-streak-flare: #52b788;
+  --hb-streak-highlight: #b7e4c7;
+  --hb-streak-low: var(--hb-streak-flare);
+  --hb-streak-ink: color-mix(in srgb, var(--hb-cal-text) 86%, var(--hb-streak-main));
+  --hb-streak-border: color-mix(in srgb, var(--hb-streak-main) 35%, var(--hb-card-bg));
+  --hb-streak-summary: radial-gradient(ellipse at 98% 0%,
+      color-mix(in srgb, var(--hb-streak-flare) 42%, transparent), transparent 72%),
+    linear-gradient(115deg, var(--hb-streak-deep) 24%,
+      color-mix(in srgb, var(--hb-streak-main) 35%, var(--hb-streak-deep)));
+  --hb-cal-1: linear-gradient(135deg,
+    color-mix(in srgb, var(--hb-streak-low) 17%, var(--hb-card-bg)),
+    color-mix(in srgb, var(--hb-streak-highlight) 16%, var(--hb-card-bg)));
+  --hb-cal-2: linear-gradient(135deg,
+    color-mix(in srgb, var(--hb-streak-low) 29%, var(--hb-card-bg)),
+    color-mix(in srgb, var(--hb-streak-main) 25%, var(--hb-card-bg)));
+  --hb-cal-3: linear-gradient(135deg,
+    color-mix(in srgb, var(--hb-streak-main) var(--hb-cal-mid-strength), var(--hb-card-bg)),
+    color-mix(in srgb, var(--hb-streak-flare) var(--hb-cal-mid-strength), var(--hb-card-bg)));
+  --hb-cal-4: linear-gradient(135deg,
+    color-mix(in srgb, var(--hb-streak-flare) var(--hb-cal-high-strength), var(--hb-card-bg)),
+    color-mix(in srgb, var(--hb-streak-main) var(--hb-cal-high-strength), var(--hb-card-bg)));
 }
 
-.hb-area-streak[data-streak-tier="1"] { --hb-streak-color: #3b96db; }
-.hb-area-streak[data-streak-tier="2"] { --hb-streak-color: #dc9e23; }
-.hb-area-streak[data-streak-tier="3"] { --hb-streak-color: #9e6cdf; }
-.hb-area-streak[data-streak-tier="4"] { --hb-streak-color: #da6474; }
-.hb-area-streak[data-streak-tier="5"] { --hb-streak-color: #c75f8c; }
-.hb-area-streak[data-streak-tier="6"] { --hb-streak-color: #a365d2; }
-.hb-area-streak[data-streak-tier="7"] { --hb-streak-color: #368bc1; }
-.hb-area-streak[data-streak-tier="8"] { --hb-streak-color: #8683aa; }
+.hb-area-streak[data-streak-tier="1"] {
+  --hb-streak-deep: #0b2545;
+  --hb-streak-main: #228be6;
+  --hb-streak-flare: #74c0fc;
+  --hb-streak-highlight: #a5d8ff;
+}
 
-.hb-area-streak[data-streak-tier] .hb-streak-compact-row {
-  background: color-mix(in srgb, var(--hb-streak-color) 12%, var(--hb-card-bg));
-  border-color: var(--hb-cal-2);
+.hb-area-streak[data-streak-tier="2"] {
+  --hb-streak-deep: #3d2a02;
+  --hb-streak-main: #f76707;
+  --hb-streak-flare: #ffd43b;
+  --hb-streak-highlight: #ffe066;
+}
+
+.hb-area-streak[data-streak-tier="3"] {
+  --hb-streak-deep: #2a0e4a;
+  --hb-streak-main: #7048e8;
+  --hb-streak-flare: #cc5de8;
+  --hb-streak-highlight: #f3d9fa;
+  --hb-streak-low: #9775fa;
+}
+
+.hb-area-streak[data-streak-tier="4"] {
+  --hb-streak-deep: #440c14;
+  --hb-streak-main: #e03131;
+  --hb-streak-flare: #f76707;
+  --hb-streak-highlight: #ffe8cc;
+  --hb-streak-low: #ff6b6b;
+}
+
+.hb-area-streak[data-streak-tier="5"] {
+  --hb-streak-deep: #3d1425;
+  --hb-streak-main: #c45b83;
+  --hb-streak-flare: #f4a7c5;
+  --hb-streak-highlight: #fde8ef;
+}
+
+.hb-area-streak[data-streak-tier="6"] {
+  --hb-streak-deep: #280838;
+  --hb-streak-main: #d6336c;
+  --hb-streak-flare: #ffd43b;
+  --hb-streak-highlight: #fff3bf;
+  --hb-streak-low: #7048e8;
+}
+
+.hb-area-streak[data-streak-tier="7"] {
+  --hb-streak-deep: #070926;
+  --hb-streak-main: #6366f1;
+  --hb-streak-flare: #ec4899;
+  --hb-streak-highlight: #a5f3fc;
+  --hb-streak-low: #00cec9;
+  --hb-streak-summary: linear-gradient(105deg, #070926 14%, #181548dc 60%, #3c156b66),
+    url("covers/super-space-bg.webp");
+}
+
+.hb-area-streak[data-streak-tier="8"] {
+  --hb-streak-deep: #0f172a;
+  --hb-streak-main: #64748b;
+  --hb-streak-flare: #94a3b8;
+  --hb-streak-highlight: #f1f5f9;
+  --hb-streak-low: #cbd5e1;
+  --hb-streak-summary: linear-gradient(105deg, #0f172a 18%, #1e293bed 57%, #64748b40),
+    url("covers/streak-faceted-platinum.svg");
 }
 
 .hb-area-streak[data-streak-tier] .hb-card-pill {
@@ -413,7 +480,7 @@ html.dark-theme .hb-exchange-banner-card {
   gap: 10px;
   padding: 10px 12px;
   border-radius: 14px;
-  background: var(--hb-surface-soft);
+  background: var(--hb-streak-summary) center / cover;
   border: 1px solid var(--hb-card-border);
   margin-bottom: 12px;
   flex-shrink: 0;
@@ -429,7 +496,7 @@ html.dark-theme .hb-exchange-banner-card {
 .hb-streak-num {
   font-size: 20px;
   font-weight: 900;
-  color: var(--ink);
+  color: #fff;
   line-height: 1.05;
   white-space: nowrap;
 }
@@ -437,7 +504,7 @@ html.dark-theme .hb-exchange-banner-card {
 .hb-streak-sub {
   font-size: 11px;
   font-weight: 700;
-  color: var(--hb-streak-ink, var(--muted));
+  color: var(--hb-streak-highlight);
   overflow-wrap: anywhere;
 }
 
@@ -447,9 +514,9 @@ html.dark-theme .hb-exchange-banner-card {
   gap: 5px;
   padding: 6px 11px;
   border-radius: 999px;
-  border: 1px solid var(--hb-card-border);
-  background: var(--hb-card-bg);
-  color: var(--ink);
+  border: 1px solid #ffffff40;
+  background: color-mix(in srgb, var(--hb-streak-deep) 87%, transparent);
+  color: #fff;
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
@@ -503,44 +570,46 @@ html.dark-theme .hb-exchange-banner-card {
   border-radius: 8px;
   background: var(--hb-cal-0);
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-end;
+  padding: 3px 5px;
+  box-sizing: border-box;
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--hb-cal-text);
   position: relative;
   user-select: none;
-  min-height: 24px;
+  line-height: 1;
 }
 
 .hb-cal-cell.is-empty {
   background: transparent;
 }
 
-.hb-cal-cell.level-1 { background: var(--hb-cal-1); color: var(--ink); }
-.hb-cal-cell.level-2 { background: var(--hb-cal-2); color: var(--ink); }
-.hb-cal-cell.level-3 { background: var(--hb-cal-3); color: var(--ink); }
-.hb-cal-cell.level-4 { background: var(--hb-cal-4); color: var(--ink); }
+.hb-cal-cell.level-0 { color: var(--muted); }
+.hb-cal-cell.level-1 { background: var(--hb-cal-1); }
+.hb-cal-cell.level-2 { background: var(--hb-cal-2); }
+.hb-cal-cell.level-3 { background: var(--hb-cal-3); }
+.hb-cal-cell.level-4 { background: var(--hb-cal-4); }
 
-.hb-cal-cell.has-stamp {
-  gap: 2px;
-  white-space: nowrap;
-}
-
-.hb-cal-stamp {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  border-radius: 50%;
-  background: var(--hb-card-bg);
+.hb-cal-cell .hb-cal-stamp {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-end: 1px;
+  width: clamp(16px, 46%, 22px);
+  height: auto;
   color: var(--hb-streak-ink);
+  transform: rotate(-17deg);
+  pointer-events: none;
 }
 
-.hb-cal-stamp svg {
-  width: 10px;
-  height: 10px;
+.hb-cal-cell:nth-child(3n) .hb-cal-stamp {
+  transform: rotate(12deg);
+}
+
+@media (max-width: 480px) {
+  .hb-calendar-grid {
+    grid-auto-rows: minmax(31px, 1fr);
+  }
 }
 
 .hb-cal-cell.is-today {
@@ -565,6 +634,8 @@ html.dark-theme .hb-exchange-banner-card {
 }
 
 .hb-calendar-key svg {
+  width: 16px;
+  height: 16px;
   color: var(--hb-streak-ink);
 }
 
@@ -573,7 +644,7 @@ html.dark-theme .hb-exchange-banner-card {
   margin-top: 8px;
   min-height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--hb-cal-2);
+  border: 1px solid var(--hb-streak-border);
   border-radius: 8px;
   background: var(--hb-cal-1);
   color: var(--ink);
