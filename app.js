@@ -2,7 +2,7 @@ const CHRISTMAS_2026_START_MS = new Date("2026-11-11T00:00:00+07:00").getTime();
 const CHRISTMAS_2026_REVEAL_MS = new Date("2026-12-24T20:00:00+07:00").getTime();
 const CHRISTMAS_2026_END_MS = new Date("2026-12-31T23:59:59+07:00").getTime();
 const CHRISTMAS_LOCKED_NOTICE = "Chờ tới Giáng sinh để mở quà nhé!";
-const CHRISTMAS_BGM_URL = "/public/Ikson%20-%20Christmas%20(Vlog%20No%20Copyright%20Music).mp3";
+const CHRISTMAS_BGM_URL = "https://research-audio.research-media.workers.dev/christmas.mp3";
 const XMAS_MUSIC_STORAGE_KEY = "re_search_xmas_music";
 const XMAS_EFFECTS_STORAGE_KEY = "re_search_xmas_effects";
 
@@ -418,7 +418,7 @@ function ensureArenaMusicAudio(trackId) {
   const audio = compState.arenaMusicAudio;
   if (trackId && audio.dataset.arenaTrackId !== trackId) {
     audio.pause();
-    audio.src = `/api/audio/${trackId}.mp3`;
+    audio.src = `https://research-audio.research-media.workers.dev/${trackId}.mp3`;
     audio.dataset.arenaTrackId = trackId;
     compState.arenaMusicTrackId = trackId;
     audio.load();
@@ -1003,7 +1003,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
   }, 1000);
 }
 
-window.APP_VERSION = "5.2.2";
+window.APP_VERSION = "5.2.3";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -15626,31 +15626,32 @@ window.sendStudyCheer = async function (recipientId, cheerType) {
   }
 };
 
-/* --- 6. DEFAULT AUDIO SOURCES (Streamed via server proxy /api/audio/:trackId.mp3) --- */
+/* --- 6. DEFAULT AUDIO SOURCES (Streamed from Cloudflare R2) --- */
+const AUDIO_CDN_BASE = "https://research-audio.research-media.workers.dev";
 const DEFAULT_ENV_AUDIO_SOURCES = {
-  env_1: "/api/audio/env_1.mp3",
-  env_2: "/api/audio/env_2.mp3",
-  env_3: "/api/audio/env_3.mp3",
-  env_4: "/api/audio/env_4.mp3"
+  env_1: `${AUDIO_CDN_BASE}/env_1.mp3`,
+  env_2: `${AUDIO_CDN_BASE}/env_2.mp3`,
+  env_3: `${AUDIO_CDN_BASE}/env_3.mp3`,
+  env_4: `${AUDIO_CDN_BASE}/env_4.mp3`
 };
 
 const DEFAULT_MIX_AUDIO_SOURCES = {
-  mix_1: "/api/audio/mix_1.mp3",
-  mix_2: "/api/audio/mix_2.mp3",
-  mix_3: "/api/audio/mix_3.mp3",
-  mix_4: "/api/audio/mix_4.mp3",
-  mix_5: "/api/audio/mix_5.mp3",
-  mix_6: "/api/audio/mix_6.mp3",
-  mix_7: "/api/audio/mix_7.mp3",
-  mix_8: "/api/audio/mix_8.mp3",
-  mix_9: "/api/audio/mix_9.mp3"
+  mix_1: `${AUDIO_CDN_BASE}/mix_1.mp3`,
+  mix_2: `${AUDIO_CDN_BASE}/mix_2.mp3`,
+  mix_3: `${AUDIO_CDN_BASE}/mix_3.mp3`,
+  mix_4: `${AUDIO_CDN_BASE}/mix_4.mp3`,
+  mix_5: `${AUDIO_CDN_BASE}/mix_5.mp3`,
+  mix_6: `${AUDIO_CDN_BASE}/mix_6.mp3`,
+  mix_7: `${AUDIO_CDN_BASE}/mix_7.mp3`,
+  mix_8: `${AUDIO_CDN_BASE}/mix_8.mp3`,
+  mix_9: `${AUDIO_CDN_BASE}/mix_9.mp3`
 };
 
 const DEFAULT_MUSIC_AUDIO_SOURCES = {
-  music_1: "/api/audio/music_1.mp3",
-  music_2: "/api/audio/music_2.mp3",
-  music_3: "/api/audio/music_3.mp3",
-  music_4: "/api/audio/music_4.mp3"
+  music_1: `${AUDIO_CDN_BASE}/music_1.mp3`,
+  music_2: `${AUDIO_CDN_BASE}/music_2.mp3`,
+  music_3: `${AUDIO_CDN_BASE}/music_3.mp3`,
+  music_4: `${AUDIO_CDN_BASE}/music_4.mp3`
 };
 
 /* --- 4 ÂM THANH MÔI TRƯỜNG CƠ BẢN (Khoảng 1 tiếng, hỗn hợp sẵn) --- */
@@ -15786,7 +15787,10 @@ function createOrRestoreAudioPlayer(cacheObj, key, src) {
   const prevPos = player && Number.isFinite(player.currentTime) && player.currentTime > 0
     ? player.currentTime
     : (Number(player?._savedPosition) || 0);
-  const broken = !player || player.error || player.networkState === 3 || (player.paused && player.readyState === 0 && player.networkState === 0);
+  // readyState === 0 and networkState === 0 is also a normal state when a
+  // stream is paused before its metadata finishes loading. Keep that player
+  // and its source so a later play resumes the same request and timeline.
+  const broken = !player || player.error || player.networkState === 3;
   if (broken) {
     if (player) { try { player.pause(); player.src = ""; } catch (e) { } }
     player = createStudyAudioPlayer(src);
@@ -20424,7 +20428,7 @@ function playSundayCeremonySound() {
 
   try {
     if (!compState.sundayAudio) {
-      compState.sundayAudio = new Audio("/public/assets/tunetank-winner-awards-logo-484332.mp3");
+      compState.sundayAudio = new Audio(`${AUDIO_CDN_BASE}/sunday-award.mp3`);
       compState.sundayAudio.preload = "auto";
       compState.sundayAudio.playsInline = true;
       compState.sundayAudio.loop = false;

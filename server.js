@@ -32,7 +32,7 @@ function computeAppBuildId() {
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.2.2";
+const APP_VERSION = "5.2.3";
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -3312,35 +3312,38 @@ function bootstrapAdmin() {
 }
 bootstrapAdmin();
 
-/* --- AUDIO ASSETS: redirect clients to GitHub Releases to keep large streams off Fly egress --- */
+/* --- AUDIO ASSETS: redirect legacy clients to Cloudflare R2 audio gateway --- */
+const AUDIO_CDN_BASE = "https://research-audio.research-media.workers.dev";
 const AUDIO_TRACK_URLS = {
   // 4 Âm thanh môi trường
-  env_1: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Campfire.by.the.Forest.Riverbank.mp3",
-  env_2: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/tropical.island-wave.and.bird.sounds.mp3",
-  env_3: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Cafe.Ambience.mp3",
-  env_4: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/NYC.Sunrise.Morning.Traffic.Sounds.mp3",
+  env_1: `${AUDIO_CDN_BASE}/env_1.mp3`,
+  env_2: `${AUDIO_CDN_BASE}/env_2.mp3`,
+  env_3: `${AUDIO_CDN_BASE}/env_3.mp3`,
+  env_4: `${AUDIO_CDN_BASE}/env_4.mp3`,
 
   // 9 Âm thanh phối hợp
-  mix_1: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/N.c.ch.y.mp3",
-  mix_2: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/M.a.rao.mp3",
-  mix_3: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Ti.ng.chuong.gio.mp3",
-  mix_4: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Ti.ng.chim.hot.mp3",
-  mix_5: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Ti.ng.la.xao.x.c.mp3",
-  mix_6: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Ti.ng.gio.th.i.mp3",
-  mix_7: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Ti.ng.d.keu.mp3",
-  mix_8: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Ti.ng.l.a.chay.mp3",
-  mix_9: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/Ti.ng.song.bi.n.mp3",
+  mix_1: `${AUDIO_CDN_BASE}/mix_1.mp3`,
+  mix_2: `${AUDIO_CDN_BASE}/mix_2.mp3`,
+  mix_3: `${AUDIO_CDN_BASE}/mix_3.mp3`,
+  mix_4: `${AUDIO_CDN_BASE}/mix_4.mp3`,
+  mix_5: `${AUDIO_CDN_BASE}/mix_5.mp3`,
+  mix_6: `${AUDIO_CDN_BASE}/mix_6.mp3`,
+  mix_7: `${AUDIO_CDN_BASE}/mix_7.mp3`,
+  mix_8: `${AUDIO_CDN_BASE}/mix_8.mp3`,
+  mix_9: `${AUDIO_CDN_BASE}/mix_9.mp3`,
 
   // 4 Âm nhạc tập trung
-  music_1: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/After.Hours.Moody.R.B.Mix.mp3",
-  music_2: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/soft.and.smooth.japanese.jazz.mp3",
-  music_3: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/summer.lofi.mp3",
-  music_4: "https://github.com/trongvukhac/re-search-web-app/releases/download/v1.0-audio/1.Hour1990s.Tokyo.City.Pop.mp3",
+  music_1: `${AUDIO_CDN_BASE}/music_1.mp3`,
+  music_2: `${AUDIO_CDN_BASE}/music_2.mp3`,
+  music_3: `${AUDIO_CDN_BASE}/music_3.mp3`,
+  music_4: `${AUDIO_CDN_BASE}/music_4.mp3`,
 
   // 3 nhạc nền Đấu trường Arena (GitHub Release v5.0-audio)
-  arena_music_1: "https://github.com/trongvukhac/re-search-web-app/releases/download/v5.0-audio/Boutique.mp3",
-  arena_music_2: "https://github.com/trongvukhac/re-search-web-app/releases/download/v5.0-audio/Caviar.Chandeliers.mp3",
-  arena_music_3: "https://github.com/trongvukhac/re-search-web-app/releases/download/v5.0-audio/Golden.Lobby.mp3"
+  arena_music_1: `${AUDIO_CDN_BASE}/arena_music_1.mp3`,
+  arena_music_2: `${AUDIO_CDN_BASE}/arena_music_2.mp3`,
+  arena_music_3: `${AUDIO_CDN_BASE}/arena_music_3.mp3`,
+  christmas: `${AUDIO_CDN_BASE}/christmas.mp3`,
+  sunday_award: `${AUDIO_CDN_BASE}/sunday-award.mp3`
 };
 
 function streamAudioTrack(request, response, trackId) {
@@ -3349,9 +3352,8 @@ function streamAudioTrack(request, response, trackId) {
     return error(response, 404, "Không tìm thấy tệp âm thanh.");
   }
 
-  // Keep the legacy /api/audio route for existing clients, but never stream
-  // large audio files through Fly. The browser follows this lightweight
-  // redirect and downloads the release asset directly from GitHub.
+  // Keep the legacy /api/audio route for older clients, but serve audio from
+  // Cloudflare so streams and byte-range requests never pass through Fly.
   response.writeHead(302, {
     Location: targetUrl,
     "Cache-Control": "public, max-age=86400",
