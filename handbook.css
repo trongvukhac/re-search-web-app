@@ -39,21 +39,21 @@ body.dark-theme,
 }
 
 /* ==========================================================================
-   1. TRANG CHỦ: 3 KHU VỰC CÙNG 1 HÀNG, CÙNG CHIỀU CAO (HERO | BANNER | THÀNH TÍCH)
+   1. TRANG CHỦ: GIỚI THIỆU VÀ BANNER
    ========================================================================== */
-.home-hero.home-hero-3col {
+.home-hero.home-hero-2col {
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px) minmax(260px, 340px) !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(44%, 600px)) !important;
   grid-template-rows: auto !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
   gap: 16px !important;
-  align-items: stretch !important;
+  align-items: center !important;
   margin-bottom: 20px !important;
 }
 
-.home-hero-3col .hero-copy {
+.home-hero-2col .hero-copy {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -64,7 +64,7 @@ body.dark-theme,
   overflow: visible;
 }
 
-.home-hero-3col .hero-copy h1 {
+.home-hero-2col .hero-copy h1 {
   font-size: clamp(24px, 2.8vw, 38px) !important;
   line-height: 1.2 !important;
   overflow: visible !important;
@@ -72,90 +72,37 @@ body.dark-theme,
   margin: 0 !important;
 }
 
-.home-hero-3col .hero-intro {
+.home-hero-2col .hero-intro {
   font-size: 12.5px !important;
   line-height: 1.4 !important;
   margin: 6px 0 10px !important;
 }
 
-.home-hero-3col .hero-actions {
+.home-hero-2col .hero-actions {
   margin-top: 0 !important;
 }
 
-.home-hero-3col .banner-stack-card {
+.home-hero-2col .banner-stack-card {
   width: 100% !important;
   max-width: none !important;
-  height: 225px !important;
-  min-height: 225px !important;
-  max-height: 225px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
   aspect-ratio: 16 / 9;
-  align-self: stretch;
   overflow: hidden;
-  background: transparent !important;
-}
-
-.home-hero-3col .banner-viewport,
-.home-hero-3col .banner-track,
-.home-hero-3col .banner-slide {
-  height: 100% !important;
-  max-height: 225px !important;
-}
-
-.home-hero-3col .banner-image,
-.home-hero-3col .banner-stack-card img {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
   background: transparent;
 }
 
-.home-hero-3col .contribution-card {
-  width: 100% !important;
-  max-width: none !important;
-  height: 225px !important;
-  min-height: 225px !important;
-  max-height: 225px !important;
-  margin: 0 !important;
-  padding: 10px 14px !important;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  --hb-bar-grad: linear-gradient(90deg, #4ade80 0%, #facc15 100%);
-  --hb-bar-glow: rgba(74, 222, 128, 0.45);
+.home-hero-2col .banner-viewport,
+.home-hero-2col .banner-track,
+.home-hero-2col .banner-slide {
+  height: 100% !important;
 }
 
-.home-hero-3col .contribution-card .card-topline {
-  margin-bottom: 2px !important;
-}
-
-.home-hero-3col .contribution-card .streak-hero {
-  margin: 0 0 4px !important;
-}
-
-.home-hero-3col .contribution-card .streak-number {
-  font-size: 24px !important;
-  line-height: 1 !important;
-}
-
-.home-hero-3col .contribution-card .week-strip {
-  margin: 2px 0 !important;
-  gap: 4px !important;
-}
-
-.home-hero-3col .contribution-card .week-strip .day i {
-  width: 24px !important;
-  height: 24px !important;
-}
-
-.home-hero-3col .contribution-card .hb-contrib-energy-wrap {
-  margin-top: 2px !important;
-  padding: 5px 9px !important;
-  gap: 3px !important;
-}
-
-.home-hero-3col .contribution-card .hb-contrib-energy-track {
-  height: 7px !important;
+.home-hero-2col .banner-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* Keep home actions next to search on desktop; the original buttons remain for mobile. */
@@ -204,73 +151,10 @@ body.dark-theme,
   }
 }
 
-@media (min-width: 861px) and (max-width: 1200px) {
-  .home-hero.home-hero-3col { grid-template-columns: minmax(0, 1fr) minmax(250px, 34%) !important; }
-  .home-hero-3col .hero-copy { grid-column: 1; grid-row: 1; }
-  .home-hero-3col .banner-stack-card { grid-column: 1; grid-row: 2; }
-  .home-hero-3col .contribution-card {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    height: auto !important;
-    min-height: 225px !important;
-    max-height: none !important;
-  }
-}
-
 @media (min-width: 861px) and (max-width: 1050px) {
   .home-search-actions-row { grid-template-columns: auto minmax(150px, 1fr); gap: 6px; }
   .home-search-actions-row > .hero-actions-desktop { gap: 2px; }
   .home-search-actions-row > .hero-actions-desktop .button { padding: 0 8px !important; font-size: 12px; }
-}
-
-/* Đổi màu thanh năng lượng theo theme chuỗi nhưng giữ nền tương phản rõ rệt */
-.contribution-card[data-streak-tier="1"] { --hb-bar-grad: linear-gradient(90deg, #38bdf8 0%, #fde047 100%); --hb-bar-glow: rgba(56, 189, 248, 0.5); }
-.contribution-card[data-streak-tier="2"] { --hb-bar-grad: linear-gradient(90deg, #fef08a 0%, #fb923c 100%); --hb-bar-glow: rgba(250, 204, 21, 0.55); }
-.contribution-card[data-streak-tier="3"] { --hb-bar-grad: linear-gradient(90deg, #e879f9 0%, #67e8f9 100%); --hb-bar-glow: rgba(232, 121, 249, 0.5); }
-.contribution-card[data-streak-tier="4"] { --hb-bar-grad: linear-gradient(90deg, #fca5a5 0%, #fde047 100%); --hb-bar-glow: rgba(252, 165, 165, 0.5); }
-.contribution-card[data-streak-tier="5"] { --hb-bar-grad: linear-gradient(90deg, #fbcfe8 0%, #fde68a 100%); --hb-bar-glow: rgba(244, 114, 182, 0.5); }
-.contribution-card[data-streak-tier="6"],
-.contribution-card[data-streak-tier="7"],
-.contribution-card[data-streak-tier="8"] { --hb-bar-grad: linear-gradient(90deg, #67e8f9 0%, #fde047 55%, #f472b6 100%); --hb-bar-glow: rgba(103, 232, 249, 0.55); }
-
-.hb-contrib-energy-wrap {
-  margin-top: 0;
-  padding: 8px 11px;
-  border-radius: 11px;
-  background: rgba(6, 12, 18, 0.44);
-  border: 1.5px solid rgba(255, 255, 255, 0.28);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  cursor: pointer;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.hb-contrib-energy-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #ffffff;
-}
-
-.hb-contrib-energy-track {
-  width: 100%;
-  height: 9px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  overflow: hidden;
-}
-
-.hb-contrib-energy-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--hb-bar-grad);
-  box-shadow: 0 0 10px var(--hb-bar-glow);
-  transition: width 0.35s ease;
 }
 
 .hb-energy-bar-track {
@@ -451,7 +335,34 @@ html.dark-theme .hb-exchange-banner-card {
   white-space: nowrap;
 }
 
-/* --- Ô 1 (TRÁI DÀI SUỐT 2 HÀNG): LỊCH NĂNG ĐỘNG 6 TUẦN KHÔNG BỊ CẮT --- */
+/* --- LỊCH NĂNG ĐỘNG --- */
+
+.hb-area-streak[data-streak-tier] {
+  --hb-streak-color: #4f9975;
+  --hb-streak-ink: color-mix(in srgb, var(--hb-streak-color) 58%, var(--ink));
+  --hb-cal-1: color-mix(in srgb, var(--hb-streak-color) 16%, var(--hb-card-bg));
+  --hb-cal-2: color-mix(in srgb, var(--hb-streak-color) 30%, var(--hb-card-bg));
+  --hb-cal-3: color-mix(in srgb, var(--hb-streak-color) 47%, var(--hb-card-bg));
+  --hb-cal-4: color-mix(in srgb, var(--hb-streak-color) 65%, var(--hb-card-bg));
+}
+
+.hb-area-streak[data-streak-tier="1"] { --hb-streak-color: #3b96db; }
+.hb-area-streak[data-streak-tier="2"] { --hb-streak-color: #dc9e23; }
+.hb-area-streak[data-streak-tier="3"] { --hb-streak-color: #9e6cdf; }
+.hb-area-streak[data-streak-tier="4"] { --hb-streak-color: #da6474; }
+.hb-area-streak[data-streak-tier="5"] { --hb-streak-color: #c75f8c; }
+.hb-area-streak[data-streak-tier="6"] { --hb-streak-color: #a365d2; }
+.hb-area-streak[data-streak-tier="7"] { --hb-streak-color: #368bc1; }
+.hb-area-streak[data-streak-tier="8"] { --hb-streak-color: #8683aa; }
+
+.hb-area-streak[data-streak-tier] .hb-streak-compact-row {
+  background: color-mix(in srgb, var(--hb-streak-color) 12%, var(--hb-card-bg));
+  border-color: var(--hb-cal-2);
+}
+
+.hb-area-streak[data-streak-tier] .hb-card-pill {
+  background: var(--hb-cal-1);
+}
 
 .hb-streak-compact-row {
   display: flex;
@@ -484,8 +395,8 @@ html.dark-theme .hb-exchange-banner-card {
 .hb-streak-sub {
   font-size: 11px;
   font-weight: 700;
-  color: var(--muted);
-  white-space: nowrap;
+  color: var(--hb-streak-ink, var(--muted));
+  overflow-wrap: anywhere;
 }
 
 .hb-shield-pill-btn {
@@ -541,10 +452,9 @@ html.dark-theme .hb-exchange-banner-card {
 .hb-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(24px, 1fr);
   gap: 6px;
   flex: 1;
-  min-height: 0;
 }
 
 .hb-cal-cell {
@@ -565,22 +475,74 @@ html.dark-theme .hb-exchange-banner-card {
   background: transparent;
 }
 
-.hb-cal-cell.level-1 { background: var(--hb-cal-1); color: #14532d; }
-.hb-cal-cell.level-2 { background: var(--hb-cal-2); color: #052e16; }
-.hb-cal-cell.level-3 { background: var(--hb-cal-3); color: #ffffff; }
-.hb-cal-cell.level-4 { background: var(--hb-cal-4); color: #ffffff; }
+.hb-cal-cell.level-1 { background: var(--hb-cal-1); color: var(--ink); }
+.hb-cal-cell.level-2 { background: var(--hb-cal-2); color: var(--ink); }
+.hb-cal-cell.level-3 { background: var(--hb-cal-3); color: var(--ink); }
+.hb-cal-cell.level-4 { background: var(--hb-cal-4); color: var(--ink); }
 
-html.dark-theme .hb-cal-cell.level-1,
-html.dark-theme .hb-cal-cell.level-2,
-html.dark-theme .hb-cal-cell.level-3,
-html.dark-theme .hb-cal-cell.level-4 {
-  color: #04130a;
+.hb-cal-cell.has-stamp {
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.hb-cal-stamp {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border-radius: 50%;
+  background: var(--hb-card-bg);
+  color: var(--hb-streak-ink);
+}
+
+.hb-cal-stamp svg {
+  width: 10px;
+  height: 10px;
 }
 
 .hb-cal-cell.is-today {
-  outline: 2px solid var(--hb-accent-gold);
+  outline: 2px solid var(--hb-streak-ink, var(--hb-accent-gold));
   outline-offset: 1px;
   font-weight: 900;
+}
+
+.hb-calendar-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.hb-calendar-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hb-calendar-key svg {
+  color: var(--hb-streak-ink);
+}
+
+.hb-streak-restore {
+  align-self: start;
+  margin-top: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--hb-cal-2);
+  border-radius: 8px;
+  background: var(--hb-cal-1);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hb-streak-restore:disabled {
+  opacity: .65;
+  cursor: wait;
 }
 
 /* --- Ô 2: SỔ TAY NĂNG ĐỘNG THU HẸP & THAY CHỮ NL/Đ BẰNG ICON --- */
@@ -1754,7 +1716,7 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
     box-sizing: border-box;
   }
 
-  .home-hero.home-hero-3col {
+  .home-hero.home-hero-2col {
     grid-template-columns: 1fr !important;
     grid-template-rows: auto !important;
     height: auto !important;
@@ -1762,7 +1724,7 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
     max-height: none !important;
   }
 
-  .home-hero.home-hero-3col .hero-copy {
+  .home-hero.home-hero-2col .hero-copy {
     overflow: visible !important;
     padding: 0 !important;
   }
@@ -1777,29 +1739,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
 
   #homeShowcaseRow .hero-actions {
     display: flex !important;
-  }
-
-  .home-hero-3col .hero-copy,
-  .home-hero-3col .contribution-card {
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-  }
-
-  .home-hero-3col .banner-stack-card {
-    aspect-ratio: 16 / 9;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    background: transparent !important;
-  }
-
-  .home-hero-3col .banner-viewport,
-  .home-hero-3col .banner-track,
-  .home-hero-3col .banner-slide {
-    height: 100% !important;
-    max-height: none !important;
   }
 
   .handbook-bento-shell {
@@ -2066,8 +2005,7 @@ html.dark-theme .hb-chest-track-strip {
 #handbook.active-page .handbook-bento-shell.is-animating .hb-area-chest { animation-delay: 0.21s; }
 #handbook.active-page .handbook-bento-shell.is-animating .hb-area-showcase { animation-delay: 0.27s; }
 
-.hb-energy-bar-fill,
-.hb-contrib-energy-fill {
+.hb-energy-bar-fill {
   position: relative;
   overflow: hidden;
   background-size: 220% 220%;

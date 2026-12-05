@@ -5019,33 +5019,12 @@ async function api(request, response, url) {
       return `${y}-${m}-${day}`;
     };
 
-    const yesterdayDate = new Date(todayDate);
-    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-
-    const activities = db.prepare("SELECT activity_date FROM activity_days WHERE user_id=?").all(user.id).map(x => x.activity_date);
-    const restores = db.prepare("SELECT restored_date FROM streak_restores WHERE user_id=?").all(user.id).map(x => x.restored_date);
-    const actSet = new Set(activities);
-    const resSet = new Set(restores);
-
-    // Tìm các ngày bị nhỡ liên tiếp lùi từ hôm qua
-    const missingDays = [];
-    let cur = new Date(yesterdayDate);
-    for (let i = 0; i < 2; i++) {
-      const dStr = formatYMD(cur);
-      if (!actSet.has(dStr) && !resSet.has(dStr)) {
-        missingDays.push(dStr);
-        cur.setDate(cur.getDate() - 1);
-      } else {
-        break;
-      }
-    }
+    const { missingDays, hasPriorStreak } = handbook.getStreakRestoreGap(db, user.id, formatYMD(todayDate));
 
     if (missingDays.length === 0) {
       return error(response, 400, "Chuỗi của bạn hiện đang liền mạch, không cần khôi phục.");
     }
 
-    const beforeMissing = formatYMD(cur);
-    const hasPriorStreak = actSet.has(beforeMissing) || resSet.has(beforeMissing);
     if (!hasPriorStreak) {
       return error(response, 400, "Không tìm thấy chuỗi hoạt động trước đó để khôi phục.");
     }
@@ -7458,42 +7437,11 @@ async function api(request, response, url) {
       const day = String(d.getDate()).padStart(2, '0');
       return `${y}-${m}-${day}`;
     };
-    const today = formatYMD(todayDate);
-    const yesterdayDate = new Date(todayDate); yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterday = formatYMD(yesterdayDate);
-    const dayBeforeDate = new Date(todayDate); dayBeforeDate.setDate(dayBeforeDate.getDate() - 2);
-    const dayBefore = formatYMD(dayBeforeDate);
-
     const streakInfo = calculateUserStreak(user.id, todayDate, formatYMD);
-
-    // Tính toán điều kiện khôi phục thủ công khi chuỗi bị đứt (do không đủ điều kiện auto-shield)
-    const updatedRestores = db.prepare("SELECT restored_date FROM streak_restores WHERE user_id=?").all(user.id).map(x => x.restored_date);
-    const updatedRestoreSet = new Set(updatedRestores);
-    const updatedActivitySet = new Set(activity);
-
-    let canRestoreStreak = false;
-    let restoreShieldsCost = 0;
-
-    // Kiểm tra nếu ngày hôm qua chưa được ghi nhận (chuỗi đang bị gián đoạn)
-    if (!updatedActivitySet.has(yesterday) && !updatedRestoreSet.has(yesterday)) {
-      const missingList = [];
-      let cur = new Date(yesterdayDate);
-      for (let i = 0; i < 2; i++) {
-        const dStr = formatYMD(cur);
-        if (!updatedActivitySet.has(dStr) && !updatedRestoreSet.has(dStr)) {
-          missingList.push(dStr);
-          cur.setDate(cur.getDate() - 1);
-        } else {
-          break;
-        }
-      }
-      const beforeMissing = formatYMD(cur);
-      const hasPriorStreak = updatedActivitySet.has(beforeMissing) || updatedRestoreSet.has(beforeMissing);
-      if (hasPriorStreak && missingList.length > 0 && streakInfo.shields >= missingList.length) {
-        canRestoreStreak = true;
-        restoreShieldsCost = missingList.length;
-      }
-    }
+    const restoreGap = handbook.getStreakRestoreGap(db, user.id, formatYMD(todayDate));
+    const canRestoreStreak = restoreGap.hasPriorStreak && restoreGap.missingDays.length > 0
+      && streakInfo.shields >= restoreGap.missingDays.length;
+    const restoreShieldsCost = canRestoreStreak ? restoreGap.missingDays.length : 0;
 
     const query = `
       SELECT 

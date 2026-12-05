@@ -129,8 +129,8 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.2.2" />
-  <link rel="stylesheet" href="handbook.css?v=5.2.2" />
+  <link rel="stylesheet" href="styles.css?v=5.2.2-calendar" />
+  <link rel="stylesheet" href="handbook.css?v=5.2.2-calendar" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -962,7 +962,7 @@
 
   <main>
     <section id="home" class="page active-page" data-page="home">
-      <div class="home-hero home-hero-3col" id="homeShowcaseRow">
+      <div class="home-hero home-hero-2col" id="homeShowcaseRow">
         <div class="hero-copy">
 
           <h1>Khám phá và kiến tạo tri thức.</h1>
@@ -996,108 +996,37 @@
           </div>
         </div>
 
-        <div class="home-hero-widgets" id="homeHeroWidgets">
-          <div id="bannerStackCard" class="banner-stack-card" aria-label="Ngăn xếp banner thông báo"
-            title="Kéo ngang để xem các banner khác">
-            <div class="banner-viewport" id="bannerViewport">
-              <div class="banner-track" id="bannerTrack">
-                <div class="banner-slide no-action" data-banner-id="platform-intro" data-index="0"
-                  style="cursor: default;">
-                  <img src="public/assets/banner-platform-intro.jpg?v=20261202_1" class="banner-image"
-                    alt="RE:SEARCH — Khám phá và kiến tạo tri thức" />
-                </div>
-                <div class="banner-slide" data-banner-id="personal-shelf-2026" data-index="1">
-                  <img src="public/assets/banner-personal-shelf.jpg?v=20261202_1" class="banner-image"
-                    alt="Kệ sách cá nhân — Lưu trữ, đọc và ghi chú tài liệu PDF" />
-                </div>
-                <div class="banner-slide" data-banner-id="xmas-tree-2026" data-index="2">
-                  <img src="public/assets/banner-xmas-tree.webp?v=20261112_1" class="banner-image"
-                    alt="Trang trí Cây thông Giáng sinh Cộng đồng RE:SEARCH 2026" />
-                </div>
-                <div class="banner-slide no-action" data-banner-id="christmas-2026" data-index="2"
-                  style="cursor: default;">
-                  <img src="public/assets/banner-christmas-2026.webp?v=20261111_1" class="banner-image"
-                    alt="Giáng sinh an lành RE:SEARCH 2026" />
-                </div>
-                <div class="banner-slide" data-banner-id="community-forum" data-index="3">
-                  <img src="public/assets/banner-community-forum.webp?v=20261121_1" class="banner-image"
-                    alt="Cộng đồng RE:SEARCH" />
-                </div>
+        <div id="bannerStackCard" class="banner-stack-card" aria-label="Ngăn xếp banner thông báo"
+          title="Kéo ngang để xem các banner khác">
+          <div class="banner-viewport" id="bannerViewport">
+            <div class="banner-track" id="bannerTrack">
+              <div class="banner-slide no-action" data-banner-id="platform-intro" data-index="0"
+                style="cursor: default;">
+                <img src="public/assets/banner-platform-intro.jpg?v=20261202_1" class="banner-image"
+                  alt="RE:SEARCH — Khám phá và kiến tạo tri thức" />
               </div>
-            </div>
-            <div class="banner-floating-controls" id="bannerFloatingControls">
-              <div class="banner-dots" id="bannerDotsContainer"></div>
+              <div class="banner-slide" data-banner-id="personal-shelf-2026" data-index="1">
+                <img src="public/assets/banner-personal-shelf.jpg?v=20261202_1" class="banner-image"
+                  alt="Kệ sách cá nhân — Lưu trữ, đọc và ghi chú tài liệu PDF" />
+              </div>
+              <div class="banner-slide" data-banner-id="xmas-tree-2026" data-index="2">
+                <img src="public/assets/banner-xmas-tree.webp?v=20261112_1" class="banner-image"
+                  alt="Trang trí Cây thông Giáng sinh Cộng đồng RE:SEARCH 2026" />
+              </div>
+              <div class="banner-slide no-action" data-banner-id="christmas-2026" data-index="2"
+                style="cursor: default;">
+                <img src="public/assets/banner-christmas-2026.webp?v=20261111_1" class="banner-image"
+                  alt="Giáng sinh an lành RE:SEARCH 2026" />
+              </div>
+              <div class="banner-slide" data-banner-id="community-forum" data-index="3">
+                <img src="public/assets/banner-community-forum.webp?v=20261121_1" class="banner-image"
+                  alt="Cộng đồng RE:SEARCH" />
+              </div>
             </div>
           </div>
-
-          <aside class="contribution-card" id="homeContributionCard" data-streak-tier="0">
-            <div class="card-topline">
-              <div class="topline-left">
-                <span>THÀNH TÍCH NĂNG ĐỘNG</span>
-              </div>
-              <div class="topline-actions">
-                <button type="button" class="streak-journey-btn" id="btnStreakJourney" onclick="go('handbook')"
-                  title="Mở Sổ tay khám phá">
-                  <svg class="ui-btn-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                  </svg> Khám phá
-                </button>
-              </div>
-            </div>
-
-            <div class="streak-hero">
-              <div class="streak-flame-wrap" id="streakFlameHero" role="button" tabindex="0"
-                onclick="openStreakJourneyModal()"
-                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStreakJourneyModal();}"
-                style="cursor:pointer;" title="Bấm để xem Đặc quyền &amp; Hành trình giữ chuỗi"></div>
-              <div class="streak-val-wrap">
-                <div class="streak-number" id="activityStreak">
-                  0 <span>ngày</span>
-                </div>
-                <div class="streak-tier-label" id="streakTierLabel">Tân binh</div>
-              </div>
-              <div class="streak-shield-wrap">
-                <button type="button" class="streak-shield-badge" id="streakShieldsBadge"
-                  onclick="openStreakShieldModal()" title="Bấm để xem chi tiết &amp; lịch sử khiên bảo vệ chuỗi"><span
-                    class="shield-icon"><svg class="ui-icon shield-icon-svg" width="14" height="14" viewBox="0 0 24 24"
-                      fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                    </svg></span> <b id="streakShieldsCount">0/3</b> khiên</button>
-              </div>
-            </div>
-
-            <div id="streakShieldNotice" class="streak-shield-notice" style="display: none;">
-              <svg class="ui-icon shield-icon-svg" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                style="margin-right:4px;">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              </svg> Khiên đã tự động giữ chuỗi cho bạn hôm qua!
-            </div>
-
-            <div id="restoreStreakContainer" style="display: none; margin-bottom: 12px; text-align: center;">
-              <button class="button button-primary button-sm"
-                style="background: #f76707; border: none; width: 100%; justify-content: center; display: inline-flex; align-items: center;"
-                onclick="restoreStreak()"><svg class="ui-btn-icon" width="14" height="14" viewBox="0 0 24 24"
-                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path
-                    d="M8.5 14.5A2.5 2.5 0 0 0 11 17c1.38 0 2.5-1.12 2.5-2.5 0-.61-.22-1.17-.58-1.61L12 12l-.92.89c-.36.44-.58 1-.58 1.61z">
-                  </path>
-                  <path
-                    d="M12 2c-.67 2.1-2.07 3.91-3.69 5.34C6.18 9.21 5 11.45 5 14a7 7 0 0 0 14 0c0-3.32-1.92-6.2-4.5-7.5-.16 1.5-1.02 2.76-2.25 3.42C12.44 7.6 12.3 4.67 12 2z">
-                  </path>
-                </svg> Khôi phục chuỗi</button>
-            </div>
-            <div class="contrib-bottom-rotator" id="contribBottomRotator">
-              <div class="contrib-rotator-pane is-active" data-pane="week">
-                <div class="week-strip" id="activityGrid" aria-label="Hoạt động trong tuần"></div>
-              </div>
-              <div class="contrib-rotator-pane" data-pane="energy">
-                <div id="homeContribEnergyBar" class="hb-contrib-energy-wrap"></div>
-              </div>
-            </div>
-          </aside>
+          <div class="banner-floating-controls" id="bannerFloatingControls">
+            <div class="banner-dots" id="bannerDotsContainer"></div>
+          </div>
         </div>
       </div>
 
@@ -10384,8 +10313,8 @@
   </dialog>
 
   <script src="book-reader.js?v=5.2.2" defer></script>
-  <script src="app.js?v=5.2.2" defer></script>
-  <script src="handbook_ui.js?v=5.2.2" defer></script>
+  <script src="app.js?v=5.2.2-calendar" defer></script>
+  <script src="handbook_ui.js?v=5.2.2-calendar" defer></script>
 </body>
 
 </html>

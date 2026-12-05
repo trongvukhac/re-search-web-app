@@ -941,8 +941,28 @@ function recordDailyTaskProgress(db, userId, actionKey, refId = null) {
   };
 }
 
+function getStreakRestoreGap(db, userId, todayKey = getVNDateKey()) {
+  const recent = db.prepare(`
+    SELECT activity_date AS date_key FROM activity_days
+    WHERE user_id = ? AND activity_date BETWEEN date(?, '-3 days') AND date(?, '-1 day')
+    UNION
+    SELECT restored_date AS date_key FROM streak_restores
+    WHERE user_id = ? AND restored_date BETWEEN date(?, '-3 days') AND date(?, '-1 day')
+  `).all(userId, todayKey, todayKey, userId, todayKey, todayKey);
+  const countedDays = new Set(recent.map((row) => row.date_key));
+  const date = new Date(`${todayKey}T00:00:00Z`);
+  const missingDays = [];
+  for (let offset = 1; offset <= 3; offset++) {
+    date.setUTCDate(date.getUTCDate() - 1);
+    const dateKey = date.toISOString().slice(0, 10);
+    if (countedDays.has(dateKey)) return { missingDays, hasPriorStreak: true };
+    if (offset <= 2) missingDays.push(dateKey);
+  }
+  return { missingDays, hasPriorStreak: false };
+}
+
 function getMonthlyEnergyCalendar(db, userId, dateObj = new Date()) {
-  const { year, month, day: todayDay } = getVNDateParts(dateObj);
+  const { year, month, day: todayDay, dateKey: todayKey } = getVNDateParts(dateObj);
   const daysInMonth = getDaysInMonth(year, month);
   const prefix = `${year}-${String(month).padStart(2, "0")}-`;
 
@@ -956,6 +976,13 @@ function getMonthlyEnergyCalendar(db, userId, dateObj = new Date()) {
   for (const r of rows) {
     energyByDate.set(r.date_key, Number(r.total_energy || 0));
   }
+  const fromDate = `${prefix}01`;
+  const activeDays = new Set(db.prepare(`
+    SELECT activity_date FROM activity_days WHERE user_id = ? AND activity_date BETWEEN ? AND ?
+  `).all(userId, fromDate, todayKey).map((row) => row.activity_date));
+  const protectedDays = new Set(db.prepare(`
+    SELECT restored_date FROM streak_restores WHERE user_id = ? AND restored_date BETWEEN ? AND ?
+  `).all(userId, fromDate, todayKey).map((row) => row.restored_date));
 
   const days = [];
   for (let d = 1; d <= daysInMonth; d++) {
@@ -972,6 +999,8 @@ function getMonthlyEnergyCalendar(db, userId, dateObj = new Date()) {
       dateKey: dk,
       energy,
       level,
+      streakLit: activeDays.has(dk),
+      streakProtected: !activeDays.has(dk) && protectedDays.has(dk),
       isToday: d === todayDay
     });
   }
@@ -1646,6 +1675,10 @@ function handleHandbookApi(ctx) {
     const totalShields = reconcileUserShields(db, user.id, maxShields);
     const inventory = getFormattedUserInventory(db, user.id);
     const calendar = getMonthlyEnergyCalendar(db, user.id);
+    const restoreGap = getStreakRestoreGap(db, user.id, todayLog.date_key);
+    const restoreShieldsCost = restoreGap.hasPriorStreak && restoreGap.missingDays.length <= totalShields
+      ? restoreGap.missingDays.length
+      : 0;
     const guaranteeStatus = getGuaranteeStatus(db, user.id, wallet);
 
     const rawBgs = db.prepare("SELECT bg_key, expires_at FROM user_study_backgrounds WHERE user_id = ?").all(user.id);
@@ -1685,6 +1718,7 @@ function handleHandbookApi(ctx) {
       inventory,
       streak: streakInfo.streak || 0,
       streakTier: streakInfo.streakTier || 0,
+      restoreShieldsCost,
       shields: totalShields,
       maxShields,
       unlockedStudyBackgrounds: unlockedBgs,
@@ -2143,6 +2177,7 @@ module.exports = {
   applyActiveDoubleBonus,
   grantActivityPointsWithDouble,
   getMonthlyEnergyCalendar,
+  getStreakRestoreGap,
   getInventoryShieldsCount,
   consumeSoonestInventoryShield,
   getFormattedUserInventory,

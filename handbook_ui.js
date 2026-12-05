@@ -504,7 +504,6 @@
         hbState.data = res;
         window.handbookUnlockedStudyBackgrounds = res.unlockedStudyBackgrounds || [];
         window.handbookStudyWallpaperCatalog = res.studyBackgroundsCatalog || [];
-        renderHomeBentoMini(res);
         renderFloatingHandbook(res);
         renderHandbookPage(res);
         if (typeof window.renderWallpaperPresets === "function") {
@@ -687,71 +686,6 @@
   }
 
   /* ------------------------------------------------------------------------
-     THANH NĂNG LƯỢNG TRONG THẺ THÀNH TÍCH NĂNG ĐỘNG (#homeContributionCard)
-     ------------------------------------------------------------------------ */
-  let contribRotatorTimer = null;
-  function initContribBottomRotator() {
-    const rotator = document.getElementById("contribBottomRotator");
-    if (!rotator) return;
-    if (contribRotatorTimer) clearInterval(contribRotatorTimer);
-    const setPane = (paneName) => {
-      rotator.querySelectorAll(".contrib-rotator-pane").forEach((p) => {
-        p.classList.toggle("is-active", p.dataset.pane === paneName);
-      });
-    };
-    setPane("week");
-    contribRotatorTimer = setInterval(() => {
-      const energyBar = document.getElementById("homeContribEnergyBar");
-      if (!energyBar || !energyBar.innerHTML.trim()) {
-        setPane("week");
-        return;
-      }
-      const weekPane = rotator.querySelector('.contrib-rotator-pane[data-pane="week"]');
-      const nextPane = weekPane && weekPane.classList.contains("is-active") ? "energy" : "week";
-      setPane(nextPane);
-    }, 15000);
-  }
-
-  function renderHomeBentoMini(data) {
-    const el = document.getElementById("homeContribEnergyBar");
-    if (!el) return;
-    if (isGuestHandbookState(data)) {
-      el.innerHTML = "";
-      el.onclick = null;
-      const rotator = document.getElementById("contribBottomRotator");
-      if (rotator) {
-        rotator.querySelectorAll(".contrib-rotator-pane").forEach((p) => {
-          p.classList.toggle("is-active", p.dataset.pane === "week");
-        });
-      }
-      return;
-    }
-
-    const energy = Number(data.totalEnergy || 0);
-    const pct = Math.min(100, Math.round((energy / (data.energyTarget || 100)) * 100));
-    const keys = Number(data.keysCount || 0);
-
-    el.onclick = () => { if (typeof window.go === "function") window.go("handbook"); };
-    el.innerHTML = `
-      <div class="hb-contrib-energy-row">
-        <span style="display:inline-flex;align-items:center;gap:5px;">
-          ${SVG_ICONS.energy(14)}
-          <span>Năng lượng hôm nay</span>
-        </span>
-        <span style="display:inline-flex;align-items:center;gap:6px;">
-          <span style="display:inline-flex;align-items:center;gap:3px;">${energy}/100 ${SVG_ICONS.energy(13)}</span>
-          <span style="opacity:0.65;">·</span>
-          <span style="display:inline-flex;align-items:center;gap:3px;">${keys} ${SVG_ICONS.key(13)}</span>
-        </span>
-      </div>
-      <div class="hb-contrib-energy-track">
-        <div class="hb-contrib-energy-fill" data-target-width="${pct}%" style="width:0%;"></div>
-      </div>
-    `;
-    hbPlayEntranceAnimations();
-  }
-
-  /* ------------------------------------------------------------------------
      TRANG BENTO CHÍNH (#handbook)
      ------------------------------------------------------------------------ */
   function getVNTodayKey() {
@@ -770,7 +704,7 @@
     } catch (_) { }
 
     const shell = document.querySelector(".handbook-bento-shell");
-    const bars = document.querySelectorAll(".hb-energy-bar-fill[data-target-width], .hb-contrib-energy-fill[data-target-width]");
+    const bars = document.querySelectorAll(".hb-energy-bar-fill[data-target-width]");
 
     if (!alreadyPlayedToday && forceCheck) {
       try { localStorage.setItem("hb_intro_anim_date", todayKey); } catch (_) { }
@@ -811,7 +745,10 @@
       </div>
     `;
     const streakEl = document.getElementById("hbStreakCalendarBody");
-    if (streakEl) streakEl.innerHTML = guestBlock(SVG_ICONS.calendar(18), "Lịch năng động");
+    if (streakEl) {
+      delete streakEl.dataset.streakTier;
+      streakEl.innerHTML = guestBlock(SVG_ICONS.calendar(18), "Lịch năng động");
+    }
     const tasksEl = document.getElementById("hbTasksBody");
     if (tasksEl) tasksEl.innerHTML = guestBlock(SVG_ICONS.energy(17), "Sổ tay khám phá");
     const chestEl = document.getElementById("hbChestBody");
@@ -834,6 +771,34 @@
     hbPlayEntranceAnimations(true);
   }
 
+  const streakStamp = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2c.6 4-1.7 5.7-3.1 7.5-1.1 1.4-1.4 2.7-.9 4-1.5-.6-2.4-2-2.4-4-2.3 2-3.1 4.1-3.1 6.2a8 8 0 0 0 16 0C20 10 16.2 6 13.5 2Z"/></svg>`;
+  const shieldStamp = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>`;
+  let restoringStreak = false;
+
+  async function restoreCalendarStreak(event) {
+    if (restoringStreak) return;
+    restoringStreak = true;
+    const button = event.currentTarget;
+    button.disabled = true;
+    const label = button.textContent;
+    button.textContent = "Đang khôi phục…";
+    try {
+      const result = await window.requestAPI("/api/auth/restore-streak", { method: "POST" });
+      window.toast(result?.message || "Đã khôi phục chuỗi thành công!");
+      await loadHandbookState();
+      await window.hydrateServer?.(true);
+    } catch (error) {
+      window.toast(error?.message || "Không thể khôi phục chuỗi.");
+    } finally {
+      restoringStreak = false;
+      const currentButton = document.querySelector("#hbStreakCalendarBody .hb-streak-restore");
+      if (currentButton) {
+        currentButton.disabled = false;
+        if (currentButton === button) currentButton.textContent = label;
+      }
+    }
+  }
+
   function renderStreakAndCalendar(data) {
     const el = document.getElementById("hbStreakCalendarBody");
     if (!el) return;
@@ -844,18 +809,36 @@
 
     const emptyCells = Array.from({ length: firstWeekday }, () => `<div class="hb-cal-cell is-empty"></div>`).join("");
     const dayCells = (cal.days || []).map((d) => {
-      const todayCls = d.isToday ? "is-today" : "";
-      return `<div class="hb-cal-cell level-${d.level || 0} ${todayCls}" title="Ngày ${d.day}: ${d.energy || 0} năng lượng">${d.day}</div>`;
+      const classes = ["hb-cal-cell", `level-${d.level || 0}`];
+      if (d.isToday) classes.push("is-today");
+      let description = `${d.isToday ? "Hôm nay, ngày" : "Ngày"} ${d.day}: ${d.energy || 0} năng lượng`;
+      let stamp = "";
+      if (d.streakLit) {
+        stamp = streakStamp;
+        description += " · Đã thắp chuỗi";
+      } else if (d.streakProtected) {
+        stamp = shieldStamp;
+        description += " · Được khiên bảo vệ";
+      }
+      if (stamp) classes.push("has-stamp");
+      return `<div class="${classes.join(" ")}" title="${description}">
+        <span class="hb-cal-date" aria-hidden="true">${d.day}</span>
+        <span class="sr-only">${description}</span>
+        ${stamp ? `<span class="hb-cal-stamp">${stamp}</span>` : ""}
+      </div>`;
     }).join("");
 
     const streak = Number(data.streak || 0);
     const streakTier = Number(data.streakTier || 0);
     const shields = Number(data.shields || 0);
     const maxShields = Number(data.maxShields || 3);
+    const restoreCost = Number(data.restoreShieldsCost || 0);
+    const streakTitle = window.getStreakTitle?.(streak, streakTier) || "Chuỗi học tập";
     const flameIconHtml = typeof window.getFlameSVG === "function"
       ? window.getFlameSVG(streakTier, 32)
       : SVG_ICONS.flame(26);
 
+    el.dataset.streakTier = streakTier;
     el.innerHTML = `
       <div class="hb-card-head">
         <div class="hb-card-title">${SVG_ICONS.calendar(18)} <span>Lịch năng động</span></div>
@@ -869,12 +852,12 @@
           </button>
           <div>
             <div class="hb-streak-num">${streak} ngày</div>
-            <div class="hb-streak-sub">Chuỗi học tập</div>
+            <div class="hb-streak-sub">${escapeHtml(streakTitle)}</div>
           </div>
         </div>
         <button type="button" class="hb-shield-pill-btn" onclick="if (window.openStreakShieldModal) window.openStreakShieldModal()" title="Bấm để xem danh sách &amp; chi tiết khiên (${shields}/${maxShields})">
           ${SVG_ICONS.shield(15)}
-          <span>${shields}/${maxShields} khiên</span>
+          <span><span id="streakShieldsCount">${shields}/${maxShields}</span> khiên</span>
         </button>
       </div>
 
@@ -896,7 +879,13 @@
       <div class="hb-calendar-grid">
         ${emptyCells}${dayCells}
       </div>
+      <div class="hb-calendar-key">
+        <span>${streakStamp} Đã thắp chuỗi</span>
+        <span>${shieldStamp} Được khiên bảo vệ</span>
+      </div>
+      ${restoreCost ? `<button type="button" class="hb-streak-restore" ${restoringStreak ? "disabled" : ""}>Khôi phục chuỗi (${restoreCost} khiên)</button>` : ""}
     `;
+    el.querySelector(".hb-streak-restore")?.addEventListener("click", restoreCalendarStreak);
   }
 
   function renderTasksCard(data) {
@@ -2378,7 +2367,6 @@
      ------------------------------------------------------------------------ */
   document.addEventListener("DOMContentLoaded", () => {
     window.hbHydrateRuleItemIcons();
-    initContribBottomRotator();
     startSilentActivityObservers();
     setTimeout(() => {
       loadHandbookState(true);

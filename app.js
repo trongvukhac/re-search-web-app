@@ -2109,7 +2109,7 @@ window.openStreakShieldModal = async function () {
     if (countEl) countEl.textContent = count;
     if (maxEl) maxEl.textContent = `/ ${max} khiên`;
 
-    // Cập nhật số khiên trên badge trang chủ và hành trình
+    // Cập nhật số khiên trên Lịch năng động và hành trình
     const b1 = document.getElementById("streakShieldsCount");
     const b2 = document.getElementById("journeyShieldsCount");
     if (b1) b1.textContent = `${count}/${max}`;
@@ -2830,39 +2830,11 @@ function renderProfileStats(profileData) {
   window.currentStreakCount = streak;
   window.currentStreakTier = streakTier;
 
-  const contribCard = $("#homeContributionCard");
-  if (contribCard) {
-    contribCard.setAttribute("data-streak-tier", streakTier);
-  }
-
-  window.getFlameSVG = getFlameSVG;
-  const flameHero = $("#streakFlameHero");
-  if (flameHero) {
-    flameHero.innerHTML = getFlameSVG(streakTier, 46);
-  }
-
-  if ($("#activityStreak"))
-    $("#activityStreak").innerHTML = `${streak} <span>ngày</span>`;
-
-  const tierLabel = $("#streakTierLabel");
-  if (tierLabel) {
-    tierLabel.textContent = getStreakTitle(streak, streakTier);
-  }
-
   const maxShields = profileData.maxShields || (streak >= 365 ? 8 : streak >= 200 ? 6 : streak >= 100 ? 5 : streak >= 50 ? 4 : 3);
   const syncedShieldVal = `${profileData.shields || 0}/${maxShields}`;
-  const shieldsCount = $("#streakShieldsCount");
-  if (shieldsCount) {
-    shieldsCount.textContent = syncedShieldVal;
-  }
   const journeyShieldsCount = $("#journeyShieldsCount");
   if (journeyShieldsCount) {
     journeyShieldsCount.textContent = syncedShieldVal;
-  }
-
-  const shieldNotice = $("#streakShieldNotice");
-  if (shieldNotice) {
-    shieldNotice.style.display = profileData.autoShieldUsed ? "block" : "none";
   }
 
   if ($("#profilePoints"))
@@ -2872,84 +2844,8 @@ function renderProfileStats(profileData) {
   if ($("#profileCount"))
     $("#profileCount").textContent = profileData.count || 0;
 
-  if ($("#restoreStreakContainer")) {
-    const container = $("#restoreStreakContainer");
-    container.style.display = profileData.canRestoreStreak ? "block" : "none";
-    const btn = container.querySelector("button");
-    if (btn) {
-      const cost = profileData.restoreShieldsCost || 1;
-      btn.innerHTML = `<svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Khôi phục chuỗi (${cost} khiên)`;
-    }
-  }
-
   if (typeof triggerMilestoneCelebration === "function") {
     triggerMilestoneCelebration(streak, streakTier);
-  }
-
-  const grid = $("#activityGrid");
-  if (grid) {
-    const days = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-    const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
-
-    window.restoreStreak = async function () {
-      const btn = document.querySelector("#restoreStreakContainer button");
-      try {
-        if (btn) {
-          btn.disabled = true;
-          btn.textContent = "Đang khôi phục...";
-        }
-        const res = await requestAPI("/api/auth/restore-streak", { method: "POST" });
-        toast(res?.message || "Đã khôi phục chuỗi thành công! 🛡️🔥");
-        await hydrateServer();
-      } catch (e) {
-        toast(e?.message || "Không thể khôi phục chuỗi.");
-        if (btn) {
-          btn.disabled = false;
-          const cost = profileData?.restoreShieldsCost || 1;
-          btn.innerHTML = `<svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Khôi phục chuỗi (${cost} khiên)`;
-        }
-      }
-    };
-    const today = now.getDay();
-    const vnDayIndex = today === 0 ? 6 : today - 1;
-
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() - vnDayIndex);
-
-    const weekDates = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(startOfWeek);
-      d.setDate(startOfWeek.getDate() + i);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      weekDates.push(`${y}-${m}-${day}`);
-    }
-
-    const activeSet = new Set(profileData.activityDays || []);
-
-    grid.innerHTML = days
-      .map((d, i) => {
-        const dateStr = weekDates[i];
-        const isActive = activeSet.has(dateStr);
-        const isToday = i === vnDayIndex;
-
-        let cls = "";
-        let mark = "";
-
-        if (isActive) {
-          cls = "done";
-          mark = getFlameSVG(streakTier, 14);
-        } else if (isToday) {
-          cls = "today";
-          mark = `<span style="opacity: 0.5;">${getFlameSVG(0, 13)}</span>`;
-        } else {
-          mark = "○";
-        }
-
-        return `<div class="day ${cls}"><small>${d}</small><i>${mark}</i></div>`;
-      })
-      .join("");
   }
 }
 
@@ -7922,22 +7818,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   if (document.getElementById("editContentContainer")) {
     editEditor = initEditor("editContentContainer", "Chỉnh sửa nội dung...");
-  }
-
-  const flameHero = $("#streakFlameHero");
-  if (flameHero && !flameHero.innerHTML) {
-    flameHero.innerHTML = getFlameSVG(0, 46);
-  }
-
-  const tierLabel = $("#streakTierLabel");
-  if (tierLabel && !tierLabel.textContent.trim()) {
-    tierLabel.textContent = getStreakTitle(0, 0);
-  }
-
-  const grid = $("#activityGrid");
-  if (grid && !grid.innerHTML) {
-    const days = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-    grid.innerHTML = days.map(d => `<div class="day"><small>${d}</small><i>○</i></div>`).join("");
   }
 
   syncFooterVersionUI();
@@ -26905,7 +26785,6 @@ function cardCornerDropY(cardX, cardWidth, effR) {
 }
 
 const CARD_EDGE_SNOW_SELECTOR = [
-  "#homeContributionCard",
   "#bannerStackCard",
   "#weeklyCompetitionModule",
   "#forum .mini-card",
