@@ -130,7 +130,7 @@
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
   <link rel="stylesheet" href="styles.css?v=5.2.2-calendar" />
-  <link rel="stylesheet" href="handbook.css?v=5.2.2-calendar" />
+  <link rel="stylesheet" href="handbook.css?v=5.2.2-home-hero" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -964,35 +964,12 @@
     <section id="home" class="page active-page" data-page="home">
       <div class="home-hero home-hero-2col" id="homeShowcaseRow">
         <div class="hero-copy">
-
-          <h1>Khám phá và kiến tạo tri thức.</h1>
+          <h1>Khám phá và <span>kiến tạo tri thức.</span></h1>
           <div class="hero-intro">
             <p>RE:SEARCH là nền tảng kết nối và chia sẻ tri thức dành cho sinh viên, nơi người học có cơ hội cùng trao
               đổi, chia sẻ góc nhìn, khám phá kiến thức và phát triển những ý tưởng mới.</p>
             <p>Không chỉ là nơi tìm kiếm lời giải đáp. RE:SEARCH mang đến không gian nơi mỗi cá nhân được tự do học hỏi,
               đóng góp và cùng nhau tạo nên một cộng đồng tri thức năng động.</p>
-          </div>
-          <div class="hero-actions">
-            <button class="button button-primary" id="askFromHome">
-              <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-              </svg> Tạo bài đăng
-            </button>
-            <button class="button button-quiet" data-route="forum">
-              Khám phá diễn đàn <svg class="ui-btn-icon" style="margin-left:6px; margin-right:0;" width="15" height="15"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-                stroke-linejoin="round">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-              </svg>
-            </button>
-            <button type="button" class="button button-quiet xmas-hero-tree-btn xmas-seasonal-control"
-              id="heroChristmasTreeBtn" onclick="openChristmasTreeModal(event)">
-              <span aria-hidden="true">🎄</span>
-              <span>Trang trí cây thông</span>
-            </button>
           </div>
         </div>
 
@@ -1031,6 +1008,28 @@
       </div>
 
       <div class="home-search-actions-row" aria-label="Tìm kiếm và lối tắt trang chủ">
+        <div class="hero-actions hero-actions-mobile">
+          <button class="button button-primary" id="askFromHome">
+            <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg> Tạo bài đăng
+          </button>
+          <button class="button button-quiet" data-route="forum">
+            Khám phá diễn đàn <svg class="ui-btn-icon" style="margin-left:6px; margin-right:0;" width="15" height="15"
+              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+          <button type="button" class="button button-quiet xmas-hero-tree-btn xmas-seasonal-control"
+            id="heroChristmasTreeBtn" onclick="openChristmasTreeModal(event)">
+            <span aria-hidden="true">🎄</span>
+            <span>Trang trí cây thông</span>
+          </button>
+        </div>
         <div class="hero-actions hero-actions-desktop">
           <button class="button button-primary" type="button" onclick="openQuestion()">＋ Tạo bài đăng</button>
           <button class="button button-outline" type="button" data-route="forum">Khám phá diễn đàn →</button>
