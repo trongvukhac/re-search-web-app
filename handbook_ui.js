@@ -822,7 +822,7 @@
       }
       if (stamp) classes.push("has-stamp");
       return `<div class="${classes.join(" ")}" title="${description}">
-        <span class="hb-cal-date" aria-hidden="true">${d.day}</span>
+        <span aria-hidden="true">${d.day}</span>
         <span class="sr-only">${description}</span>
         ${stamp ? `<span class="hb-cal-stamp">${stamp}</span>` : ""}
       </div>`;

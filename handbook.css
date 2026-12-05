@@ -374,6 +374,11 @@ html.dark-theme .hb-exchange-banner-card {
 
 /* --- LỊCH NĂNG ĐỘNG --- */
 
+.hb-bento-card.hb-area-streak {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .hb-area-streak[data-streak-tier] {
   --hb-streak-color: #4f9975;
   --hb-streak-ink: color-mix(in srgb, var(--hb-streak-color) 58%, var(--ink));

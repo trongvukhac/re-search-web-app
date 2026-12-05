@@ -1893,7 +1893,7 @@ const STREAK_MILESTONES = [
     tier: 1,
     title: "Người gieo mầm",
     color: "Xanh lam",
-    forumDesc: "Mở khoá giao diện thẻ thành tích mới",
+    forumDesc: "Mở khoá giao diện xanh lam cho Lịch năng động",
     studyDesc: "Mở kho âm thanh môi trường cơ bản, mở khoá tính năng tương tác trong không gian chung"
   },
   {
