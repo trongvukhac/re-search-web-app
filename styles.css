@@ -23680,6 +23680,12 @@ body.dark-theme .namecard-canvas .namecard-display-name.user-name-tier-8 {
   color: #43546e;
 }
 
+:is(.nc-highlight-icon, .nc-choice-icon) svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
 .nc-highlight-value {
   font: 650 17px/1.24 var(--unbounded);
   letter-spacing: -.04em;
@@ -24049,14 +24055,9 @@ body.dark-theme .namecard-canvas .namecard-display-name.user-name-tier-8 {
 .nc-choice-icon {
   display: grid;
   place-items: center;
-  height: 19px;
-  width: 19px;
+  height: 20px;
+  width: 20px;
   color: var(--primary);
-}
-
-.nc-choice-icon svg {
-  width: 15px;
-  height: 15px;
 }
 
 .nc-metric-choice[aria-pressed="true"] {

@@ -2680,6 +2680,10 @@ const NAMECARD_METRICS = new Set([
   "helpful", "limited-covers", "limited-frames", "limited-wallpapers", "calendar", "pinned-posts", "reading",
   ...NAMECARD_COMMUNITY_METRICS
 ]);
+const DEFAULT_NAMECARD_TILES = [
+  "contribution", "streak", "study-days", "study-time",
+  "calendar", null, "arena-rank", "arena-weeks"
+];
 
 function getNamecardTitles(unlockedStreak) {
   const titles = [{ id: "auto", label: "Theo chuỗi hiện tại" }];
@@ -2698,17 +2702,23 @@ function normalizeNamecardLayout(value, titles) {
   }
   const postIds = [...new Set((Array.isArray(value?.postIds) ? value.postIds : [value?.postId])
     .filter(id => Number.isSafeInteger(id) && id > 0))];
-  const legacyTiles = Array(NamecardGrid.size).fill(null);
-  ["contribution", ...((Array.isArray(value?.stats) ? value.stats : []).slice(0, 3))].forEach((key, index) => {
-    if (key) legacyTiles[index] = { key, color: value?.metricColors?.[index] === true };
-  });
-  if (value?.showCalendar === true) legacyTiles[4] = { key: "calendar" };
-  if (postIds.length) legacyTiles[6] = { key: "pinned-posts" };
-  if (value?.highlight === "reading") legacyTiles[8] = { key: "reading" };
-  const tiles = NamecardGrid.normalize(Array.isArray(value?.tiles) ? value.tiles : legacyTiles, key => NAMECARD_METRICS.has(key));
+  let tiles;
+  if (value == null) {
+    tiles = DEFAULT_NAMECARD_TILES.map(key => key ? { key } : null);
+  } else if (Array.isArray(value.tiles)) {
+    tiles = value.tiles;
+  } else {
+    tiles = Array(NamecardGrid.size).fill(null);
+    ["contribution", ...((Array.isArray(value.stats) ? value.stats : []).slice(0, 3))].forEach((key, index) => {
+      if (key) tiles[index] = { key, color: value.metricColors?.[index] === true };
+    });
+    if (value.showCalendar === true) tiles[4] = { key: "calendar" };
+    if (postIds.length) tiles[6] = { key: "pinned-posts" };
+    if (value.highlight === "reading") tiles[8] = { key: "reading" };
+  }
   return {
     title: titles.some(title => title.id === value?.title) ? value.title : "auto",
-    tiles,
+    tiles: NamecardGrid.normalize(tiles, key => NAMECARD_METRICS.has(key)),
     postIds,
     reading: {
       title: typeof value?.reading?.title === "string" ? value.reading.title.trim().slice(0, 100) : "",
