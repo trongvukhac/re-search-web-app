@@ -24292,6 +24292,17 @@ input:checked ~ .nc-selection-mark {
 
 input:checked ~ .nc-selection-mark svg { visibility: visible; }
 
+.nc-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 8px 0 12px;
+}
+
+.nc-share-actions .button { flex: 0 0 auto; }
+.nc-share-actions .nc-studio-help { flex: 1 1 120px; }
+
 #ncReadingFields {
   margin-top: 12px;
 }

@@ -9725,6 +9725,12 @@ function renderNamecardShowcase(container, title, data, showcase, preview = fals
     if (width === 2 && wideContent[key]) {
       return `<div class="nc-grid-wide" ${attributes}>${wideContent[key]}</div>`;
     }
+    if (preview && (key === "pinned-posts" || key === "reading")) {
+      const prompt = key === "reading" ? "Chọn sách hoặc nhập tên tài liệu" : "Chọn bài viết để ghim";
+      return `<div class="nc-grid-wide" ${attributes}><section class="nc-reading-feature">
+        <h3>${namecardMetricLabels[key]}</h3><p>${prompt}</p>
+      </section></div>`;
+    }
     if (!key || !Object.hasOwn(metrics, key)) {
       return `<div class="nc-highlight-tile nc-highlight-empty" style="${position}" aria-hidden="true"></div>`;
     }
@@ -10336,6 +10342,59 @@ let namecardStudioTiles = Array(NamecardGrid.size).fill(null);
 let namecardStudioSlot = 0;
 let namecardDraggedTile = null;
 
+const namecardShareInputs = {
+  "pinned-posts": {
+    status: "#ncPostShareStatus",
+    hasContent: () => Boolean($("#ncPostInputs input:checked")),
+    empty: "Chọn ít nhất một bài viết."
+  },
+  reading: {
+    status: "#ncReadingShareStatus",
+    hasContent: () => Boolean($("#ncReadingTitle").value.trim()),
+    empty: "Chọn sách hoặc nhập tên tài liệu."
+  }
+};
+const namecardShareConfigured = new Set();
+
+function findFreeNamecardShareTiles(key) {
+  for (let index = 0; index < namecardStudioTiles.length; index++) {
+    if (namecardStudioTiles[index] || namecardStudioTiles[index + 1]) continue;
+    const tiles = NamecardGrid.place(namecardStudioTiles, index, key);
+    if (tiles) return tiles;
+  }
+  return null;
+}
+
+function updateNamecardShareControls() {
+  for (const [key, { status, hasContent, empty }] of Object.entries(namecardShareInputs)) {
+    const index = namecardStudioTiles.findIndex(tile => tile?.key === key);
+    const placed = index >= 0;
+    const hasSelection = hasContent();
+    const hasRoom = placed || Boolean(findFreeNamecardShareTiles(key));
+    const button = $(`[data-nc-share="${key}"]`);
+    button.textContent = placed ? "Ẩn khỏi Namecard" : "Hiện trên Namecard";
+    button.disabled = !namecardEditorData || (!placed && (!hasSelection || !hasRoom));
+    let message = empty;
+    if (hasSelection) {
+      if (placed) message = `Hiển thị ở ô ${index + 1}–${index + 2} khi lưu.`;
+      else if (hasRoom) message = "Đang ẩn khỏi Namecard.";
+      else message = "Cần hai ô trống liền nhau. Bạn có thể sắp xếp lại trong Bố cục.";
+    }
+    $(status).textContent = message;
+  }
+}
+
+function addNamecardShareOnFirstSelection(key) {
+  if (namecardShareConfigured.has(key) || !namecardShareInputs[key].hasContent()) return;
+  namecardShareConfigured.add(key);
+  if (namecardStudioTiles.some(tile => tile?.key === key)) return;
+  const tiles = findFreeNamecardShareTiles(key);
+  if (tiles) {
+    namecardStudioTiles = tiles;
+    updateNamecardStudioSelection();
+  }
+}
+
 function updateNamecardPreviewMode() {
   const editing = namecardEditorData && !$("#studioPanelShowcase").hidden && !$("#ncStudioMetrics").hidden;
   $("#demoNamecardShowcase").dataset.editLayout = String(Boolean(editing));
@@ -10415,6 +10474,10 @@ function writeNamecardLayoutInputs(layout) {
   $("#ncReadingNote").value = layout.reading.note;
   namecardStudioTiles = layout.tiles.map(tile => tile ? { ...tile } : null);
   namecardStudioSlot = 0;
+  namecardShareConfigured.clear();
+  for (const [key, { hasContent }] of Object.entries(namecardShareInputs)) {
+    if (hasContent() || namecardStudioTiles.some(tile => tile?.key === key)) namecardShareConfigured.add(key);
+  }
   showNamecardGridStatus();
   updateNamecardStudioSelection();
   updateNamecardPostSelection();
@@ -10461,7 +10524,7 @@ function setupNamecardLayoutEditor(data) {
       <small>${escapeHTML([
         metrics[key] ?? (NamecardGrid.span(key) === 2 ? "2 ô" : "Ngoài Top 10"),
         data.showcase.communityRanks[key]?.period,
-        key === "calendar" ? "Công khai mật độ tháng" : ""
+        key === "calendar" ? "Công khai mật độ tháng" : key === "reading" ? "Từ Kệ sách" : ""
       ].filter(Boolean).join(" · "))}</small>
       <span class="nc-choice-position" hidden></span>
     </button>`
@@ -10476,6 +10539,7 @@ function setupNamecardLayoutEditor(data) {
       button.textContent = title;
       button.onclick = () => {
         $("#ncReadingTitle").value = title.slice(0, 100);
+        addNamecardShareOnFirstSelection("reading");
         checkNamecardDirty();
       };
       return button;
@@ -10571,6 +10635,8 @@ $("#ncMetricChoices").addEventListener("click", event => {
   if (button) placeNamecardStudioTile(namecardStudioSlot, button.dataset.ncMetric);
 });
 $("#ncClearMetricBtn").addEventListener("click", () => {
+  const key = namecardStudioTiles[namecardStudioSlot]?.key;
+  if (Object.hasOwn(namecardShareInputs, key)) namecardShareConfigured.add(key);
   namecardStudioTiles[namecardStudioSlot] = null;
   showNamecardGridStatus();
   updateNamecardStudioSelection();
@@ -10587,8 +10653,28 @@ $("#ncSettingsNav").addEventListener("click", event => {
   const button = event.target.closest("[data-nc-settings]");
   if (button) showNamecardSettingsPanel(button.dataset.ncSettings);
 });
+$("#ncShowcaseEditor").addEventListener("click", event => {
+  const key = event.target.closest("[data-nc-share]")?.dataset.ncShare;
+  if (!key) return;
+  const index = namecardStudioTiles.findIndex(tile => tile?.key === key);
+  if (index >= 0) {
+    namecardStudioTiles[index] = null;
+  } else {
+    const tiles = findFreeNamecardShareTiles(key);
+    if (!tiles) return;
+    namecardStudioTiles = tiles;
+  }
+  namecardShareConfigured.add(key);
+  updateNamecardStudioSelection();
+  checkNamecardDirty();
+});
 $("#ncShowcaseEditor").addEventListener("input", event => {
-  if (event.target.closest("#ncPostInputs")) updateNamecardPostSelection();
+  if (event.target.closest("#ncPostInputs")) {
+    updateNamecardPostSelection();
+    addNamecardShareOnFirstSelection("pinned-posts");
+  } else if (event.target.id === "ncReadingTitle") {
+    addNamecardShareOnFirstSelection("reading");
+  }
   checkNamecardDirty();
 });
 
@@ -10634,6 +10720,7 @@ function checkNamecardDirty() {
   }
 
   // Cập nhật xem trước live trực tiếp
+  updateNamecardShareControls();
   updateLiveDemoPreview();
 }
 
