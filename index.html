@@ -129,7 +129,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.2.4-namecard-defaults" />
+  <link rel="stylesheet" href="styles.css?v=5.2.4-namecard-guide" />
   <link rel="stylesheet" href="handbook.css?v=5.2.4-calendar-density" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -6209,10 +6209,16 @@
                 <button type="button" data-nc-settings="calendar" aria-controls="ncStudioCalendar" aria-pressed="false">Kệ sách</button>
               </div>
               <section class="nc-studio-section nc-studio-metrics" id="ncStudioMetrics" data-nc-settings-panel="metrics" aria-labelledby="ncStudioMetricsTitle">
-                <div class="nc-studio-section-head">
-                  <h3 id="ncStudioMetricsTitle">Bố cục Namecard</h3>
-                  <p>Kéo nội dung lên Namecard xem trước, hoặc chọn ô trên thẻ rồi bấm vào nội dung.</p>
-                </div>
+                <h3 id="ncStudioMetricsTitle">Bố cục Namecard</h3>
+                <details class="nc-studio-guide" id="ncStudioGuide">
+                  <summary>Hướng dẫn tùy chỉnh</summary>
+                  <ol>
+                    <li>Chọn ô trên thẻ xem trước rồi bấm vào nội dung muốn thêm. Trên máy tính, bạn cũng có thể kéo nội dung vào ô hoặc kéo các ô để đổi chỗ.</li>
+                    <li>Lịch năng động, Bài viết đã ghim và Gợi ý đọc cần hai ô liền nhau trong cùng hàng.</li>
+                    <li>Dùng <strong>Màu của ô</strong> để đổi màu hoặc <strong>Để trống ô</strong> để gỡ nội dung. Các mục <strong>Danh hiệu</strong>, <strong>Bài đã ghim</strong> và <strong>Kệ sách</strong> có phần chỉnh riêng.</li>
+                    <li>Bấm <strong>Lưu thay đổi</strong> để cập nhật Namecard.</li>
+                  </ol>
+                </details>
                 <p id="ncGridStatus" class="nc-studio-help" role="status" hidden></p>
                 <div class="nc-metric-color-row">
                   <h4 id="ncMetricColorLabel">Màu ô 1</h4>
@@ -10253,7 +10259,7 @@
 
   <script src="book-reader.js?v=5.2.4-namecard" defer></script>
   <script src="namecard-grid.js?v=5.2.4-namecard-grid" defer></script>
-  <script src="app.js?v=5.2.4-pinned-titles" defer></script>
+  <script src="app.js?v=5.2.4-namecard-guide" defer></script>
   <script src="handbook_ui.js?v=5.2.4-calendar-palettes" defer></script>
 </body>
 

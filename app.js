@@ -10359,6 +10359,7 @@ const namecardShareInputs = {
   }
 };
 const namecardShareConfigured = new Set();
+const namecardGuideSeen = new Set();
 
 function findFreeNamecardShareTiles(key) {
   for (let index = 0; index < namecardStudioTiles.length; index++) {
@@ -10402,6 +10403,16 @@ function addNamecardShareOnFirstSelection(key) {
 function updateNamecardPreviewMode() {
   const editing = namecardEditorData && !$("#studioPanelShowcase").hidden && !$("#ncStudioMetrics").hidden;
   $("#demoNamecardShowcase").dataset.editLayout = String(Boolean(editing));
+  if (!editing || !$("#editNamecardModal").open || !session?.id) return;
+
+  const key = `namecard-guide-seen:${session.id}`;
+  if (namecardGuideSeen.has(key)) return;
+  namecardGuideSeen.add(key);
+  try {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, "1");
+  } catch (_) { }
+  $("#ncStudioGuide").open = true;
 }
 
 function showNamecardSettingsPanel(key) {
@@ -10496,6 +10507,7 @@ function setupNamecardLayoutEditor(data) {
   status.textContent = editor ? "" : "Chưa tải được nội dung hiển thị. Hãy mở lại Studio để thử lại.";
   if (!editor) return;
 
+  $("#ncStudioGuide").open = false;
   showNamecardSettingsPanel("metrics");
   $("#ncTitleChoices").innerHTML = editor.titles.map(({ id, label, tier }) => `
     <label class="nc-title-choice">
@@ -11025,6 +11037,7 @@ window.openEditNamecardModal = async function (section = "all") {
   const modal = $("#editNamecardModal");
   if (modal) {
     modal.showModal();
+    updateNamecardPreviewMode();
     if (section === "name" && $("#namecardDisplayNameInput")) {
       setTimeout(() => {
         try {
