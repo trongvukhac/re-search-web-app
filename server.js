@@ -6,6 +6,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const zlib = require("node:zlib");
 const { DatabaseSync } = require("node:sqlite");
+const NamecardGrid = require("./namecard-grid");
 
 const ROOT = __dirname;
 if (fs.existsSync(path.join(ROOT, ".env"))) {
@@ -26,13 +27,33 @@ function computeAppBuildId() {
     h.update(fs.readFileSync(path.join(ROOT, "index.html")));
     h.update(fs.readFileSync(path.join(ROOT, "app.js")));
     h.update(fs.readFileSync(path.join(ROOT, "styles.css")));
+    h.update(fs.readFileSync(path.join(ROOT, "namecard-grid.js")));
     return h.digest("hex").slice(0, 10);
   } catch (e) {
     return Date.now().toString(36);
   }
 }
 const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = "5.2.3";
+const APP_VERSION = require("./package.json").version;
+const APP_CHANGELOGS = new Map([
+  ["5.2.3", "Tối ưu tải âm thanh và giảm chi phí vận hành Fly.io."],
+  ["5.2.4", [
+    "Namecard có lưới 12 ô tùy chỉnh ngay trên thẻ xem trước. Bạn có thể thêm lịch mini, bài viết đã ghim, gợi ý đọc, lượt Hữu ích, bộ sưu tập và thứ hạng Top 10 theo kỳ.",
+    "Lịch năng động trong Sổ tay khám phá có bốn mức màu theo theme chuỗi. Những ngày thắp chuỗi hoặc dùng khiên có dấu nghiêng ở góc."
+  ].join("\n\n")]
+]);
+
+function getAppChangelog(version) {
+  const releaseNotes = APP_CHANGELOGS.get(version);
+  let changelog;
+  try {
+    changelog = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(`app_changelog_${version}`)?.value;
+    if (!changelog && !releaseNotes && version === APP_VERSION) {
+      changelog = db.prepare("SELECT value FROM kv_store WHERE key = 'app_changelog'").get()?.value;
+    }
+  } catch (_) { }
+  return changelog || releaseNotes || "Nâng cao trải nghiệm người dùng";
+}
 
 function isMaintenanceMode() {
   return process.env.MAINTENANCE_MODE === "1" || process.env.MAINTENANCE_MODE === "true";
@@ -1774,6 +1795,10 @@ try {
         locked_until TEXT,
         bio TEXT,
         cover_image TEXT,
+        custom_cover_last_changed INTEGER NOT NULL DEFAULT 0,
+        custom_cover_cooldown_days INTEGER NOT NULL DEFAULT 0,
+        custom_study_bg_last_changed INTEGER NOT NULL DEFAULT 0,
+        custom_study_bg_cooldown_days INTEGER NOT NULL DEFAULT 0,
         namecard_frame TEXT DEFAULT 'default',
         namecard_theme TEXT DEFAULT 'default',
         avatar_last_changed INTEGER,
@@ -1787,12 +1812,16 @@ try {
       INSERT INTO users_v2 (
         id, email, password_hash, display_name, role, created_at, updated_at,
         student_id, real_name, class_name, avatar, avatar_changed, locked_until,
-        bio, cover_image, namecard_frame, namecard_theme, avatar_last_changed, email_changed
+        bio, cover_image, namecard_frame, namecard_theme, avatar_last_changed, email_changed,
+        custom_cover_last_changed, custom_cover_cooldown_days,
+        custom_study_bg_last_changed, custom_study_bg_cooldown_days
       )
       SELECT 
         id, email, password_hash, display_name, role, created_at, updated_at,
         student_id, real_name, class_name, avatar, avatar_changed, locked_until,
-        bio, cover_image, namecard_frame, namecard_theme, avatar_last_changed, email_changed
+        bio, cover_image, namecard_frame, namecard_theme, avatar_last_changed, email_changed,
+        custom_cover_last_changed, custom_cover_cooldown_days,
+        custom_study_bg_last_changed, custom_study_bg_cooldown_days
       FROM users;
     `);
 
@@ -1802,6 +1831,9 @@ try {
     `);
     db.exec("PRAGMA foreign_keys = ON;");
     console.log("[Migration] users table successfully updated to support 'member' role and inactivity tracking.");
+  }
+  if (!db.prepare("PRAGMA table_info(users)").all().some(column => column.name === "namecard_layout")) {
+    db.exec("ALTER TABLE users ADD COLUMN namecard_layout TEXT");
   }
 
   // Khởi tạo bảng Sổ tay năng động, Túi đồ & Rương may mắn
@@ -2078,6 +2110,7 @@ function deleteUserPermanently(userId) {
         cover_image = 'default',
         namecard_frame = 'default',
         namecard_theme = 'default',
+        namecard_layout = NULL,
         avatar_changed = 0,
         avatar_last_changed = NULL,
         email_changed = 0,
@@ -2638,6 +2671,92 @@ function getAuthorStreakTier(userId) {
   } catch (e) {
     return 0;
   }
+}
+
+const NAMECARD_COMMUNITY_METRICS = ["rank-contributions", "rank-competition", "rank-study", "rank-streak", "rank-likes"];
+const NAMECARD_METRICS = new Set([
+  "contribution", "posts", "streak", "max-streak", "active-days", "study-time", "study-days",
+  "arena-weeks", "arena-score", "arena-last", "arena-rank", "arena-perfect", "arena-speed",
+  "helpful", "limited-covers", "limited-frames", "limited-wallpapers", "calendar", "pinned-posts", "reading",
+  ...NAMECARD_COMMUNITY_METRICS
+]);
+
+function getNamecardTitles(unlockedStreak) {
+  const titles = [{ id: "auto", label: "Theo chuỗi hiện tại" }];
+  const milestones = [3, 7, 14, 30, 50, 100, 200, 365];
+  for (const [index, days] of milestones.entries()) {
+    const tier = index + 1;
+    if (days <= unlockedStreak) titles.push({ id: `streak-${days}`, label: getStreakTitle(days, tier), tier });
+  }
+  titles.push({ id: "none", label: "Ẩn danh hiệu" });
+  return titles;
+}
+
+function normalizeNamecardLayout(value, titles) {
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { value = null; }
+  }
+  const postIds = [...new Set((Array.isArray(value?.postIds) ? value.postIds : [value?.postId])
+    .filter(id => Number.isSafeInteger(id) && id > 0))];
+  const legacyTiles = Array(NamecardGrid.size).fill(null);
+  ["contribution", ...((Array.isArray(value?.stats) ? value.stats : []).slice(0, 3))].forEach((key, index) => {
+    if (key) legacyTiles[index] = { key, color: value?.metricColors?.[index] === true };
+  });
+  if (value?.showCalendar === true) legacyTiles[4] = { key: "calendar" };
+  if (postIds.length) legacyTiles[6] = { key: "pinned-posts" };
+  if (value?.highlight === "reading") legacyTiles[8] = { key: "reading" };
+  const tiles = NamecardGrid.normalize(Array.isArray(value?.tiles) ? value.tiles : legacyTiles, key => NAMECARD_METRICS.has(key));
+  return {
+    title: titles.some(title => title.id === value?.title) ? value.title : "auto",
+    tiles,
+    postIds,
+    reading: {
+      title: typeof value?.reading?.title === "string" ? value.reading.title.trim().slice(0, 100) : "",
+      note: typeof value?.reading?.note === "string" ? value.reading.note.trim().slice(0, 120) : ""
+    }
+  };
+}
+
+function getNamecardExtraMetrics(userId, limitedItems, keys) {
+  const metrics = {};
+  if (keys.includes("helpful")) {
+    metrics.helpful = db.prepare(`
+      SELECT
+        (SELECT count(*) FROM votes v JOIN posts p ON p.id = v.target_id
+          WHERE v.target_type = 'post' AND v.vote_value > 0 AND p.author_id = ? AND p.status = 'visible')
+        + (SELECT count(*) FROM votes v JOIN responses r ON r.id = v.target_id JOIN posts p ON p.id = r.post_id
+          WHERE v.target_type = 'response' AND v.vote_value > 0 AND r.author_id = ?
+            AND r.status = 'visible' AND p.status = 'visible') AS total
+    `).get(userId, userId).total;
+  }
+  if (keys.includes("limited-covers") || keys.includes("limited-frames")) {
+    const owned = db.prepare("SELECT item_type, item_id, expires_at FROM user_limited_items WHERE user_id = ?").all(userId);
+    const now = getVietnamTimestampMs();
+    const available = owned.filter(item => !item.expires_at || Date.parse(item.expires_at) > now);
+    if (keys.includes("limited-covers")) {
+      metrics["limited-covers"] = available.filter(item => item.item_type === "cover" && LIMITED_COVER_IDS.has(item.item_id)).length;
+    }
+    if (keys.includes("limited-frames")) {
+      metrics["limited-frames"] = available.filter(item => item.item_type === "frame" && LIMITED_FRAME_IDS.has(item.item_id)).length;
+    }
+  }
+  if (keys.includes("limited-wallpapers")) {
+    // This list is built from the user's unlocked limited study backgrounds.
+    metrics["limited-wallpapers"] = new Set(limitedItems.studyBackgrounds).size;
+  }
+  return metrics;
+}
+
+function getNamecardPosts(userId, postIds = null) {
+  const postFilter = postIds ? JSON.stringify(postIds) : null;
+  return db.prepare(`
+    SELECT p.id, p.title
+    FROM posts p LEFT JOIN communities c ON c.id = p.community_id
+    WHERE p.author_id = ? AND p.is_anonymous = 0 AND p.status = 'visible'
+      AND (p.community_id IS NULL OR (c.privacy = 'public' AND c.status = 'active'))
+      AND (? IS NULL OR p.id IN (SELECT value FROM json_each(?)))
+    ORDER BY p.id DESC
+  `).all(userId, postFilter, postFilter);
 }
 
 function publicUser(user, streakInfo = null) {
@@ -6989,6 +7108,105 @@ async function api(request, response, url) {
     return { top10, currentUserEntry };
   }
 
+  function getCommunityStreakLeaderboardRows() {
+    const todayDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+    const formatYMD = (d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+
+    const todayKey = formatYMD(todayDate);
+    const cachedStreakSnapshot = global._leaderboardStreakSnapshot;
+    let streakList = cachedStreakSnapshot && cachedStreakSnapshot.date === todayKey
+      && Date.now() - cachedStreakSnapshot.ts < 10 * 60 * 1000
+      ? cachedStreakSnapshot.rows
+      : null;
+    if (!streakList) {
+      const students = db
+        .prepare("SELECT id, display_name as displayName, avatar, role, cover_image as coverImage, namecard_frame as namecardFrame, student_id as studentId, class_name as className FROM users WHERE role NOT IN ('admin', 'lecturer') AND id != 89")
+        .all();
+
+      streakList = students.map(s => {
+        const streakInfo = calculateUserStreak(s.id, todayDate, formatYMD);
+        return {
+          id: s.id,
+          userId: s.id,
+          displayName: s.displayName,
+          avatar: s.avatar,
+          initials: s.avatar || getAvatarEmoji(s.displayName),
+          role: s.role,
+          coverImage: s.coverImage || "default",
+          namecardFrame: s.namecardFrame || "none",
+          streak: streakInfo.streak,
+          streakTier: streakInfo.streakTier,
+          streakStartDate: streakInfo.streakStartDate,
+          streakStartCreatedAt: streakInfo.streakStartCreatedAt
+        };
+      });
+
+      streakList.sort((a, b) => {
+        if (b.streak !== a.streak) return b.streak - a.streak;
+        if (a.streakStartDate !== b.streakStartDate) return a.streakStartDate.localeCompare(b.streakStartDate);
+        if (a.streakStartCreatedAt !== b.streakStartCreatedAt) return a.streakStartCreatedAt.localeCompare(b.streakStartCreatedAt);
+        return a.id - b.id;
+      });
+      global._leaderboardStreakSnapshot = { date: todayKey, rows: streakList, ts: Date.now() };
+    }
+
+    return streakList;
+  }
+
+  function getCommunityLikesLeaderboardRows() {
+    return getCachedLeaderboardRows("alltime:likes", () => db
+      .prepare(`
+        SELECT
+          u.id,
+          u.display_name as displayName,
+          u.avatar,
+          u.role,
+          u.cover_image as coverImage,
+          u.namecard_frame as namecardFrame,
+          COUNT(nl.id) as likesCount,
+          MAX(nl.created_at) as reachedAt
+        FROM users u
+        JOIN namecard_likes nl ON u.id = nl.to_user_id
+        WHERE u.id != 89
+        GROUP BY u.id
+        ORDER BY likesCount DESC, reachedAt ASC, u.id ASC
+      `)
+      .all());
+  }
+
+  function getNamecardCommunityRanks(userId, keys) {
+    const ranks = {};
+    const nowMs = Date.now();
+    const month = new Date(nowMs + 7 * 3600000).getUTCMonth() + 1;
+    const periods = { week: "Tuần này", month: `Tháng ${month}`, quarter: `Quý ${Math.ceil(month / 3)}` };
+    const periodicBoards = {
+      "rank-contributions": getContributionsPeriodLeaderboard,
+      "rank-competition": getCompetitionPeriodLeaderboard,
+      "rank-study": getStudyPeriodLeaderboard
+    };
+    for (const key of keys) {
+      const board = periodicBoards[key];
+      const record = (rows, period) => {
+        const index = rows.slice(0, 10).findIndex(row => (row.userId ?? row.id) === userId);
+        if (index >= 0 && (!ranks[key] || index + 1 < ranks[key].rank)) ranks[key] = { rank: index + 1, period };
+      };
+      if (board) {
+        for (const [period, label] of Object.entries(periods)) {
+          const season = key === "rank-competition" && period === "quarter"
+            ? ARENA_SEASONS.find(entry => nowMs >= entry.startMs && nowMs < entry.endExclusiveMs) : null;
+          record(board(period, null).top10, season?.label || label);
+        }
+      } else if (key === "rank-streak") record(getCommunityStreakLeaderboardRows(), "");
+      else if (key === "rank-likes") record(getCommunityLikesLeaderboardRows(), "");
+    }
+    return ranks;
+  }
+
   if (method === "GET" && pathName === "/api/leaderboard") {
     const user = sessionFrom(request);
     const reqPeriod = ["week", "month", "quarter"].includes(url.searchParams.get("period")) ? url.searchParams.get("period") : "week";
@@ -7043,51 +7261,7 @@ async function api(request, response, url) {
     }));
 
     // 2. TOP GIỮ CHUỖI (Bao gồm cả thành viên ngoài trường)
-    const todayDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
-    const formatYMD = (d) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    };
-
-    const todayKey = formatYMD(todayDate);
-    const cachedStreakSnapshot = global._leaderboardStreakSnapshot;
-    let streakList = cachedStreakSnapshot && cachedStreakSnapshot.date === todayKey
-      && Date.now() - cachedStreakSnapshot.ts < leaderboardCacheTtl
-      ? cachedStreakSnapshot.rows
-      : null;
-    if (!streakList) {
-      const students = db
-        .prepare("SELECT id, display_name as displayName, avatar, role, cover_image as coverImage, namecard_frame as namecardFrame, student_id as studentId, class_name as className FROM users WHERE role NOT IN ('admin', 'lecturer') AND id != 89")
-        .all();
-
-      streakList = students.map(s => {
-        const streakInfo = calculateUserStreak(s.id, todayDate, formatYMD);
-        return {
-          id: s.id,
-          userId: s.id,
-          displayName: s.displayName,
-          avatar: s.avatar,
-          initials: s.avatar || getAvatarEmoji(s.displayName),
-          role: s.role,
-          coverImage: s.coverImage || "default",
-          namecardFrame: s.namecardFrame || "none",
-          streak: streakInfo.streak,
-          streakTier: streakInfo.streakTier,
-          streakStartDate: streakInfo.streakStartDate,
-          streakStartCreatedAt: streakInfo.streakStartCreatedAt
-        };
-      });
-
-      streakList.sort((a, b) => {
-        if (b.streak !== a.streak) return b.streak - a.streak;
-        if (a.streakStartDate !== b.streakStartDate) return a.streakStartDate.localeCompare(b.streakStartDate);
-        if (a.streakStartCreatedAt !== b.streakStartCreatedAt) return a.streakStartCreatedAt.localeCompare(b.streakStartCreatedAt);
-        return a.id - b.id;
-      });
-      global._leaderboardStreakSnapshot = { date: todayKey, rows: streakList, ts: Date.now() };
-    }
+    const streakList = getCommunityStreakLeaderboardRows();
 
     const topStreakUsers = streakList.slice(0, 10).map((s, idx) => ({
       ...s,
@@ -7134,24 +7308,7 @@ async function api(request, response, url) {
 
     // 4. TOP HẤP DẪN (Đo số lượt tim thẻ tên của người dùng, không bao gồm ID 89)
     // Nếu cùng số tim, xếp hạng theo người đạt được số tim đó sớm nhất (MAX(nl.created_at) ASC)
-    const allLikesUsers = getCachedLeaderboardRows("alltime:likes", () => db
-      .prepare(`
-        SELECT 
-          u.id, 
-          u.display_name as displayName, 
-          u.avatar, 
-          u.role,
-          u.cover_image as coverImage,
-          u.namecard_frame as namecardFrame,
-          COUNT(nl.id) as likesCount,
-          MAX(nl.created_at) as reachedAt
-        FROM users u
-        JOIN namecard_likes nl ON u.id = nl.to_user_id
-        WHERE u.id != 89
-        GROUP BY u.id
-        ORDER BY likesCount DESC, reachedAt ASC, u.id ASC
-      `)
-      .all());
+    const allLikesUsers = getCommunityLikesLeaderboardRows();
 
     const topLikesUsers = allLikesUsers.slice(0, 10).map((u, idx) => ({
       id: u.id,
@@ -7622,7 +7779,7 @@ async function api(request, response, url) {
   const namecardMatch = pathName.match(/^\/api\/users\/(\d+)\/namecard$/);
   if (method === "GET" && namecardMatch) {
     const targetUserId = Number(namecardMatch[1]);
-    const targetUser = db.prepare("SELECT id, display_name, email, role, avatar, bio, cover_image, namecard_frame, namecard_theme, student_id, real_name, class_name, created_at FROM users WHERE id = ?").get(targetUserId);
+    const targetUser = db.prepare("SELECT id, display_name, email, role, avatar, bio, cover_image, namecard_frame, namecard_theme, namecard_layout, student_id, real_name, class_name, created_at FROM users WHERE id = ?").get(targetUserId);
     if (!targetUser) return error(response, 404, "Không tìm thấy người dùng.");
 
     // Cập nhật cấp vật phẩm và thu hồi tự động nếu trang bị đã hết hạn
@@ -7835,8 +7992,33 @@ async function api(request, response, url) {
       const existingLike = db.prepare("SELECT 1 FROM namecard_likes WHERE from_user_id = ? AND to_user_id = ?").get(viewer.id, targetUser.id);
       hasLiked = Boolean(existingLike);
     }
+    const titles = getNamecardTitles(Math.max(currentStreak, maxStreak));
+    const layout = normalizeNamecardLayout(targetUser.namecard_layout, titles);
+    const tileKeys = layout.tiles.flatMap(tile => tile ? [tile.key] : []);
+    const editablePosts = isSelf ? getNamecardPosts(targetUser.id) : null;
+    if (editablePosts) {
+      const publicPostIds = new Set(editablePosts.map(post => post.id));
+      layout.postIds = layout.postIds.filter(id => publicPostIds.has(id));
+    }
+    const pinnedPosts = tileKeys.includes("pinned-posts") && layout.postIds.length
+      ? (editablePosts ? editablePosts.filter(post => layout.postIds.includes(post.id)) : getNamecardPosts(targetUser.id, layout.postIds))
+      : [];
+    const reading = tileKeys.includes("reading") && layout.reading.title ? layout.reading : null;
+    const selectedTitle = titles.find(title => title.id === layout.title);
+    const displayTitle = layout.title === "auto" ? streakTitle : layout.title === "none" ? "" : selectedTitle.label;
+    const displayTitleTier = layout.title === "auto" ? streakTier : selectedTitle.tier ?? null;
+    const communityRanks = getNamecardCommunityRanks(targetUser.id, isSelf ? NAMECARD_COMMUNITY_METRICS : tileKeys);
+    const extraMetrics = getNamecardExtraMetrics(targetUser.id, limitedItems, isSelf ? [...NAMECARD_METRICS] : tileKeys);
+    const showcase = { displayTitle, displayTitleTier, tiles: layout.tiles, communityRanks, extraMetrics, pinnedPosts, reading };
+    if (tileKeys.includes("calendar") || isSelf) {
+      const { year, month, days } = handbook.getMonthlyEnergyCalendar(db, targetUser.id);
+      const calendar = { year, month, levels: days.map(day => day.level) };
+      if (tileKeys.includes("calendar")) showcase.calendar = calendar;
+      if (isSelf) showcase.editor = { layout, titles, posts: editablePosts, calendar };
+    }
 
     return json(response, 200, {
+      showcase,
       user: {
         id: targetUser.id,
         userCode: String(targetUser.id).padStart(5, '0'),
@@ -7906,6 +8088,7 @@ async function api(request, response, url) {
       coverImage,
       namecardFrame,
       namecardTheme,
+      namecardLayout,
     } = body;
 
     const currentUser = db.prepare("SELECT * FROM users WHERE id=?").get(user.id);
@@ -7936,6 +8119,29 @@ async function api(request, response, url) {
     const maxStreak = getUserMaxStreak(user.id);
     const unlockedStreak = Math.max(streakInfo.streak || 0, maxStreak);
     const isPrivileged = currentUser.role === "admin" || currentUser.role === "ta";
+    let savedNamecardLayout = currentUser.namecard_layout;
+    if (namecardLayout !== undefined) {
+      if (!namecardLayout || typeof namecardLayout !== "object" || Array.isArray(namecardLayout)) {
+        return error(response, 400, "Bố cục thẻ tên không hợp lệ.");
+      }
+      const titles = getNamecardTitles(unlockedStreak);
+      if (!titles.some(title => title.id === namecardLayout.title)) {
+        return error(response, 400, "Danh hiệu này chưa được mở khoá.");
+      }
+      const layout = normalizeNamecardLayout(namecardLayout, titles);
+      if (namecardLayout.tiles !== undefined &&
+          (!Array.isArray(namecardLayout.tiles) || namecardLayout.tiles.length !== NamecardGrid.size ||
+            namecardLayout.tiles.filter(Boolean).length !== layout.tiles.filter(Boolean).length)) {
+        return error(response, 400, "Các ô trên Namecard bị trùng, chồng lên nhau hoặc vượt khỏi hàng.");
+      }
+      if (layout.postIds.length && getNamecardPosts(user.id, layout.postIds).length !== layout.postIds.length) {
+        return error(response, 400, "Chỉ có thể ghim bài viết công khai có tên tác giả của bạn.");
+      }
+      if (layout.tiles.some(tile => tile?.key === "reading") && !layout.reading.title) {
+        return error(response, 400, "Hãy nhập tên tài liệu muốn giới thiệu.");
+      }
+      savedNamecardLayout = JSON.stringify(layout);
+    }
 
     const COVER_DAYS_MAP = new Map([
       ["default", 0],
@@ -8083,7 +8289,7 @@ async function api(request, response, url) {
     try {
       db.prepare(`
         UPDATE users 
-        SET email=?, role=?, email_changed=?, student_id=?, real_name=?, class_name=?, display_name=?, bio=?, avatar=?, avatar_changed=?, avatar_last_changed=?, cover_image=?, custom_cover_last_changed=?, custom_cover_cooldown_days=?, namecard_frame=?, namecard_theme=?, updated_at=CURRENT_TIMESTAMP
+        SET email=?, role=?, email_changed=?, student_id=?, real_name=?, class_name=?, display_name=?, bio=?, avatar=?, avatar_changed=?, avatar_last_changed=?, cover_image=?, custom_cover_last_changed=?, custom_cover_cooldown_days=?, namecard_frame=?, namecard_theme=?, namecard_layout=?, updated_at=CURRENT_TIMESTAMP
         WHERE id=?
       `).run(
         newEmail,
@@ -8102,6 +8308,7 @@ async function api(request, response, url) {
         customCoverCooldownDays,
         newFrame,
         newTheme,
+        savedNamecardLayout,
         user.id,
       );
       if ((newCoverImage !== (currentUser.cover_image || "default") || newFrame !== (currentUser.namecard_frame || "default")) && handbook?.recordSpecialQuestProgress) {
@@ -11414,16 +11621,11 @@ async function api(request, response, url) {
 
   // --- APP VERSION CHECK ---
   if (method === "GET" && pathName === "/api/app-version") {
-    let changelogText = "Tối ưu tải âm thanh và giảm chi phí vận hành Fly.io.";
-    try {
-      const row = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(`app_changelog_${APP_VERSION}`);
-      if (row && row.value) changelogText = row.value;
-    } catch (e) { }
     return json(response, 200, {
       ok: true,
       version: APP_VERSION,
       buildId: APP_BUILD_ID,
-      changelog: changelogText,
+      changelog: getAppChangelog(APP_VERSION),
       serverTime: new Date().toISOString()
     });
   }
@@ -11431,19 +11633,11 @@ async function api(request, response, url) {
   // --- APP CHANGELOG ENDPOINTS ---
   if (method === "GET" && pathName === "/api/changelog") {
     const targetVersion = (url.searchParams.get("version") || APP_VERSION).trim();
-    let changelogText = "Nâng cao trải nghiệm người dùng";
-    try {
-      let row = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(`app_changelog_${targetVersion}`);
-      if (!row && targetVersion === APP_VERSION) {
-        row = db.prepare("SELECT value FROM kv_store WHERE key = 'app_changelog'").get();
-      }
-      if (row && row.value) changelogText = row.value;
-    } catch (e) { }
     return json(response, 200, {
       ok: true,
       version: targetVersion,
       currentVersion: APP_VERSION,
-      changelog: changelogText
+      changelog: getAppChangelog(targetVersion)
     });
   }
 
@@ -14027,8 +14221,8 @@ function serveStatic(request, response, url) {
     return error(response, 404, "Không tìm thấy trang.");
   }
 
-  // Đối với file .js, chỉ cho phép app.js, book-reader.js, handbook_ui.js, sw.js hoặc script trong public/
-  if (extension === ".js" && relative !== "/app.js" && relative !== "/book-reader.js" && relative !== "/handbook_ui.js" && relative !== "/sw.js" && !relative.startsWith("/public/")) {
+  // Chỉ phục vụ các tệp JavaScript phía trình duyệt.
+  if (extension === ".js" && relative !== "/app.js" && relative !== "/book-reader.js" && relative !== "/handbook_ui.js" && relative !== "/namecard-grid.js" && relative !== "/sw.js" && !relative.startsWith("/public/")) {
     return error(response, 404, "Không tìm thấy trang.");
   }
 

@@ -12,10 +12,8 @@
   --hb-accent: #15803d;
   --hb-accent-bright: #16a34a;
   --hb-accent-gold: #d97706;
-  --hb-cal-0: #e9eeea;
+  --hb-cal-0: #eff2ef;
   --hb-cal-text: #102722;
-  --hb-cal-mid-strength: 46%;
-  --hb-cal-high-strength: 63%;
 }
 
 html.dark-theme,
@@ -32,8 +30,6 @@ body.dark-theme,
   --hb-accent-bright: #22c55e;
   --hb-cal-0: #23303d;
   --hb-cal-text: #f0f5fb;
-  --hb-cal-mid-strength: 33%;
-  --hb-cal-high-strength: 40%;
 }
 
 /* ==========================================================================
@@ -377,7 +373,7 @@ html.dark-theme .hb-exchange-banner-card {
   scrollbar-width: thin;
 }
 
-.hb-area-streak[data-streak-tier] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier] {
   /* Các tông chính lấy từ ngọn lửa của từng bậc chuỗi. */
   --hb-streak-deep: #0e3324;
   --hb-streak-main: #2d7a58;
@@ -390,35 +386,26 @@ html.dark-theme .hb-exchange-banner-card {
       color-mix(in srgb, var(--hb-streak-flare) 42%, transparent), transparent 72%),
     linear-gradient(115deg, var(--hb-streak-deep) 24%,
       color-mix(in srgb, var(--hb-streak-main) 35%, var(--hb-streak-deep)));
-  --hb-cal-1: linear-gradient(135deg,
+  --hb-streak-soft: linear-gradient(135deg,
     color-mix(in srgb, var(--hb-streak-low) 17%, var(--hb-card-bg)),
     color-mix(in srgb, var(--hb-streak-highlight) 16%, var(--hb-card-bg)));
-  --hb-cal-2: linear-gradient(135deg,
-    color-mix(in srgb, var(--hb-streak-low) 29%, var(--hb-card-bg)),
-    color-mix(in srgb, var(--hb-streak-main) 25%, var(--hb-card-bg)));
-  --hb-cal-3: linear-gradient(135deg,
-    color-mix(in srgb, var(--hb-streak-main) var(--hb-cal-mid-strength), var(--hb-card-bg)),
-    color-mix(in srgb, var(--hb-streak-flare) var(--hb-cal-mid-strength), var(--hb-card-bg)));
-  --hb-cal-4: linear-gradient(135deg,
-    color-mix(in srgb, var(--hb-streak-flare) var(--hb-cal-high-strength), var(--hb-card-bg)),
-    color-mix(in srgb, var(--hb-streak-main) var(--hb-cal-high-strength), var(--hb-card-bg)));
 }
 
-.hb-area-streak[data-streak-tier="1"] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier="1"] {
   --hb-streak-deep: #0b2545;
   --hb-streak-main: #228be6;
   --hb-streak-flare: #74c0fc;
   --hb-streak-highlight: #a5d8ff;
 }
 
-.hb-area-streak[data-streak-tier="2"] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier="2"] {
   --hb-streak-deep: #3d2a02;
   --hb-streak-main: #f76707;
   --hb-streak-flare: #ffd43b;
   --hb-streak-highlight: #ffe066;
 }
 
-.hb-area-streak[data-streak-tier="3"] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier="3"] {
   --hb-streak-deep: #2a0e4a;
   --hb-streak-main: #7048e8;
   --hb-streak-flare: #cc5de8;
@@ -426,7 +413,7 @@ html.dark-theme .hb-exchange-banner-card {
   --hb-streak-low: #9775fa;
 }
 
-.hb-area-streak[data-streak-tier="4"] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier="4"] {
   --hb-streak-deep: #440c14;
   --hb-streak-main: #e03131;
   --hb-streak-flare: #f76707;
@@ -434,14 +421,14 @@ html.dark-theme .hb-exchange-banner-card {
   --hb-streak-low: #ff6b6b;
 }
 
-.hb-area-streak[data-streak-tier="5"] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier="5"] {
   --hb-streak-deep: #3d1425;
   --hb-streak-main: #c45b83;
   --hb-streak-flare: #f4a7c5;
   --hb-streak-highlight: #fde8ef;
 }
 
-.hb-area-streak[data-streak-tier="6"] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier="6"] {
   --hb-streak-deep: #280838;
   --hb-streak-main: #d6336c;
   --hb-streak-flare: #ffd43b;
@@ -449,7 +436,7 @@ html.dark-theme .hb-exchange-banner-card {
   --hb-streak-low: #7048e8;
 }
 
-.hb-area-streak[data-streak-tier="7"] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier="7"] {
   --hb-streak-deep: #070926;
   --hb-streak-main: #6366f1;
   --hb-streak-flare: #ec4899;
@@ -459,7 +446,7 @@ html.dark-theme .hb-exchange-banner-card {
     url("covers/super-space-bg.webp");
 }
 
-.hb-area-streak[data-streak-tier="8"] {
+:is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier="8"] {
   --hb-streak-deep: #0f172a;
   --hb-streak-main: #64748b;
   --hb-streak-flare: #94a3b8;
@@ -469,8 +456,22 @@ html.dark-theme .hb-exchange-banner-card {
     url("covers/streak-faceted-platinum.svg");
 }
 
+.hb-area-streak[data-streak-tier] {
+  --hb-cal-1: linear-gradient(135deg,
+    color-mix(in srgb, var(--hb-streak-low) 43%, #fff),
+    color-mix(in srgb, var(--hb-streak-highlight) 38%, #fff));
+  --hb-cal-2: linear-gradient(135deg,
+    color-mix(in srgb, var(--hb-streak-main) 52%, #fff),
+    color-mix(in srgb, var(--hb-streak-flare) 66%, #fff));
+  --hb-cal-3: linear-gradient(135deg,
+    color-mix(in srgb, var(--hb-streak-main) 56%, var(--hb-streak-deep)),
+    color-mix(in srgb, var(--hb-streak-flare) 29%, var(--hb-streak-deep)));
+  --hb-cal-4: linear-gradient(135deg, var(--hb-streak-deep),
+    color-mix(in srgb, var(--hb-streak-main) 27%, var(--hb-streak-deep)));
+}
+
 .hb-area-streak[data-streak-tier] .hb-card-pill {
-  background: var(--hb-cal-1);
+  background: var(--hb-streak-soft);
 }
 
 .hb-streak-compact-row {
@@ -591,13 +592,22 @@ html.dark-theme .hb-exchange-banner-card {
 .hb-cal-cell.level-3 { background: var(--hb-cal-3); }
 .hb-cal-cell.level-4 { background: var(--hb-cal-4); }
 
+.hb-cal-cell:is(.level-1, .level-2) {
+  color: #142239;
+}
+
+.hb-cal-cell:is(.level-3, .level-4) {
+  color: #fff;
+  box-shadow: inset 0 0 0 1px #ffffff32;
+}
+
 .hb-cal-cell .hb-cal-stamp {
   position: absolute;
   inset-block-start: 1px;
   inset-inline-end: 1px;
   width: clamp(16px, 46%, 22px);
   height: auto;
-  color: var(--hb-streak-ink);
+  color: currentColor;
   transform: rotate(-17deg);
   pointer-events: none;
 }
@@ -646,7 +656,7 @@ html.dark-theme .hb-exchange-banner-card {
   padding: 4px 10px;
   border: 1px solid var(--hb-streak-border);
   border-radius: 8px;
-  background: var(--hb-cal-1);
+  background: var(--hb-streak-soft);
   color: var(--ink);
   font-size: 12px;
   font-weight: 700;

@@ -1,5 +1,5 @@
-/* RE:SEARCH — Progressive Web App Service Worker (v5.2.3) */
-const CACHE_NAME = "research-pwa-v5.2.3";
+/* RE:SEARCH — Progressive Web App Service Worker (v5.2.4) */
+const CACHE_NAME = "research-pwa-v5.2.4";
 
 const PRECACHE_ASSETS = [
   "/",

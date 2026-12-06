@@ -1,11 +1,11 @@
 {
   "name": "research-web-app",
-  "version": "5.2.3",
+  "version": "5.2.4",
   "private": true,
   "description": "RE:SEARCH — cộng đồng học thuật cho lớp Phương pháp nghiên cứu khoa học",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check app.js && node --check handbook_ui.js && node --check handbook_system.js",
+    "check": "node --check server.js && node --check namecard-grid.js && node --check app.js && node --check handbook_ui.js && node --check handbook_system.js",
     "optimize-images": "python3 scripts/optimize_images.py"
   },
   "engines": {

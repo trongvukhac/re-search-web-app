@@ -812,7 +812,7 @@ let studyState = {
 function setSubmitLoading(formOrEvent, isLoading) {
   let btn;
   if (formOrEvent instanceof Event) {
-    btn = formOrEvent.target.querySelector('button[type="submit"]');
+    btn = formOrEvent.submitter || formOrEvent.target.querySelector('button[type="submit"]');
   } else if (formOrEvent instanceof Element) {
     btn = formOrEvent.querySelector('button[type="submit"]');
   }
@@ -1003,7 +1003,7 @@ function triggerAppUpdate(newBuildId, newVersion) {
   }, 1000);
 }
 
-window.APP_VERSION = "5.2.3";
+window.APP_VERSION = "5.2.4";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -9577,6 +9577,190 @@ const COVER_PRESETS = [
   { id: "color:#18181b", name: "Đen tuyền", type: "color", value: "#18181b", minDays: 0 },
 ];
 
+const namecardMetricLabels = {
+  contribution: "Điểm hoạt động",
+  posts: "Bài đăng & phản hồi", streak: "Chuỗi hiện tại",
+  "max-streak": "Chuỗi cao nhất", "active-days": "Ngày hoạt động", "study-time": "Tổng giờ tự học",
+  "study-days": "Ngày tự học", "arena-weeks": "Tuần Đấu trường", "arena-score": "Điểm cao nhất tuần",
+  "arena-last": "Điểm tuần trước", "arena-rank": "Hạng cao nhất Đấu trường",
+  "arena-perfect": "Lượt trả lời hoàn hảo", "arena-speed": "Kỷ lục hoàn thành",
+  helpful: "Đánh giá hữu ích", "limited-covers": "Ảnh bìa giới hạn", "limited-frames": "Khung giới hạn",
+  "limited-wallpapers": "Hình nền giới hạn", calendar: "Lịch năng động", "pinned-posts": "Bài viết đã ghim",
+  reading: "Gợi ý đọc",
+  "rank-contributions": HOME_LB_CATEGORIES.contributions.title,
+  "rank-competition": HOME_LB_CATEGORIES.competition.title,
+  "rank-study": HOME_LB_CATEGORIES.study.title,
+  "rank-streak": HOME_LB_CATEGORIES.streak.title,
+  "rank-likes": HOME_LB_CATEGORIES.likes.title
+};
+
+const namecardMetricIconIds = {
+  posts: "ncStatPosts", streak: "ncStatCurStreak",
+  "max-streak": "ncStatMaxStreak", "active-days": "ncStatActiveDays",
+  "study-time": "ncStatStudyTime", "study-days": "ncStatStudyDays",
+  "arena-weeks": "ncStatWeeks", "arena-score": "ncStatBestWeekScore", "arena-last": "ncStatLastWeekScore",
+  "arena-rank": "ncStatBestRank", "arena-perfect": "ncStatPerfect", "arena-speed": "ncStatFastest",
+  helpful: "helpful", calendar: "ncStatActiveDays", "pinned-posts": "ncStatPosts", reading: "ncStatStudyDays",
+  "rank-competition": "ncStatBestRank", "rank-study": "ncStatStudyTime", "rank-streak": "ncStatCurStreak"
+};
+
+function namecardMetricIcon(key) {
+  if (key === "limited-covers" || key === "limited-wallpapers") return $("#studioTabBtnCover svg").outerHTML;
+  if (key === "limited-frames") return $("#studioTabBtnFrame svg").outerHTML;
+  if (key === "rank-likes") return $("#namecardLikeBtn svg").outerHTML;
+  const iconId = key === "contribution" || key === "rank-contributions" ? "activity" : namecardMetricIconIds[key];
+  if (!iconId) return "";
+  return $("#ncMetricIcons").content.querySelector(`[data-nc-icon="${iconId}"]`)?.outerHTML || "";
+}
+
+function getNamecardMetricValues({ forum, study, arena, showcase }) {
+  const numbers = new Intl.NumberFormat("vi-VN");
+  const minutes = Math.floor(study.totalStudyMinutes || 0);
+  const seconds = Math.floor(arena.fastestSeconds || 0);
+  return {
+    contribution: numbers.format(forum.contributionPoints),
+    posts: numbers.format(forum.postsAndResponsesCount),
+    streak: `${forum.currentStreak} ngày`,
+    "max-streak": `${forum.maxStreak} ngày`,
+    "active-days": `${forum.activeDaysCount} ngày`,
+    "study-time": minutes < 60 ? `${minutes} phút`
+      : `${numbers.format(Math.floor(minutes / 60))} giờ${minutes % 60 ? ` ${minutes % 60} phút` : ""}`,
+    "study-days": `${study.studyDaysCount} ngày`,
+    "arena-weeks": `${arena.weeksParticipated} tuần`,
+    "arena-score": `${numbers.format(arena.bestWeekScore)} điểm`,
+    "arena-last": `${numbers.format(arena.lastWeekScore)} điểm`,
+    "arena-rank": arena.bestRank ? `Hạng ${arena.bestRank}` : "Chưa có",
+    "arena-perfect": numbers.format(arena.perfectCount),
+    "arena-speed": seconds > 0 ? `${Math.floor(seconds / 60)} phút ${seconds % 60} giây` : "Chưa có",
+    ...Object.fromEntries(Object.entries(showcase?.extraMetrics || {}).map(([key, count]) => [key, numbers.format(count)])),
+    ...Object.fromEntries(Object.entries(showcase?.communityRanks || {}).map(([key, { rank }]) => [key, `Hạng ${rank}`]))
+  };
+}
+
+const namecardMetricTextObservers = new WeakMap();
+
+function observeNamecardMetricText(container) {
+  namecardMetricTextObservers.get(container)?.disconnect();
+  if (!window.ResizeObserver || container.hidden) return;
+  const observer = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      const box = target.closest(".nc-highlight-text");
+      const distance = box.firstElementChild.offsetWidth - box.clientWidth;
+      if (!box.clientWidth) continue;
+      box.classList.toggle("is-overflowing", distance > 1);
+      box.style.setProperty("--nc-text-travel", `${Math.max(0, distance)}px`);
+    }
+  });
+  container.querySelectorAll(".nc-highlight-text").forEach(box => {
+    observer.observe(box);
+    observer.observe(box.firstElementChild);
+  });
+  namecardMetricTextObservers.set(container, observer);
+}
+
+function namecardTilePosition(index, width) {
+  const column = index % NamecardGrid.columns + 1;
+  const row = Math.floor(index / NamecardGrid.columns) + 1;
+  return `grid-column:${column}/span ${width};grid-row:${row}`;
+}
+
+function renderNamecardShowcase(container, title, data, showcase, preview = false) {
+  title.textContent = showcase?.displayTitle || "";
+  title.hidden = !title.textContent;
+  title.dataset.ncTitleTier = showcase?.displayTitleTier ?? 0;
+  container.hidden = !showcase;
+  if (!showcase) {
+    container.replaceChildren();
+    observeNamecardMetricText(container);
+    return;
+  }
+  const metrics = getNamecardMetricValues(data);
+  const tier = Number(data.streakCard.streakTier || 0);
+  container.dataset.streakTier = tier;
+  const { calendar, pinnedPosts, reading, tiles } = showcase;
+  let featured = "";
+  if (reading?.title) {
+    featured = `<section class="nc-reading-feature"><h3>Gợi ý đọc</h3><strong>${escapeHTML(reading.title)}</strong>
+      ${reading.note ? `<p>${escapeHTML(reading.note)}</p>` : ""}</section>`;
+  }
+
+  let postList = "";
+  if (pinnedPosts.length) {
+    const item = post => `<li>${preview ? `<span>${escapeHTML(post.title)}</span>`
+      : `<a href="#post-${post.id}">${escapeHTML(post.title)}</a>`}</li>`;
+    const remaining = pinnedPosts.length - 2;
+    postList = `<section class="nc-pinned-posts" aria-label="Bài viết đã ghim">
+      <h3>Bài viết đã ghim <span>${pinnedPosts.length}</span></h3>
+      <ul>${pinnedPosts.slice(0, 2).map(item).join("")}</ul>
+      ${remaining > 0 ? `<details><summary>Xem thêm ${remaining} bài</summary>
+        <ul>${pinnedPosts.slice(2).map(item).join("")}</ul></details>` : ""}
+    </section>`;
+  }
+
+  let miniCalendar = "";
+  if (calendar) {
+    const firstWeekday = (new Date(Date.UTC(calendar.year, calendar.month - 1, 1)).getUTCDay() + 6) % 7;
+    const levelLabels = ["Không có năng lượng", "Mức 1", "Mức 2", "Mức 3", "Mức 4"];
+    const leading = '<i class="nc-cal-empty"></i>'.repeat(firstWeekday);
+    const days = calendar.levels.map((level, index) => {
+      const description = `Ngày ${index + 1}/${calendar.month}: ${levelLabels[level]}`;
+      return `<i class="level-${level}" title="${description}"></i>`;
+    }).join("");
+    const total = calendar.levels.filter(level => level > 0).length;
+    miniCalendar = `<figure class="nc-mini-calendar" data-streak-tier="${tier}">
+      <figcaption><strong>Lịch năng động</strong><span>${calendar.month}/${calendar.year}</span></figcaption>
+      <div class="nc-mini-calendar-grid" role="img" aria-label="Mật độ năng lượng tháng ${calendar.month}/${calendar.year}. Có năng lượng vào ${total} ngày.">
+        ${leading}${days}
+      </div></figure>`;
+  }
+
+  const wideContent = { calendar: miniCalendar, "pinned-posts": postList, reading: featured };
+  const cells = tiles.map((tile, index) => {
+    const previous = index % NamecardGrid.columns && tiles[index - 1];
+    if (previous && NamecardGrid.span(previous.key) === 2) return "";
+    const key = tile?.key;
+    const width = NamecardGrid.span(key);
+    const position = namecardTilePosition(index, width);
+    const attributes = `style="${position}" data-nc-key="${key}" data-nc-colored="${tile?.color === true}"`;
+    if (width === 2 && wideContent[key]) {
+      return `<div class="nc-grid-wide" ${attributes}>${wideContent[key]}</div>`;
+    }
+    if (!key || !Object.hasOwn(metrics, key)) {
+      return `<div class="nc-highlight-tile nc-highlight-empty" style="${position}" aria-hidden="true"></div>`;
+    }
+    const label = namecardMetricLabels[key];
+    const period = data.showcase.communityRanks[key]?.period;
+    return `<div class="nc-highlight-tile${period ? " nc-highlight-ranked" : ""}" ${attributes}>
+      <span class="nc-highlight-icon" aria-hidden="true">${namecardMetricIcon(key)}</span>
+      <strong class="nc-highlight-text nc-highlight-value" title="${escapeHTML(metrics[key])}"><span>${escapeHTML(metrics[key])}</span></strong>
+      <span class="nc-highlight-text nc-highlight-label" title="${escapeHTML(label)}"><span>${label}</span></span>
+      ${period ? `<span class="nc-highlight-text nc-highlight-period"><span>${escapeHTML(period)}</span></span>` : ""}
+    </div>`;
+  }).join("");
+  const focusedSlot = container.contains(document.activeElement) ? document.activeElement.dataset.ncSlot : undefined;
+  const controls = preview ? tiles.map((tile, index) => {
+    const previous = index % NamecardGrid.columns && tiles[index - 1];
+    const covered = previous && NamecardGrid.span(previous.key) === 2;
+    const key = tile?.key || (covered ? previous.key : "");
+    const label = namecardMetricLabels[key] || "Trống";
+    return `<button type="button" class="nc-preview-slot" data-nc-slot="${index}" data-nc-key="${key}"
+      style="${namecardTilePosition(index, 1)}" draggable="${Boolean(key)}"
+      aria-label="Ô ${index + 1} · ${label}" title="Ô ${index + 1} · ${label}"
+      aria-pressed="${index === namecardStudioSlot}" aria-controls="ncMetricPicker"></button>`;
+  }).join("") : "";
+  container.innerHTML = `<section class="nc-showcase-banner" aria-label="Bố cục Namecard">${cells}${controls}</section>`;
+  if (focusedSlot !== undefined) container.querySelector(`[data-nc-slot="${focusedSlot}"]`)?.focus({ preventScroll: true });
+  observeNamecardMetricText(container);
+}
+
+$("#namecardShowcase").addEventListener("click", event => {
+  const match = event.target.closest("a")?.getAttribute("href")?.match(/^#post-(\d+)$/);
+  if (!match || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  $("#namecardModal").close();
+  openDetail(Number(match[1]));
+});
+
 window.openNamecard = async function (userId) {
   if (!userId) return;
   if (typeof closeNamecardLikesPopover === "function") {
@@ -9601,6 +9785,7 @@ window.openNamecard = async function (userId) {
     if (coverActionsEl) coverActionsEl.classList.remove("nc-hidden");
 
     const streakTier = Number(data.streakCard?.streakTier || 0);
+    renderNamecardShowcase($("#namecardShowcase"), $("#namecardShowcaseTitle"), data, data.showcase);
 
     // Header Identity
     $("#namecardAvatar").textContent = data.user.avatar || "🌱";
@@ -9740,9 +9925,8 @@ window.openNamecard = async function (userId) {
       }
     }
 
-    // Edit buttons for self
-    if ($("#namecardEditCoverBtn")) $("#namecardEditCoverBtn").style.display = isSelf ? "inline-flex" : "none";
-    if ($("#namecardEditNameBtn")) $("#namecardEditNameBtn").style.display = isSelf ? "inline-flex" : "none";
+    // Studio entry point for the card owner.
+    $("#namecardEditBtn").style.display = isSelf ? "inline-flex" : "none";
 
     // Frame is a visual overlay; it must never affect the card's measured layout.
     const activeFrame = FRAME_OPTIONS.some(frame => frame.id === data.user.namecardFrame && frame.id !== "default")
@@ -9751,39 +9935,10 @@ window.openNamecard = async function (userId) {
     $("#namecardCard").setAttribute("data-frame", activeFrame);
     $("#namecardFrameLayer")?.setAttribute("data-frame", activeFrame);
 
-    // 1. Diễn đàn
-    $("#ncStatContrib").textContent = data.forum.contributionPoints;
-    $("#ncStatPosts").textContent = data.forum.postsAndResponsesCount;
-    $("#ncStatMaxStreak").textContent = `${data.forum.maxStreak} ngày`;
-    $("#ncStatCurStreak").textContent = `${data.forum.currentStreak} ngày`;
-    $("#ncStatActiveDays").textContent = `${data.forum.activeDaysCount} ngày`;
-
-    // 2. Thành tích tự học
-    $("#ncStatStudyDays").textContent = `${data.study.studyDaysCount} ngày`;
-    const mins = data.study.totalStudyMinutes || 0;
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    $("#ncStatStudyTime").textContent = h > 0 ? (m > 0 ? `${h} giờ ${m} phút` : `${h} giờ`) : `${m} phút`;
-
-    // 3. Thành tích thi đua
-    $("#ncStatWeeks").textContent = `${data.arena.weeksParticipated} tuần`;
-    $("#ncStatBestWeekScore").textContent = `${data.arena.bestWeekScore} điểm`;
-    $("#ncStatLastWeekScore").textContent = `${data.arena.lastWeekScore} điểm`;
-    const r = data.arena.bestRank;
-    $("#ncStatBestRank").textContent = r ? (r <= 3 ? `Top ${r}` : `Hạng ${r}`) : "Chưa có";
-    $("#ncStatPerfect").textContent = data.arena.perfectCount;
-    const sec = data.arena.fastestSeconds;
-    if (sec && sec > 0) {
-      const fm = Math.floor(sec / 60);
-      const fs = sec % 60;
-      $("#ncStatFastest").textContent = fm > 0 ? `${fm} phút ${fs} giây` : `${fs} giây`;
-    } else {
-      $("#ncStatFastest").textContent = "Chưa có";
-    }
-
     // 0. Khối thông tin hồ sơ người dùng (Nội bộ - Chỉ hiển thị cho Admin/TA)
     const identityBlock = $("#ncIdentityBlock");
     const canSeeIdentity = Boolean(data.user.isPrivilegedViewer);
+    $("#ncIdentitySection").hidden = !canSeeIdentity;
     if (identityBlock) {
       if (canSeeIdentity) {
         identityBlock.style.display = "block";
@@ -10175,6 +10330,267 @@ let namecardInitialState = {
   frame: "none",
   cover: "default",
 };
+let namecardEditorData = null;
+let returnToViewedNamecard = false;
+let namecardStudioTiles = Array(NamecardGrid.size).fill(null);
+let namecardStudioSlot = 0;
+let namecardDraggedTile = null;
+
+function updateNamecardPreviewMode() {
+  const editing = namecardEditorData && !$("#studioPanelShowcase").hidden && !$("#ncStudioMetrics").hidden;
+  $("#demoNamecardShowcase").dataset.editLayout = String(Boolean(editing));
+}
+
+function showNamecardSettingsPanel(key) {
+  $("#ncSettingsNav").querySelectorAll("[data-nc-settings]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.ncSettings === key));
+  });
+  $("#ncShowcaseEditor").querySelectorAll("[data-nc-settings-panel]").forEach(panel => {
+    panel.hidden = panel.dataset.ncSettingsPanel !== key;
+  });
+  $("#editNamecardForm").scrollTop = 0;
+  updateNamecardPreviewMode();
+}
+
+const namecardSelectionMark = `<span class="nc-selection-mark" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m5 12 4 4L19 6"></path>
+  </svg></span>`;
+
+function updateNamecardPostSelection() {
+  const count = document.querySelectorAll("#ncPostInputs input:checked").length;
+  $("#ncPostSelectionCount").textContent = `${count} đã chọn`;
+}
+
+function showNamecardGridStatus(message = "") {
+  const status = $("#ncGridStatus");
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function updateNamecardStudioSelection() {
+  namecardStudioGrid.querySelectorAll("[data-nc-slot]").forEach(button => {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.ncSlot) === namecardStudioSlot));
+  });
+  const tile = namecardStudioTiles[namecardStudioSlot];
+  $("#ncMetricChoiceLabel").textContent = `Chọn nội dung cho ô ${namecardStudioSlot + 1}`;
+  $("#ncClearMetricBtn").disabled = !tile;
+  const colorPicker = $("#ncMetricColorChoices");
+  colorPicker.dataset.ncKey = tile?.key || "";
+  $("#ncMetricColorLabel").textContent = `Màu ô ${namecardStudioSlot + 1}`;
+  colorPicker.querySelectorAll("button").forEach(button => {
+    button.disabled = !tile;
+    button.setAttribute("aria-pressed", String(Boolean(tile) && tile.color === (button.dataset.ncColor === "accent")));
+  });
+  document.querySelectorAll("#ncMetricChoices [data-nc-metric]").forEach(button => {
+    const key = button.dataset.ncMetric;
+    const position = namecardStudioTiles.findIndex(tile => tile?.key === key);
+    button.setAttribute("aria-pressed", String(tile?.key === key));
+    const positionBadge = button.querySelector(".nc-choice-position");
+    positionBadge.hidden = position < 0;
+    positionBadge.textContent = position < 0 ? "" : `Ô ${position + 1}`;
+  });
+}
+
+function readNamecardLayoutInputs() {
+  return {
+    title: $('#ncTitleChoices input:checked')?.value || "auto",
+    tiles: namecardStudioTiles.map(tile => tile ? { ...tile } : null),
+    postIds: [...document.querySelectorAll("#ncPostInputs input:checked")].map(input => Number(input.value)),
+    reading: {
+      title: $("#ncReadingTitle").value.trim(),
+      note: $("#ncReadingNote").value.trim()
+    }
+  };
+}
+
+function writeNamecardLayoutInputs(layout) {
+  $("#ncTitleChoices").querySelectorAll("input").forEach(input => {
+    input.checked = input.value === layout.title;
+  });
+  document.querySelectorAll("#ncPostInputs input").forEach(input => {
+    input.checked = layout.postIds.includes(Number(input.value));
+  });
+  $("#ncReadingTitle").value = layout.reading.title;
+  $("#ncReadingNote").value = layout.reading.note;
+  namecardStudioTiles = layout.tiles.map(tile => tile ? { ...tile } : null);
+  namecardStudioSlot = 0;
+  showNamecardGridStatus();
+  updateNamecardStudioSelection();
+  updateNamecardPostSelection();
+}
+
+function setupNamecardLayoutEditor(data) {
+  const editor = data?.showcase?.editor;
+  namecardEditorData = editor ? data : null;
+  $("#ncShowcaseEditor").disabled = !editor;
+  const status = $("#ncShowcaseEditorStatus");
+  status.hidden = Boolean(editor);
+  status.textContent = editor ? "" : "Chưa tải được nội dung hiển thị. Hãy mở lại Studio để thử lại.";
+  if (!editor) return;
+
+  showNamecardSettingsPanel("metrics");
+  $("#ncTitleChoices").innerHTML = editor.titles.map(({ id, label, tier }) => `
+    <label class="nc-title-choice">
+      <input type="radio" name="namecard-title" value="${escapeHTML(id)}">
+      <span class="nc-title-option-label" data-nc-title-tier="${id === "auto" ? data.streakCard.streakTier : tier ?? "none"}">${escapeHTML(label)}</span>${namecardSelectionMark}
+    </label>`
+  ).join("");
+  const postInputs = $("#ncPostInputs");
+  postInputs.replaceChildren(...editor.posts.map(post => {
+    const label = document.createElement("label");
+    label.className = "nc-post-choice";
+    const choice = document.createElement("input");
+    choice.type = "checkbox";
+    choice.value = post.id;
+    const title = document.createElement("span");
+    title.textContent = post.title;
+    label.append(choice, title);
+    label.insertAdjacentHTML("beforeend", namecardSelectionMark);
+    return label;
+  }));
+  if (!editor.posts.length) postInputs.textContent = "Chưa có bài viết công khai để ghim.";
+  const metrics = getNamecardMetricValues(data);
+  $("#ncMetricChoices").innerHTML = Object.entries(namecardMetricLabels).map(([key, label]) => `
+    ${key === "limited-covers" ? '<h5 class="nc-metric-group-title">Sưu tập</h5>' : ""}
+    ${key === "calendar" ? '<h5 class="nc-metric-group-title">Nội dung chia sẻ</h5>' : ""}
+    ${key === "rank-contributions" ? '<h5 class="nc-metric-group-title">Bảng xếp hạng cộng đồng</h5>' : ""}
+    <button type="button" class="nc-metric-choice" data-nc-metric="${key}" draggable="true" aria-pressed="false">
+      <span class="nc-choice-icon" aria-hidden="true">${namecardMetricIcon(key)}</span>
+      <strong>${label}</strong>
+      <small>${escapeHTML([
+        metrics[key] ?? (NamecardGrid.span(key) === 2 ? "2 ô" : "Ngoài Top 10"),
+        data.showcase.communityRanks[key]?.period,
+        key === "calendar" ? "Công khai mật độ tháng" : ""
+      ].filter(Boolean).join(" · "))}</small>
+      <span class="nc-choice-position" hidden></span>
+    </button>`
+  ).join("");
+  const shelf = $("#ncShelfChoices");
+  shelf.textContent = "Đang tải Kệ sách…";
+  Promise.resolve(window.REBookReader?.listShareableTitles?.() || []).then(titles => {
+    if (namecardEditorData !== data) return;
+    shelf.replaceChildren(...titles.map(title => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = title;
+      button.onclick = () => {
+        $("#ncReadingTitle").value = title.slice(0, 100);
+        checkNamecardDirty();
+      };
+      return button;
+    }));
+    if (!titles.length) shelf.textContent = "Kệ sách trên thiết bị này đang trống.";
+  }).catch(() => {
+    if (namecardEditorData === data) shelf.textContent = "Chưa đọc được Kệ sách trên thiết bị này.";
+  });
+  writeNamecardLayoutInputs(editor.layout);
+}
+
+function placeNamecardStudioTile(index, key) {
+  const updated = NamecardGrid.place(namecardStudioTiles, index, key);
+  if (!updated) {
+    showNamecardGridStatus("Không đủ chỗ ở vị trí này. Hãy chọn các ô còn trống trong cùng hàng.");
+    return;
+  }
+  namecardStudioTiles = updated;
+  namecardStudioSlot = index;
+  showNamecardGridStatus();
+  updateNamecardStudioSelection();
+  checkNamecardDirty();
+}
+
+const namecardStudioGrid = $("#demoNamecardShowcase");
+const namecardMetricChoices = $("#ncMetricChoices");
+
+function clearNamecardDropHint() {
+  namecardStudioGrid.querySelectorAll("[data-nc-drag-target], .is-drop-target").forEach(slot => {
+    slot.classList.remove("is-drop-target", "is-drop-blocked");
+    slot.removeAttribute("data-nc-drag-target");
+  });
+}
+
+function endNamecardTileDrag() {
+  namecardDraggedTile = null;
+  clearNamecardDropHint();
+  $("#editNamecardModal .is-dragging")?.classList.remove("is-dragging");
+}
+
+namecardStudioGrid.addEventListener("click", event => {
+  const button = event.target.closest("[data-nc-slot]");
+  if (!button) return;
+  namecardStudioSlot = Number(button.dataset.ncSlot);
+  showNamecardGridStatus();
+  updateNamecardStudioSelection();
+});
+
+for (const region of [namecardStudioGrid, namecardMetricChoices]) {
+  region.addEventListener("dragstart", event => {
+    const source = event.target.closest('[draggable="true"]');
+    const key = source?.dataset.ncMetric || source?.dataset.ncKey;
+    if (!key) return;
+    namecardDraggedTile = key;
+    event.dataTransfer.setData("text/plain", key);
+    event.dataTransfer.effectAllowed = "move";
+    source.classList.add("is-dragging");
+    showNamecardGridStatus();
+  });
+  region.addEventListener("dragend", endNamecardTileDrag);
+}
+
+namecardStudioGrid.addEventListener("dragover", event => {
+  const target = event.target.closest("[data-nc-slot]");
+  if (!namecardDraggedTile || !target) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  if (target.dataset.ncDragTarget === "true") return;
+  clearNamecardDropHint();
+  target.dataset.ncDragTarget = "true";
+  const index = Number(target.dataset.ncSlot);
+  if (!NamecardGrid.place(namecardStudioTiles, index, namecardDraggedTile)) {
+    target.classList.add("is-drop-blocked");
+    return;
+  }
+  for (let offset = 0; offset < NamecardGrid.span(namecardDraggedTile); offset++) {
+    namecardStudioGrid.querySelector(`[data-nc-slot="${index + offset}"]`).classList.add("is-drop-target");
+  }
+});
+namecardStudioGrid.addEventListener("dragleave", event => {
+  if (!namecardStudioGrid.contains(event.relatedTarget)) clearNamecardDropHint();
+});
+namecardStudioGrid.addEventListener("drop", event => {
+  const target = event.target.closest("[data-nc-slot]");
+  if (!namecardDraggedTile || !target) return;
+  event.preventDefault();
+  const key = namecardDraggedTile;
+  endNamecardTileDrag();
+  placeNamecardStudioTile(Number(target.dataset.ncSlot), key);
+});
+$("#ncMetricChoices").addEventListener("click", event => {
+  const button = event.target.closest("[data-nc-metric]");
+  if (button) placeNamecardStudioTile(namecardStudioSlot, button.dataset.ncMetric);
+});
+$("#ncClearMetricBtn").addEventListener("click", () => {
+  namecardStudioTiles[namecardStudioSlot] = null;
+  showNamecardGridStatus();
+  updateNamecardStudioSelection();
+  checkNamecardDirty();
+});
+$("#ncMetricColorChoices").addEventListener("click", event => {
+  const button = event.target.closest("[data-nc-color]");
+  if (!button || button.disabled) return;
+  namecardStudioTiles[namecardStudioSlot].color = button.dataset.ncColor === "accent";
+  updateNamecardStudioSelection();
+  checkNamecardDirty();
+});
+$("#ncSettingsNav").addEventListener("click", event => {
+  const button = event.target.closest("[data-nc-settings]");
+  if (button) showNamecardSettingsPanel(button.dataset.ncSettings);
+});
+$("#ncShowcaseEditor").addEventListener("input", event => {
+  if (event.target.closest("#ncPostInputs")) updateNamecardPostSelection();
+  checkNamecardDirty();
+});
 
 function isNamecardDirty() {
   const curName = ($("#namecardDisplayNameInput")?.value || "").trim();
@@ -10188,7 +10604,8 @@ function isNamecardDirty() {
     curBio !== (namecardInitialState.bio || "") ||
     curAvatar !== (namecardInitialState.avatar || "🌱") ||
     curFrame !== (namecardInitialState.frame || "none") ||
-    curCover !== (namecardInitialState.cover || "default")
+    curCover !== (namecardInitialState.cover || "default") ||
+    Boolean(namecardInitialState.layout && JSON.stringify(readNamecardLayoutInputs()) !== JSON.stringify(namecardInitialState.layout))
   );
 }
 window.isNamecardDirty = isNamecardDirty;
@@ -10250,18 +10667,24 @@ function updateLiveDemoPreview() {
   // Huy hiệu mã ID
   const demoId = $("#demoNamecardIdBadge");
   if (demoId) {
-    demoId.textContent = session?.studentId ? `ID ${session.studentId}` : `ID ${session?.userCode || String(session?.id || 1).padStart(5, "0")}`;
+    demoId.textContent = `ID ${session?.userCode || String(session?.id || 1).padStart(5, "0")}`;
   }
 
-  // Chuỗi & Giờ học
-  const demoStreak = $("#demoNamecardStreak");
-  if (demoStreak) demoStreak.textContent = `${session?.streak || 0} ngày`;
-
-  const demoStudy = $("#demoNamecardStudyTime");
-  if (demoStudy) {
-    const hours = session?.hours ?? Math.floor((session?.totalMinutes || session?.studyStats?.totalMinutes || 0) / 60);
-    demoStudy.textContent = `${hours} giờ`;
+  const data = namecardEditorData;
+  let showcase;
+  if (data) {
+    const layout = readNamecardLayoutInputs();
+    const { titles, posts, calendar } = data.showcase.editor;
+    const selectedTitle = titles.find(title => title.id === layout.title);
+    const displayTitle = layout.title === "auto" ? data.streakCard.streakTitle
+      : layout.title === "none" ? "" : selectedTitle?.label;
+    showcase = {
+      displayTitle, displayTitleTier: layout.title === "auto" ? data.streakCard.streakTier : selectedTitle?.tier,
+      tiles: layout.tiles, reading: layout.reading, calendar,
+      pinnedPosts: posts.filter(post => layout.postIds.includes(post.id))
+    };
   }
+  renderNamecardShowcase($("#demoNamecardShowcase"), $("#demoNamecardShowcaseTitle"), data, showcase, true);
 
   // Ảnh bìa cá nhân
   const demoCover = $("#demoNamecardCover");
@@ -10294,7 +10717,7 @@ function updateLiveDemoPreview() {
 
 // Chuyển đổi tab chính Studio (Tên/Avatar/Bio, Khung, Ảnh bìa)
 window.switchStudioTab = function (tabKey) {
-  const validTabs = ["info", "frame", "cover"];
+  const validTabs = ["info", "showcase", "frame", "cover"];
   if (!validTabs.includes(tabKey)) tabKey = "info";
 
   document.querySelectorAll(".studio-nav-btn").forEach(btn => {
@@ -10305,6 +10728,7 @@ window.switchStudioTab = function (tabKey) {
 
   const panelMap = {
     info: document.getElementById("studioPanelInfo"),
+    showcase: document.getElementById("studioPanelShowcase"),
     frame: document.getElementById("studioPanelFrame"),
     cover: document.getElementById("studioPanelCover"),
   };
@@ -10319,6 +10743,7 @@ window.switchStudioTab = function (tabKey) {
       panel.setAttribute("hidden", "hidden");
     }
   });
+  updateNamecardPreviewMode();
 };
 
 // Chuyển đổi tab con Studio (Mặc định vs Giới hạn)
@@ -10386,6 +10811,7 @@ window.revertAndCloseEditNamecard = function () {
     currentSelectedAvatar = namecardInitialState.avatar || "🌱";
     currentSelectedFrame = namecardInitialState.frame || "none";
     currentSelectedCover = namecardInitialState.cover || "default";
+    if (namecardInitialState.layout) writeNamecardLayoutInputs(namecardInitialState.layout);
     checkNamecardDirty();
   }
 };
@@ -10446,9 +10872,12 @@ window.openEditNamecardModal = async function (section = "all") {
     const freshSession = await requestAPI("/api/session");
     if (freshSession?.user) { session = freshSession.user; window.session = session; }
   } catch (_) { }
+  const data = await requestAPI(`/api/users/${session.id}/namecard`).catch(() => null);
+  setupNamecardLayoutEditor(data);
 
   // Close namecard viewer if open
   const ncModal = $("#namecardModal");
+  returnToViewedNamecard = Boolean(ncModal?.open && Number(currentViewingNamecardUserId) === Number(session.id));
   if (ncModal && typeof ncModal.close === "function" && ncModal.open) {
     ncModal.close();
   }
@@ -10469,6 +10898,7 @@ window.openEditNamecardModal = async function (section = "all") {
     avatar: currentSelectedAvatar,
     frame: currentSelectedFrame,
     cover: currentSelectedCover,
+    layout: namecardEditorData ? readNamecardLayoutInputs() : null,
   };
 
   // Render Pickers
@@ -10495,6 +10925,8 @@ window.openEditNamecardModal = async function (section = "all") {
     } else {
       switchStudioSubTab("cover", "default-covers");
     }
+  } else if (section === "showcase" || section === "all") {
+    switchStudioTab("showcase");
   } else {
     switchStudioTab("info");
   }
@@ -10951,6 +11383,19 @@ if ($("#editNamecardForm")) {
         namecardFrame: currentSelectedFrame,
         coverImage: currentSelectedCover,
       };
+      if (namecardInitialState.layout) {
+        const layout = readNamecardLayoutInputs();
+        if (JSON.stringify(layout) !== JSON.stringify(namecardInitialState.layout)) {
+          if (layout.tiles.some(tile => tile?.key === "reading") && !layout.reading.title) {
+            switchStudioTab("showcase");
+            showNamecardSettingsPanel("calendar");
+            $("#ncReadingTitle").focus();
+            toast("Hãy nhập tên tài liệu muốn giới thiệu.");
+            return;
+          }
+          payload.namecardLayout = layout;
+        }
+      }
 
       // Nếu người dùng chọn avatar mới
       const userCurrentAvatar = session?.initials || session?.avatar || "🌱";
@@ -10975,14 +11420,13 @@ if ($("#editNamecardForm")) {
         avatar: payload.avatar || userCurrentAvatar,
         frame: payload.namecardFrame,
         cover: payload.coverImage,
+        layout: payload.namecardLayout || namecardInitialState.layout,
       };
       checkNamecardDirty();
 
       $("#editNamecardModal").close();
+      if (returnToViewedNamecard && session) await openNamecard(session.id);
       hydrateServer();
-      if (currentViewingNamecardUserId && session && currentViewingNamecardUserId === session.id) {
-        openNamecard(session.id);
-      }
     } catch (err) {
       toast(err.message || "Không thể cập nhật thẻ tên.");
     } finally {

@@ -1322,6 +1322,10 @@
 
   window.REBookReader = {
     refreshShelf: refreshShelfData,
+    async listShareableTitles() {
+      const books = await idbGetAll("books");
+      return [...new Set(books.map(book => book.title).filter(title => typeof title === "string" && title.trim()))];
+    },
     openBook
   };
 })();

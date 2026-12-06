@@ -129,8 +129,8 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.2.3-calendar" />
-  <link rel="stylesheet" href="handbook.css?v=5.2.3-calendar-palettes" />
+  <link rel="stylesheet" href="styles.css?v=5.2.4-namecard-direct-edit" />
+  <link rel="stylesheet" href="handbook.css?v=5.2.4-calendar-density" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -4647,7 +4647,7 @@
           Hỗ trợ: <a href="mailto:support@research.id.vn" class="site-footer-link">support@research.id.vn</a>
         </span>
         <span class="site-footer-version" id="siteFooterVersion" onclick="handleFooterVersionClick()"><em>Phiên bản
-            5.2.3</em></span>
+            5.2.4</em></span>
       </div>
     </div>
   </footer>
@@ -5535,9 +5535,6 @@
                     style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
                     <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; flex: 1;">
                       <h2 class="namecard-display-name" id="namecardDisplayName" style="margin: 0;">Tên người dùng</h2>
-                      <button type="button" class="namecard-edit-name-btn" id="namecardEditNameBtn"
-                        onclick="openEditNamecardModal('name')" style="display: none;"
-                        title="Chỉnh sửa tên & tiểu sử">✏️ Sửa</button>
                     </div>
                     <div class="namecard-like-anchor">
                       <button type="button" class="namecard-like-btn" id="namecardLikeBtn" title="Yêu thích thẻ tên"
@@ -5602,6 +5599,7 @@
                       title="Bấm để sao chép ID">
                       <span id="namecardIdText">ID 00000</span>
                     </button>
+                    <span class="nc-showcase-title" id="namecardShowcaseTitle" hidden></span>
                   </div>
                 </div>
               </div>
@@ -5609,8 +5607,10 @@
                 chút.</p>
             </div>
 
-            <!-- Các khung thành tích -->
-            <div class="namecard-body">
+            <div class="namecard-body nc-showcase-overview">
+              <div class="nc-showcase" id="namecardShowcase"></div>
+            </div>
+            <div class="namecard-body nc-showcase-details" id="ncIdentitySection" hidden>
               <!-- 0. Khối thông tin hồ sơ người dùng (Nội bộ - Chỉ Admin/TA thấy) -->
               <!-- 0. Khối thông tin hồ sơ người dùng (Nội bộ - Chỉ Admin/TA thấy) -->
               <div class="namecard-block namecard-internal-block" id="ncIdentityBlock"
@@ -5732,221 +5732,6 @@
                   </div>
                 </div>
               </div>
-
-              <!-- 1. Diễn đàn -->
-              <div class="namecard-block">
-                <div class="namecard-block-header">
-                  <div class="namecard-block-title">
-                    <span class="nc-icon">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                      </svg>
-                    </span>
-                    <h3>Diễn đàn</h3>
-                  </div>
-                </div>
-                <div class="namecard-tiles namecard-tiles-5">
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #059669; background: #ecfdf5;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon
-                          points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatContrib">0</div>
-                    <div class="nc-tile-lbl">Điểm đóng góp</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #0284c7; background: #f0f9ff;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                        <polyline points="14 2 14 8 20 8" />
-                        <line x1="16" y1="13" x2="8" y2="13" />
-                        <line x1="16" y1="17" x2="8" y2="17" />
-                        <polyline points="10 9 9 9 8 9" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatPosts">0</div>
-                    <div class="nc-tile-lbl">Bài đăng & phản hồi</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #d97706; background: #fffbeb;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                        <path d="M4 22h16" />
-                        <path d="M10 14.66V17c0 .55-.45 1-1 1H7.5a1.5 1.5 0 0 1-1.5-1.5V14.66" />
-                        <path d="M14 14.66V17c0 .55.45 1 1 1h1.5a1.5 1.5 0 0 0 1.5-1.5V14.66" />
-                        <path d="M18 2H6v7a6 6 0 0 0 12 0V2z" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatMaxStreak">0 ngày</div>
-                    <div class="nc-tile-lbl">Chuỗi cao nhất</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #dc2626; background: #fef2f2;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path
-                          d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatCurStreak">0 ngày</div>
-                    <div class="nc-tile-lbl">Chuỗi hiện tại</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #2563eb; background: #eff6ff;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                        <line x1="16" y1="2" x2="16" y2="6" />
-                        <line x1="8" y1="2" x2="8" y2="6" />
-                        <line x1="3" y1="10" x2="21" y2="10" />
-                        <path d="M9 16l2 2 4-4" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatActiveDays">0 ngày</div>
-                    <div class="nc-tile-lbl">Ngày hoạt động</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 2. Thành tích tự học -->
-              <div class="namecard-block">
-                <div class="namecard-block-header">
-                  <div class="namecard-block-title">
-                    <span class="nc-icon">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-                      </svg>
-                    </span>
-                    <h3>Thành tích tự học</h3>
-                  </div>
-                </div>
-                <div class="namecard-tiles namecard-tiles-2">
-                  <div class="namecard-tile horizontal">
-                    <div class="nc-tile-icon" style="color: #d97706; background: #fef3c7;">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                        <line x1="16" y1="2" x2="16" y2="6" />
-                        <line x1="8" y1="2" x2="8" y2="6" />
-                        <line x1="3" y1="10" x2="21" y2="10" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-info">
-                      <div class="nc-tile-val" id="ncStatStudyDays">0 ngày</div>
-                      <div class="nc-tile-lbl">Số ngày tự học</div>
-                    </div>
-                  </div>
-                  <div class="namecard-tile horizontal">
-                    <div class="nc-tile-icon" style="color: #e11d48; background: #ffe4e6;">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <polyline points="12 6 12 12 16 14" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-info">
-                      <div class="nc-tile-val" id="ncStatStudyTime">0 phút</div>
-                      <div class="nc-tile-lbl">Tổng thời gian tự học</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 3. Thành tích thi đua -->
-              <div class="namecard-block">
-                <div class="namecard-block-header">
-                  <div class="namecard-block-title">
-                    <span class="nc-icon">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M6 9H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2" />
-                        <path d="M18 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2" />
-                        <path d="M6 3h12v7a6 6 0 0 1-12 0V3z" />
-                        <path d="M12 16v4" />
-                        <path d="M8 20h8" />
-                      </svg>
-                    </span>
-                    <h3>Thành tích Đấu trường</h3>
-                  </div>
-                </div>
-                <div class="namecard-tiles namecard-tiles-6">
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #f59e0b; background: #fffbeb;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                        <line x1="4" y1="22" x2="4" y2="15" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatWeeks">0 tuần</div>
-                    <div class="nc-tile-lbl">Số tuần tham gia</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #ea580c; background: #fff7ed;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon
-                          points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatBestWeekScore">0 điểm</div>
-                    <div class="nc-tile-lbl">Điểm cao nhất tuần</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #7c3aed; background: #f5f3ff;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="20" x2="18" y2="10" />
-                        <line x1="12" y1="20" x2="12" y2="4" />
-                        <line x1="6" y1="20" x2="6" y2="14" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatLastWeekScore">0 điểm</div>
-                    <div class="nc-tile-lbl">Điểm tuần trước</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #e11d48; background: #fff1f2;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14v2H5v-2z" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatBestRank">Chưa có</div>
-                    <div class="nc-tile-lbl">Xếp hạng cao nhất</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #0284c7; background: #f0f9ff;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <circle cx="12" cy="12" r="6" />
-                        <circle cx="12" cy="12" r="2" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatPerfect">0</div>
-                    <div class="nc-tile-lbl">Trả lời hoàn hảo</div>
-                  </div>
-                  <div class="namecard-tile">
-                    <div class="nc-tile-icon" style="color: #f59e0b; background: #fefce8;">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                      </svg>
-                    </div>
-                    <div class="nc-tile-val" id="ncStatFastest">Chưa có</div>
-                    <div class="nc-tile-lbl">Kỷ lục hoàn thành</div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -5967,13 +5752,99 @@
             <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
           </svg> <span>Xem ảnh bìa</span>
         </button>
-        <button type="button" class="namecard-edit-cover-btn" id="namecardEditCoverBtn"
-          onclick="openEditNamecardModal('cover')" style="display: none;" title="Chỉnh sửa ảnh bìa">
-          <span>✏️</span> <span>Sửa ảnh bìa</span>
+        <button type="button" class="namecard-edit-cover-btn" id="namecardEditBtn"
+          onclick="openEditNamecardModal()" style="display: none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg><span>Sửa Namecard</span>
         </button>
       </div>
     </div>
   </dialog>
+
+  <template id="ncMetricIcons">
+      <svg data-nc-icon="activity" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon
+      points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+      <svg data-nc-icon="ncStatPosts" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="16" y1="13" x2="8" y2="13" />
+      <line x1="16" y1="17" x2="8" y2="17" />
+      <polyline points="10 9 9 9 8 9" />
+      </svg>
+      <svg data-nc-icon="ncStatMaxStreak" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+      <path d="M4 22h16" />
+      <path d="M10 14.66V17c0 .55-.45 1-1 1H7.5a1.5 1.5 0 0 1-1.5-1.5V14.66" />
+      <path d="M14 14.66V17c0 .55.45 1 1 1h1.5a1.5 1.5 0 0 0 1.5-1.5V14.66" />
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2z" />
+      </svg>
+      <svg data-nc-icon="ncStatCurStreak" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path
+      d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+      </svg>
+      <svg data-nc-icon="ncStatActiveDays" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <path d="M9 16l2 2 4-4" />
+      </svg>
+      <svg data-nc-icon="ncStatStudyDays" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      </svg>
+      <svg data-nc-icon="ncStatStudyTime" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+      </svg>
+      <svg data-nc-icon="ncStatWeeks" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+      <line x1="4" y1="22" x2="4" y2="15" />
+      </svg>
+      <svg data-nc-icon="ncStatBestWeekScore" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon
+      points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+      <svg data-nc-icon="ncStatLastWeekScore" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="18" y1="20" x2="18" y2="10" />
+      <line x1="12" y1="20" x2="12" y2="4" />
+      <line x1="6" y1="20" x2="6" y2="14" />
+      </svg>
+      <svg data-nc-icon="ncStatBestRank" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14v2H5v-2z" />
+      </svg>
+      <svg data-nc-icon="helpful" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <polygon points="12 4 3 20 21 20" />
+      </svg>
+      <svg data-nc-icon="ncStatPerfect" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="6" />
+      <circle cx="12" cy="12" r="2" />
+      </svg>
+      <svg data-nc-icon="ncStatFastest" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+      </svg>
+  </template>
 
   <!-- MODAL: CẢNH BÁO THIẾT BỊ NÓNG / LAG KHI BẬT THEME NOEL -->
   <dialog id="xmasLagWarningModal" class="modal xmas-lag-warning-modal" aria-labelledby="xmasLagWarningTitle">
@@ -6233,35 +6104,47 @@
         <!-- Studio Header -->
         <div class="namecard-studio-head">
           <div class="studio-title-wrap">
-            <span class="studio-eyebrow">NAMECARD STUDIO</span>
-            <h2 id="editNamecardTitle">Chỉnh sửa thẻ tên</h2>
+            <h2 id="editNamecardTitle">Namecard Studio</h2>
           </div>
         </div>
 
-        <!-- Studio Navigation Bar: Sử dụng SVG Icons làm nút chọn, không dùng icon hệ thống -->
+        <!-- Điều hướng Namecard Studio -->
         <nav class="studio-nav-bar" role="tablist" aria-label="Bộ công cụ chỉnh sửa">
           <button type="button" class="studio-nav-btn active" role="tab" id="studioTabBtnInfo" aria-selected="true"
-            aria-controls="studioPanelInfo" data-tab="info" data-tooltip="Thông tin cá nhân (Tên, Avatar, Bio)"
+            aria-controls="studioPanelInfo" data-tab="info"
             aria-label="Thông tin cá nhân">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
               <circle cx="12" cy="7" r="4"></circle>
             </svg>
+            <span>Hồ sơ</span>
+          </button>
+
+          <button type="button" class="studio-nav-btn" role="tab" id="studioTabBtnShowcase" aria-selected="false"
+            aria-controls="studioPanelShowcase" data-tab="showcase"
+            aria-label="Nội dung hiển thị">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M3 9h18M12 9v12M7 6h.01" />
+            </svg>
+            <span>Nội dung</span>
           </button>
 
           <button type="button" class="studio-nav-btn" role="tab" id="studioTabBtnFrame" aria-selected="false"
-            aria-controls="studioPanelFrame" data-tab="frame" data-tooltip="Khung viền Namecard"
+            aria-controls="studioPanelFrame" data-tab="frame"
             aria-label="Khung viền Namecard">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="4" ry="4"></rect>
               <rect x="7" y="7" width="10" height="10" rx="2" ry="2" stroke-dasharray="2 2"></rect>
             </svg>
+            <span>Khung</span>
           </button>
 
           <button type="button" class="studio-nav-btn" role="tab" id="studioTabBtnCover" aria-selected="false"
-            aria-controls="studioPanelCover" data-tab="cover" data-tooltip="Ảnh bìa cá nhân"
+            aria-controls="studioPanelCover" data-tab="cover"
             aria-label="Ảnh bìa cá nhân">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
@@ -6269,6 +6152,7 @@
               <circle cx="8.5" cy="8.5" r="1.5"></circle>
               <polyline points="21 15 16 10 5 21"></polyline>
             </svg>
+            <span>Ảnh bìa</span>
           </button>
         </nav>
 
@@ -6313,6 +6197,73 @@
               <textarea id="namecardBioInput" rows="3" maxlength="150"
                 placeholder="Hỏi, trao đổi, cùng tiến bộ 🌱... Chia sẻ định hướng học tập của bạn"></textarea>
             </div>
+          </div>
+
+          <div class="studio-panel" id="studioPanelShowcase" role="tabpanel" aria-labelledby="studioTabBtnShowcase" hidden>
+            <p id="ncShowcaseEditorStatus" class="nc-studio-help" role="status" hidden></p>
+            <fieldset id="ncShowcaseEditor" class="nc-studio-fields" aria-label="Nội dung hiển thị">
+              <div id="ncSettingsNav" class="nc-settings-nav" role="group" aria-label="Chọn phần chỉnh sửa">
+                <button type="button" data-nc-settings="metrics" aria-controls="ncStudioMetrics" aria-pressed="true">Bố cục</button>
+                <button type="button" data-nc-settings="title" aria-controls="ncStudioTitle" aria-pressed="false">Danh hiệu</button>
+                <button type="button" data-nc-settings="posts" aria-controls="ncStudioPosts" aria-pressed="false">Bài đã ghim</button>
+                <button type="button" data-nc-settings="calendar" aria-controls="ncStudioCalendar" aria-pressed="false">Gợi ý đọc</button>
+              </div>
+              <section class="nc-studio-section nc-studio-metrics" id="ncStudioMetrics" data-nc-settings-panel="metrics" aria-labelledby="ncStudioMetricsTitle">
+                <div class="nc-studio-section-head">
+                  <h3 id="ncStudioMetricsTitle">Bố cục Namecard</h3>
+                  <p>Kéo nội dung lên Namecard xem trước, hoặc chọn ô trên thẻ rồi bấm vào nội dung.</p>
+                </div>
+                <p id="ncGridStatus" class="nc-studio-help" role="status" hidden></p>
+                <div class="nc-metric-color-row">
+                  <h4 id="ncMetricColorLabel">Màu ô 1</h4>
+                  <div id="ncMetricColorChoices" role="group" aria-labelledby="ncMetricColorLabel">
+                    <button type="button" data-nc-color="plain" aria-pressed="true">Không màu</button>
+                    <button type="button" data-nc-color="accent" aria-pressed="false"><span aria-hidden="true"></span>Màu của ô</button>
+                  </div>
+                </div>
+                <div id="ncMetricPicker">
+                  <div class="nc-studio-picker-head">
+                    <h4 id="ncMetricChoiceLabel" aria-live="polite">Chọn nội dung cho ô 1</h4>
+                    <button type="button" id="ncClearMetricBtn">Để trống ô</button>
+                  </div>
+                  <div id="ncMetricChoices" role="group" aria-labelledby="ncMetricChoiceLabel"></div>
+                </div>
+              </section>
+
+              <section class="nc-studio-section" id="ncStudioTitle" data-nc-settings-panel="title" aria-labelledby="ncTitleChoiceLabel" hidden>
+                <h3 id="ncTitleChoiceLabel">Danh hiệu</h3>
+                <div id="ncTitleChoices" role="radiogroup" aria-labelledby="ncTitleChoiceLabel"></div>
+              </section>
+
+              <section class="nc-studio-section" id="ncStudioPosts" data-nc-settings-panel="posts" aria-labelledby="ncPostListLabel" hidden>
+                <div class="nc-studio-section-bar">
+                  <h3 id="ncPostListLabel">Bài viết đã ghim</h3>
+                  <span id="ncPostSelectionCount" role="status"></span>
+                </div>
+                <p class="nc-studio-help">Thêm ô Bài viết đã ghim vào bố cục để hiện danh sách này.</p>
+                <div id="ncPostInputs" class="nc-studio-posts" role="group" aria-labelledby="ncPostListLabel"></div>
+              </section>
+
+              <section class="nc-studio-section" id="ncStudioCalendar" data-nc-settings-panel="calendar" aria-labelledby="ncStudioExtrasTitle" hidden>
+                <h3 id="ncStudioExtrasTitle">Gợi ý đọc</h3>
+                <p class="nc-studio-help">Thêm ô Gợi ý đọc vào bố cục để chia sẻ tài liệu từ Kệ sách.</p>
+                <div id="ncReadingFields">
+                  <div class="studio-field">
+                    <p id="ncShelfChoiceLabel" class="nc-studio-field-title">Chọn từ Kệ sách trên thiết bị này</p>
+                    <div id="ncShelfChoices" role="group" aria-labelledby="ncShelfChoiceLabel"></div>
+                  </div>
+                  <div class="studio-field">
+                    <label for="ncReadingTitle">Tên tài liệu muốn giới thiệu</label>
+                    <input id="ncReadingTitle" type="text" maxlength="100">
+                  </div>
+                  <div class="studio-field">
+                    <label for="ncReadingNote">Vì sao nên đọc</label>
+                    <textarea id="ncReadingNote" rows="2" maxlength="120"></textarea>
+                    <small class="nc-studio-help">Tên và lời giới thiệu sẽ hiển thị công khai.</small>
+                  </div>
+                </div>
+              </section>
+            </fieldset>
           </div>
 
           <!-- PANEL 2: KHUNG NAMECARD -->
@@ -6408,24 +6359,23 @@
             </div>
           </div>
 
-          <!-- Sticky Action Bar -->
-          <div class="namecard-sticky-actions" id="namecardStickyActions">
-            <div class="namecard-dirty-indicator">
-              <span class="dirty-dot"></span>
-              <span>Có thay đổi chưa lưu</span>
-            </div>
-            <div class="studio-actions-btns">
-              <button type="button" class="button button-ghost" id="btnStudioDiscard"
-                onclick="if (typeof requestCloseEditNamecard === 'function') { requestCloseEditNamecard(); } else { document.getElementById('editNamecardModal').close(); }">
-                Hủy bỏ
-              </button>
-              <button class="button button-primary namecard-save-floating-btn" type="submit" id="saveNamecardBtn">
-                Lưu thay đổi
-              </button>
-            </div>
-          </div>
-
         </form>
+        <div class="namecard-sticky-actions" id="namecardStickyActions">
+          <div class="namecard-dirty-indicator">
+            <span class="dirty-dot"></span>
+            <span>Có thay đổi chưa lưu</span>
+          </div>
+          <div class="studio-actions-btns">
+            <button type="button" class="button button-ghost" id="btnStudioDiscard"
+              onclick="requestCloseEditNamecard()">
+              Hủy bỏ
+            </button>
+            <button class="button button-primary namecard-save-floating-btn" type="submit" id="saveNamecardBtn"
+              form="editNamecardForm">
+              Lưu thay đổi
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- CỘT PHẢI: XEM TRƯỚC DEMO TRỰC TIẾP (LIVE INTERACTIVE PREVIEW) -->
@@ -6433,9 +6383,8 @@
         <div class="studio-preview-head">
           <div class="preview-badge">
             <span class="preview-pulse-dot"></span>
-            Xem trước trực tiếp (Chưa lưu)
+            Xem trước
           </div>
-          <span class="preview-hint">Tự động cập nhật theo mọi thay đổi</span>
         </div>
 
         <!-- Scaled Namecard Stage Container -->
@@ -6464,33 +6413,15 @@
                         <div class="namecard-badges">
                           <span class="namecard-role-badge" id="demoNamecardRoleBadge">Thành viên</span>
                           <span class="namecard-id-badge" id="demoNamecardIdBadge">ID: 00000</span>
+                          <span class="nc-showcase-title" id="demoNamecardShowcaseTitle" hidden></span>
                         </div>
                       </div>
                     </div>
                     <p class="namecard-bio" id="demoNamecardBio">Hỏi, trao đổi, cùng tiến bộ 🌱</p>
                   </div>
 
-                  <!-- Thống kê demo mô phỏng cấu trúc thực tế -->
                   <div class="namecard-body">
-                    <div class="namecard-block">
-                      <div class="namecard-block-header">
-                        <div class="namecard-block-title">
-                          <h3>Thống kê tự học & Đấu trường</h3>
-                        </div>
-                      </div>
-                      <div class="namecard-tiles namecard-tiles-2">
-                        <div class="namecard-tile">
-                          <div class="nc-tile-icon">🔥</div>
-                          <span class="nc-tile-value" id="demoNamecardStreak">0 ngày</span>
-                          <span class="nc-tile-label">Chuỗi học tập</span>
-                        </div>
-                        <div class="namecard-tile">
-                          <div class="nc-tile-icon">⏱️</div>
-                          <span class="nc-tile-value" id="demoNamecardStudyTime">0 giờ</span>
-                          <span class="nc-tile-label">Tổng giờ tự học</span>
-                        </div>
-                      </div>
-                    </div>
+                    <div class="nc-showcase" id="demoNamecardShowcase"></div>
                   </div>
 
                 </div>
@@ -6976,7 +6907,7 @@
             <span>Nhật ký phiên bản (Changelog)</span>
           </h4>
           <span style="font-size: 12px; color: var(--muted, #64748b);">Phiên bản hiện tại: <strong
-              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.2.3</strong></span>
+              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.2.4</strong></span>
         </div>
         <p style="margin: 0 0 10px 0; font-size: 12.5px; color: var(--muted, #64748b); line-height: 1.45;">
           Nhập nội dung cập nhật cho phiên bản. Mặc định là <em>"Nâng cao trải nghiệm người dùng"</em>. Nhật ký chỉ tự
@@ -6988,7 +6919,8 @@
               style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Chọn phiên bản chỉnh sửa:</label>
             <select id="adminChangelogVersionSelect" class="select" onchange="onAdminChangelogVersionChange(this.value)"
               style="padding: 4px 10px; font-size: 13px; border-radius: 6px; font-weight: 600;">
-              <option value="5.2.3" selected>Phiên bản 5.2.3 (Hiện tại)</option>
+              <option value="5.2.4" selected>Phiên bản 5.2.4 (Hiện tại)</option>
+              <option value="5.2.3">Phiên bản 5.2.3</option>
               <option value="5.2.1">Phiên bản 5.2.1</option>
               <option value="5.0.10">Phiên bản 5.0.10</option>
               <option value="5.0.9">Phiên bản 5.0.9</option>
@@ -9777,7 +9709,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.2.3</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.2.4</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -10311,9 +10243,10 @@
     </div>
   </dialog>
 
-  <script src="book-reader.js?v=5.2.3" defer></script>
-  <script src="app.js?v=5.2.3-calendar" defer></script>
-  <script src="handbook_ui.js?v=5.2.3-calendar-palettes" defer></script>
+  <script src="book-reader.js?v=5.2.4-namecard" defer></script>
+  <script src="namecard-grid.js?v=5.2.4-namecard-grid" defer></script>
+  <script src="app.js?v=5.2.4-namecard-direct-edit" defer></script>
+  <script src="handbook_ui.js?v=5.2.4-calendar-palettes" defer></script>
 </body>
 
 </html>

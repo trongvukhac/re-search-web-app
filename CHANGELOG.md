@@ -4,6 +4,11 @@ Tất cả các thay đổi đáng chú ý của dự án **RE:SEARCH — Cộng
 
 ---
 
+## [5.2.4] - 2026-12-06
+### Namecard tùy chỉnh và Lịch năng động
+- **Namecard Studio** cho phép kéo thả và chọn nội dung ngay trên thẻ xem trước. Lưới 4 × 3 có các ô riêng cho lượt đánh giá Hữu ích, vật phẩm giới hạn và thứ hạng Top 10 theo kỳ. Lịch mini, bài viết đã ghim và gợi ý đọc mỗi mục chiếm hai ô.
+- **Lịch năng động** trong Sổ tay khám phá dùng bốn mức màu theo theme chuỗi. Dấu nghiêng ở góc cho biết ngày thắp chuỗi hoặc ngày được khiên bảo vệ.
+
 ## [5.1.0] - 2026-12-01
 ### Kệ sách cá nhân, Trình đọc sách PDF & Thảo luận Rich Text
 - **Kệ sách của tôi (Local-first)**: cho phép thêm file PDF cục bộ (lưu hoàn toàn trong IndexedDB của trình duyệt, không tải lên máy chủ), tuỳ chỉnh tên sách và bìa sách tỷ lệ chuẩn `3:4` (6 màu bìa hoặc ảnh tải lên riêng).
