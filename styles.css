@@ -23850,7 +23850,13 @@ body.dark-theme .namecard-canvas .namecard-display-name.user-name-tier-8 {
 .nc-pinned-posts li {
   padding: 3px 0;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+}
+
+.nc-pinned-posts li > :is(a, span) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .nc-pinned-posts a {

@@ -9686,8 +9686,12 @@ function renderNamecardShowcase(container, title, data, showcase, preview = fals
 
   let postList = "";
   if (pinnedPosts.length) {
-    const item = post => `<li>${preview ? `<span>${escapeHTML(post.title)}</span>`
-      : `<a href="#post-${post.id}">${escapeHTML(post.title)}</a>`}</li>`;
+    const item = post => {
+      const title = escapeHTML(post.title);
+      const tooltip = title.replaceAll('"', "&quot;");
+      return `<li>${preview ? `<span title="${tooltip}">${title}</span>`
+        : `<a href="#post-${post.id}" title="${tooltip}">${title}</a>`}</li>`;
+    };
     const remaining = pinnedPosts.length - 2;
     postList = `<section class="nc-pinned-posts" aria-label="Bài viết đã ghim">
       <h3>Bài viết đã ghim <span>${pinnedPosts.length}</span></h3>
