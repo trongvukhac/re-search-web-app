@@ -129,7 +129,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.2.4-namecard-guide" />
+  <link rel="stylesheet" href="styles.css?v=5.2.4-arena-attempts" />
   <link rel="stylesheet" href="handbook.css?v=5.2.4-calendar-density" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -2708,7 +2708,7 @@
                   <div class="attempt-stat-val" id="userAttemptsCount">0 / 2 <span class="attempt-sub">lượt</span></div>
                 </div>
                 <div class="attempt-stat-box">
-                  <span class="attempt-stat-label">Điểm</span>
+                  <span class="attempt-stat-label" id="arenaOfficialScoreLabel">Điểm chính thức của chặng</span>
                   <div class="attempt-stat-val star-val" id="userPhaseBestScore">0 <span class="attempt-sub">⭐</span>
                   </div>
                 </div>
@@ -2849,15 +2849,13 @@
             <div class="comp-lb-list-container">
               <div class="comp-lb-list-header">
                 <span>Thứ hạng &amp; Thành viên (Top 4 - 10)</span>
-                <span style="text-align: right;">Điểm</span>
+                <span id="compLbScoreHeading" style="text-align: right;">Điểm</span>
               </div>
               <div class="comp-lb-list" id="compLbList">
                 <!-- Rendered via JS -->
               </div>
             </div>
-            <p class="comp-lb-footer-note" id="compLbFooterNote">
-              <em>Bảng xếp hạng hiển thị 10 cá nhân có thành tích cao nhất • Làm mới mỗi 10 phút</em>
-            </p>
+            <p class="comp-lb-footer-note" id="compLbFooterNote" style="display: none;"></p>
           </div>
 
           <!-- TAB 3: THỂ LỆ -->
@@ -2869,7 +2867,8 @@
                 <p class="rules-intro-text">
                   Đấu trường Arena được tổ chức định kỳ mỗi tuần, gồm <strong>03 chặng với tổng cộng 06 lượt
                     thi</strong>.
-                  Mỗi chặng có 02 lượt thi, hệ thống ghi nhận kết quả cao nhất để tính điểm xếp hạng.
+                  Mỗi chặng có 02 lượt thi. Hệ thống mở một lượt mới lúc 18:00 mỗi ngày từ Thứ Hai đến Thứ Bảy
+                  và lấy điểm cao nhất của từng chặng để xếp hạng.
                 </p>
 
                 <div class="arena-rules-table-wrap">
@@ -2931,8 +2930,8 @@
                 </ul>
 
                 <div class="arena-rules-note-box">
-                  <strong>Lưu ý:</strong> Mỗi chặng có 02 lượt thi. Người chơi có thể tham gia cả hai lượt, nhưng hệ
-                  thống chỉ ghi nhận kết quả cao nhất để tính điểm chặng.
+                  <strong>Lượt chưa dùng được giữ lại.</strong> Thứ Hai mở lượt 1 Chặng 1. Từ 18:00 Thứ Ba,
+                  bạn có thể làm cả hai lượt nếu chưa thi Thứ Hai. Các lượt đã mở có thể làm bù trong những khung giờ dưới đây.
                 </div>
               </section>
 
@@ -2947,17 +2946,19 @@
                   </li>
                   <li><strong>Bỏ lỡ cả Chặng 1 và 2:</strong> Có thể làm bù cả hai chặng vào Thứ Sáu, từ 10:00 – 15:00.
                   </li>
-                  <li><strong>Chặng 3:</strong> Không hỗ trợ làm bù vì Chủ Nhật là thời điểm hệ thống khóa kết quả và
-                    tổng kết toàn tuần.</li>
+                  <li><strong>Thứ Sáu từ 18:00:</strong> Mở lượt 1 Chặng 3. Bạn vẫn làm được các lượt chưa dùng
+                    của Chặng 1 và 2 khi cổng thi đấu mở.</li>
+                  <li><strong>Thứ Bảy từ 18:00:</strong> Mở lượt 2 Chặng 3. Bạn có thể làm cả hai lượt Chặng 3
+                    nếu vẫn còn lượt, trước khi khóa kết quả lúc 12:00 Chủ Nhật.</li>
                 </ul>
                 <p class="rules-intro-text">
                   Lượt làm bù được tính vào chặng tương ứng và không tạo thêm lượt thi ngoài số lượt quy định. Người
                   chơi vẫn nhận điểm bài thi bình thường nhưng không được hưởng thưởng đúng hạn.
                 </p>
                 <div class="arena-rewards-highlight">
-                  <strong>Thưởng đúng hạn:</strong> Hoàn thành đủ 02 lượt thi theo lịch chính thức của Chặng 1 hoặc
-                  Chặng 2 sẽ nhận thêm <strong>+50⭐/chặng</strong>, tối đa +100⭐ mỗi tuần. Chặng 3 không có thưởng đúng
-                  hạn.
+                  <strong>Thưởng đúng hạn:</strong> Lượt hoàn thành trong khung thi chính thức của Chặng 1 hoặc 2
+                  được cộng <strong>50⭐</strong> vào điểm lượt đó. Vì bảng xếp hạng lấy một lượt cao nhất mỗi chặng,
+                  tổng thưởng đúng hạn được tính tối đa 100⭐ mỗi tuần.
                 </div>
               </section>
 
@@ -3141,8 +3142,8 @@
                   khi câu trả lời đúng hoặc sai.
                 </p>
                 <p class="rules-intro-text">
-                  <strong>Điểm chặng:</strong> Hệ thống lấy điểm cao nhất trong 02 lượt thi, sau đó cộng thưởng đúng hạn
-                  nếu đủ điều kiện.
+                  <strong>Điểm chính thức của chặng:</strong> Hệ thống so sánh tổng điểm từng lượt, đã tính thưởng
+                  đúng hạn của lượt đó nếu có, rồi lấy điểm cao nhất.
                 </p>
                 <div class="arena-rewards-highlight">
                   Tổng điểm toàn tuần là tổng điểm của 03 chặng. Người chơi có thể đạt tối đa
@@ -9160,46 +9161,34 @@
           <span class="score-max-label" id="resultMaxScoreLabel">/ 1250</span>
         </div>
 
-        <div class="result-breakdown-grid" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
+        <ul class="arena-result-attempts" id="resultAttemptScores" aria-label="Điểm các lượt thi" hidden></ul>
+        <h3 class="arena-result-breakdown-title" id="resultBreakdownTitle">Chi tiết bài thi</h3>
+        <div class="result-breakdown-grid">
           <div class="res-item">
-            <span class="res-label"><svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                style="margin-right: 4px;">
-                <circle cx="12" cy="12" r="10"></circle>
-                <circle cx="12" cy="12" r="6"></circle>
-                <circle cx="12" cy="12" r="2"></circle>
-              </svg> Số câu đúng</span>
+            <span class="res-label">Câu trả lời đúng</span>
             <strong id="resultCorrectCount">0 / 10</strong>
             <span class="res-pts" id="resultCorrectPts">+0 ⭐</span>
           </div>
-          <div class="res-item">
-            <span class="res-label"><svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"
-                stroke="none" style="margin-right: 4px;">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-              </svg> Đúng ngay lần 1</span>
-            <strong id="resultFirstTryCount">0 / 10</strong>
-            <span class="res-pts" id="resultFirstTryPts">+0 ⭐</span>
-          </div>
-          <div class="res-item">
-            <span class="res-label"><svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                style="margin-right: 4px;">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 16 14"></polyline>
-              </svg> Thời gian còn lại</span>
-            <strong id="resultRemainingTime">0 giây</strong>
-            <span class="res-pts" id="resultTimePts">+0 ⭐</span>
+          <div class="res-item" id="resultTimePointsBox">
+            <span class="res-label">Điểm thời gian</span>
+            <strong class="res-pts" id="resultTimePts">+0 ⭐</strong>
           </div>
           <div class="res-item" id="resultOnTimeBonusBox">
-            <strong id="resultPhaseRecordText">0 ⭐</strong>
+            <span class="res-label">Thưởng đúng hạn</span>
+            <strong class="res-pts" id="resultOnTimeBonusPts">+0 ⭐</strong>
+          </div>
+          <div class="res-item" id="resultExtraPointsBox" hidden>
+            <span class="res-label">Điểm bổ sung</span>
+            <strong class="res-pts" id="resultExtraPoints">+0 ⭐</strong>
           </div>
         </div>
 
         <p class="result-leaderboard-notice">
-          ℹ️ <em>Bảng xếp hạng chính thức của chặng thi đấu sẽ được cập nhật trong khung giờ chuẩn bị (0h – 15h).</em>
+          Bảng xếp hạng dùng lượt có tổng điểm cao nhất trong chặng.
         </p>
 
-        <div class="result-actions">
+        <div class="result-actions"></div>
+        <template id="arenaResultActions">
           <button type="button" class="button button-outline" onclick="closeQuizAndGoHome()"><svg class="ui-btn-icon"
               width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
@@ -9213,7 +9202,7 @@
               <line x1="12" y1="20" x2="12" y2="4"></line>
               <line x1="6" y1="20" x2="6" y2="14"></line>
             </svg> Xem bảng xếp hạng</button>
-        </div>
+        </template>
       </div>
   </dialog>
 
@@ -10259,7 +10248,7 @@
 
   <script src="book-reader.js?v=5.2.4-namecard" defer></script>
   <script src="namecard-grid.js?v=5.2.4-namecard-grid" defer></script>
-  <script src="app.js?v=5.2.4-namecard-guide" defer></script>
+  <script src="app.js?v=5.2.4-arena-attempts" defer></script>
   <script src="handbook_ui.js?v=5.2.4-calendar-palettes" defer></script>
 </body>
 

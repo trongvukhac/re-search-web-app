@@ -1694,7 +1694,7 @@ try {
       WHERE id = ?
     `).run(s.id);
     db.prepare(`
-      UPDATE competition_phase_results 
+      UPDATE competition_phase_results
       SET on_time_bonus = 50, best_score = best_score + 50 
       WHERE user_id = ? AND competition_id = ? AND phase = 2 AND on_time_bonus = 0
     `).run(s.user_id, s.competition_id);
@@ -4038,6 +4038,21 @@ function getPhaseForDayOfWeek(dayOfWeek, hours = 18) {
   return 0; // Sunday >= 12:00 (Tổng kết & Luyện tập)
 }
 
+function getArenaUnlockedAttempts(comp, phase, date) {
+  const day = date.getDay() || 7;
+  const firstDay = phase * 2 - 1;
+  const opened = day - firstDay + Number(date.getHours() >= 18);
+  return Math.max(0, Math.min(getArenaPhaseMaxAttempts(comp, phase), opened));
+}
+
+function canUseArenaAttempts(comp, phase, date, timeState, isPreview = false) {
+  if (comp.status === "concluded" || timeState.isSunday || getArenaUnlockedAttempts(comp, phase, date) === 0) return false;
+  if (timeState.state === "open" || isPreview) return true;
+  if (!timeState.canCatchUp) return false;
+  const day = date.getDay();
+  return (day === 3 && phase === 1) || (day === 5 && phase <= 2);
+}
+
 function isPhaseOnTimeWindow(comp, phase, vnDate) {
   if (phase !== 1 && phase !== 2) return false;
   if (!comp || !comp.start_date || !vnDate) return false;
@@ -4419,6 +4434,80 @@ function getCompetitionPhaseRawQuestions(competitionId, phase, track) {
   ).all(competitionId, phase, track);
 }
 
+let competitionResultsVersion = Date.now();
+
+function notifyCompetitionResultsChanged() {
+  competitionResultsVersion = Date.now();
+}
+
+function updateUserPhaseBestScore(userId, competitionId, phase, score, sessionId, onTimeBonus = 0) {
+  const existing = db.prepare(
+    "SELECT * FROM competition_phase_results WHERE user_id = ? AND competition_id = ? AND phase = ?"
+  ).get(userId, competitionId, phase);
+
+  notifyCompetitionResultsChanged();
+
+  if (existing) {
+    const newBest = Math.max(existing.best_score, score);
+    const newAttempts = existing.attempts_used + 1;
+    const bestSessionId = (score >= existing.best_score) ? sessionId : existing.best_session_id;
+    const bestBonus = (score >= existing.best_score) ? (onTimeBonus || 0) : (existing.on_time_bonus || 0);
+
+    db.prepare(`
+      UPDATE competition_phase_results
+      SET best_score = ?, attempts_used = ?, best_session_id = ?, on_time_bonus = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(newBest, newAttempts, bestSessionId, bestBonus, existing.id);
+    return newBest;
+  } else {
+    db.prepare(`
+      INSERT INTO competition_phase_results (user_id, competition_id, phase, best_session_id, best_score, attempts_used, on_time_bonus)
+      VALUES (?, ?, ?, ?, ?, 1, ?)
+    `).run(userId, competitionId, phase, sessionId, score, onTimeBonus || 0);
+    return score;
+  }
+}
+
+function getArenaResultPayload(userId, competitionId, phase, sessionId = null) {
+  const record = db.prepare(`
+    SELECT * FROM competition_phase_results WHERE user_id = ? AND competition_id = ? AND phase = ?
+  `).get(userId, competitionId, phase);
+  const attempts = db.prepare(`
+    SELECT * FROM competition_sessions
+    WHERE user_id = ? AND competition_id = ? AND phase = ? AND status IN ('completed', 'expired')
+    ORDER BY attempt_number, id
+  `).all(userId, competitionId, phase);
+
+  const official = attempts.find(attempt => attempt.id === record?.best_session_id) ||
+    attempts.reduce((best, attempt) => !best || attempt.total_score > best.total_score ? attempt : best, null);
+  const played = attempts.find(attempt => attempt.id === sessionId) || official;
+  if (!played && !record) return null;
+
+  const officialScore = record?.best_score ?? official?.total_score ?? 0;
+  return {
+    phase,
+    attemptNumber: played?.attempt_number ?? null,
+    totalScore: played?.total_score ?? officialScore,
+    phaseBestScore: officialScore,
+    bestScore: officialScore,
+    officialAttemptNumber: official?.attempt_number ?? null,
+    attempts: attempts.map(attempt => ({
+      attemptNumber: attempt.attempt_number,
+      score: attempt.total_score,
+      isOfficial: attempt.id === official?.id
+    })),
+    correctCount: played?.correct_count ?? 0,
+    correctAnswersCount: played?.correct_count ?? 0,
+    correctPoints: played?.correct_points ?? 0,
+    firstTryCount: played?.first_try_correct_count ?? 0,
+    firstTryBonusPoints: played?.first_try_bonus ?? 0,
+    timePoints: played?.time_points ?? 0,
+    remainingSeconds: played?.remaining_seconds ?? 0,
+    onTimeBonus: played?.on_time_bonus ?? record?.on_time_bonus ?? 0,
+    finishedAt: played?.finished_at || record?.updated_at || ""
+  };
+}
+
 const ARENA_QUESTION_SECONDS = 60;
 
 /**
@@ -4793,6 +4882,46 @@ function getCompetitionTimeState(vnDate, comp, track = "main") {
     questionsCount: qCount,
     visible: isReady
   };
+}
+
+function matchesArenaLeaderboardClass(row, classCode) {
+  const rosterClass = getArenaClassByStudentId(row.studentId);
+  return rosterClass === classCode || (classCode !== "TD" &&
+    row.className?.trim() === `261_71RESE30312_${classCode}`);
+}
+
+function getArenaFinalStandings(comp, phase, classCode) {
+  const identity = `u.id AS userId, u.display_name AS displayName, u.avatar, u.role,
+    u.cover_image AS coverImage, u.namecard_frame AS namecardFrame,
+    u.student_id AS studentId, u.class_name AS className`;
+  if (phase === "week") {
+    return db.prepare(`
+      SELECT ${identity}, w.rank AS awardedRank, w.total_stars AS totalScore,
+        w.phases_participated AS phasesCount, w.shields_awarded AS rewardAmount
+      FROM competition_weekly_rewards w JOIN users u ON u.id = w.user_id
+      WHERE w.competition_id = ?
+      ORDER BY w.rank, w.user_id
+    `).all(comp.id).filter(row => matchesArenaLeaderboardClass(row, classCode));
+  }
+
+  return db.prepare(`
+    SELECT ${identity}, reward.rank AS awardedRank, result.best_score AS totalScore,
+      reward.points_awarded AS rewardAmount,
+      COALESCE((
+        SELECT SUM(event.points)
+        FROM contribution_events event
+        WHERE event.user_id = reward.user_id AND event.event_type = 'double_card_bonus'
+          AND event.created_at >= reward.created_at
+          AND event.reason = printf('Thẻ x2 điểm (Thưởng Hạng %d Chặng %d Đấu trường (%s - Bảng %s): +%dđ): +%dđ',
+            reward.rank, reward.phase, ?, reward.class_code, reward.points_awarded, event.points)
+      ), 0) AS bonusPoints
+    FROM competition_phase_rewards reward
+    JOIN users u ON u.id = reward.user_id
+    JOIN competition_phase_results result ON result.user_id = reward.user_id
+      AND result.competition_id = reward.competition_id AND result.phase = reward.phase
+    WHERE reward.competition_id = ? AND reward.phase = ? AND reward.class_code = ?
+    ORDER BY reward.rank, reward.user_id
+  `).all(comp.week_key, comp.id, Number(phase), classCode);
 }
 
 function awardCompetitionSundayRewards(competitionId) {
@@ -11962,40 +12091,6 @@ async function api(request, response, url) {
   }
 
   // --- WEEKLY COMPETITION APIS ---
-  let competitionResultsVersion = Date.now();
-
-  function notifyCompetitionResultsChanged() {
-    competitionResultsVersion = Date.now();
-  }
-
-  function updateUserPhaseBestScore(userId, competitionId, phase, score, sessionId, onTimeBonus = 0) {
-    const existing = db.prepare(
-      "SELECT * FROM competition_phase_results WHERE user_id = ? AND competition_id = ? AND phase = ?"
-    ).get(userId, competitionId, phase);
-
-    notifyCompetitionResultsChanged();
-
-    if (existing) {
-      const newBest = Math.max(existing.best_score, score);
-      const newAttempts = existing.attempts_used + 1;
-      const bestSessionId = (score >= existing.best_score) ? sessionId : existing.best_session_id;
-      const bestBonus = (score >= existing.best_score) ? (onTimeBonus || 0) : (existing.on_time_bonus || 0);
-
-      db.prepare(`
-        UPDATE competition_phase_results 
-        SET best_score = ?, attempts_used = ?, best_session_id = ?, on_time_bonus = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `).run(newBest, newAttempts, bestSessionId, bestBonus, existing.id);
-      return newBest;
-    } else {
-      db.prepare(`
-        INSERT INTO competition_phase_results (user_id, competition_id, phase, best_session_id, best_score, attempts_used, on_time_bonus)
-        VALUES (?, ?, ?, ?, ?, 1, ?)
-      `).run(userId, competitionId, phase, sessionId, score, onTimeBonus || 0);
-      return score;
-    }
-  }
-
   if (method === "GET" && pathName === "/api/competition/status") {
     const user = sessionFrom(request);
     const vnNow = getVietnamNow();
@@ -12011,6 +12106,7 @@ async function api(request, response, url) {
       arenaClass: null,
       attemptsUsed: 0,
       maxAttempts: getArenaPhaseMaxAttempts(comp, timeState.phase || 1),
+      unlockedAttempts: getArenaUnlockedAttempts(comp, timeState.phase || 1, vnNow),
       canPlay: false,
       bestScore: 0,
       hasPlayedPhase: false
@@ -12024,12 +12120,14 @@ async function api(request, response, url) {
       ).get(user.id, comp.id, phaseToQuery);
 
       const attemptsUsed = phaseRes?.attempts_used || 0;
+      const unlockedAttempts = getArenaUnlockedAttempts(comp, phaseToQuery, vnNow);
       const bestScore = phaseRes?.best_score || 0;
       const hasPlayedPhase = attemptsUsed > 0;
       const isPrivileged = Boolean(user && (user.role === "admin" || user.role === "ta" || user.role === "lecturer"));
       const arenaClass = getArenaClassByStudentId(user.student_id);
       const requiresStudentId = Boolean(!isPrivileged && !arenaClass);
-      const canPlay = !requiresStudentId && (timeState.state === "open" || isSuperAdmin(user)) && timeState.isReady && attemptsUsed < phaseMaxAttempts;
+      const canPlay = !requiresStudentId && timeState.isReady && attemptsUsed < unlockedAttempts &&
+        canUseArenaAttempts(comp, phaseToQuery, vnNow, timeState, isSuperAdmin(user));
 
       userStatus = {
         authenticated: true,
@@ -12037,6 +12135,7 @@ async function api(request, response, url) {
         arenaClass,
         attemptsUsed,
         maxAttempts: phaseMaxAttempts,
+        unlockedAttempts,
         canPlay,
         bestScore,
         hasPlayedPhase
@@ -12105,122 +12204,24 @@ async function api(request, response, url) {
     let userStatus = null;
     let defaultAvailablePhase = null;
     const curPhase = timeState.phase || 1;
-    let phasesStatus = [
-      {
-        phase: 1,
-        name: "Chặng 1",
-        days: "Thứ Hai – Thứ Ba",
-        topic: p1Topic,
+    let phasesStatus = [p1Topic, p2Topic, p3Topic].map((topic, index) => {
+      const phase = index + 1;
+      return {
+        phase,
+        name: `Chặng ${phase}`,
+        days: ["Thứ Hai – Thứ Ba", "Thứ Tư – Thứ Năm", "Thứ Sáu – Thứ Bảy"][index],
+        topic,
+        attemptsUsed: 0,
+        maxAttempts: getArenaPhaseMaxAttempts(comp, phase),
+        unlockedAttempts: getArenaUnlockedAttempts(comp, phase, vnNow),
+        isCurrent: curPhase === phase && !timeState.isSunday,
+        isAvailable: canUseArenaAttempts(comp, phase, vnNow, timeState),
         isCompleted: false,
-        score: 0,
-        bestScore: 0,
-        isCurrent: curPhase === 1 && !timeState.isSunday,
-        isAvailable: !timeState.isSunday && (curPhase >= 1),
-        isCatchUp: false,
-        isOnTime: !timeState.isSunday && isPhaseOnTimeWindow(comp, 1, vnNow),
-        onTimeBonusEligible: (!timeState.isSunday && isPhaseOnTimeWindow(comp, 1, vnNow)) ? 50 : 0,
-        onTimeBonusEarned: 0,
-        hasActive: false
-      },
-      {
-        phase: 2,
-        name: "Chặng 2",
-        days: "Thứ Tư – Thứ Năm",
-        topic: p2Topic,
-        isCompleted: false,
-        score: 0,
-        bestScore: 0,
-        isCurrent: curPhase === 2 && !timeState.isSunday,
-        isAvailable: !timeState.isSunday && (curPhase >= 2),
-        isCatchUp: false,
-        isOnTime: !timeState.isSunday && isPhaseOnTimeWindow(comp, 2, vnNow),
-        onTimeBonusEligible: (!timeState.isSunday && isPhaseOnTimeWindow(comp, 2, vnNow)) ? 50 : 0,
-        onTimeBonusEarned: 0,
-        hasActive: false
-      },
-      {
-        phase: 3,
-        name: "Chặng 3",
-        days: "Thứ Sáu – Thứ Bảy",
-        topic: p3Topic,
-        isCompleted: false,
-        score: 0,
-        bestScore: 0,
-        isCurrent: curPhase === 3 && !timeState.isSunday,
-        isAvailable: !timeState.isSunday && (curPhase >= 3),
-        isCatchUp: false,
-        isOnTime: false,
-        onTimeBonusEligible: 0,
-        onTimeBonusEarned: 0,
-        hasActive: false
-      }
-    ];
-
-    if (!timeState.isSunday) {
-      defaultAvailablePhase = timeState.phase || 1;
-    }
+        bestScore: 0
+      };
+    });
 
     if (user) {
-
-      const pResults = db.prepare(
-        "SELECT phase, best_score, attempts_used, on_time_bonus FROM competition_phase_results WHERE user_id = ? AND competition_id = ?"
-      ).all(user.id, comp.id);
-
-      const p1Row = pResults.find(r => r.phase === 1);
-      const p2Row = pResults.find(r => r.phase === 2);
-      const p3Row = pResults.find(r => r.phase === 3);
-
-      const p1 = p1Row?.best_score || 0;
-      const p2 = p2Row?.best_score || 0;
-      const p3 = p3Row?.best_score || 0;
-
-      let phasesParticipated = 0;
-      if (p1 > 0 || (p1Row && p1Row.attempts_used > 0)) phasesParticipated++;
-      if (p2 > 0 || (p2Row && p2Row.attempts_used > 0)) phasesParticipated++;
-      if (p3 > 0 || (p3Row && p3Row.attempts_used > 0)) phasesParticipated++;
-
-      let bonusPoints = 0;
-      if (phasesParticipated === 1) bonusPoints = 1;
-      else if (phasesParticipated === 2) bonusPoints = 3;
-      else if (phasesParticipated >= 3) bonusPoints = 5;
-
-      let p1Bonus = p1Row?.on_time_bonus || 0;
-      if (!p1Bonus) {
-        const s1 = db.prepare("SELECT on_time_bonus FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND phase = 1 AND status IN ('completed', 'expired') ORDER BY id DESC LIMIT 1").get(user.id, comp.id);
-        if (s1 && s1.on_time_bonus > 0) {
-          p1Bonus = s1.on_time_bonus;
-          try {
-            db.prepare("UPDATE competition_phase_results SET on_time_bonus = ? WHERE user_id = ? AND competition_id = ? AND phase = 1").run(p1Bonus, user.id, comp.id);
-          } catch (e) { }
-        }
-      }
-      let p2Bonus = p2Row?.on_time_bonus || 0;
-      if (!p2Bonus) {
-        const s2 = db.prepare("SELECT on_time_bonus FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND phase = 2 AND status IN ('completed', 'expired') ORDER BY id DESC LIMIT 1").get(user.id, comp.id);
-        if (s2 && s2.on_time_bonus > 0) {
-          p2Bonus = s2.on_time_bonus;
-          try {
-            db.prepare("UPDATE competition_phase_results SET on_time_bonus = ? WHERE user_id = ? AND competition_id = ? AND phase = 2").run(p2Bonus, user.id, comp.id);
-          } catch (e) { }
-        }
-      }
-
-      const totalOnTimeBonus = p1Bonus + p2Bonus;
-      const weeklyTotal = p1 + p2 + p3;
-
-      userSummary = {
-        phase1Score: p1,
-        phase2Score: p2,
-        phase3Score: p3,
-        weeklyTotal,
-        totalOnTimeBonus,
-        phasesParticipated,
-        bonusPoints
-      };
-
-      const completedP1 = db.prepare("SELECT count(*) as c FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND phase = 1 AND status IN ('completed', 'expired')").get(user.id, comp.id)?.c || 0;
-      const completedP2 = db.prepare("SELECT count(*) as c FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND phase = 2 AND status IN ('completed', 'expired')").get(user.id, comp.id)?.c || 0;
-      const completedP3 = db.prepare("SELECT count(*) as c FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND phase = 3 AND status IN ('completed', 'expired')").get(user.id, comp.id)?.c || 0;
 
       const activeSession = db.prepare(
         "SELECT * FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND status = 'in_progress'"
@@ -12246,83 +12247,86 @@ async function api(request, response, url) {
         }
       }
 
-      const p1Max = getArenaPhaseMaxAttempts(comp, 1);
-      const p2Max = getArenaPhaseMaxAttempts(comp, 2);
-      const p3Max = getArenaPhaseMaxAttempts(comp, 3);
-      const curPhaseMax = getArenaPhaseMaxAttempts(comp, curPhase);
+      const pResults = db.prepare(
+        `SELECT r.phase, r.best_score, r.attempts_used,
+          COALESCE(s.on_time_bonus, r.on_time_bonus, 0) AS official_on_time_bonus
+        FROM competition_phase_results r LEFT JOIN competition_sessions s ON s.id = r.best_session_id
+        WHERE r.user_id = ? AND r.competition_id = ?`
+      ).all(user.id, comp.id);
 
-      phasesStatus = [
-        {
-          phase: 1,
-          name: "Chặng 1",
-          days: "Thứ Hai – Thứ Ba",
-          topic: p1Topic,
-          attemptsUsed: completedP1,
-          maxAttempts: p1Max,
-          isCompleted: completedP1 >= p1Max,
-          score: p1,
-          bestScore: p1,
-          isCurrent: curPhase === 1 && !timeState.isSunday,
-          isAvailable: !timeState.isSunday && (curPhase >= 1) && (completedP1 < p1Max || (hasActiveSession && activePhase === 1)),
-          isCatchUp: !timeState.isSunday && (curPhase > 1 || !isPhaseOnTimeWindow(comp, 1, vnNow)) && completedP1 < p1Max,
-          isOnTime: !timeState.isSunday && isPhaseOnTimeWindow(comp, 1, vnNow),
-          onTimeBonusEligible: (!timeState.isSunday && isPhaseOnTimeWindow(comp, 1, vnNow)) ? 50 : 0,
-          onTimeBonusEarned: p1Bonus,
-          hasActive: hasActiveSession && activePhase === 1
-        },
-        {
-          phase: 2,
-          name: "Chặng 2",
-          days: "Thứ Tư – Thứ Năm",
-          topic: p2Topic,
-          attemptsUsed: completedP2,
-          maxAttempts: p2Max,
-          isCompleted: completedP2 >= p2Max,
-          score: p2,
-          bestScore: p2,
-          isCurrent: curPhase === 2 && !timeState.isSunday,
-          isAvailable: !timeState.isSunday && (curPhase >= 2) && (completedP2 < p2Max || (hasActiveSession && activePhase === 2)),
-          isCatchUp: !timeState.isSunday && (curPhase > 2 || !isPhaseOnTimeWindow(comp, 2, vnNow)) && completedP2 < p2Max,
-          isOnTime: !timeState.isSunday && isPhaseOnTimeWindow(comp, 2, vnNow),
-          onTimeBonusEligible: (!timeState.isSunday && isPhaseOnTimeWindow(comp, 2, vnNow)) ? 50 : 0,
-          onTimeBonusEarned: p2Bonus,
-          hasActive: hasActiveSession && activePhase === 2
-        },
-        {
-          phase: 3,
-          name: "Chặng 3",
-          days: "Thứ Sáu – Thứ Bảy",
-          topic: p3Topic,
-          attemptsUsed: completedP3,
-          maxAttempts: p3Max,
-          isCompleted: completedP3 >= p3Max,
-          score: p3,
-          bestScore: p3,
-          isCurrent: curPhase === 3 && !timeState.isSunday,
-          isAvailable: !timeState.isSunday && (curPhase >= 3) && (completedP3 < p3Max || (hasActiveSession && activePhase === 3)),
-          isCatchUp: false,
-          isOnTime: false,
-          onTimeBonusEligible: 0,
-          onTimeBonusEarned: 0,
-          hasActive: hasActiveSession && activePhase === 3
-        }
-      ];
+      const p1Row = pResults.find(r => r.phase === 1);
+      const p2Row = pResults.find(r => r.phase === 2);
+      const p3Row = pResults.find(r => r.phase === 3);
 
-      defaultAvailablePhase = null;
-      if (hasActiveSession) {
-        defaultAvailablePhase = activePhase;
-      } else {
-        const firstUncompleted = phasesStatus.find(p => p.isAvailable && !p.isCompleted);
-        if (firstUncompleted) {
-          defaultAvailablePhase = firstUncompleted.phase;
-        }
-      }
+      const p1 = p1Row?.best_score || 0;
+      const p2 = p2Row?.best_score || 0;
+      const p3 = p3Row?.best_score || 0;
 
-      const curCompleted = (curPhase === 1 ? completedP1 : curPhase === 2 ? completedP2 : completedP3);
+      let phasesParticipated = 0;
+      if (p1 > 0 || (p1Row && p1Row.attempts_used > 0)) phasesParticipated++;
+      if (p2 > 0 || (p2Row && p2Row.attempts_used > 0)) phasesParticipated++;
+      if (p3 > 0 || (p3Row && p3Row.attempts_used > 0)) phasesParticipated++;
+
+      let bonusPoints = 0;
+      if (phasesParticipated === 1) bonusPoints = 1;
+      else if (phasesParticipated === 2) bonusPoints = 3;
+      else if (phasesParticipated >= 3) bonusPoints = 5;
+
+      const p1Bonus = p1Row?.official_on_time_bonus || 0;
+      const p2Bonus = p2Row?.official_on_time_bonus || 0;
+
+      const totalOnTimeBonus = p1Bonus + p2Bonus;
+      const weeklyTotal = p1 + p2 + p3;
+
+      userSummary = {
+        phase1Score: p1,
+        phase2Score: p2,
+        phase3Score: p3,
+        weeklyTotal,
+        totalOnTimeBonus,
+        phasesParticipated,
+        bonusPoints
+      };
+
+      const completedRows = db.prepare(`
+        SELECT phase, COUNT(*) AS count FROM competition_sessions
+        WHERE user_id = ? AND competition_id = ? AND status IN ('completed', 'expired')
+        GROUP BY phase
+      `).all(user.id, comp.id);
+
+      phasesStatus = phasesStatus.map(phaseStatus => {
+        const { phase, maxAttempts, unlockedAttempts } = phaseStatus;
+        const result = pResults.find(row => row.phase === phase);
+        const attemptsUsed = Math.max(result?.attempts_used || 0, completedRows.find(row => row.phase === phase)?.count || 0);
+        const hasActive = hasActiveSession && activePhase === phase;
+        const canUse = canUseArenaAttempts(comp, phase, vnNow, timeState, isSuperAdmin(user));
+        const isOnTime = canUse && isPhaseOnTimeWindow(comp, phase, vnNow);
+        return {
+          ...phaseStatus,
+          attemptsUsed,
+          availableAttempts: canUse ? Math.max(0, unlockedAttempts - attemptsUsed) : 0,
+          isCompleted: attemptsUsed >= maxAttempts,
+          score: result?.best_score ?? 0,
+          bestScore: result?.best_score ?? 0,
+          isAvailable: canUse && (hasActive || (!hasActiveSession && attemptsUsed < unlockedAttempts)),
+          isCatchUp: canUse && phase <= 2 && !isOnTime,
+          isOnTime,
+          onTimeBonusEligible: isOnTime ? 50 : 0,
+          onTimeBonusEarned: [p1Bonus, p2Bonus, 0][phase - 1],
+          hasActive,
+          activeRemaining: hasActive ? activeRemaining : 0
+        };
+      });
+
+      const current = phasesStatus[curPhase - 1];
+      const resume = phasesStatus.find(phase => phase.hasActive && phase.isAvailable);
+      defaultAvailablePhase = resume?.phase || (current.isAvailable ? current.phase : null) ||
+        phasesStatus.find(phase => phase.isAvailable)?.phase || null;
 
       userStatus = {
-        attemptsUsed: curCompleted,
-        maxAttempts: curPhaseMax,
+        attemptsUsed: current.attemptsUsed,
+        maxAttempts: current.maxAttempts,
+        unlockedAttempts: current.unlockedAttempts,
         hasActiveSession,
         activePhase,
         activeRemaining,
@@ -12462,60 +12466,14 @@ async function api(request, response, url) {
     const comp = getOrCreateCurrentCompetition(vnNow);
     const phase = Math.min(3, Math.max(1, Number(url.searchParams.get("phase")) || 1));
 
-    const phaseRes = db.prepare(
-      "SELECT * FROM competition_phase_results WHERE user_id = ? AND competition_id = ? AND phase = ?"
-    ).get(user.id, comp.id, phase);
-
-    let session = null;
-    if (phaseRes && phaseRes.best_session_id) {
-      session = db.prepare("SELECT * FROM competition_sessions WHERE id = ?").get(phaseRes.best_session_id);
-    }
-    if (!session) {
-      session = db.prepare(
-        "SELECT * FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND phase = ? AND status IN ('completed', 'expired') ORDER BY id DESC LIMIT 1"
-      ).get(user.id, comp.id, phase);
-    }
-
-    if (!phaseRes && !session) {
-      return error(response, 404, `Bạn chưa có kết quả bài thi cho Chặng ${phase}.`);
-    }
-
-    const totalScore = session?.total_score ?? phaseRes?.best_score ?? 0;
-    const correctCount = session?.correct_count ?? 0;
-    const correctPoints = session?.correct_points ?? (correctCount * 40);
-    const firstTryCount = session?.first_try_correct_count ?? 0;
-    const firstTryBonus = session?.first_try_bonus ?? (firstTryCount * 10);
-    const remainingSeconds = session?.remaining_seconds ?? 0;
-    const timePoints = session?.time_points ?? remainingSeconds;
-    const onTimeBonus = phaseRes?.on_time_bonus || session?.on_time_bonus || 0;
-
-    const result = {
-      phase,
-      totalScore,
-      correctCount,
-      correctAnswersCount: correctCount,
-      correctPoints,
-      firstTryCount,
-      firstTryBonusPoints: firstTryBonus,
-      remainingSeconds,
-      timePoints,
-      onTimeBonus,
-      phaseBestScore: phaseRes?.best_score ?? totalScore,
-      finishedAt: session?.finished_at || phaseRes?.updated_at || "",
-      isHistorical: true
-    };
-
-    return json(response, 200, {
-      ok: true,
-      phase,
-      result
-    });
+    const result = getArenaResultPayload(user.id, comp.id, phase);
+    if (!result) return error(response, 404, `Bạn chưa có kết quả bài thi cho Chặng ${phase}.`);
+    return json(response, 200, { ok: true, phase, result: { ...result, isHistorical: true } });
   }
 
   if (method === "GET" && pathName === "/api/competition/leaderboard") {
     const vnNow = getVietnamNow();
     const comp = getOrCreateCurrentCompetition(vnNow);
-    const timeState = getCompetitionTimeState(vnNow, comp);
     const user = sessionFrom(request);
     const isPrivileged = Boolean(user && (user.role === "admin" || user.role === "ta" || user.role === "lecturer"));
     const isMember = Boolean(user && user.role === "member");
@@ -12541,17 +12499,25 @@ async function api(request, response, url) {
       targetClass = studentClass;
     }
 
-    const targetClassStudentIds = targetClass === "07" ? CLASS_07_STUDENT_IDS : CLASS_06_STUDENT_IDS;
-    const targetClassName = targetClass === "07" ? "261_71RESE30312_07" : "261_71RESE30312_06";
-    const phaseParam = url.searchParams.get("phase") || (timeState.isSunday ? "week" : String(timeState.phase || 1));
+    const timeState = getCompetitionTimeState(vnNow, comp, targetClass === "TD" ? "free" : "main");
+    const isSummary = Boolean(timeState.isSunday);
+    const requestedPhase = url.searchParams.get("phase");
+    const phase = ["1", "2", "3", "week"].includes(requestedPhase)
+      ? requestedPhase : isSummary ? "week" : String(timeState.phase || 1);
+    const isWeek = phase === "week";
+    const canShow = isPrivileged || isSummary ||
+      (!isWeek && ["reviewing", "summary"].includes(timeState.state));
+    const rewardsFinalized = canShow && comp.status === "concluded";
+    const classTitle = targetClass === "TD" ? "Bảng thi Tự do" : `Bảng thi lớp ${targetClass}`;
 
     let results = [];
-    if (phaseParam === "week") {
+    if (rewardsFinalized) {
+      results = getArenaFinalStandings(comp, phase, targetClass);
+    } else if (canShow && isWeek) {
       results = db.prepare(`
         SELECT 
           u.id as userId,
           u.display_name as displayName,
-          u.email,
           u.avatar,
           u.role,
           u.cover_image as coverImage,
@@ -12569,13 +12535,11 @@ async function api(request, response, url) {
         GROUP BY u.id
         ORDER BY totalScore DESC, firstCompletedAt ASC
       `).all(comp.id);
-    } else {
-      const phaseNum = Math.min(3, Math.max(1, Number(phaseParam) || 1));
+    } else if (canShow) {
       results = db.prepare(`
         SELECT 
           u.id as userId,
           u.display_name as displayName,
-          u.email,
           u.avatar,
           u.role,
           u.cover_image as coverImage,
@@ -12591,26 +12555,16 @@ async function api(request, response, url) {
         LEFT JOIN user_streak_shields s ON s.user_id = u.id
         WHERE r.competition_id = ? AND r.phase = ?
         ORDER BY r.best_score DESC, r.updated_at ASC
-      `).all(comp.id, phaseNum);
+      `).all(comp.id, Number(phase));
     }
 
-    // Lọc theo bảng thi lớp tương ứng (06, 07 hoặc TD)
-    const filteredResults = results.filter(row => {
-      const rowClass = getArenaClassByStudentId(row.studentId);
-      if (targetClass === "TD") {
-        return rowClass === "TD";
-      }
-      if (targetClass === "07") {
-        return rowClass === "07" || CLASS_07_STUDENT_IDS.has(String(row.studentId).trim()) || (row.className && row.className.trim() === "261_71RESE30312_07");
-      }
-      return rowClass === "06" || CLASS_06_STUDENT_IDS.has(String(row.studentId).trim()) || (row.className && row.className.trim() === "261_71RESE30312_06");
-    });
+    const filteredResults = rewardsFinalized ? results : results.filter(row => matchesArenaLeaderboardClass(row, targetClass));
 
     const todayDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
     const formatted = filteredResults.map((row, idx) => {
       const streakInfo = calculateUserStreak(row.userId, todayDate);
       return {
-        rank: idx + 1,
+        rank: row.awardedRank ?? idx + 1,
         userId: row.userId,
         displayName: row.displayName,
         avatar: row.avatar || getAvatarEmoji(row.displayName),
@@ -12619,20 +12573,21 @@ async function api(request, response, url) {
         namecardFrame: (row.namecardFrame && row.namecardFrame !== "default") ? row.namecardFrame : "none",
         streak: streakInfo.streak,
         streakTier: streakInfo.streakTier,
-        shields: row.shields,
+        shields: row.shields ?? streakInfo.shields ?? 0,
         score: row.totalScore,
         phasesCount: row.phasesCount,
+        ...(rewardsFinalized ? { rewardAmount: row.rewardAmount, bonusPoints: row.bonusPoints || 0 } : {}),
         isCurrentUser: Boolean(user && user.id === row.userId)
       };
     });
 
-    const top10 = formatted.slice(0, 10);
+    const top10 = formatted.filter(row => row.rank <= 10).slice(0, 10);
     let currentUserEntry = null;
 
     if (user && !isMember) {
       const myIndex = formatted.findIndex(r => r.userId === user.id);
       if (myIndex !== -1) {
-        const myRank = myIndex + 1;
+        const myRank = formatted[myIndex].rank;
         const myItem = formatted[myIndex];
         currentUserEntry = {
           rank: myRank,
@@ -12653,37 +12608,17 @@ async function api(request, response, url) {
       }
     }
 
-    const isSunday = Boolean(timeState.isSunday || timeState.state === "sunday_summary");
-    const weekNumStr = String(comp.week_number || 1).padStart(2, "0");
-    const isWeekPhase = (phaseParam === "week");
-    const classTitle = targetClass === "TD" ? "Bảng thi Tự do" : `Bảng thi lớp ${targetClass}`;
-    const phaseTitle = `Bảng xếp hạng - ${classTitle}`;
-
-    let canShow = false;
-    if (isPrivileged || url.searchParams.get("admin_preview") === "true") {
-      canShow = true;
-    } else if (isWeekPhase) {
-      // Bảng xếp hạng toàn tuần: chỉ xuất hiện vào chủ nhật
-      canShow = Boolean(isSunday);
-    } else {
-      // Bảng xếp hạng từng chặng: chỉ xuất hiện vào khung giờ tổng kết/chuẩn bị, đóng lúc đếm ngược và mở cổng
-      if (timeState.state === "upcoming" || timeState.state === "open") {
-        canShow = false;
-      } else if (timeState.state === "reviewing" || timeState.state === "summary" || isSunday) {
-        canShow = true;
-      } else {
-        canShow = false;
-      }
-    }
-
     return json(response, 200, {
       ok: true,
       resultsVersion: competitionResultsVersion,
-      phase: phaseParam,
-      isWeek: Boolean(isWeekPhase),
+      phase,
+      isWeek,
+      isSummary,
+      rewardsFinalized,
       classCode: targetClass,
       classTitle,
-      phaseTitle,
+      phaseTitle: `Bảng xếp hạng - ${classTitle}`,
+      weekKey: comp.week_key,
       weekNumber: (targetClass === "TD" ? (comp.free_week_number || 1) : (comp.week_number || 1)),
       weekNumberStr: String(targetClass === "TD" ? (comp.free_week_number || 1) : (comp.week_number || 1)).padStart(2, "0"),
       canShow,
@@ -12695,7 +12630,7 @@ async function api(request, response, url) {
       top10: canShow ? top10 : [],
       currentUserEntry: canShow ? currentUserEntry : null,
       currentUserRank: canShow ? currentUserEntry : null,
-      isLocked: isWeekPhase ? isSunday : (timeState.phase > Number(phaseParam) || isSunday)
+      isLocked: isWeek ? isSummary : (timeState.phase > Number(phase) || isSummary)
     });
   }
 
@@ -12736,15 +12671,8 @@ async function api(request, response, url) {
     const requestedPhase = Number(body?.phase || body?.targetPhase);
     const eyeInvId = Number(body?.eyeInvId || 0);
     const cloakInvId = Number(body?.cloakInvId || 0);
-    const isValidCatchUp = Boolean(
-      timeState.canCatchUp &&
-      requestedPhase &&
-      ((vnNow.getDay() === 3 && requestedPhase === 1) ||
-        (vnNow.getDay() === 5 && (requestedPhase === 1 || requestedPhase === 2)))
-    );
-
-    if (timeState.state !== "open" && !isValidCatchUp && !isSuperAdmin(user)) {
-      return error(response, 403, "Cổng thi đấu hiện không mở. Lịch mở cổng: 18:00 – 10:00 (làm bù T4/T6 10:00 – 15:00).");
+    if (requestedPhase && ![1, 2, 3].includes(requestedPhase)) {
+      return error(response, 400, "Chặng này không hợp lệ.");
     }
 
     const nowMs = getVietnamTimestampMs();
@@ -12758,34 +12686,32 @@ async function api(request, response, url) {
       return error(response, 400, "Lượt thi đang dở được tiếp tục với vật phẩm đã trang bị từ trước; không thể đổi trang bị giữa lượt.");
     }
 
-    let sessionPhase = currentPhase;
+    if (activeSession && requestedPhase && requestedPhase !== activeSession.phase) {
+      return error(response, 400, `Bạn đang có bài thi Chặng ${activeSession.phase} dở dang.`);
+    }
 
-    if (activeSession) {
-      sessionPhase = activeSession.phase;
-      if (requestedPhase && requestedPhase !== activeSession.phase) {
-        return error(response, 400, `Bạn đang có bài thi Chặng ${activeSession.phase} dở dang. Vui lòng hoàn thành trước khi bắt đầu chặng khác.`);
+    const sessionPhase = activeSession?.phase || requestedPhase || currentPhase;
+    const unlockedAttempts = getArenaUnlockedAttempts(comp, sessionPhase, vnNow);
+    if (!canUseArenaAttempts(comp, sessionPhase, vnNow, timeState, isSuperAdmin(user))) {
+      return error(response, 403, "Chặng này chưa mở hoặc đã hết giờ thi.");
+    }
+
+    let completedCountForPhase = Math.max(0, (activeSession?.attempt_number || 1) - 1);
+    if (!activeSession) {
+      const completedSessions = db.prepare(`
+        SELECT COUNT(*) AS count FROM competition_sessions
+        WHERE user_id = ? AND competition_id = ? AND phase = ? AND status IN ('completed', 'expired')
+      `).get(user.id, comp.id, sessionPhase).count;
+      const phaseResult = db.prepare(`
+        SELECT attempts_used FROM competition_phase_results
+        WHERE user_id = ? AND competition_id = ? AND phase = ?
+      `).get(user.id, comp.id, sessionPhase);
+      completedCountForPhase = Math.max(completedSessions, phaseResult?.attempts_used || 0);
+      if (completedCountForPhase >= getArenaPhaseMaxAttempts(comp, sessionPhase)) {
+        return error(response, 400, "Bạn đã dùng hết lượt của chặng này.");
       }
-    } else {
-      if (requestedPhase) {
-        if (requestedPhase < 1 || requestedPhase > currentPhase) {
-          return error(response, 400, "Chặng này không hợp lệ hoặc chưa mở.");
-        }
-        sessionPhase = requestedPhase;
-      } else {
-        sessionPhase = currentPhase;
-      }
-
-      const phaseMaxAttempts = getArenaPhaseMaxAttempts(comp, sessionPhase);
-      const completedSessions = db.prepare(
-        "SELECT count(*) as c FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND phase = ? AND status IN ('completed', 'expired')"
-      ).get(user.id, comp.id, sessionPhase)?.c || 0;
-
-      const hasPhaseResult = db.prepare(
-        "SELECT count(*) as c FROM competition_phase_results WHERE user_id = ? AND competition_id = ? AND phase = ? AND attempts_used >= ?"
-      ).get(user.id, comp.id, sessionPhase, phaseMaxAttempts)?.c || 0;
-
-      if (completedSessions >= phaseMaxAttempts || hasPhaseResult >= 1) {
-        return error(response, 400, `Bạn đã hoàn thành tối đa ${phaseMaxAttempts} lượt thi cho chặng đấu này.`);
+      if (completedCountForPhase >= unlockedAttempts) {
+        return error(response, 403, "Bạn đã dùng hết lượt đã mở. Lượt tiếp theo mở lúc 18:00 ngày kế tiếp của chặng.");
       }
     }
 
@@ -12804,9 +12730,6 @@ async function api(request, response, url) {
       return error(response, 400, "Bộ câu hỏi cho chặng này chưa sẵn sàng.");
     }
 
-    const completedCountForPhase = activeSession
-      ? Math.max(0, (activeSession.attempt_number || 1) - 1)
-      : (db.prepare("SELECT count(*) as c FROM competition_sessions WHERE user_id = ? AND competition_id = ? AND phase = ? AND status IN ('completed', 'expired')").get(user.id, comp.id, sessionPhase)?.c || 0);
     const isResumed = Boolean(activeSession);
     if (activeSession) {
       const preQuestions = getCompetitionQuestionsForUser(rawQuestions, {
@@ -12833,7 +12756,7 @@ async function api(request, response, url) {
 
     if (!activeSession) {
       const sessionToken = randomToken();
-      const attemptNumber = Math.min(getArenaPhaseMaxAttempts(comp, phase), completedCountForPhase + 1);
+      const attemptNumber = completedCountForPhase + 1;
       const isOnTime = isPhaseOnTimeWindow(comp, phase, vnNow) ? 1 : 0;
 
       // Xử lý vật phẩm cả trận (Mắt thần / Áo choàng tiên tri) — cho phép trang bị ở cả Lượt 1 & Lượt 2
@@ -12930,7 +12853,7 @@ async function api(request, response, url) {
       phaseTopic,
       isOnTime: isSessionOnTime,
       potentialOnTimeBonus: isSessionOnTime ? 50 : 0,
-      isCatchUp: phase < currentPhase || !isSessionOnTime,
+      isCatchUp: phase <= 2 && !isSessionOnTime,
       attemptNumber: activeSession.attempt_number,
       totalQuestions: questions.length,
       currentQuestionIndex: currentQ.questionIndex,
@@ -13063,19 +12986,7 @@ async function api(request, response, url) {
     questionIndex = currentExpectedIndex;
 
     if (session.status !== "in_progress") {
-      const resData = {
-        phase: session.phase,
-        totalScore: session.total_score,
-        correctPoints: session.correct_points,
-        firstTryBonus: session.first_try_bonus,
-        firstTryBonusPoints: session.first_try_bonus,
-        timePoints: session.time_points,
-        remainingSeconds: session.remaining_seconds,
-        correctCount: session.correct_count,
-        correctAnswersCount: session.correct_count,
-        firstTryCount: session.first_try_correct_count,
-        phaseBestScore: session.total_score
-      };
+      const resData = getArenaResultPayload(user.id, session.competition_id, session.phase, session.id);
       return json(response, 200, {
         sessionCompleted: true,
         isQuizCompleted: true,
@@ -13278,24 +13189,10 @@ async function api(request, response, url) {
         WHERE id = ?
       `).run(shuffledQuestions.length, newCorrectCount, newFirstTryCount, newCorrectPoints, newFirstTryBonus, newTimePoints, onTimeBonus > 0 ? 1 : 0, onTimeBonus, totalScore, session.id);
 
-      const bestScore = updateUserPhaseBestScore(user.id, session.competition_id, session.phase, totalScore, session.id, onTimeBonus);
+      updateUserPhaseBestScore(user.id, session.competition_id, session.phase, totalScore, session.id, onTimeBonus);
       try { handbook.recordSpecialQuestProgress(db, user.id, "arena_points", totalScore, `arena-session:${session.id}`); } catch (_) { }
 
-      const resData = {
-        phase: session.phase,
-        totalScore,
-        correctPoints: newCorrectPoints,
-        firstTryBonus: newFirstTryBonus,
-        firstTryBonusPoints: newFirstTryBonus,
-        timePoints: newTimePoints,
-        onTimeBonus,
-        remainingSeconds: 0,
-        correctCount: newCorrectCount,
-        correctAnswersCount: newCorrectCount,
-        firstTryCount: newFirstTryCount,
-        bestScore,
-        phaseBestScore: bestScore
-      };
+      const resData = getArenaResultPayload(user.id, session.competition_id, session.phase, session.id);
 
       return json(response, 200, {
         blindMode: !eyeRevealUsed,
@@ -13419,23 +13316,9 @@ async function api(request, response, url) {
       WHERE id = ?
     `).run(newCorrectCount, newCorrectPoints, newFirstTryBonus, newTimePoints, onTimeBonus > 0 ? 1 : 0, onTimeBonus, totalScore, JSON.stringify(activeItems), session.id);
 
-    const bestScore = updateUserPhaseBestScore(user.id, session.competition_id, session.phase, totalScore, session.id, onTimeBonus);
+    updateUserPhaseBestScore(user.id, session.competition_id, session.phase, totalScore, session.id, onTimeBonus);
     try { handbook.recordSpecialQuestProgress(db, user.id, "arena_points", totalScore, `arena-session:${session.id}`); } catch (_) { }
-    const resData = {
-      phase: session.phase,
-      totalScore,
-      correctPoints: newCorrectPoints,
-      firstTryBonus: newFirstTryBonus,
-      firstTryBonusPoints: newFirstTryBonus,
-      timePoints: newTimePoints,
-      onTimeBonus,
-      remainingSeconds: 0,
-      correctCount: newCorrectCount,
-      correctAnswersCount: newCorrectCount,
-      firstTryCount: session.first_try_correct_count || 0,
-      bestScore,
-      phaseBestScore: bestScore
-    };
+    const resData = getArenaResultPayload(user.id, session.competition_id, session.phase, session.id);
 
     return json(response, 200, { ok: true, sessionCompleted: true, isQuizCompleted: true, result: resData, finalResult: resData });
   }
@@ -13488,6 +13371,7 @@ async function api(request, response, url) {
         ok: true,
         completed: true,
         timeExpired: true,
+        result: getArenaResultPayload(user.id, session.competition_id, session.phase, session.id),
         exitCount: newExitCount,
         remainingSeconds: 0,
         message: "Bài thi đã hết thời gian làm bài."
@@ -13515,23 +13399,9 @@ async function api(request, response, url) {
         WHERE id = ?
       `).run(newExitCount, onTimeBonus > 0 ? 1 : 0, onTimeBonus, totalScore, syncedSession.id);
 
-      const bestScore = updateUserPhaseBestScore(user.id, syncedSession.competition_id, syncedSession.phase, totalScore, syncedSession.id, onTimeBonus);
+      updateUserPhaseBestScore(user.id, syncedSession.competition_id, syncedSession.phase, totalScore, syncedSession.id, onTimeBonus);
 
-      const resData = {
-        phase: syncedSession.phase,
-        totalScore,
-        correctPoints: syncedSession.correct_points,
-        firstTryBonus: syncedSession.first_try_bonus,
-        firstTryBonusPoints: syncedSession.first_try_bonus,
-        timePoints: syncedSession.time_points || 0,
-        onTimeBonus,
-        remainingSeconds: 0,
-        correctCount: syncedSession.correct_count,
-        correctAnswersCount: syncedSession.correct_count,
-        firstTryCount: syncedSession.first_try_correct_count,
-        bestScore,
-        phaseBestScore: bestScore
-      };
+      const resData = getArenaResultPayload(user.id, syncedSession.competition_id, syncedSession.phase, syncedSession.id);
 
       return json(response, 200, {
         ok: true,

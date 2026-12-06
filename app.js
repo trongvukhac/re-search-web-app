@@ -320,6 +320,7 @@ const compState = {
   activeTab: "gateway",
   activeLbPhase: "1",
   activeLbClass: "06",
+  summaryWeekKey: null,
   adminSelectedTrack: "main",
   arenaPodiumConcept: (function () {
     try {
@@ -20578,10 +20579,16 @@ async function loadWeeklyCompetitionStatus() {
   if (!serverMode) return;
   try {
     const data = await requestAPI("/api/competition/status");
+    const wasSummary = Boolean(normalizeCompData(compState.status || compState.overview).isSunday);
     compState.status = data;
 
     const norm = normalizeCompData(data);
     const isOpen = (norm.state === "open" && !norm.isSunday);
+    if (wasSummary !== norm.isSunday && compState.activeTab === "leaderboard" &&
+        typeof currentActiveRoute !== "undefined" && currentActiveRoute === "arena") {
+      compState.cachedLeaderboard = {};
+      void onEnterArena();
+    }
 
     // Detect if any student submitted a new score (làm bù or on-time)
     if (data.resultsVersion) {
@@ -20599,7 +20606,7 @@ async function loadWeeklyCompetitionStatus() {
     }
 
     // Nếu không còn ở giai đoạn mở cổng hoặc là chủ nhật: dừng ngay mọi interval tự động làm mới
-    if (!isOpen) {
+    if (!isOpen && !norm.isSunday) {
       stopArenaLeaderboardAutoRefresh();
     } else if (compState.activeTab === "leaderboard" && typeof currentActiveRoute !== "undefined" && currentActiveRoute === "arena") {
       startArenaLeaderboardAutoRefresh();
@@ -20713,6 +20720,8 @@ function normalizeCompData(raw) {
     exitCount,
     phasesStatus,
     maxAttempts,
+    unlockedAttempts: raw.userStatus?.unlockedAttempts ?? raw.unlockedAttempts ?? 0,
+    userWeeklyScore: raw.userSummary?.weeklyTotal ?? 0,
     totalOnTimeBonus,
     defaultAvailablePhase,
     visible: raw.visible ?? raw.timeState?.visible ?? true,
@@ -20754,7 +20763,7 @@ function renderWeeklyCompetitionCard(raw) {
       attemptsTeaser.style.setProperty("display", "none", "important");
     } else {
       attemptsTeaser.style.display = "";
-      attemptsTeaser.textContent = `Số lượt thi: ${data.userAttempts || 0}/${data.maxAttempts || 2}`;
+      attemptsTeaser.textContent = `Đã dùng ${data.userAttempts}/${data.unlockedAttempts} lượt đã mở`;
     }
   }
   if (bestScoreTeaser) {
@@ -20952,6 +20961,7 @@ window.switchLbClass = async function (classCode) {
     btn.classList.toggle("active", btn.dataset.lbClass === String(classCode));
   });
   await loadAndRenderLeaderboard(compState.activeLbPhase || 1, false, false);
+  startArenaLeaderboardAutoRefresh();
 };
 
 function stopSundayCeremonySound() {
@@ -21158,44 +21168,31 @@ function switchCompTab(tabName) {
   } else if (tabName === "leaderboard") {
     const lEl = $("#compTabLeaderboard");
     if (lEl) lEl.style.display = "block";
-    const norm = normalizeCompData(compState.overview || compState.status);
+    const schedule = compState.overview || compState.status;
+    const norm = normalizeCompData(schedule);
     const userRole = (typeof session !== "undefined" && session?.role) || "";
     const isPrivilegedUser = (userRole === "admin" || userRole === "lecturer" || userRole === "ta");
 
     if (norm.isSunday) {
-      // Ngày chủ nhật: chỉ hiển thị BXH toàn tuần (ẩn các tab GĐ 1, GĐ 2, GĐ 3)
-      $$(".lb-phase-btn").forEach(btn => {
-        if (btn.dataset.lbPhase !== "week") {
-          btn.style.display = "none";
-        } else {
-          btn.style.display = "inline-flex";
-          btn.classList.add("active");
-        }
-      });
-      compState.activeLbPhase = "week";
-      loadAndRenderLeaderboard("week");
-      stopArenaLeaderboardAutoRefresh();
+      const weekKey = schedule?.week?.week_key || schedule?.week?.weekKey || norm.weekNumber;
+      if (compState.summaryWeekKey !== weekKey) {
+        compState.summaryWeekKey = weekKey;
+        compState.activeLbPhase = "week";
+      }
       launchSundayCeremonyAnimation();
     } else {
-      // Các ngày trong tuần (T2 - T7): BXH toàn tuần chỉ xuất hiện vào chủ nhật (chỉ hiện nút cho admin/giảng viên để quản trị)
-      $$(".lb-phase-btn").forEach(btn => {
-        if (btn.dataset.lbPhase === "week") {
-          btn.style.display = isPrivilegedUser ? "inline-flex" : "none";
-        } else {
-          btn.style.display = "inline-flex";
-        }
-      });
+      compState.summaryWeekKey = null;
       if (!compState.activeLbPhase || compState.activeLbPhase === "week") {
         compState.activeLbPhase = String(norm.phase || 1);
       }
-      $$(".lb-phase-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.lbPhase === String(compState.activeLbPhase));
-      });
       const banner = $("#sundayCeremonyBanner");
       if (banner) banner.style.display = "none";
-      loadAndRenderLeaderboard(compState.activeLbPhase || 1);
-      startArenaLeaderboardAutoRefresh();
     }
+    $$(".lb-phase-btn").forEach(button => {
+      const visible = button.dataset.lbPhase !== "week" || norm.isSunday || isPrivilegedUser;
+      button.style.display = visible ? "inline-flex" : "none";
+    });
+    switchLbPhase(compState.activeLbPhase);
   } else if (tabName === "rules") {
     stopArenaLeaderboardAutoRefresh();
     const rEl = $("#compTabRules");
@@ -21388,8 +21385,9 @@ function renderGatewayTab(raw) {
   }
 
   const attempts = data.userAttempts || 0;
-  if (userAttempts) userAttempts.innerHTML = `${attempts} / ${data.maxAttempts || 2} <span class="attempt-sub">lượt</span>`;
-  if (bestScore) bestScore.innerHTML = `${data.userBestScore || 0} <span class="attempt-sub">⭐</span>`;
+  if (userAttempts) userAttempts.innerHTML = `${attempts} / ${data.unlockedAttempts} <span class="attempt-sub">lượt đã mở</span>`;
+  if (bestScore) bestScore.innerHTML = `${data.isSunday ? data.userWeeklyScore : data.userBestScore} <span class="attempt-sub">⭐</span>`;
+  $("#arenaOfficialScoreLabel").textContent = data.isSunday ? "Điểm chính thức toàn tuần" : "Điểm chính thức của chặng";
   if (userTotalOnTimeBonus) userTotalOnTimeBonus.innerHTML = `${data.totalOnTimeBonus || 0} / 100 <span class="attempt-sub">⭐</span>`;
 
   // Render 3-Phase Journey Grid (Làm bù & Đặc quyền đúng hạn)
@@ -21398,83 +21396,32 @@ function renderGatewayTab(raw) {
     const phases = data.phasesStatus || [];
     let gridHTML = "";
     phases.forEach(p => {
-      const pDays = p.phase === 1 ? "Thứ Hai – Thứ Ba" : (p.phase === 2 ? "Thứ Tư – Thứ Năm" : "Thứ Sáu – Thứ Bảy");
-      let cardClass = "phase-journey-card";
-      let chipHTML = "";
-      let scoreInfoHTML = "";
-      let actionBtnHTML = "";
-
+      const pDays = p.days;
+      const status = data.isSunday ? "Luyện tập"
+        : p.isCompleted ? "Đã dùng hết lượt"
+        : p.hasActive ? "Đang làm dở"
+        : p.isAvailable ? (p.isCatchUp ? "Làm bù" : "Đang mở")
+        : p.unlockedAttempts === 0 ? "Chưa mở"
+        : p.attemptsUsed >= p.unlockedAttempts ? "Chờ lượt tiếp theo" : "Cổng đang đóng";
+      const tone = data.isSunday ? "practice" : p.isCompleted ? "completed"
+        : p.isAvailable ? (p.isCatchUp ? "catch-up" : "on-time") : "locked";
+      const cardClass = `phase-journey-card card-${tone}`;
+      const chipHTML = `<span class="pj-status-chip chip-${tone}">${status}</span>`;
+      const scoreInfoHTML = `
+        <div class="pj-score-box"><span class="pj-score-label">Điểm chính thức</span>
+          <span class="pj-score-val">${p.attemptsUsed ? `${p.bestScore} ⭐` : "—"}</span></div>
+        ${data.isSunday ? "" : `<p class="pj-attempt-count">Đã dùng ${p.attemptsUsed || 0}/${p.unlockedAttempts || 0} lượt đã mở · Tổng ${p.maxAttempts || 2} lượt</p>`}`;
+      const actions = [];
       if (data.isSunday) {
-        cardClass += " card-practice";
-        chipHTML = '<span class="pj-status-chip chip-practice"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="6" r="2"/></svg>LUYỆN TẬP</span>';
-        if (p.isCompleted) {
-          const phaseScore = (p.score !== undefined) ? p.score : (p.bestScore ?? 0);
-          scoreInfoHTML = `<div class="pj-score-box"><span class="pj-score-label">Điểm thi tuần:</span><span class="pj-score-val"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" style="color: #f59e0b; margin-right: 2px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>${phaseScore}</span></div>`;
-          actionBtnHTML = `
-            <div class="pj-action-group">
-              <button type="button" class="pj-action-btn btn-play-practice" onclick="startPracticeQuiz(${p.phase})"><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:4px;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>Luyện tập GĐ ${p.phase}</button>
-              <button type="button" class="pj-action-btn btn-view-result" onclick="openPhaseResultModal(${p.phase})">Xem bài thi chính thức</button>
-            </div>
-          `;
-        } else {
-          scoreInfoHTML = `<div class="pj-score-box"><span class="pj-score-label">Chế độ:</span><span class="pj-score-val" style="color: #a78bfa;">Luyện tập tự do</span></div>`;
-          actionBtnHTML = `<button type="button" class="pj-action-btn btn-play-practice" onclick="startPracticeQuiz(${p.phase})"><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:4px;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>Luyện tập GĐ ${p.phase}</button>`;
-        }
-      } else if (p.isCompleted) {
-        cardClass += " card-completed";
-        chipHTML = '<span class="pj-status-chip chip-completed"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><polyline points="20 6 9 17 4 12"/></svg>ĐÃ XONG</span>';
-        const phaseScore = (p.score !== undefined) ? p.score : (p.bestScore ?? 0);
-        scoreInfoHTML = `<div class="pj-score-box"><span class="pj-score-label">Điểm:</span><span class="pj-score-val"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" style="color: #f59e0b; margin-right: 2px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>${phaseScore}</span></div>`;
-        actionBtnHTML = `<button type="button" class="pj-action-btn btn-view-result" onclick="openPhaseResultModal(${p.phase})">Xem lịch sử hoàn thành</button>`;
-      } else if (p.hasActiveSession) {
-        cardClass += " card-on-time";
-        chipHTML = '<span class="pj-status-chip chip-on-time"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>ĐANG LÀM DỞ</span>';
-        scoreInfoHTML = `<div class="pj-score-box"><span class="pj-score-label">Còn lại:</span><span class="pj-score-val">${formatCompSeconds(p.activeRemaining || 600)}</span></div>`;
-        actionBtnHTML = `<button type="button" class="pj-action-btn btn-resume" onclick="startCompetitionQuiz(${p.phase})">Tiếp tục bài thi</button>`;
-      } else if (data.state === "open" && p.isAvailable) {
-        const usedAt = Number(p.attemptsUsed || 0);
-        const maxAt = Number(p.maxAttempts || 2);
-        const curBest = Number(p.bestScore ?? p.score ?? 0);
-        const playLabel = usedAt > 0 ? `Thi lượt ${usedAt + 1}/${maxAt}` : (p.isCatchUp ? `Làm bù Chặng ${p.phase}` : (p.phase === 3 ? "Bắt đầu Chặng 3" : "Bắt đầu thi (+50 ⭐)"));
-        if (p.isOnTime) {
-          cardClass += " card-on-time";
-          chipHTML = `<span class="pj-status-chip chip-on-time"><svg class="ui-icon" width="10" height="10" viewBox="0 0 24 24" fill="#10b981" style="vertical-align:-1px; margin-right:3px;"><circle cx="12" cy="12" r="10"/></svg>${usedAt > 0 ? `${usedAt}/${maxAt} LƯỢT` : "ĐÚNG HẠN (+50⭐)"}</span>`;
-          scoreInfoHTML = usedAt > 0
-            ? `<div class="pj-score-box"><span class="pj-score-label">Cao nhất (${usedAt}/${maxAt}):</span><span class="pj-score-val" style="color: #34d399;">${curBest} ⭐</span></div>`
-            : `<div class="pj-score-box"><span class="pj-score-label">Đặc quyền:</span><span class="pj-score-val" style="color: #34d399;">+50 ⭐ đúng hạn</span></div>`;
-          actionBtnHTML = usedAt > 0
-            ? `<div class="pj-action-group"><button type="button" class="pj-action-btn btn-play-ontime" onclick="openQuizStartConfirmModal(${p.phase})">${playLabel}</button><button type="button" class="pj-action-btn btn-view-result" onclick="openPhaseResultModal(${p.phase})">Xem KQ</button></div>`
-            : `<button type="button" class="pj-action-btn btn-play-ontime" onclick="openQuizStartConfirmModal(${p.phase})">${playLabel}</button>`;
-        } else if (p.isCatchUp) {
-          cardClass += " card-catch-up";
-          chipHTML = `<span class="pj-status-chip chip-catch-up"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>${usedAt > 0 ? `${usedAt}/${maxAt} LƯỢT` : "LÀM BÙ TUẦN"}</span>`;
-          scoreInfoHTML = usedAt > 0
-            ? `<div class="pj-score-box"><span class="pj-score-label">Cao nhất (${usedAt}/${maxAt}):</span><span class="pj-score-val" style="color: #fbbf24;">${curBest} ⭐</span></div>`
-            : `<div class="pj-score-box"><span class="pj-score-label">Chế độ:</span><span class="pj-score-val" style="color: #fbbf24;">Làm bù (Không +50⭐)</span></div>`;
-          actionBtnHTML = usedAt > 0
-            ? `<div class="pj-action-group"><button type="button" class="pj-action-btn btn-play-catchup" onclick="openQuizStartConfirmModal(${p.phase})">${playLabel}</button><button type="button" class="pj-action-btn btn-view-result" onclick="openPhaseResultModal(${p.phase})">Xem KQ</button></div>`
-            : `<button type="button" class="pj-action-btn btn-play-catchup" onclick="openQuizStartConfirmModal(${p.phase})">${playLabel}</button>`;
-        } else {
-          cardClass += " card-on-time";
-          chipHTML = `<span class="pj-status-chip chip-on-time"><svg class="ui-icon" width="10" height="10" viewBox="0 0 24 24" fill="#10b981" style="vertical-align:-1px; margin-right:3px;"><circle cx="12" cy="12" r="10"/></svg>${usedAt > 0 ? `${usedAt}/${maxAt} LƯỢT` : "ĐANG MỞ"}</span>`;
-          scoreInfoHTML = usedAt > 0
-            ? `<div class="pj-score-box"><span class="pj-score-label">Cao nhất (${usedAt}/${maxAt}):</span><span class="pj-score-val">${curBest} ⭐</span></div>`
-            : `<div class="pj-score-box"><span class="pj-score-label">Chặng cuối tuần:</span><span class="pj-score-val">Tối đa 1.500 ⭐</span></div>`;
-          actionBtnHTML = usedAt > 0
-            ? `<div class="pj-action-group"><button type="button" class="pj-action-btn btn-play-ontime" onclick="openQuizStartConfirmModal(${p.phase})">${playLabel}</button><button type="button" class="pj-action-btn btn-view-result" onclick="openPhaseResultModal(${p.phase})">Xem KQ</button></div>`
-            : `<button type="button" class="pj-action-btn btn-play-ontime" onclick="openQuizStartConfirmModal(${p.phase})">${playLabel}</button>`;
-        }
-      } else {
-        cardClass += " card-locked";
-        const lockLabel = (data.state === "countdown" || data.state === "upcoming") ? "ĐANG ĐẾM NGƯỢC" : (data.isSunday ? "ĐÃ ĐÓNG CỔNG" : (p.phase > data.phase ? "CHƯA MỞ" : "ĐÃ ĐÓNG CỔNG"));
-        chipHTML = `<span class="pj-status-chip chip-locked"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>${lockLabel}</span>`;
-        scoreInfoHTML = `<div class="pj-score-box"><span class="pj-score-label">Trạng thái:</span><span class="pj-score-val" style="color: #94a3b8;">${lockLabel}</span></div>`;
-        actionBtnHTML = `<button type="button" class="pj-action-btn btn-disabled" disabled>${lockLabel}</button>`;
+        actions.push(`<button type="button" class="pj-action-btn btn-play-practice" onclick="startPracticeQuiz(${p.phase})">Luyện tập</button>`);
+      } else if (p.isAvailable && session?.role !== "member") {
+        const action = p.hasActive ? "Tiếp tục bài thi" : `${p.isCatchUp ? "Làm bù" : "Thi"} lượt ${p.attemptsUsed + 1}`;
+        actions.push(`<button type="button" class="pj-action-btn btn-play-${p.isCatchUp ? "catchup" : "ontime"}" onclick="startCompetitionQuiz(${p.phase})">${action}</button>`);
       }
-
-      if (session?.role === "member") {
-        actionBtnHTML = `<button type="button" class="pj-action-btn btn-disabled" disabled>Chế độ xem</button>`;
+      if (p.attemptsUsed > 0) {
+        actions.push(`<button type="button" class="pj-action-btn btn-view-result" onclick="openPhaseResultModal(${p.phase})">Xem điểm chính thức</button>`);
       }
+      const actionBtnHTML = actions.length ? `<div class="pj-action-group">${actions.join("")}</div>` : "";
 
       gridHTML += `
         <div class="${cardClass}">
@@ -21518,110 +21465,22 @@ function renderGatewayTab(raw) {
     if (startBtn) startBtn.style.setProperty("display", "none", "important");
     if (blockedMsg) blockedMsg.style.display = "none";
   } else if (startBtn) {
-    if (data.state === "open") {
-      if (data.hasActiveSession) {
-        startBtn.disabled = false;
-        startBtn.style.opacity = "1";
-        startBtn.style.cursor = "pointer";
-        const remTime = formatCompSeconds(data.activeRemaining || 600);
-        if (startBtnText) startBtnText.textContent = `Tiếp tục bài thi (còn ${remTime})`;
-        startBtn.onclick = () => startCompetitionQuiz();
-        if (blockedMsg) {
-          blockedMsg.style.display = "block";
-          blockedMsg.style.color = "#38bdf8";
-          blockedMsg.style.background = "rgba(14, 165, 233, 0.12)";
-          blockedMsg.style.border = "1px solid rgba(14, 165, 233, 0.35)";
-          blockedMsg.style.borderRadius = "8px";
-          blockedMsg.style.padding = "8px 12px";
-          const exitCount = data.exitCount || 0;
-          blockedMsg.innerHTML = `⏸️ <strong>Bài thi đang tạm dừng (Câu ${data.activeQuestionIndex || 1}/10, còn ${remTime}):</strong> Đã sử dụng <strong>${exitCount}/2 lần thoát</strong> (còn ${Math.max(0, 2 - exitCount)} lần). Bấm nút trên để tiếp tục làm bài!`;
-        }
-      } else if (data.defaultAvailablePhase) {
-        startBtn.disabled = false;
-        startBtn.style.opacity = "1";
-        startBtn.style.cursor = "pointer";
-        const targetP = data.defaultAvailablePhase;
-        const pObj = (data.phasesStatus || []).find(p => p.phase === targetP);
-        const targetUsed = Number(pObj?.attemptsUsed || 0);
-        const targetMax = Number(pObj?.maxAttempts || 2);
-        if (targetUsed > 0) {
-          if (startBtnText) startBtnText.textContent = `Thi lại Chặng ${targetP} (Lượt ${targetUsed + 1}/${targetMax})`;
-        } else if (pObj && pObj.isCatchUp) {
-          if (startBtnText) startBtnText.textContent = `Làm bù Chặng ${targetP}`;
-        } else if (targetP === 3) {
-          if (startBtnText) startBtnText.textContent = `Bắt đầu Chặng 3 (Chặng cuối tuần)`;
-        } else {
-          if (startBtnText) startBtnText.textContent = `Bắt đầu Chặng ${targetP} (+50 ⭐ đúng hạn)`;
-        }
-        startBtn.onclick = () => openQuizStartConfirmModal(targetP);
-      } else {
-        const completedPhases = (data.phasesStatus || []).filter(p => p.isCompleted);
-        const targetReviewPhase = (data.phasesStatus || []).find(p => p.phase === data.phase && p.isCompleted)?.phase || completedPhases[completedPhases.length - 1]?.phase || 1;
-        startBtn.disabled = false;
-        startBtn.style.opacity = "1";
-        startBtn.style.cursor = "pointer";
-        if (startBtnText) startBtnText.textContent = `Xem lịch sử hoàn thành (Chặng ${targetReviewPhase})`;
-        startBtn.onclick = () => openPhaseResultModal(targetReviewPhase);
-        if (blockedMsg) {
-          blockedMsg.style.display = "block";
-          blockedMsg.style.color = "#38bdf8";
-          blockedMsg.style.background = "rgba(14, 165, 233, 0.12)";
-          blockedMsg.style.border = "1px solid rgba(14, 165, 233, 0.35)";
-          blockedMsg.style.borderRadius = "8px";
-          blockedMsg.style.padding = "8px 12px";
-          blockedMsg.innerHTML = `✅ <strong>Bạn đã hoàn thành lượt thi Chặng ${targetReviewPhase}!</strong> Bấm nút trên hoặc từng thẻ chặng bên dưới để xem lại kết quả bài làm.`;
-        }
-      }
+    const phase = data.phasesStatus.find(item => item.phase === data.defaultAvailablePhase && item.isAvailable);
+    const played = data.phasesStatus.filter(item => item.attemptsUsed > 0);
+    const review = played.find(item => item.phase === data.phase) || played.at(-1);
+    startBtn.disabled = !phase && !review;
+    startBtn.style.opacity = startBtn.disabled ? "0.6" : "1";
+    startBtn.style.cursor = startBtn.disabled ? "not-allowed" : "pointer";
+    if (phase) {
+      if (startBtnText) startBtnText.textContent = phase.hasActive ? `Tiếp tục Chặng ${phase.phase}`
+        : `${phase.isCatchUp ? "Làm bù" : "Thi"} lượt ${phase.attemptsUsed + 1} · Chặng ${phase.phase}`;
+      startBtn.onclick = () => startCompetitionQuiz(phase.phase);
+    } else if (review) {
+      if (startBtnText) startBtnText.textContent = `Xem điểm chính thức · Chặng ${review.phase}`;
+      startBtn.onclick = () => openPhaseResultModal(review.phase);
     } else {
-      const isCountdown = (data.state === "countdown" || data.state === "upcoming");
-      const currentPhaseStatus = (data.phasesStatus || []).find(p => p.phase === data.phase);
-      const hasCompletedCurrent = currentPhaseStatus?.isCompleted || data.userAttempts >= 1;
-      const completedPhases = (data.phasesStatus || []).filter(p => p.isCompleted);
-      if (hasCompletedCurrent || (completedPhases.length > 0 && !isCountdown)) {
-        const targetReviewPhase = (data.phasesStatus || []).find(p => p.phase === data.phase && p.isCompleted)?.phase || completedPhases[completedPhases.length - 1]?.phase || 1;
-        startBtn.disabled = false;
-        startBtn.style.opacity = "1";
-        startBtn.style.cursor = "pointer";
-        if (startBtnText) startBtnText.textContent = `Xem lịch sử hoàn thành (Chặng ${targetReviewPhase})`;
-        startBtn.onclick = () => openPhaseResultModal(targetReviewPhase);
-        if (blockedMsg) {
-          blockedMsg.style.display = "block";
-          blockedMsg.style.color = "#38bdf8";
-          blockedMsg.style.background = "rgba(14, 165, 233, 0.12)";
-          blockedMsg.style.border = "1px solid rgba(14, 165, 233, 0.35)";
-          blockedMsg.style.borderRadius = "8px";
-          blockedMsg.style.padding = "8px 12px";
-          blockedMsg.innerHTML = `✅ <strong>Bạn đã hoàn thành lượt thi Chặng ${targetReviewPhase}!</strong> Bấm nút trên hoặc từng thẻ chặng bên dưới để xem lại kết quả bài làm.`;
-        }
-      } else {
-        startBtn.disabled = true;
-        startBtn.style.opacity = "0.6";
-        startBtn.style.cursor = "not-allowed";
-        startBtn.onclick = null;
-        if (isCountdown) {
-          if (startBtnText) startBtnText.textContent = "Cổng chưa mở (Mở lúc 18:00)";
-          if (blockedMsg) {
-            blockedMsg.style.display = "block";
-            blockedMsg.style.color = "";
-            blockedMsg.style.background = "";
-            blockedMsg.style.border = "";
-            blockedMsg.style.borderRadius = "";
-            blockedMsg.style.padding = "";
-            blockedMsg.textContent = "Cổng thi đấu mở từ 18h00 đến 10h00 sáng hôm sau (riêng Chặng 3 kết thúc Chủ Nhật 12h00). Vui lòng quay lại đúng giờ!";
-          }
-        } else {
-          if (startBtnText) startBtnText.textContent = "Cổng thi đấu đang đóng";
-          if (blockedMsg) {
-            blockedMsg.style.display = "block";
-            blockedMsg.style.color = "";
-            blockedMsg.style.background = "";
-            blockedMsg.style.border = "";
-            blockedMsg.style.borderRadius = "";
-            blockedMsg.style.padding = "";
-            blockedMsg.textContent = "Hệ thống đang trong khung giờ tổng kết & chuẩn bị (10h – 15h). Vui lòng quay lại lúc 18h00 hoặc làm bù đúng lịch!";
-          }
-        }
-      }
+      if (startBtnText) startBtnText.textContent = "Chưa có lượt thi khả dụng";
+      startBtn.onclick = null;
     }
   }
 }
@@ -21635,57 +21494,26 @@ function stopArenaLeaderboardAutoRefresh() {
 
 function startArenaLeaderboardAutoRefresh() {
   stopArenaLeaderboardAutoRefresh();
-
-  // Bảng xếp hạng: trong khung giờ tổng kết và chủ nhật, không tự động làm mới dữ liệu,
-  // chỉ tự động làm mới dữ liệu liên tục khi ở giai đoạn mở cổng nếu BXH được phép hiển thị.
   if (typeof currentActiveRoute !== "undefined" && currentActiveRoute !== "arena") return;
   if (compState.activeTab !== "leaderboard") return;
 
-  const norm = normalizeCompData(compState.overview || compState.status);
-  const isOpen = (norm.state === "open" && !norm.isSunday);
+  const shouldRefresh = () => {
+    const phase = compState.activeLbPhase || 1;
+    const classCode = compState.activeLbClass || "06";
+    const data = compState.cachedLeaderboard?.[`${phase}_${classCode}`];
+    if (!data?.canShow) return false;
+    if (data.isSummary) return !data.rewardsFinalized;
+    return normalizeCompData(compState.overview || compState.status).state === "open";
+  };
+  if (!shouldRefresh()) return;
 
-  if (!isOpen) {
-    return;
-  }
-
-  // Nếu BXH đang đóng (canShow === false) thì không khởi tạo polling
-  const targetPhase = compState.activeLbPhase || 1;
-  const targetClass = compState.activeLbClass || "06";
-  const cacheKey = `${targetPhase}_${targetClass}`;
-  if (compState.cachedLeaderboard?.[cacheKey]?.canShow === false) {
-    return;
-  }
-
-  // Tự động làm mới liên tục mỗi 15 giây khi đang ở giai đoạn mở cổng và BXH cho phép xem
   compState.lbAutoRefreshInterval = setInterval(async () => {
-    if ((typeof currentActiveRoute !== "undefined" && currentActiveRoute !== "arena") || compState.activeTab !== "leaderboard") {
+    if ((typeof currentActiveRoute !== "undefined" && currentActiveRoute !== "arena") ||
+        compState.activeTab !== "leaderboard" || !shouldRefresh()) {
       stopArenaLeaderboardAutoRefresh();
       return;
     }
-    const curNorm = normalizeCompData(compState.overview || compState.status);
-    if (curNorm.state !== "open" || curNorm.isSunday) {
-      stopArenaLeaderboardAutoRefresh();
-      return;
-    }
-
-    try {
-      const curTargetPhase = compState.activeLbPhase || 1;
-      const curTargetClass = compState.activeLbClass || "06";
-      const curCacheKey = `${curTargetPhase}_${curTargetClass}`;
-      const data = await requestAPI(`/api/competition/leaderboard?phase=${curTargetPhase}&class=${curTargetClass}`);
-      if (data && data.ok) {
-        compState.cachedLeaderboard[curCacheKey] = data;
-        if (data.resultsVersion) compState.lastResultsVersion = data.resultsVersion;
-        const noticeEl = $("#lbSummaryNotice");
-        renderLeaderboardNotice(noticeEl, curTargetPhase, data);
-        renderLeaderboardUI(data);
-        if (data.canShow === false) {
-          stopArenaLeaderboardAutoRefresh();
-        }
-      }
-    } catch (e) {
-      // Bỏ qua lỗi ngầm khi auto poll
-    }
+    await loadAndRenderLeaderboard(compState.activeLbPhase || 1, true, true);
   }, 15000);
 }
 
@@ -21693,20 +21521,24 @@ function renderLeaderboardNotice(noticeEl, phase, data) {
   if (!noticeEl) return;
   const norm = normalizeCompData(compState.overview || compState.status);
   const isOpen = (norm.state === "open" && !norm.isSunday);
-  const isSunday = Boolean(norm.isSunday);
+  const isSunday = Boolean(data?.isSummary || norm.isSunday);
 
   const classCode = data?.classCode || compState.activeLbClass || "06";
-  const baseTitle = classCode === "TD" ? "Bảng xếp hạng - Bảng thi Tự do" : `Bảng xếp hạng - Bảng thi lớp ${classCode}`;
+  const classTitle = classCode === "TD" ? "Bảng thi Tự do" : `Bảng thi lớp ${classCode}`;
+  const title = String(phase) === "week" ? "Toàn tuần" : `Chặng ${Number(phase)}`;
+  const baseTitle = `${title} · ${classTitle}`;
 
   if (data && data.canShow === false) {
     noticeEl.innerHTML = `<span>${baseTitle}</span> <span class="lb-status-badge closed" style="margin-left: 8px; font-size: 11.5px; color: #ef4444; font-weight: 600;"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px; vertical-align:-1px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Tạm đóng (Chờ khung giờ tổng kết)</span>`;
     return;
   }
 
-  if (isOpen) {
+  if (data?.rewardsFinalized) {
+    noticeEl.textContent = `${baseTitle} · Đã trao thưởng`;
+  } else if (isOpen) {
     noticeEl.innerHTML = `<span>${baseTitle}</span> <span class="lb-status-badge live" style="margin-left: 8px; font-size: 11.5px; color: #22c55e; font-weight: 600;"><svg class="ui-icon" width="10" height="10" viewBox="0 0 24 24" fill="#22c55e" style="margin-right:4px; vertical-align:-1px;"><circle cx="12" cy="12" r="10"/></svg>Tự động cập nhật trực tiếp</span>`;
   } else if (isSunday) {
-    noticeEl.innerHTML = `<span>${baseTitle}</span> <span class="lb-status-badge sunday" style="margin-left: 8px; font-size: 11.5px; color: #eab308; font-weight: 600;"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px; vertical-align:-1px;"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>Tổng kết toàn tuần</span>`;
+    noticeEl.textContent = `${baseTitle} · Đang chốt phần thưởng`;
   } else {
     noticeEl.innerHTML = `<span>${baseTitle}</span> <span class="lb-status-badge closed" style="margin-left: 8px; font-size: 11.5px; color: #94a3b8; font-weight: 500;"><svg class="ui-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px; vertical-align:-1px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Khung giờ chuẩn bị (Số liệu đã chốt)</span>`;
   }
@@ -21715,7 +21547,9 @@ function renderLeaderboardNotice(noticeEl, phase, data) {
 async function switchLbPhase(phase) {
   compState.activeLbPhase = String(phase);
   $$(".lb-phase-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.lbPhase === String(phase));
+    const active = btn.dataset.lbPhase === String(phase);
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
   });
   await loadAndRenderLeaderboard(phase);
   startArenaLeaderboardAutoRefresh();
@@ -21728,20 +21562,24 @@ async function loadAndRenderLeaderboard(phase, forceRefresh = false, isSilent = 
 
   const targetClass = compState.activeLbClass || "06";
   const cacheKey = `${phase}_${targetClass}`;
+  const isCurrentBoard = () => String(compState.activeLbPhase || 1) === String(phase) &&
+    (compState.activeLbClass || "06") === targetClass;
 
-  // In reviewing / summary time (or if data already cached and not forceRefresh):
-  // Return cached leaderboard immediately to avoid reloading!
-  if (!forceRefresh && compState.cachedLeaderboard && compState.cachedLeaderboard[cacheKey]) {
-    const cachedData = compState.cachedLeaderboard[cacheKey];
+  const schedule = compState.overview || compState.status;
+  const weekKey = schedule?.week?.week_key || schedule?.week?.weekKey;
+  const isSummary = Boolean(normalizeCompData(schedule).isSunday);
+  const cachedData = compState.cachedLeaderboard?.[cacheKey];
+  if (!forceRefresh && cachedData?.weekKey === weekKey && cachedData?.isSummary === isSummary &&
+      (!isSummary || cachedData.rewardsFinalized)) {
     renderLeaderboardNotice(noticeEl, phase, cachedData);
     renderLeaderboardUI(cachedData);
     return;
   }
 
+  const initialFooterNote = $("#compLbFooterNote");
   if (!isSilent) {
     if (podiumWrap) podiumWrap.innerHTML = `<div style="text-align:center; padding: 24px; color: var(--muted);">Đang tải bảng xếp hạng...</div>`;
     if (lbList) lbList.innerHTML = "";
-    const initialFooterNote = $("#compLbFooterNote");
     if (initialFooterNote) initialFooterNote.style.display = "none";
   }
 
@@ -21752,11 +21590,12 @@ async function loadAndRenderLeaderboard(phase, forceRefresh = false, isSilent = 
       compState.lastResultsVersion = data.resultsVersion;
     }
 
+    if (!isCurrentBoard()) return;
     renderLeaderboardNotice(noticeEl, phase, data);
     renderLeaderboardUI(data);
   } catch (e) {
-    if (!isSilent) {
-      if (podiumWrap) podiumWrap.innerHTML = `<div style="text-align:center; padding: 20px; color: var(--muted);">${e.message || "Không thể tải bảng xếp hạng"}</div>`;
+    if (!isSilent && isCurrentBoard()) {
+      if (podiumWrap) podiumWrap.innerHTML = `<div style="text-align:center; padding: 20px; color: var(--muted);">${escapeHTML(e.message || "Không thể tải bảng xếp hạng")}</div>`;
       if (initialFooterNote) initialFooterNote.style.display = "none";
     }
   }
@@ -21889,6 +21728,15 @@ function getHomeLeaderboardScoreHtml(options, scoreVal, scoreIconHtml, streakTie
   return `<span class="lb-score-desktop">${desktopScore}</span><span class="lb-score-mobile">${mobileScore}</span>`;
 }
 
+function renderArenaRankReward(user, isWeek) {
+  if (user.rewardAmount == null) return "";
+  const bonus = user.bonusPoints || 0;
+  const amount = (user.rewardAmount + bonus).toLocaleString("vi-VN");
+  const unit = isWeek ? "chìa khóa" : "điểm hoạt động";
+  const label = `+${amount} ${unit}${bonus ? `, gồm ${bonus} điểm từ thẻ ×2` : ""}`;
+  return `<span class="arena-rank-reward" title="${label}" aria-label="${label}">+${amount} ${isWeek ? unit : "điểm HĐ"}</span>`;
+}
+
 function buildArenaLeaderboardRowHtml(u, isCurrent, options = {}) {
   const avatarClass = getAvatarClass(u.streakTier, false, u.role);
   const nameClass = getNameClass(u.streakTier);
@@ -21906,6 +21754,9 @@ function buildArenaLeaderboardRowHtml(u, isCurrent, options = {}) {
   // Icon chuỗi chỉ xuất hiện ở bảng người giữ lửa (cạnh số chuỗi), không xuất hiện cạnh tên trên BXH trang chủ
   const nameFlameHtml = options.isHomeLb ? "" : getFlameSVG(u.streakTier, 15);
   const scoreDisplay = getHomeLeaderboardScoreHtml(options, scoreVal, scoreIconHtml, u.streakTier, false, u);
+
+  const score = `<span class="comp-lb-score lb-points">${scoreDisplay}</span>`;
+  const reward = options.showRewards ? renderArenaRankReward(u, options.isWeek) : "";
 
   return `
     <div class="comp-lb-row leaderboard-item ${isPinnedMyRow ? "is-current-user is-me " + rowExtraClass : rowExtraClass}" data-namecard-user-id="${targetUserId}" style="cursor: pointer;" title="Xem thẻ tên">
@@ -21927,7 +21778,7 @@ function buildArenaLeaderboardRowHtml(u, isCurrent, options = {}) {
           ${(isCurrent || isPinnedMyRow) ? '<span class="you-tag">(Bạn)</span>' : ""}
         </div>
       </div>
-      <span class="comp-lb-score lb-points">${scoreDisplay}</span>
+      ${reward ? `<div class="arena-reward-score">${score}${reward}</div>` : score}
     </div>
   `;
 }
@@ -21976,6 +21827,8 @@ function renderArenaTop3(top1, top2, top3, isWeek = false, options = {}) {
     // Icon chuỗi chỉ xuất hiện ở bảng người giữ lửa (cạnh số chuỗi), không xuất hiện cạnh tên trên BXH trang chủ
     const nameFlameHtml = options.isHomeLb ? "" : getFlameSVG(user.streakTier, flameSize);
     const scoreDisplay = getHomeLeaderboardScoreHtml(options, scoreVal, scoreIconHtml, user.streakTier, true, user);
+    const score = `<div class="champ-score ${scoreClass}">${scoreDisplay}</div>`;
+    const reward = options.showRewards ? renderArenaRankReward(user, isWeek) : "";
 
     return `
       <div class="arena-champion-card mini-namecard rank-${rank}" data-namecard-user-id="${targetUserId}" data-frame="${activeFrame}" style="cursor: pointer;" title="Xem thẻ tên">
@@ -22011,9 +21864,7 @@ function renderArenaTop3(top1, top2, top3, isWeek = false, options = {}) {
               </div>
 
               <!-- Số điểm / lượt tim / số chuỗi -->
-              <div class="champ-score ${scoreClass}">
-                ${scoreDisplay}
-              </div>
+              ${reward ? `<div class="arena-podium-score">${score}${reward}</div>` : score}
             </div>
           </div>
         </div>
@@ -22038,6 +21889,7 @@ function renderLeaderboardUI(data) {
   const lbList = $("#compLbList");
   const footerNote = $("#compLbFooterNote");
   if (!podiumWrap || !lbList) return;
+  $("#compLbScoreHeading").textContent = data.rewardsFinalized ? "Sao và thưởng" : "Điểm";
 
   if (data.canShow === false) {
     if (footerNote) footerNote.style.display = "none";
@@ -22055,21 +21907,25 @@ function renderLeaderboardUI(data) {
   }
 
   const top10 = data.top10 || [];
+  const isWeek = data.isWeek;
+  const showRewards = Boolean(data.rewardsFinalized);
   const currentUserEntry = data.currentUserEntry;
+  const rowOptions = { showRewards, isWeek };
 
   if (top10.length === 0) {
     if (footerNote) footerNote.style.display = "none";
-    podiumWrap.innerHTML = `<div class="comp-lb-empty">Chưa có thành viên nào hoàn thành lượt thi trong chặng này.</div>`;
+    podiumWrap.innerHTML = `<div class="comp-lb-empty">${showRewards
+      ? "Chưa có thành viên nhận thưởng ở bảng này."
+      : "Chưa có thành viên nào hoàn thành lượt thi trong chặng này."}</div>`;
     lbList.innerHTML = "";
     return;
   }
 
-  const isWeek = Boolean(data.phase === "week" || data.isWeek || (compState && compState.activeLbPhase === "week"));
   const top1 = top10.find(u => u.rank === 1);
   const top2 = top10.find(u => u.rank === 2);
   const top3 = top10.find(u => u.rank === 3);
 
-  podiumWrap.innerHTML = renderArenaTop3(top1, top2, top3, isWeek);
+  podiumWrap.innerHTML = renderArenaTop3(top1, top2, top3, isWeek, { showRewards });
 
   const rest = top10.filter(u => u.rank >= 4);
   let rowsHTML = "";
@@ -22080,19 +21936,19 @@ function renderLeaderboardUI(data) {
       (currentUserEntry && (currentUserEntry.userId == u.userId || currentUserEntry.userId == u.id)) ||
       (typeof session !== "undefined" && session && (session.id == u.userId || session.id == u.id || session.userId == u.userId))
     );
-    rowsHTML += buildArenaLeaderboardRowHtml(u, isCurrent);
+    rowsHTML += buildArenaLeaderboardRowHtml(u, isCurrent, rowOptions);
   });
-
-  if (currentUserEntry && currentUserEntry.rank > 10) {
-    rowsHTML += buildArenaLeaderboardRowHtml(currentUserEntry, true, { isPinnedMyRow: true });
-  }
 
   if (!rowsHTML) {
     rowsHTML = `<div class="comp-lb-empty" style="padding: 24px 12px; font-size: 13px; color: var(--muted); text-align: center;">Chưa có thành viên nào từ hạng 4 trở đi.</div>`;
   }
 
   lbList.innerHTML = rowsHTML;
-  if (footerNote) {
+  if (footerNote && showRewards) {
+    footerNote.style.display = "none";
+  } else if (footerNote) {
+    footerNote.textContent = data.isSummary ? "Hệ thống đang chốt phần thưởng. Bảng sẽ tự cập nhật."
+      : "Điểm hoạt động theo chặng được trao khi tổng kết tuần, từ 12:00 Chủ Nhật.";
     footerNote.style.display = "";
   }
 }
@@ -22110,8 +21966,8 @@ function openQuizStartConfirmModal(phase) {
   const targetPhase = Number(phase || compState.overview?.defaultAvailablePhase || currentPhase);
 
   const phaseObj = (compState.overview?.phasesStatus || []).find(p => p.phase === targetPhase);
-  if (phaseObj && phaseObj.isCompleted) {
-    toast(`Bạn đã hoàn thành tối đa bài thi Chặng ${targetPhase} rồi (${phaseObj.attemptsUsed || 2}/${phaseObj.maxAttempts || 2} lượt).`);
+  if (phaseObj && !phaseObj.isAvailable) {
+    toast("Chặng này chưa có lượt thi khả dụng.");
     return;
   }
 
@@ -22123,7 +21979,7 @@ function openQuizStartConfirmModal(phase) {
   const bonusCardEl = $("#quizStartBonusCard");
   const proceedBtnEl = $("#quizStartProceedBtn");
 
-  const daysText = targetPhase === 1 ? "Thứ Hai – Thứ Tư" : (targetPhase === 2 ? "Thứ Tư – Thứ Năm" : "Thứ Sáu – Chủ Nhật");
+  const daysText = targetPhase === 1 ? "Thứ Hai – Thứ Tư" : (targetPhase === 2 ? "Thứ Tư – Thứ Sáu" : "Thứ Sáu – Chủ Nhật");
   const scheduleTimeText = targetPhase === 1 ? "Thứ Hai 18:00 – Thứ Tư 10:00" : (targetPhase === 2 ? "Thứ Tư 18:00 – Thứ Sáu 10:00" : "Thứ Sáu 18:00 – Chủ Nhật 12:00");
   if (titleEl) titleEl.textContent = `Xác nhận lượt thi · Chặng ${targetPhase}`;
   if (phaseTagEl) phaseTagEl.textContent = `Chặng ${targetPhase} (${daysText})`;
@@ -22131,9 +21987,7 @@ function openQuizStartConfirmModal(phase) {
   if (promptTextEl) {
     const used = Number(phaseObj?.attemptsUsed || 0);
     const maxAt = Number(phaseObj?.maxAttempts || 2);
-    promptTextEl.textContent = used > 0
-      ? `Lượt ${used + 1}/${maxAt} · Mỗi chặng có tối đa ${maxAt} lượt thi, hệ thống lấy điểm cao nhất. Vật phẩm đã sử dụng sẽ không được hoàn lại. Bạn đã sẵn sàng chưa?`
-      : `Mỗi chặng có tối đa ${maxAt} lượt thi, hệ thống lấy điểm cao nhất. Vật phẩm đã sử dụng sẽ không được hoàn lại. Bạn đã sẵn sàng chưa?`;
+    promptTextEl.textContent = `Lượt ${used + 1}/${maxAt} · Điểm cao nhất được tính vào bảng xếp hạng. Vật phẩm đã dùng sẽ không được hoàn lại.`;
   }
 
   const isOnTime = Boolean(phaseObj ? phaseObj.isOnTime : (targetPhase === currentPhase && (targetPhase === 1 || targetPhase === 2) && !isSunday));
@@ -22146,7 +22000,7 @@ function openQuizStartConfirmModal(phase) {
         <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #6366f1; flex-shrink: 0;"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
         <div>
           <strong>CHẶNG CUỐI TUẦN</strong><br>
-          Không hỗ trợ làm bù. Đóng cổng lúc <strong>12:00 Chủ Nhật</strong>. Điểm tối đa: <strong>1.500⭐</strong>.
+          Lượt 2 mở lúc <strong>18:00 Thứ Bảy</strong>. Bạn có thể dùng các lượt đã mở trước khi đóng cổng lúc <strong>12:00 Chủ Nhật</strong>.
         </div>
       `;
     } else if (isOnTime) {
@@ -22555,25 +22409,11 @@ function finishPracticeQuiz() {
   const resCorrectPts = $("#resultCorrectPts");
   if (resCorrectPts) resCorrectPts.textContent = `(Tỉ lệ: ${Math.round((p.correctCount / p.questions.length) * 100)}%)`;
 
-  const resFirstTryCount = $("#resultFirstTryCount");
-  if (resFirstTryCount) resFirstTryCount.textContent = `${p.correctCount} câu`;
-
-  const resFirstTryPts = $("#resultFirstTryPts");
-  if (resFirstTryPts) resFirstTryPts.textContent = "Luyện tập";
-
-  const resRemainingTime = $("#resultRemainingTime");
-  if (resRemainingTime) resRemainingTime.textContent = "Tự do";
-
-  const resTimePts = $("#resultTimePts");
-  if (resTimePts) resTimePts.textContent = "Không tính giờ";
-
-  const onTimeBox = $("#resultOnTimeBonusBox");
-  if (onTimeBox) onTimeBox.style.display = "none";
-
-  const recordBox = $(".result-phase-record-box");
-  if (recordBox) {
-    recordBox.innerHTML = `<span>Chế độ:</span><strong>Luyện tập tự do (Không tính vào thành tích hay Namecard)</strong>`;
-  }
+  $("#resultAttemptScores").hidden = true;
+  $("#resultExtraPointsBox").hidden = true;
+  $("#resultTimePointsBox").hidden = true;
+  $("#resultOnTimeBonusBox").hidden = true;
+  $("#resultBreakdownTitle").textContent = "Chi tiết luyện tập";
 
   const notice = $(".result-leaderboard-notice");
   if (notice) {
@@ -22915,8 +22755,8 @@ async function confirmQuizExit() {
     confirmBtn.innerHTML = originalText;
   }
 
-  if (res && res.completed && res.forcedSubmit) {
-    toast(res.message || "⚠️ Đã dừng và tính điểm bài thi do thoát lần thứ 3!");
+  if (res?.completed && res.result) {
+    toast(res.message || "Đã tính điểm bài thi.");
     if (res.result) {
       showQuizFinalResult(res.result);
       if (quizModal && !quizModal.open) quizModal.showModal();
@@ -23201,84 +23041,47 @@ async function finishQuizSessionTimeExpired() {
 
 function showQuizFinalResult(result, options = {}) {
   if (compState.quizTimerInterval) clearInterval(compState.quizTimerInterval);
-
-  if (!options.isHistorical && !result?.isHistorical) stopArenaMusic();
+  const isHistorical = Boolean(options.isHistorical || result?.isHistorical);
+  if (!isHistorical) stopArenaMusic();
 
   $("#quizPlayView").style.display = "none";
   $("#quizResultView").style.display = "flex";
+  const phase = Number(options.phase || result.phase || compState.currentQuizSession?.phase || 1);
+  const numbers = new Intl.NumberFormat("vi-VN");
+  const score = result.totalScore ?? 0;
+  const official = result.phaseBestScore ?? score;
+  const attempt = result.attemptNumber;
+  $("#quizResultTitle").textContent = isHistorical ? `KẾT QUẢ CHẶNG ${phase}` : "KẾT THÚC LƯỢT THI";
+  $("#resultSubtitle").textContent = !isHistorical && attempt ? `Chặng ${phase} · Lượt ${attempt}` : `Chặng ${phase}`;
+  $("#resultTotalScore").textContent = numbers.format(official);
+  $("#resultMaxScoreLabel").textContent = "Điểm chính thức";
+  $("#resultBreakdownTitle").textContent = attempt
+    ? `Chi tiết lượt ${attempt} · ${numbers.format(score)} ⭐` : "Chi tiết bài thi";
 
-  const isHistorical = Boolean(options.isHistorical || result?.isHistorical);
-  const titleEl = $("#quizResultTitle");
-  const subtitleEl = $("#resultSubtitle");
+  const attempts = result.attempts || [];
+  const attemptList = $("#resultAttemptScores");
+  attemptList.hidden = !attempts.length;
+  attemptList.innerHTML = attempts.map(row => `<li${row.isOfficial ? ' class="is-official"' : ""}>
+    <span>Lượt ${Number(row.attemptNumber)}${row.isOfficial ? " · Được tính" : ""}</span>
+    <strong>${numbers.format(row.score)} ⭐</strong>
+  </li>`).join("");
+  $("#resultCorrectCount").textContent = `${result.correctAnswersCount ?? result.correctCount ?? 0} / 10`;
+  $("#resultCorrectPts").textContent = `+${numbers.format(result.correctPoints || 0)} ⭐`;
+  $("#resultExtraPointsBox").hidden = !(result.firstTryBonusPoints > 0);
+  $("#resultExtraPoints").textContent = `+${numbers.format(result.firstTryBonusPoints || 0)} ⭐`;
+  $("#resultTimePointsBox").hidden = false;
+  $("#resultTimePts").textContent = `+${numbers.format(result.timePoints || 0)} ⭐`;
+  $("#resultOnTimeBonusBox").hidden = phase === 3 && !result.onTimeBonus;
+  $("#resultOnTimeBonusPts").textContent = `+${numbers.format(result.onTimeBonus || 0)} ⭐`;
 
-  if (titleEl) {
-    if (isHistorical) {
-      const phaseNum = options.phase || result?.phase;
-      titleEl.textContent = phaseNum ? `KẾT QUẢ CHẶNG ${phaseNum}` : "LỊCH SỬ KẾT QUẢ BÀI THI";
-    } else {
-      titleEl.textContent = "KẾT THÚC LƯỢT THI";
-    }
-  }
-
-  if (subtitleEl) {
-    if (isHistorical) {
-      const phaseNum = options.phase || result?.phase;
-      const daysText = phaseNum === 1 ? "Thứ Hai – Thứ Ba" : (phaseNum === 2 ? "Thứ Tư – Thứ Năm" : "Thứ Sáu – Thứ Bảy");
-      subtitleEl.textContent = `Kết quả chính thức bài thi Chặng ${phaseNum || ""}${phaseNum ? ` (${daysText})` : ""}`;
-    } else {
-      subtitleEl.textContent = "Chúc mừng bạn đã hoàn thành bài thi!";
-    }
-  }
-
-  const totalScore = result?.totalScore ?? compState.quizLiveStars;
-  const correctCount = result?.correctAnswersCount ?? compState.quizTotalCorrect;
-  const correctPts = result?.correctPoints ?? (correctCount * 40);
-  const firstTryCount = result?.firstTryCount ?? compState.quizFirstTryBonusCount;
-  const firstTryPts = result?.firstTryBonusPoints ?? (firstTryCount * 10);
-  const remainingSec = result?.remainingSeconds ?? compState.quizRemainingSeconds;
-  const timePts = result?.timePoints ?? remainingSec;
-  const curPhase = Number(options.phase || result?.phase || compState.currentQuizSession?.phase || 1);
-  const maxScore = (curPhase === 3) ? 1500 : 1250;
-  if ($("#resultMaxScoreLabel")) $("#resultMaxScoreLabel").textContent = `/ ${maxScore}`;
-
-  if ($("#resultTotalScore")) $("#resultTotalScore").textContent = totalScore;
-  if ($("#resultCorrectCount")) $("#resultCorrectCount").textContent = `${correctCount} / 10`;
-  if ($("#resultCorrectPts")) $("#resultCorrectPts").textContent = `+${correctPts} ⭐`;
-  if ($("#resultFirstTryCount")) $("#resultFirstTryCount").textContent = `${firstTryCount} / 10`;
-  if ($("#resultFirstTryPts")) $("#resultFirstTryPts").textContent = `+${firstTryPts} ⭐`;
-  if ($("#resultRemainingTime")) $("#resultRemainingTime").textContent = `${timePts} giây`;
-  if ($("#resultTimePts")) $("#resultTimePts").textContent = `+${timePts} ⭐`;
-
-  const onTimeBonus = result?.onTimeBonus ?? 0;
-  const bonusStatus = $("#resultOnTimeBonusStatus");
-  const bonusPts = $("#resultOnTimeBonusPts");
-  if (bonusStatus && bonusPts) {
-    if (onTimeBonus > 0) {
-      bonusStatus.textContent = "Đúng hạn Chặng";
-      bonusStatus.style.color = "#34d399";
-      bonusPts.textContent = `+${onTimeBonus} ⭐`;
-      bonusPts.style.color = "#34d399";
-    } else {
-      bonusStatus.textContent = "Làm bù / Chặng 3";
-      bonusStatus.style.color = "#94a3b8";
-      bonusPts.textContent = "+0 ⭐";
-      bonusPts.style.color = "#94a3b8";
-    }
-  }
-
-  if ($("#resultPhaseRecordText")) {
-    const bonusTag = onTimeBonus > 0 ? " (Đã gồm thưởng đúng hạn)" : "";
-    $("#resultPhaseRecordText").textContent = `${totalScore} ⭐${bonusTag}`;
-  }
-
+  $(".result-leaderboard-notice").textContent = "Bảng xếp hạng dùng lượt có tổng điểm cao nhất trong chặng.";
+  $(".result-actions").replaceChildren($("#arenaResultActions").content.cloneNode(true));
   if (!isHistorical) {
     playCompSound("victory");
     launchQuizConfetti();
-  }
-  compState.cachedLeaderboard = {};
-  loadWeeklyCompetitionStatus();
-  if (typeof loadWeeklyCompetitionOverview === "function") {
-    loadWeeklyCompetitionOverview();
+    compState.cachedLeaderboard = {};
+    void loadWeeklyCompetitionStatus();
+    if (currentActiveRoute === "arena") void onEnterArena();
   }
 }
 

@@ -19109,6 +19109,36 @@ body.dark-theme .doc-viewer-save-btn.is-saved {
   font-weight: 700;
   white-space: nowrap;
 }
+:is(.arena-reward-score, .arena-podium-score) {
+  display: grid;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.arena-podium-score { justify-items: center; }
+
+.arena-reward-score {
+  justify-items: end;
+  z-index: 2;
+}
+
+.arena-reward-score .comp-lb-score { height: 26px; }
+
+.arena-rank-reward {
+  color: var(--primary);
+  font: 750 11px/1.2 var(--sans);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .arena-rank-reward { font-size: 10px; }
+  .arena-podium-score { gap: 1px; }
+  #compPodiumWrap .champ-info-group:has(> .arena-podium-score) {
+    gap: 1px !important;
+    padding-bottom: 2px !important;
+  }
+}
+
 .arena-rule-item-cell {
   display: inline-flex;
   align-items: center;
@@ -20762,6 +20792,35 @@ dialog.quiz-arena-modal,
   font-size: 14px;
   color: rgba(255, 255, 255, 0.6);
 }
+
+.arena-result-attempts {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  margin: 0 auto 12px;
+  padding: 0;
+  list-style: none;
+  width: min(100%, 360px);
+}
+
+.arena-result-attempts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.arena-result-attempts .is-official {
+  border-color: var(--primary);
+  background: var(--sage-2);
+}
+
+.arena-result-breakdown-title { margin: 0 0 8px; font-size: 13px; }
+.arena-result-attempts[hidden], #quizResultView .res-item[hidden] { display: none; }
+.pj-attempt-count { margin: 0 0 6px; font-size: 11px; color: var(--muted); }
 
 .result-breakdown-grid {
   display: grid;
