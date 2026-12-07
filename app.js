@@ -20584,7 +20584,7 @@ async function loadWeeklyCompetitionStatus() {
 
     const norm = normalizeCompData(data);
     const isOpen = (norm.state === "open" && !norm.isSunday);
-    if (wasSummary !== norm.isSunday && compState.activeTab === "leaderboard" &&
+    if (wasSummary !== norm.isSunday &&
         typeof currentActiveRoute !== "undefined" && currentActiveRoute === "arena") {
       compState.cachedLeaderboard = {};
       void onEnterArena();
@@ -20751,7 +20751,7 @@ function renderWeeklyCompetitionCard(raw) {
   if (topicTitle) topicTitle.textContent = data.weekTopic || "Chủ đề Nghiên cứu Khoa học";
   if (phaseSubtitle) {
     if (data.isSunday) {
-      phaseSubtitle.textContent = "Chủ Nhật: Tổng kết toàn tuần & Trao thưởng";
+      phaseSubtitle.textContent = "Tổng kết toàn tuần & Trao thưởng";
     } else {
       phaseSubtitle.textContent = `Chặng ${data.phase}: ${data.phaseTopic || ""}`;
     }
@@ -21291,7 +21291,7 @@ function renderGatewayTab(raw) {
   }
 
   if (phaseTag) {
-    phaseTag.textContent = data.isSunday ? "Luyện tập Chủ Nhật" : `Chặng ${data.phase}`;
+    phaseTag.textContent = data.isSunday ? "Luyện tập sau tổng kết" : `Chặng ${data.phase}`;
   }
   if (phaseTitle) {
     phaseTitle.textContent = data.isSunday ? "Luyện tập tự do 3 Chặng" : (data.phaseTopic || data.weekTopic || "Chủ đề chặng");
@@ -21306,7 +21306,7 @@ function renderGatewayTab(raw) {
   const attemptsNoteText = $(".attempts-note-banner .note-banner-text");
   if (attemptsNoteText) {
     if (data.isSunday) {
-      attemptsNoteText.innerHTML = `🎯 <strong>Chế độ Luyện tập Chủ Nhật:</strong> Làm lại toàn bộ câu hỏi của 3 chặng để ôn tập — không tính điểm đấu trường, không giới hạn thời gian hay số lượt.`;
+      attemptsNoteText.innerHTML = `🎯 <strong>Chế độ luyện tập sau tổng kết:</strong> Làm lại toàn bộ câu hỏi của 3 chặng để ôn tập — không tính điểm đấu trường, không giới hạn thời gian hay số lượt.`;
     } else {
       attemptsNoteText.innerHTML = `Mỗi chặng có tối đa <strong>2 lượt thi</strong>, hệ thống lấy điểm cao nhất. <strong>Chặng 1 và 2</strong> được thưởng <strong>+50⭐</strong> khi hoàn thành đúng hạn. Vật phẩm dùng được ở cả hai lượt, không hoàn lại sau khi tiêu hao.`;
     }
@@ -22395,7 +22395,7 @@ function finishPracticeQuiz() {
   if (resTitle) resTitle.textContent = "KẾT QUẢ LUYỆN TẬP";
 
   const resSubtitle = $("#resultSubtitle");
-  if (resSubtitle) resSubtitle.textContent = `Chế độ Luyện tập Chủ Nhật • Chặng ${p.phase}`;
+  if (resSubtitle) resSubtitle.textContent = `Luyện tập sau tổng kết · Chặng ${p.phase}`;
 
   const resScore = $("#resultTotalScore");
   if (resScore) resScore.textContent = `${p.correctCount} / ${p.questions.length}`;

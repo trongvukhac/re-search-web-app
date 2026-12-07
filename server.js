@@ -4681,8 +4681,16 @@ function getCompetitionQuestionsForUser(rawQuestions, { userId, competitionId, p
   });
 }
 
+function getArenaWeekRange(vnDate) {
+  const competitionDate = new Date(vnDate);
+  if (competitionDate.getDay() === 1 && competitionDate.getHours() < 10) {
+    competitionDate.setDate(competitionDate.getDate() - 1);
+  }
+  return getWeekRange(competitionDate);
+}
+
 function getOrCreateCurrentCompetition(vnDate) {
-  const { weekKey, mondayStr, sundayStr, year, weekNumber } = getWeekRange(vnDate);
+  const { weekKey, mondayStr, sundayStr, year, weekNumber } = getArenaWeekRange(vnDate);
   let comp = db.prepare("SELECT * FROM weekly_competitions WHERE week_key = ?").get(weekKey);
   if (!comp) {
     db.prepare(`
@@ -4747,12 +4755,12 @@ function getCompetitionTimeState(vnDate, comp, track = "main") {
   const timeInMinutes = hours * 60 + minutes;
   const secOfDay = (hours * 3600) + (minutes * 60) + seconds;
 
-  // 1. CHỦ NHẬT từ 12:00 trở đi: Tổng kết toàn tuần & chuyển sang Luyện tập
-  if (dayOfWeek === 0 && hours >= 12) {
-    const secondsUntilMon10 = (86400 - secOfDay) + (10 * 3600);
+  // Tổng kết từ 12:00 Chủ Nhật đến trước 10:00 Thứ Hai.
+  if ((dayOfWeek === 0 && hours >= 12) || (dayOfWeek === 1 && hours < 10)) {
+    const secondsUntilMon10 = (dayOfWeek === 0 ? 86400 : 0) + (10 * 3600) - secOfDay;
     return {
       phase: 3,
-      dayOfWeek: 0,
+      dayOfWeek,
       isSaturday: false,
       isSunday: true,
       isPracticeWindow: true,
@@ -4802,14 +4810,7 @@ function getCompetitionTimeState(vnDate, comp, track = "main") {
     nextStateLabel = "Đóng cổng tuần thi đấu (Chủ Nhật 12:00)";
   } else if (dayOfWeek === 1) {
     // Thứ Hai
-    if (hours < 10) {
-      state = "reviewing";
-      stateLabel = "LUYỆN TẬP TUẦN TRƯỚC";
-      ctaText = "Xem thể lệ & Luyện tập";
-      isPracticeWindow = true;
-      secondsUntilNext = Math.max(0, (10 * 3600) - secOfDay);
-      nextStateLabel = "Chuẩn bị tuần thi đấu mới (10:00)";
-    } else if (hours < 15) {
+    if (hours < 15) {
       state = "reviewing";
       stateLabel = "CHUẨN BỊ TUẦN MỚI";
       ctaText = "Xem thể lệ & Bảng vàng";
@@ -8010,7 +8011,7 @@ async function api(request, response, url) {
     const bestWeekScore = bestWeekRow?.bestWeekScore || 0;
 
     // Điểm tuần trước: Truy xuất đúng tuần thi đấu trước tuần hiện tại (start_date < ngày Thứ 2 tuần hiện tại)
-    const { mondayStr: currentWeekMondayStr } = getWeekRange(todayVN);
+    const { mondayStr: currentWeekMondayStr } = getArenaWeekRange(todayVN);
     const prevComp = db.prepare("SELECT id FROM weekly_competitions WHERE start_date < ? ORDER BY start_date DESC LIMIT 1").get(currentWeekMondayStr);
     let lastWeekScore = 0;
     if (prevComp) {
