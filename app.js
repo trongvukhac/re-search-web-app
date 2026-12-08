@@ -1837,9 +1837,15 @@ function getNameClass(tier) {
   return 'user-name-default';
 }
 
+function animatedCoverType(value) {
+  if (/^data:image\/gif;base64,/i.test(value) || /^\/api\/namecard-cover\/\d+\/[a-f0-9]{64}\.gif$/.test(value)) return "gif";
+  if (/^data:video\/mp4;base64,/i.test(value) || /^\/api\/namecard-cover\/\d+\/[a-f0-9]{64}\.mp4$/.test(value)) return "mp4";
+  return "";
+}
+
 function getMiniCoverStyle(coverVal) {
   const val = coverVal || "default";
-  if (val.startsWith("data:image/") || val.startsWith("http")) {
+  if (!animatedCoverType(val) && (val.startsWith("data:image/") || val.startsWith("http"))) {
     return `background-image: url('${val}');`;
   }
   if (val.startsWith("color:")) {
@@ -2949,6 +2955,7 @@ async function hydrateServer(force = false) {
     if (postsData.posts) {
       posts = postsData.posts.map(normalizePost);
       window.allGlobalPosts = posts;
+      lastForumFeedRefreshAt = Date.now();
       // Only re-render home/forum if relevant to avoid scroll/DOM disruptions
       if (!currentActiveRoute || currentActiveRoute === "home") renderHome();
       if (currentActiveRoute === "forum") renderPosts();
@@ -9914,28 +9921,6 @@ window.openNamecard = async function (userId) {
     $("#namecardIdText").textContent = `ID ${data.user.userCode || String(data.user.id).padStart(5, '0')}`;
     $("#namecardBio").textContent = isAnonymizedUser ? "" : (data.user.bio || "Hỏi, trao đổi, cùng tiến bộ 🌱\nTìm hiểu sâu hơn, mỗi ngày một chút.");
 
-    // Cover Image
-    const coverEl = $("#namecardCover");
-    const coverVal = data.user.coverImage || "default";
-    currentViewingCoverVal = coverVal;
-    if (coverEl) coverEl.dataset.coverVal = coverVal;
-    if (coverVal.startsWith("data:image/") || coverVal.startsWith("http")) {
-      coverEl.style.background = `url("${coverVal}") center / cover no-repeat`;
-    } else if (coverVal.startsWith("color:")) {
-      coverEl.style.background = coverVal.replace("color:", "");
-    } else {
-      const foundPreset = COVER_PRESETS.find(p => p.id === coverVal);
-      if (foundPreset) {
-        if (foundPreset.type === "image") {
-          coverEl.style.background = `url("${foundPreset.value}") center / cover no-repeat`;
-        } else {
-          coverEl.style.background = foundPreset.value;
-        }
-      } else {
-        coverEl.style.background = "linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)";
-      }
-    }
-
     // Studio entry point for the card owner.
     $("#namecardEditBtn").style.display = isSelf ? "inline-flex" : "none";
 
@@ -9967,6 +9952,7 @@ window.openNamecard = async function (userId) {
     }
 
     $("#namecardModal").showModal();
+    renderNamecardCover($("#namecardCover"), data.user.coverImage || "default");
     syncNamecardModalScale();
   } catch (err) {
     toast(err.message || "Không thể tải thẻ tên.");
@@ -10000,10 +9986,66 @@ window.openMyNamecard = async function (highlightLike = false) {
   }
 };
 
-let currentViewingCoverVal = "default";
+const reduceCoverMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function showAnimatedCover(container, source, withControls = false) {
+  const current = container.querySelector(".namecard-cover-motion");
+  if (source && current?.getAttribute("src") === source) return;
+  if (current instanceof HTMLVideoElement) {
+    current.pause();
+    current.removeAttribute("src");
+    current.load();
+  }
+  current?.remove();
+  if (!source) return;
+  const isVideo = animatedCoverType(source) === "mp4";
+  const media = document.createElement(isVideo ? "video" : "img");
+  media.className = "namecard-cover-motion";
+  if (isVideo) {
+    media.muted = true;
+    media.defaultMuted = true;
+    media.playsInline = true;
+    media.loop = true;
+    media.autoplay = true;
+    media.controls = withControls;
+    if (withControls) media.setAttribute("aria-label", "Video bìa");
+    else media.setAttribute("aria-hidden", "true");
+  } else {
+    media.alt = withControls ? "Ảnh bìa động" : "";
+  }
+  media.src = source;
+  container.append(media);
+}
+
+function renderNamecardCover(container, value) {
+  container.dataset.coverVal = value;
+  const coverStyle = getMiniCoverStyle(value);
+  const separator = coverStyle.indexOf(":");
+  const property = coverStyle.slice(0, separator);
+  container.style.background = "";
+  if (property === "background-color") container.style.backgroundImage = "none";
+  container.style.setProperty(property, coverStyle.slice(separator + 1, -1).trim());
+  const play = container.closest("dialog")?.open && !reduceCoverMotion.matches && !navigator.connection?.saveData;
+  showAnimatedCover(container, play && animatedCoverType(value) ? value : "");
+}
+
+for (const id of ["namecardCover", "demoNamecardCover"]) {
+  const cover = document.getElementById(id);
+  const dialog = cover.closest("dialog");
+  dialog.addEventListener("close", () => {
+    if (!dialog.open) showAnimatedCover(cover, "");
+  });
+  reduceCoverMotion.addEventListener("change", () => {
+    if (dialog.open) renderNamecardCover(cover, cover.dataset.coverVal || "default");
+  });
+}
+
+$("#fullCoverViewerModal").addEventListener("close", event => {
+  if (!event.currentTarget.open) showAnimatedCover($("#fullCoverViewerImg").parentElement, "");
+});
 
 window.openFullCoverViewer = function (explicitCoverVal) {
-  const coverVal = explicitCoverVal || currentViewingCoverVal || $("#namecardCover")?.dataset?.coverVal || "default";
+  const coverVal = explicitCoverVal || $("#namecardCover")?.dataset?.coverVal || "default";
   if (!coverVal) return;
   const modal = $("#fullCoverViewerModal");
   const imgEl = $("#fullCoverViewerImg");
@@ -10012,7 +10054,13 @@ window.openFullCoverViewer = function (explicitCoverVal) {
 
   const foundPreset = COVER_PRESETS.find(p => p.id === coverVal);
 
-  if (coverVal.startsWith("data:image/") || coverVal.startsWith("http") || (foundPreset && foundPreset.type === "image")) {
+  const isAnimated = Boolean(animatedCoverType(coverVal));
+  showAnimatedCover(imgEl.parentElement, isAnimated ? coverVal : "", true);
+  if (isAnimated) {
+    imgEl.style.display = "none";
+    imgEl.removeAttribute("src");
+    bannerEl.style.display = "none";
+  } else if (coverVal.startsWith("data:image/") || coverVal.startsWith("http") || (foundPreset && foundPreset.type === "image")) {
     if (imgEl) {
       imgEl.src = (foundPreset && foundPreset.type === "image") ? foundPreset.value : coverVal;
       imgEl.style.display = "block";
@@ -10790,27 +10838,7 @@ function updateLiveDemoPreview() {
   }
   renderNamecardShowcase($("#demoNamecardShowcase"), $("#demoNamecardShowcaseTitle"), data, showcase, true);
 
-  // Ảnh bìa cá nhân
-  const demoCover = $("#demoNamecardCover");
-  if (demoCover) {
-    demoCover.dataset.coverVal = curCover;
-    if (curCover.startsWith("data:image/") || curCover.startsWith("http")) {
-      demoCover.style.background = `url("${curCover}") center / cover no-repeat`;
-    } else if (curCover.startsWith("color:")) {
-      demoCover.style.background = curCover.replace("color:", "");
-    } else {
-      const foundPreset = COVER_PRESETS.find(p => p.id === curCover);
-      if (foundPreset) {
-        if (foundPreset.type === "image") {
-          demoCover.style.background = `url("${foundPreset.value}") center / cover no-repeat`;
-        } else {
-          demoCover.style.background = foundPreset.value;
-        }
-      } else {
-        demoCover.style.background = "linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)";
-      }
-    }
-  }
+  renderNamecardCover($("#demoNamecardCover"), curCover);
 
   // Khung viền Namecard
   const demoFrame = $("#demoNamecardFrameLayer");
@@ -11038,6 +11066,7 @@ window.openEditNamecardModal = async function (section = "all") {
   const modal = $("#editNamecardModal");
   if (modal) {
     modal.showModal();
+    renderNamecardCover($("#demoNamecardCover"), currentSelectedCover);
     updateNamecardPreviewMode();
     if (section === "name" && $("#namecardDisplayNameInput")) {
       setTimeout(() => {
@@ -11366,9 +11395,9 @@ function renderCoverPicker() {
         }
         document.querySelectorAll(".cover-choice-item").forEach(i => i.classList.remove("active"));
         item.classList.add("active");
+        pendingNamecardCoverFile = null;
         currentSelectedCover = item.dataset.coverId;
-        const previewBox = $("#coverUploadPreview");
-        if (previewBox) previewBox.style.display = "none";
+        updateNamecardCoverUploadPreview();
         checkNamecardDirty();
       };
     });
@@ -11384,7 +11413,7 @@ function renderCoverPicker() {
   if (uploadBtn) {
     if (isPrivileged || session?.limitedItems?.isPermanent) {
       uploadBtn.disabled = false;
-      uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Tối đa 1MB • <strong style="color:#0369a1;">Vĩnh viễn</strong>)</span>`;
+      uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(<strong style="color:#0369a1;">Vĩnh viễn</strong>)</span>`;
       uploadBtn.onclick = () => $("#coverFileInput")?.click();
     } else if (isEligibleCover) {
       uploadBtn.disabled = !canChangeCustomCover;
@@ -11392,11 +11421,11 @@ function renderCoverPicker() {
         uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>🔒</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Đổi lại sau ${customCoverCooldownRemainingDays} ngày • ${customCoverCooldownDays} ngày/lần)</span>`;
         uploadBtn.onclick = null;
       } else if (session?.limitedItems?.customCoverMaintaining) {
-        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Tối đa 1MB • <strong style="color:#15803d;">Chuỗi ${Math.max(curStreak, Number(session?.maxStreak || 0))}+ · đổi mỗi ${customCoverCooldownDays} ngày</strong>)</span>`;
+        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(<strong style="color:#15803d;">Chuỗi ${Math.max(curStreak, Number(session?.maxStreak || 0))}+ · đổi mỗi ${customCoverCooldownDays} ngày</strong>)</span>`;
         uploadBtn.onclick = () => $("#coverFileInput")?.click();
       } else {
         const remDays = session?.limitedItems?.customCoverRemainingDays || 30;
-        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(Tối đa 1MB • <strong style="color:#b45309;">${remDays}d · đổi mỗi ${customCoverCooldownDays} ngày</strong>)</span>`;
+        uploadBtn.innerHTML = `<span class="studio-upload-btn-line1"><span>📷</span> <span>Tải ảnh bìa từ thiết bị</span></span><span class="studio-upload-btn-line2">(<strong style="color:#b45309;">${remDays}d · đổi mỗi ${customCoverCooldownDays} ngày</strong>)</span>`;
         uploadBtn.onclick = () => $("#coverFileInput")?.click();
       }
     } else {
@@ -11406,71 +11435,109 @@ function renderCoverPicker() {
     }
   }
 
-  // Cover preview if custom
-  const previewBox = $("#coverUploadPreview");
-  const previewImg = $("#coverUploadImg");
-  if (currentSelectedCover.startsWith("data:image/") || currentSelectedCover.startsWith("http")) {
-    if (previewBox) previewBox.style.display = "block";
-    if (previewImg) previewImg.src = currentSelectedCover;
-  } else {
-    if (previewBox) previewBox.style.display = "none";
+  updateNamecardCoverUploadPreview();
+}
+
+function updateNamecardCoverUploadPreview() {
+  const box = $("#coverUploadPreview");
+  const img = $("#coverUploadImg");
+  const play = $("#btnPreviewAnimatedCover");
+  const animated = Boolean(animatedCoverType(currentSelectedCover));
+  const image = !animated && /^(?:data:image\/|https?:)/.test(currentSelectedCover);
+  box.style.display = animated || image ? "block" : "none";
+  play.hidden = !animated;
+  img.hidden = !image;
+  if (image) img.src = currentSelectedCover;
+  else img.removeAttribute("src");
+}
+
+function readNamecardCoverFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Không thể đọc tệp ảnh bìa."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function checkAnimatedCoverFile(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    if (file.type === "video/mp4") {
+      const video = document.createElement("video");
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = () => reject(new Error("Trình duyệt không đọc được video MP4 này."));
+        video.preload = "metadata";
+        video.src = url;
+      });
+      if (!video.videoWidth || !video.videoHeight || video.videoWidth > 960 || video.videoHeight > 960 ||
+          !Number.isFinite(video.duration) || video.duration <= 0 || video.duration > 5) {
+        throw new Error("Video cần dài tối đa 5 giây và không quá 960 px mỗi cạnh.");
+      }
+    } else {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (image.naturalWidth > 960 || image.naturalHeight > 960) {
+        throw new Error("GIF cần có kích thước tối đa 960 px mỗi cạnh.");
+      }
+    }
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }
 
-// Client compression for custom cover (up to 10MB input, WebP optimized <= 180KB)
-if ($("#coverFileInput")) {
-  $("#coverFileInput").onchange = function (e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+let pendingNamecardCoverFile;
+$("#editNamecardModal").addEventListener("close", event => {
+  if (!event.currentTarget.open) pendingNamecardCoverFile = null;
+});
+$("#btnPreviewAnimatedCover").onclick = () => openFullCoverViewer(currentSelectedCover);
 
-    if (!file.type.startsWith("image/")) {
-      toast("Vui lòng chọn file hình ảnh hợp lệ.");
-      return;
+$("#coverFileInput").onchange = async function () {
+  const file = this.files?.[0];
+  this.value = "";
+  if (!file) return;
+  pendingNamecardCoverFile = file;
+
+  try {
+    const animated = file.type === "image/gif" || file.type === "video/mp4";
+    if (animated) {
+      if (file.size > 150_000) throw new Error("GIF và MP4 cần có dung lượng tối đa 150 KB.");
+      await checkAnimatedCoverFile(file);
+    } else {
+      if (!file.type.startsWith("image/")) throw new Error("Vui lòng chọn ảnh hoặc video MP4.");
+      if (file.size > 10 * 1024 * 1024) throw new Error("Vui lòng chọn ảnh tĩnh dung lượng tối đa 10 MB.");
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      toast("Vui lòng chọn ảnh dung lượng dưới 10MB.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = function (evt) {
+    let dataUrl = await readNamecardCoverFile(file);
+    if (!animated) {
       const img = new Image();
-      img.onload = function () {
-        const dataUrl = typeof encodeScaledImageWithinBudget === "function"
-          ? encodeScaledImageWithinBudget(img, [1200, 960, 760], [0.84, 0.76, 0.66, 0.56], 220000)
-          : "";
-        if (!dataUrl) {
-          toast("Không thể nén ảnh bìa xuống mức cho phép. Vui lòng chọn ảnh khác.");
-          return;
-        }
-
-        currentSelectedCover = dataUrl;
-
-        // Deselect presets
-        $$("#profileCoverPicker .cover-choice-item").forEach(i => i.classList.remove("active"));
-
-        // Show preview
-        const previewBox = $("#coverUploadPreview");
-        const previewImg = $("#coverUploadImg");
-        if (previewBox && previewImg) {
-          previewImg.src = dataUrl;
-          previewBox.style.display = "block";
-        }
-        toast("Đã tối ưu ảnh bìa (< 150KB) sẵn sàng lưu!");
-        checkNamecardDirty();
-      };
-      img.src = evt.target.result;
-    };
-    reader.readAsDataURL(file);
-  };
-}
+      img.src = dataUrl;
+      await img.decode();
+      dataUrl = encodeScaledImageWithinBudget(img, [1200, 960, 760], [0.84, 0.76, 0.66, 0.56], 220000);
+      if (!dataUrl) throw new Error("Không thể nén ảnh bìa xuống mức cho phép. Vui lòng chọn ảnh khác.");
+    }
+    if (pendingNamecardCoverFile !== file) return;
+    currentSelectedCover = dataUrl;
+    $$("#profileDefaultCoversPicker .cover-choice-item, #profileLimitedCoversPicker .cover-choice-item")
+      .forEach(item => item.classList.remove("active"));
+    updateNamecardCoverUploadPreview();
+    checkNamecardDirty();
+    toast(animated ? "Bìa động đã sẵn sàng lưu." : "Ảnh bìa đã được tối ưu và sẵn sàng lưu.");
+  } catch (err) {
+    if (pendingNamecardCoverFile === file) {
+      toast(err instanceof DOMException ? "Không thể đọc ảnh bìa. Vui lòng chọn tệp khác." : err.message);
+    }
+  } finally {
+    if (pendingNamecardCoverFile === file) pendingNamecardCoverFile = null;
+  }
+};
 
 if ($("#btnRemoveCustomCover")) {
   $("#btnRemoveCustomCover").onclick = function () {
+    pendingNamecardCoverFile = null;
     currentSelectedCover = "default";
-    const previewBox = $("#coverUploadPreview");
-    if (previewBox) previewBox.style.display = "none";
     renderCoverPicker();
     checkNamecardDirty();
   };
@@ -11480,6 +11547,10 @@ if ($("#btnRemoveCustomCover")) {
 if ($("#editNamecardForm")) {
   $("#editNamecardForm").onsubmit = async (e) => {
     e.preventDefault();
+    if (pendingNamecardCoverFile) {
+      toast("Đang chuẩn bị tệp ảnh bìa.");
+      return;
+    }
     setSubmitLoading(e, true);
     try {
       const payload = {
@@ -11515,6 +11586,7 @@ if ($("#editNamecardForm")) {
 
       if (res.user) {
         session = { ...session, ...res.user };
+        currentSelectedCover = res.user.coverImage || "default";
       }
       toast("Đã lưu thẻ tên & trang trí!");
 
@@ -11524,7 +11596,7 @@ if ($("#editNamecardForm")) {
         bio: payload.bio,
         avatar: payload.avatar || userCurrentAvatar,
         frame: payload.namecardFrame,
-        cover: payload.coverImage,
+        cover: currentSelectedCover,
         layout: payload.namecardLayout || namecardInitialState.layout,
       };
       checkNamecardDirty();
@@ -11837,12 +11909,45 @@ window.promptChangeAvatar = async function () {
   }
 };
 
-// Auto-polling (Làm mới ngầm 30s/lần)
-setInterval(() => {
-  if (serverMode) {
-    hydrateServer();
+// Diễn đàn chỉ cần làm mới luồng bài viết khi người dùng đang xem; tránh tải lại
+// session, tài liệu, cộng đồng và bảng xếp hạng theo mỗi nhịp polling.
+let forumFeedRefreshInFlight = false;
+let lastForumFeedRefreshAt = 0;
+async function refreshForumFeed(force = false) {
+  if (!serverMode || forumFeedRefreshInFlight) return;
+  if (!force) {
+    if (document.visibilityState !== "visible") return;
+    if (currentActiveRoute !== "home" && currentActiveRoute !== "forum") return;
+    if (typeof isUserBusyWithCriticalTask === "function" && isUserBusyWithCriticalTask()) return;
   }
-}, 30000);
+
+  forumFeedRefreshInFlight = true;
+  try {
+    const data = await requestAPI("/api/posts");
+    if (!Array.isArray(data?.posts)) return;
+    posts = data.posts.map(normalizePost);
+    window.allGlobalPosts = posts;
+    updateCommunityStats(data.stats);
+    if (currentActiveRoute === "home") renderHome();
+    else if (currentActiveRoute === "forum") renderPosts();
+    lastForumFeedRefreshAt = Date.now();
+  } catch (err) {
+    console.warn("Không thể làm mới luồng bài viết:", err);
+  } finally {
+    forumFeedRefreshInFlight = false;
+  }
+}
+window.refreshForumFeed = refreshForumFeed;
+
+// Làm mới tối đa mỗi 5 phút, chỉ với một API và chỉ khi trang chủ/diễn đàn đang mở.
+setInterval(() => {
+  if (Date.now() - lastForumFeedRefreshAt >= 5 * 60 * 1000) refreshForumFeed();
+}, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && Date.now() - lastForumFeedRefreshAt >= 5 * 60 * 1000) {
+    refreshForumFeed();
+  }
+});
 
 window.toggleReadMore = function (btn) {
   const content = btn.previousElementSibling;
@@ -14375,7 +14480,9 @@ function startLocalTimerTick() {
     clearInterval(studyState.syncHeartbeatInterval);
     studyState.syncHeartbeatInterval = null;
   }
-  studyState.syncHeartbeatInterval = setInterval(syncStudyToServer, 10000);
+  // targetEndMs keeps the clock accurate between syncs; 30s heartbeats are
+  // enough to keep the server-side 120s presence lease alive.
+  studyState.syncHeartbeatInterval = setInterval(syncStudyToServer, 30000);
 }
 
 async function startStudyTimer() {
@@ -14932,8 +15039,12 @@ function renderCoStudyList(rawLearners = [], force = false) {
   }).join("");
 }
 
+let studyLoungeFetchInFlight = false;
 async function fetchStudyLounge() {
   if (!canAccessStudyLounge()) return;
+  if (document.visibilityState !== "visible") return;
+  if (studyLoungeFetchInFlight) return;
+  studyLoungeFetchInFlight = true;
   const contextRevision = studyRoomContextRevision;
   try {
     const qRoom = encodeURIComponent(currentStudyRoomId || 'commons');
@@ -15042,6 +15153,8 @@ async function fetchStudyLounge() {
   } catch (e) {
     console.error("fetchStudyLounge error:", e);
     renderCoStudyList(lastFetchedLearners);
+  } finally {
+    studyLoungeFetchInFlight = false;
   }
 }
 
@@ -19125,7 +19238,7 @@ function onEnterStudyLounge() {
   }
 
   if (!studyState.pollingInterval) {
-    studyState.pollingInterval = setInterval(fetchStudyLounge, 3500);
+    studyState.pollingInterval = setInterval(fetchStudyLounge, 10000);
   }
 }
 
@@ -31729,7 +31842,10 @@ function renderCommMembersList() {
 
     return `
       <div class="comm-member-row">
-        ${m.coverImage && m.coverImage !== "default" ? `<div class="comm-member-cover-mini" style="background: ${m.coverImage.startsWith("linear") ? m.coverImage : `url(${m.coverImage}) center/cover`};"></div>` : ""}
+        ${m.coverImage && m.coverImage !== "default" ? `<div class="comm-member-cover-mini" style="${escapeHTML(
+          animatedCoverType(m.coverImage) ? getMiniCoverStyle("default") :
+            `background: ${m.coverImage.startsWith("linear") ? m.coverImage : `url(${m.coverImage}) center/cover`};`
+        )}"></div>` : ""}
         <div class="comm-member-info" onclick="if (typeof openNamecardModal === 'function') openNamecardModal(${m.userId});" style="cursor: pointer;">
           <div class="comm-member-avatar-box avatar ${tierCls}" data-frame="${frameAttr}">
             <span>${escapeHTML(m.avatar || getAvatarEmoji(m.displayName))}</span>

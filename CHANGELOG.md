@@ -4,6 +4,14 @@ Tất cả các thay đổi đáng chú ý của dự án **RE:SEARCH — Cộng
 
 ---
 
+## [5.2.5] - 2026-12-08
+### Giảm truyền dữ liệu và egress, tối ưu tải diễn đàn
+- **Giảm polling nền**: thay việc tải lại toàn bộ session, bài viết, tài liệu, bảng xếp hạng, chủ đề và cộng đồng mỗi 30 giây bằng làm mới bài viết tối đa 5 phút/lần khi đang xem trang chủ hoặc diễn đàn.
+- **Phòng tự học**: giảm nhịp cập nhật danh sách người học từ 3,5 xuống 10 giây và nhịp đồng bộ bộ đếm từ 10 xuống 30 giây.
+- **API**: thêm ETag cho bài viết, cộng đồng, chủ đề, tài liệu và bảng xếp hạng để phản hồi 304 khi dữ liệu chưa đổi; dữ liệu vẫn dùng cache riêng tư theo người dùng.
+- **Cloudflare**: chuyển hướng các đường dẫn giao diện cũ trên `re-search.fly.dev` sang `research.id.vn`; giữ nguyên các API trên Fly.
+- **Namecard**: hỗ trợ bìa GIF/MP4 ngắn dung lượng nhỏ, phục vụ qua endpoint riêng và lưu byte trong cơ sở dữ liệu thay vì nhúng base64 trong hồ sơ.
+
 ## [5.2.4] - 2026-12-06
 ### Namecard tùy chỉnh và Lịch năng động
 - **Namecard Studio** cho phép kéo thả và chọn nội dung ngay trên thẻ xem trước. Lưới 4 × 3 có các ô riêng cho lượt đánh giá Hữu ích, vật phẩm giới hạn và thứ hạng Top 10 theo kỳ. Lịch mini, bài viết đã ghim và gợi ý đọc mỗi mục chiếm hai ô.

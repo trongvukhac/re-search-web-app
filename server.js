@@ -2126,6 +2126,20 @@ function deleteUserPermanently(userId) {
   }
 }
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS namecard_cover_media (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    url TEXT NOT NULL UNIQUE,
+    bytes BLOB NOT NULL CHECK(length(bytes) BETWEEN 1 AND 150000)
+  );
+  CREATE TRIGGER IF NOT EXISTS discard_replaced_namecard_cover
+  AFTER UPDATE OF cover_image ON users
+  WHEN OLD.cover_image IS NOT NEW.cover_image
+  BEGIN
+    DELETE FROM namecard_cover_media WHERE user_id = NEW.id;
+  END;
+`);
+
 function cleanupInactiveAccounts() {
   try {
     const now = Date.now();
@@ -2243,15 +2257,33 @@ function parseCookies(request) {
   );
 }
 function json(response, status, body, headers = {}) {
-  const payloadBuf = Buffer.from(JSON.stringify(body), "utf8");
+  const bodyText = JSON.stringify(body);
+  const payloadBuf = Buffer.from(bodyText, "utf8");
   const acceptEnc = String(response.req?.headers?.["accept-encoding"] || "");
+  const autoEtag = headers.ETag === "auto";
+  const responseHeaders = { ...headers };
+  if (autoEtag) delete responseHeaders.ETag;
   const baseHeaders = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-App-Build": APP_BUILD_ID,
     "X-App-Version": APP_VERSION,
-    ...headers,
+    ...responseHeaders,
   };
+  if (autoEtag) {
+    const etag = `W/"${crypto.createHash("sha256").update(bodyText).digest("hex")}"`;
+    baseHeaders.ETag = etag;
+    baseHeaders["Cache-Control"] = responseHeaders["Cache-Control"] || "private, no-cache";
+    const requestMethod = response.req?.method;
+    const ifNoneMatch = String(response.req?.headers?.["if-none-match"] || "")
+      .split(",")
+      .map((value) => value.trim());
+    if (requestMethod === "GET" && status === 200 && ifNoneMatch.some((value) => value === "*" || value === etag)) {
+      response.writeHead(304, baseHeaders);
+      response.end();
+      return;
+    }
+  }
   if (payloadBuf.length >= 1024 && /\bgzip\b/i.test(acceptEnc)) {
     const gz = zlib.gzipSync(payloadBuf, { level: 6 });
     response.writeHead(status, {
@@ -3762,7 +3794,7 @@ function checkAndRevertExpiredUserDecorations(userId) {
       newCover = "default";
       updated = true;
     }
-  } else if (userRow.cover_image && (userRow.cover_image.startsWith("data:image/") || userRow.cover_image.startsWith("http"))) {
+  } else if (userRow.cover_image && (/^(?:data:image\/|http)/.test(userRow.cover_image) || userRow.cover_image.startsWith("/api/namecard-cover/"))) {
     if (!limitedStatus.canUploadCustomCover) {
       newCover = "default";
       updated = true;
@@ -3784,6 +3816,7 @@ function sweepExpiredUserDecorations() {
           namecard_frame IN ('ton_vinh_phai_dep', 'bua_tiec_ma_mi', 'chinh_phuc_bau_troi', 'phep_mau_mua_dong', 'leaves', 'sakura', 'ice', 'stars', 'gold', 'thung_lung_suong_thu', 'thien_ha_huyen_ao', 'pha_le_hoang_gia')
           OR cover_image IN ('ton_vinh_phai_dep', 'bua_tiec_ma_mi', 'chinh_phuc_bau_troi', 'phep_mau_mua_dong', 'khu_rung_tri_thuc', 'mua_anh_dao_no', 'vuong_quoc_mua_dong', 'tinh_tu_sao_troi', 'ky_nguyen_hoang_kim', 'thung_lung_suong_thu', 'thien_ha_huyen_ao', 'pha_le_hoang_gia')
           OR cover_image LIKE 'data:image/%'
+          OR cover_image LIKE '/api/namecard-cover/%'
         )
     `).all();
 
@@ -5046,9 +5079,110 @@ function awardCompetitionSundayRewards(competitionId) {
   }
 }
 
+const MAX_ANIMATED_COVER_BYTES = 150_000;
+const ANIMATED_COVER_ROUTE = /^\/api\/namecard-cover\/(\d+)\/([a-f0-9]{64})\.(gif|mp4)$/;
+
+function readMp4Boxes(bytes, start = 0, end = bytes.length) {
+  const boxes = [];
+  while (start + 8 <= end) {
+    let size = bytes.readUInt32BE(start);
+    let headerSize = 8;
+    if (size === 1) {
+      headerSize = 16;
+      if (start + headerSize > end) return [];
+      size = Number(bytes.readBigUInt64BE(start + 8));
+    } else if (size === 0) {
+      size = end - start;
+    }
+    if (size < headerSize || size > end - start) return [];
+    boxes.push({ type: bytes.toString("ascii", start + 4, start + 8), start: start + headerSize, end: start + size });
+    start += size;
+  }
+  return start === end ? boxes : [];
+}
+
+function isShortCoverVideo(bytes) {
+  const boxes = readMp4Boxes(bytes);
+  const movie = boxes.find(box => box.type === "moov");
+  if (boxes[0]?.type !== "ftyp" || !movie || !boxes.some(box => box.type === "mdat" && box.start < box.end)) return false;
+  if (boxes.some(box => box.type === "moof")) return false;
+  const movieBoxes = readMp4Boxes(bytes, movie.start, movie.end);
+  const header = movieBoxes.find(box => box.type === "mvhd");
+  if (!header || header.end - header.start < 20) return false;
+  const version = bytes[header.start];
+  if (version > 1 || (version === 1 && header.end - header.start < 32)) return false;
+  const timescaleOffset = header.start + (version === 1 ? 20 : 12);
+  const timescale = bytes.readUInt32BE(timescaleOffset);
+  const duration = version === 1 ? Number(bytes.readBigUInt64BE(timescaleOffset + 4)) : bytes.readUInt32BE(timescaleOffset + 4);
+  if (!timescale || !duration || duration > 5 * timescale) return false;
+
+  return movieBoxes.filter(box => box.type === "trak").some(track => {
+    const trackBoxes = readMp4Boxes(bytes, track.start, track.end);
+    const media = trackBoxes.find(box => box.type === "mdia");
+    const dimensions = trackBoxes.find(box => box.type === "tkhd");
+    if (!media || !dimensions || dimensions.end - dimensions.start < 84) return false;
+    const handler = readMp4Boxes(bytes, media.start, media.end).find(box => box.type === "hdlr");
+    if (!handler || handler.end - handler.start < 12 || bytes.toString("ascii", handler.start + 8, handler.start + 12) !== "vide") return false;
+    const width = bytes.readUInt32BE(dimensions.end - 8) / 65536;
+    const height = bytes.readUInt32BE(dimensions.end - 4) / 65536;
+    return width > 0 && height > 0 && width <= 960 && height <= 960;
+  });
+}
+
+function decodeAnimatedNamecardCover(value) {
+  if (value.length > 4 * Math.ceil(MAX_ANIMATED_COVER_BYTES / 3) + 32) return null;
+  const match = /^data:(image\/gif|video\/mp4);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value);
+  if (!match) return null;
+  const bytes = Buffer.from(match[2], "base64");
+  if (bytes.length > MAX_ANIMATED_COVER_BYTES || bytes.toString("base64") !== match[2]) return null;
+  if (match[1] === "video/mp4") {
+    return isShortCoverVideo(bytes) ? { bytes, extension: "mp4" } : null;
+  }
+  if (bytes.length < 14 || !/^GIF8[79]a$/.test(bytes.toString("ascii", 0, 6))) return null;
+  const width = bytes.readUInt16LE(6);
+  const height = bytes.readUInt16LE(8);
+  return width && height && width <= 960 && height <= 960 && bytes.at(-1) === 0x3b
+    ? { bytes, extension: "gif" } : null;
+}
+
+function serveNamecardCover(request, response, url, extension) {
+  const asset = db.prepare("SELECT bytes FROM namecard_cover_media WHERE url = ?").get(url);
+  if (!asset) return error(response, 404, "Không tìm thấy bìa động.");
+  const size = asset.bytes.length;
+  const headers = {
+    "Content-Type": extension === "gif" ? "image/gif" : "video/mp4",
+    "Cache-Control": "public, max-age=86400, immutable",
+    "X-Content-Type-Options": "nosniff",
+    "Accept-Ranges": "bytes",
+  };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || "");
+  let start = 0;
+  let end = size - 1;
+  if (range && (range[1] || range[2])) {
+    if (range[1]) {
+      start = Number(range[1]);
+      if (range[2]) end = Math.min(end, Number(range[2]));
+    } else {
+      start = Math.max(0, size - Number(range[2]));
+    }
+    if (start > end) {
+      response.writeHead(416, { ...headers, "Cache-Control": "no-store", "Content-Range": `bytes */${size}` });
+      return response.end();
+    }
+    headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  }
+  headers["Content-Length"] = end - start + 1;
+  response.writeHead(headers["Content-Range"] ? 206 : 200, headers);
+  return response.end(request.method === "HEAD" ? undefined : asset.bytes.subarray(start, end + 1));
+}
+
 async function api(request, response, url) {
   const pathName = url.pathname;
   const method = request.method;
+  const namecardCoverMedia = ANIMATED_COVER_ROUTE.exec(pathName);
+  if ((method === "GET" || method === "HEAD") && namecardCoverMedia) {
+    return serveNamecardCover(request, response, pathName, namecardCoverMedia[3]);
+  }
   const protectedPreviewMatch = pathName.match(/^\/api\/protected-media\/([a-z0-9][a-z0-9_-]{2,63})\/preview$/i);
   if (method === "GET" && protectedPreviewMatch) {
     const asset = db.prepare("SELECT preview_file, preview_type FROM protected_media_assets WHERE asset_id=?").get(protectedPreviewMatch[1]);
@@ -5752,7 +5886,7 @@ async function api(request, response, url) {
       };
     });
 
-    return json(response, 200, { communities: list });
+    return json(response, 200, { communities: list }, { ETag: "auto", "Cache-Control": "private, no-cache" });
   }
 
   const commDetailMatch = pathName.match(/^\/api\/communities\/([a-zA-Z0-9_-]+)$/);
@@ -6312,7 +6446,7 @@ async function api(request, response, url) {
         answeredPosts,
         answeredRatio
       }
-    });
+    }, { ETag: "auto", "Cache-Control": "private, no-cache" });
   }
   if (method === "POST" && pathName === "/api/posts") {
     const user = requireUser(request, response);
@@ -7371,7 +7505,7 @@ async function api(request, response, url) {
       // Refresh insertion order so bounded eviction favors recently used users.
       global._leaderboardCache.delete(lbCacheKey);
       global._leaderboardCache.set(lbCacheKey, lbCached);
-      return json(response, 200, selectLeaderboardView(lbCached.data));
+      return json(response, 200, selectLeaderboardView(lbCached.data), { ETag: "auto", "Cache-Control": "private, no-cache" });
     }
 
     // 1. TOP ĐÓNG GÓP (Không bao gồm admin, giảng viên, thành viên ngoài trường và tài khoản được miễn BXH)
@@ -7709,7 +7843,7 @@ async function api(request, response, url) {
       global._leaderboardCache.delete(oldestKey);
     }
     global._leaderboardCache.set(lbCacheKey, { data: leaderboardPayload, ts: Date.now() });
-    return json(response, 200, selectLeaderboardView(leaderboardPayload));
+    return json(response, 200, selectLeaderboardView(leaderboardPayload), { ETag: "auto", "Cache-Control": "private, no-cache" });
   }
   if (method === "GET" && pathName === "/api/me/contributions") {
     const user = requireUser(request, response);
@@ -8300,11 +8434,17 @@ async function api(request, response, url) {
     const userLimited = getUserLimitedItemsStatus(user.id);
 
     let newCoverImage = currentUser.cover_image || "default";
+    let animatedCover;
     let customCoverLastChanged = Number(currentUser.custom_cover_last_changed || 0);
     let customCoverCooldownDays = Number(currentUser.custom_cover_cooldown_days || 0);
     if (typeof coverImage === "string") {
       const trimmedCover = coverImage.trim();
-      if (trimmedCover.startsWith("data:image/")) {
+      const isAnimatedUpload = /^data:(?:image\/gif(?:;|,)|video\/)/i.test(trimmedCover);
+      if (trimmedCover.startsWith("/api/namecard-cover/")) {
+        if (trimmedCover !== currentUser.cover_image) {
+          return error(response, 400, "Vui lòng tải tệp mới để đổi bìa động.");
+        }
+      } else if (isAnimatedUpload || trimmedCover.startsWith("data:image/")) {
         const canUpload = userLimited.canUploadCustomCover || isPrivileged;
         if (!canUpload) {
           return error(response, 403, "Bạn cần đạt mốc chuỗi hoạt động 50 ngày để mở khóa tải ảnh bìa riêng.");
@@ -8318,10 +8458,18 @@ async function api(request, response, url) {
           customCoverLastChanged = Date.now();
           customCoverCooldownDays = cooldownDays;
         }
-        if (trimmedCover.length > 250000) {
+        if (isAnimatedUpload && trimmedCover !== currentUser.cover_image) {
+          animatedCover = decodeAnimatedNamecardCover(trimmedCover);
+          if (!animatedCover) {
+            return error(response, 400, "Bìa động cần là GIF hoặc MP4 hợp lệ, tối đa 150 KB và 960 px mỗi cạnh. Video tối đa 5 giây.");
+          }
+          const hash = crypto.createHash("sha256").update(animatedCover.bytes).digest("hex");
+          newCoverImage = `/api/namecard-cover/${user.id}/${hash}.${animatedCover.extension}`;
+        } else if (trimmedCover.length > 250000) {
           return error(response, 400, "Dung lượng ảnh bìa quá lớn (tối đa ~150KB). Vui lòng nén hoặc chọn ảnh nhỏ hơn.");
+        } else {
+          newCoverImage = trimmedCover;
         }
-        newCoverImage = trimmedCover;
       } else if (LIMITED_COVER_IDS.has(trimmedCover) || STREAK_COVER_IDS.has(trimmedCover)) {
         const coverStatus = userLimited.covers[trimmedCover];
         const isCoverUnlocked = isPrivileged || (coverStatus && coverStatus.isUnlocked);
@@ -8426,7 +8574,12 @@ async function api(request, response, url) {
       newRole = isVanLangDomain(newEmail) ? "student" : "member";
     }
 
+    let savingCover = false;
     try {
+      if (animatedCover && newCoverImage !== currentUser.cover_image) {
+        db.exec("BEGIN");
+        savingCover = true;
+      }
       db.prepare(`
         UPDATE users 
         SET email=?, role=?, email_changed=?, student_id=?, real_name=?, class_name=?, display_name=?, bio=?, avatar=?, avatar_changed=?, avatar_last_changed=?, cover_image=?, custom_cover_last_changed=?, custom_cover_cooldown_days=?, namecard_frame=?, namecard_theme=?, namecard_layout=?, updated_at=CURRENT_TIMESTAMP
@@ -8451,11 +8604,18 @@ async function api(request, response, url) {
         savedNamecardLayout,
         user.id,
       );
+      if (savingCover) {
+        db.prepare("INSERT INTO namecard_cover_media (user_id, url, bytes) VALUES (?, ?, ?)")
+          .run(user.id, newCoverImage, animatedCover.bytes);
+        db.exec("COMMIT");
+        savingCover = false;
+      }
       if ((newCoverImage !== (currentUser.cover_image || "default") || newFrame !== (currentUser.namecard_frame || "default")) && handbook?.recordSpecialQuestProgress) {
         try { handbook.recordSpecialQuestProgress(db, user.id, "profile", 1, `profile:${Date.now()}`); } catch (_) { }
       }
       recordUserActivity(user.id);
     } catch (e) {
+      if (savingCover) db.exec("ROLLBACK");
       if (e.message && (e.message.includes("UNIQUE") || e.message.includes("student_id"))) {
         return error(response, 400, "Mã số sinh viên đã có người sử dụng");
       }
@@ -8595,7 +8755,7 @@ async function api(request, response, url) {
         createdBy: t.display_name,
         createdAt: t.created_at.replace(' ', 'T') + 'Z',
       }))
-    });
+    }, { ETag: "auto", "Cache-Control": "private, no-cache" });
   }
   if (method === "POST" && pathName === "/api/topics") {
     const user = requireUser(request, response);
@@ -9540,7 +9700,7 @@ async function api(request, response, url) {
         createdAt: d.created_at.replace(' ', 'T') + 'Z',
         isSaved: Boolean(d.is_saved),
       })),
-    });
+    }, { ETag: "auto", "Cache-Control": "private, no-cache" });
   }
   if (method === "POST" && pathName === "/api/documents") {
     const user = requireUser(request, response);
@@ -14199,6 +14359,18 @@ const server = http.createServer(async (request, response) => {
     // referrers may share www.research.id.vn links, while Google GIS is only
     // authorized for research.id.vn. Preserve the full path and query string.
     if (url.hostname.toLowerCase() === "www.research.id.vn") {
+      response.writeHead(308, {
+        Location: `https://research.id.vn${url.pathname}${url.search}`,
+        "Cache-Control": "public, max-age=3600",
+      });
+      response.end();
+      return;
+    }
+
+    // Keep Fly.io as the API origin, but serve the application shell and static
+    // assets from Cloudflare Pages to avoid paying Fly egress for every visit.
+    // This also preserves old bookmarks to the Fly hostname.
+    if (url.hostname.toLowerCase() === "re-search.fly.dev" && !url.pathname.startsWith("/api/")) {
       response.writeHead(308, {
         Location: `https://research.id.vn${url.pathname}${url.search}`,
         "Cache-Control": "public, max-age=3600",

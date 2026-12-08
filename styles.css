@@ -22788,6 +22788,13 @@ dialog.modal.namecard-modal {
   pointer-events: none;
 }
 
+.namecard-cover > .namecard-cover-motion {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
 .namecard-view-cover-btn,
 .namecard-edit-cover-btn {
   background: rgba(15, 23, 42, 0.65);
@@ -24662,7 +24669,8 @@ dialog.modal.full-cover-viewer-modal {
   overflow: hidden;
 }
 
-.full-cover-viewer-body img {
+.full-cover-viewer-body img,
+.full-cover-viewer-body video {
   width: 100%;
   height: auto;
   max-height: 82vh;
@@ -25303,7 +25311,13 @@ body.dark-theme .sub-tab-pill.active {
   overflow: hidden;
   height: 90px;
   position: relative;
+  background: linear-gradient(135deg, #1e3a8a, #3b82f6);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.namecard-cover-upload-limits {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
 }
 
 .custom-cover-preview-box img {
@@ -25329,7 +25343,22 @@ body.dark-theme .sub-tab-pill.active {
   transition: all 0.15s ease;
 }
 
-.custom-cover-preview-box button:hover {
+.custom-cover-preview-box button[hidden] {
+  display: none;
+}
+
+#btnPreviewAnimatedCover {
+  top: 50%;
+  left: 50%;
+  right: auto;
+  width: max-content;
+  height: auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+}
+
+#btnRemoveCustomCover:hover {
   background: #ef4444;
 }
 
