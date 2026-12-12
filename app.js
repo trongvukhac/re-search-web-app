@@ -1845,6 +1845,7 @@ function animatedCoverType(value) {
 
 function getMiniCoverStyle(coverVal) {
   const val = coverVal || "default";
+  if (/^\/api\/namecard-cover\//.test(val)) return `background-image: url("${val}/thumb");`;
   if (!animatedCoverType(val) && (val.startsWith("data:image/") || val.startsWith("http"))) {
     return `background-image: url('${val}');`;
   }
@@ -11460,6 +11461,28 @@ function readNamecardCoverFile(file) {
   });
 }
 
+async function makeCoverThumbnail(source) {
+  if (!source.startsWith("data:") || !animatedCoverType(source)) return undefined;
+  const media = document.createElement(animatedCoverType(source) === "mp4" ? "video" : "img");
+  await new Promise((resolve, reject) => {
+    media.onload = resolve;
+    media.onloadeddata = resolve;
+    media.onerror = () => reject(new Error("Không thể tạo ảnh bìa thu nhỏ."));
+    media.src = source;
+    if (media instanceof HTMLVideoElement) {
+      media.muted = true;
+      media.load();
+    }
+  });
+  const canvas = document.createElement("canvas");
+  const width = media.videoWidth || media.naturalWidth;
+  const height = media.videoHeight || media.naturalHeight;
+  canvas.width = Math.min(320, width);
+  canvas.height = Math.max(1, Math.round(height * canvas.width / width));
+  canvas.getContext("2d").drawImage(media, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/webp", 0.65);
+}
+
 async function checkAnimatedCoverFile(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -11470,6 +11493,12 @@ async function checkAnimatedCoverFile(file) {
         video.onerror = () => reject(new Error("Trình duyệt không đọc được video MP4 này."));
         video.preload = "metadata";
         video.src = url;
+      });
+      await new Promise((resolve, reject) => {
+        video.onloadeddata = resolve;
+        video.onerror = () => reject(new Error("Không thể lấy ảnh xem trước video."));
+        video.preload = "auto";
+        video.load();
       });
       if (!video.videoWidth || !video.videoHeight || video.videoWidth > 960 || video.videoHeight > 960 ||
           !Number.isFinite(video.duration) || video.duration <= 0 || video.duration > 5) {
@@ -11558,6 +11587,7 @@ if ($("#editNamecardForm")) {
         bio: $("#namecardBioInput").value.trim(),
         namecardFrame: currentSelectedFrame,
         coverImage: currentSelectedCover,
+        coverThumbnail: await makeCoverThumbnail(currentSelectedCover),
       };
       if (namecardInitialState.layout) {
         const layout = readNamecardLayoutInputs();

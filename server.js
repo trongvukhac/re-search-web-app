@@ -2140,6 +2140,8 @@ db.exec(`
   END;
 `);
 
+try { db.exec("ALTER TABLE namecard_cover_media ADD COLUMN thumbnail BLOB"); } catch (_) {}
+
 function cleanupInactiveAccounts() {
   try {
     const now = Date.now();
@@ -5179,6 +5181,12 @@ function serveNamecardCover(request, response, url, extension) {
 async function api(request, response, url) {
   const pathName = url.pathname;
   const method = request.method;
+  if (method === "GET" && pathName.endsWith("/thumb") && ANIMATED_COVER_ROUTE.test(pathName.slice(0, -6))) {
+    const asset = db.prepare("SELECT thumbnail FROM namecard_cover_media WHERE url=?").get(pathName.slice(0, -6));
+    if (!asset?.thumbnail) return error(response, 404, "Chưa có ảnh thu nhỏ. Vui lòng tải lại bìa.");
+    response.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400", "Content-Length": asset.thumbnail.length });
+    return response.end(asset.thumbnail);
+  }
   const namecardCoverMedia = ANIMATED_COVER_ROUTE.exec(pathName);
   if ((method === "GET" || method === "HEAD") && namecardCoverMedia) {
     return serveNamecardCover(request, response, pathName, namecardCoverMedia[3]);
@@ -8352,6 +8360,7 @@ async function api(request, response, url) {
     if (!user || !requireCsrf(request, response, user)) return;
     const body = await readJSON(request);
     const {
+      coverThumbnail,
       email,
       studentId,
       realName,
@@ -8605,8 +8614,8 @@ async function api(request, response, url) {
         user.id,
       );
       if (savingCover) {
-        db.prepare("INSERT INTO namecard_cover_media (user_id, url, bytes) VALUES (?, ?, ?)")
-          .run(user.id, newCoverImage, animatedCover.bytes);
+        db.prepare("INSERT INTO namecard_cover_media (user_id, url, bytes, thumbnail) VALUES (?, ?, ?, ?)")
+          .run(user.id, newCoverImage, animatedCover.bytes, typeof coverThumbnail === "string" && /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(coverThumbnail) && coverThumbnail.length < 50000 ? Buffer.from(coverThumbnail.split(",")[1], "base64") : null);
         db.exec("COMMIT");
         savingCover = false;
       }

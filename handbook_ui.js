@@ -967,6 +967,10 @@
         ${specialHtml}${tasksHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
       </div>
     `;
+    const grid = el.querySelector(".hb-tasks-grid");
+    if (grid) [...grid.children]
+      .sort((a, b) => Number(a.matches(".is-done, .is-complete")) - Number(b.matches(".is-done, .is-complete")))
+      .forEach(item => grid.append(item));
     updateSpecialQuestCountdowns();
   }
 
