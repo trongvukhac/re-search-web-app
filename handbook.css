@@ -2559,27 +2559,31 @@ body:has(#bookReaderModal[open]) .hb-floating-tracker {
   color: #ffffff;
 }
 .hb-tracker-tasks svg:not(.hb-task-status svg) { width: 20px; height: 20px; flex-shrink: 0; }
+.hb-task-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.hb-task-heading .hb-task-name {
+  white-space: normal;
+}
 .hb-task-prog-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  border: 1px solid rgba(110, 125, 115, 0.45);
-  border-radius: 50%;
-  font-size: 11px;
-  color: #77827a;
-  padding: 1px 6px;
-  border-radius: 999px;
   font-size: 10px;
-  font-weight: 700;
-  background: rgba(128, 145, 132, 0.14);
+  line-height: 1.25;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--muted, #64748b);
+}
+.hb-task-info .hb-task-rewards {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 .hb-tracker-task.is-complete { color: #18834a; font-weight: 700; }
 .hb-tracker-task.is-complete > b { color: #fff; background: #22a85a; border-color: #22a85a; }
 .hb-tracker-tasks svg { width: 20px; height: 20px; flex-shrink: 0; }
 .hb-task-prog-pill.is-done {
-  background: rgba(22, 163, 74, 0.14);
   color: #16a34a;
 }
 .hb-tracker-open-btn {

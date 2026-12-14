@@ -401,7 +401,7 @@ async function main() {
       "SELECT SUM(xp-bonus_xp) xp, SUM(rp-bonus_rp) rp, SUM(bonus_xp) bx FROM reward_log WHERE user_id=? AND source GLOB 'daily:*'",
     )
     .get(uid);
-  assert.equal(daily.xp, 165);
+  assert.equal(daily.xp, 195);
   assert.equal(daily.rp, 20);
   assert.equal(daily.bx, 75);
   assert.equal((await state()).progression.today, 15);
@@ -558,6 +558,70 @@ async function main() {
   assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
   progress.credit(db,uid,"test:cap","Đủ điểm",1000,0);
   assert.ok((await state()).tasks.every(t=>t.xp===0 && t.points===0));
+  cookie = "";
+  csrf = "";
+  await api("/api/trial/start", {}, 201);
+  const timerSession = await api("/api/session");
+  uid = timerSession.user.id;
+  csrf = timerSession.csrfToken;
+  progress.credit(db,uid,"intro:explore","Sổ tay khám phá",0,0);
+  const getTask = (data,key) => data.tasks.find(t=>t.key===key);
+  const checkTimer = async (before, seconds) => {
+    db.prepare("UPDATE daily_energy_logs SET active_seconds=? WHERE user_id=? AND date_key=?").run(before,uid,progress.day());
+    db.prepare("UPDATE trial_time SET started=? WHERE user_id=? AND kind='active'").run(Date.now()-seconds*1000,uid);
+    return api("/api/handbook/heartbeat",{visibleSeconds:seconds});
+  };
+  const first = await state();
+  assert.equal(getTask(first,"active_60m").label,"Hoạt động 0/60 phút");
+  assert.equal(getTask(first,"light_streak").progressText,"0/1 phút");
+  assert.equal(getTask(first,"read_doc").progressText,"0/1 phút");
+  assert.equal(getTask(first,"read_post").progressText,"0/1 phút");
+  for (const key of ["arena_play","study_25m","create_post","reply_post"]) assert.equal(getTask(first,key).progressText,"");
+  assert.equal((await checkTimer(44,15)).activeSecondsToday,59);
+  assert.equal((await checkTimer(59,1)).updates[0].actionKey,"light_streak");
+  assert.equal(getTask(await state(),"light_streak").progressText,"1/1 phút");
+  const hour = await checkTimer(3585,15);
+  assert.equal(hour.activeSecondsToday,3600);
+  assert.equal(hour.updates[0].addedEnergy,65);
+  assert.equal(hour.updates[0].addedPoints,4);
+  const duplicate = await api("/api/handbook/heartbeat",{visibleSeconds:15});
+  assert.equal(duplicate.activeSecondsToday,3600);
+  assert.equal(getTask(await state(),"active_60m").label,"Hoạt động 60/120 phút");
+  assert.equal((await checkTimer(7185,15)).updates[0].addedEnergy,0);
+  const secondHour = getTask(await state(),"active_60m");
+  assert.equal(secondHour.label,"Hoạt động 120/180 phút");
+  assert.equal(secondHour.count,2);
+  assert.equal(secondHour.energyEarned,65);
+  assert.equal(secondHour.pointsEarned,8);
+  const amounts = db.prepare("SELECT xp,rp FROM reward_log WHERE user_id=? AND source GLOB 'daily:*:active_60m*'").all(uid);
+  assert.equal(amounts.length,2);
+  assert.ok(amounts.every(r=>r.xp===45 && r.rp===20));
+  await checkTimer(10785,15);
+  const partial = getTask(await state(),"active_60m");
+  assert.equal(partial.points,1);
+  assert.equal(partial.rp,5);
+  assert.equal((await checkTimer(14385,15)).updates[0].addedPoints,1);
+  const limitTask = getTask(await state(),"active_60m");
+  assert.equal(limitTask.points,0);
+  assert.equal(limitTask.rp,0);
+  assert.equal((await checkTimer(17985,15)).updates[0].addedPoints,0);
+  const hourlyRows = db.prepare("SELECT xp,rp FROM reward_log WHERE user_id=? AND source GLOB 'daily:*:active_60m*' ORDER BY id").all(uid);
+  assert.deepEqual(hourlyRows.map(row=>row.rp),[20,20,20,5,0]);
+  assert.ok(hourlyRows.every(row=>row.xp===45));
+  db.exec("SAVEPOINT weekly");
+  for (const [count,expected] of [[2,0],[3,30],[4,30],[5,40],[6,40],[7,50]]) {
+    db.exec("SAVEPOINT tier");
+    const start = p();
+    for(let i=0;i<count;i++) db.prepare("INSERT OR IGNORE INTO activity_days(user_id,activity_date) VALUES(?,date('2026-01-05',?))").run(uid,"+"+i+" days");
+    progress.awardWeeklyActivity(db,"2026-01-11");
+    assert.equal(p().rp,start.rp);
+    progress.awardWeeklyActivity(db,"2026-01-12");
+    progress.awardWeeklyActivity(db,"2026-01-13");
+    assert.equal(p().rp,start.rp+expected);
+    assert.equal(p().ap,start.ap);
+    db.exec("ROLLBACK TO tier; RELEASE tier");
+  }
+  db.exec("ROLLBACK TO weekly; RELEASE weekly");
   if (process.argv.includes("--preview")) {
     const out = path.join(__dirname, "..", "scratch", "RESEARCH-Trial.html");
     fs.mkdirSync(path.dirname(out), { recursive: true });

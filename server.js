@@ -5393,8 +5393,8 @@ async function api(request, response, url) {
 
     const body = await readJSON(request);
     const seconds = Number(body?.seconds || 0);
-    if (seconds < 300) {
-      return json(response, 200, { success: true, eligible: false, message: "Chưa đủ 5 phút hoạt động." });
+    if (!Number.isFinite(seconds) || seconds < 60) {
+      return json(response, 200, { success: true, eligible: false, message: "Chưa đủ 1 phút hoạt động." });
     }
 
     const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -5413,7 +5413,7 @@ async function api(request, response, url) {
     if (!alreadyLoggedWebActive) {
       db.prepare(
         "INSERT INTO contribution_events(user_id,event_type,points,reference_type,reference_id,reason) VALUES (?,?,?,?,?,?)"
-      ).run(user.id, "web_active", 0, "web", 0, "Hoạt động sôi nổi trên web 5 phút để thắp sáng chuỗi");
+      ).run(user.id, "web_active", 0, "web", 0, "Hoạt động sôi nổi trên web 1 phút để thắp sáng chuỗi");
       isNewToday = true;
     }
 
@@ -14272,78 +14272,11 @@ const server = http.createServer(async (request, response) => {
 
 function checkAndAwardWeeklyRewards() {
   try {
-    const vnNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
-    const dayOfWeek = vnNow.getDay();
-    const hours = vnNow.getHours();
-
-    const formatYMD = (d) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    };
-
-    const weeksToCheck = [];
-
-    if (dayOfWeek === 0 && hours >= 23) {
-      const currentSunday = new Date(vnNow.getFullYear(), vnNow.getMonth(), vnNow.getDate());
-      const currentMonday = new Date(currentSunday);
-      currentMonday.setDate(currentSunday.getDate() - 6);
-      weeksToCheck.push({ monday: formatYMD(currentMonday), sunday: formatYMD(currentSunday) });
-    }
-
-    const daysSinceLastSunday = dayOfWeek === 0 ? 7 : dayOfWeek;
-    const lastSunday = new Date(vnNow.getFullYear(), vnNow.getMonth(), vnNow.getDate() - daysSinceLastSunday);
-    const lastMonday = new Date(lastSunday);
-    lastMonday.setDate(lastSunday.getDate() - 6);
-    weeksToCheck.push({ monday: formatYMD(lastMonday), sunday: formatYMD(lastSunday) });
-
-    for (const week of weeksToCheck) {
-      const key = `weekly_active_reward_${week.sunday}`;
-      const kv = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(key);
-      if (!kv) {
-        const users = db.prepare(`
-          SELECT user_id, count(DISTINCT activity_date) as activeDays 
-          FROM activity_days 
-          WHERE activity_date >= ? AND activity_date <= ?
-          GROUP BY user_id
-          HAVING activeDays >= 3
-        `).all(week.monday, week.sunday);
-
-        const insertEvent = db.prepare(
-          "INSERT INTO contribution_events(user_id,event_type,points,reference_type,reference_id,reason) VALUES (?,?,?,?,?,?)"
-        );
-
-        db.exec("BEGIN");
-        try {
-          for (const u of users) {
-            insertEvent.run(
-              u.user_id,
-              'weekly_active_reward',
-              5,
-              null,
-              null,
-              `Điểm năng động tuần (Thắp sáng ${u.activeDays}/7 ngày từ ${week.monday} đến ${week.sunday})`
-            );
-          }
-          db.prepare("INSERT INTO kv_store(key, value) VALUES (?, '1')").run(key);
-          db.exec("COMMIT");
-          console.log(`Cronjob: Điểm năng động tuần (+5đ) (${week.monday} -> ${week.sunday}) đã trao cho ${users.length} thành viên.`);
-        } catch (err) {
-          db.exec("ROLLBACK");
-          throw err;
-        }
-      }
-    }
+    progress.awardWeeklyActivity(db);
   } catch (e) {
     console.error("Cronjob thưởng tuần lỗi:", e);
   }
 }
-
-try {
-  db.prepare("DELETE FROM contribution_events WHERE event_type = 'weekly_active_reward' AND (points = 10 OR reason = 'Thưởng điểm hoạt động tích cực tuần vừa rồi')").run();
-  db.prepare("DELETE FROM kv_store WHERE key LIKE 'reward_given_%'").run();
-} catch (e) { }
 
 function checkAndAwardSundayCompetitionRewards() {
   try {

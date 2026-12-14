@@ -505,6 +505,7 @@
         hbState.suppressNextRewardNotice = false;
         hbState.rewardSnapshot = res.authenticated ? nextSnapshot : null;
         hbState.data = res;
+        window.hbSyncActivity?.();
         window.rsJourney?.update(res);
         window.handbookUnlockedStudyBackgrounds = res.unlockedStudyBackgrounds || [];
         window.handbookStudyWallpaperCatalog = res.studyBackgroundsCatalog || [];
@@ -570,7 +571,7 @@
     const pct = Math.min(100, Math.round((totalEnergy / Math.max(1, energyTarget)) * 100));
     const taskRows = tasks.map((task) => {
       const done = Boolean(task.isFullyDone);
-      const prog = !done && task.progressText ? `<span class="hb-tracker-task-prog">${escapeHtml(task.progressText)}</span>` : "";
+      const prog = task.key !== "active_60m" && task.progressText ? `<span class="hb-tracker-task-prog">${escapeHtml(task.progressText)}</span>` : "";
       return `<div class="hb-tracker-task ${done ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span class="hb-tracker-task-label">${escapeHtml(task.label)}</span>${prog}<span class="hb-task-status" aria-label="${done ? "Đã hoàn thành" : "Chưa hoàn thành"}">${done ? SVG_ICONS.check(11) : ""}</span></div>`;
     }).join("");
     const sq = data.specialQuest;
@@ -935,21 +936,20 @@
       const ptsCapNote = !window.rsJourney && t.points > 0 && t.maxPointsPerDay > t.points
         ? `<span>(${t.pointsEarned}/${t.maxPointsPerDay})</span>`
         : "";
-      const progBadge = !done && t.progressText
+      const progBadge = t.key !== "active_60m" && t.progressText
         ? `<span class="hb-task-prog-pill ${done ? "is-done" : ""}">${escapeHtml(t.progressText)}</span>`
         : "";
       return `
         <div class="hb-task-item ${done ? "is-done" : ""}" title="${escapeHtml(t.label)}">
           <span class="hb-task-icon-wrap">${getTaskIconSVG(t.key)}</span>
           <div class="hb-task-info">
-            <div class="hb-task-name">${escapeHtml(t.label)}</div>
+            <div class="hb-task-heading"><div class="hb-task-name">${escapeHtml(t.label)}</div>${progBadge}</div>
             <div class="hb-task-rewards">
               ${done ? "" : `<span class="hb-metric-inline hb-badge-nl">+${t.energy} ${SVG_ICONS.energy(13)}</span>`}
               ${t.xp != null ? `<span class="hb-metric-inline">+${t.xp} ${window.rsJourney.icon("xp",16)}</span>` : ""}
               ${t.hasRP || t.rp ? `<span class="hb-metric-inline">+${t.rp} ${window.rsJourney.icon("rp",16)}</span>` : ""}
               ${ptsLabel}
               ${ptsCapNote}
-              ${progBadge}
             </div>
           </div>
           <span class="hb-task-status">${done ? SVG_ICONS.check(11) : ""}</span>
@@ -1759,42 +1759,69 @@
       if (window.session && document.visibilityState === "visible") loadHandbookState(true);
     }, 30000);
 
-    setInterval(async () => {
-      if (!window.session || (window.rsJourney && window.rsJourney.locked("handbook"))) return;
+    let owner = null;
+    let sending = false;
+    let visible = !document.hidden;
+    function tickActivity(flush = false) {
       const now = Date.now();
-      const dtSec = Math.round((now - hbState.lastTickAt) / 1000);
+      const uid = window.session?.id;
+      const elapsed = Math.max(0, now - hbState.lastTickAt);
       hbState.lastTickAt = now;
-
-      if (document.visibilityState === "visible") {
-        hbState.visibleSecondsAcc += Math.min(20, Math.max(1, dtSec));
-      }
-
-      if (hbState.visibleSecondsAcc >= 15) {
-        const sendSec = hbState.visibleSecondsAcc;
+      const ready = uid && hbState.data?.authenticated && !hbState.data.locked;
+      if (!ready || owner !== uid) {
+        owner = ready ? uid : null;
         hbState.visibleSecondsAcc = 0;
-        try {
-          const res = await window.requestAPI("/api/handbook/heartbeat", {
-            method: "POST",
-            body: JSON.stringify({ visibleSeconds: sendSec })
-          });
-          if (res?.updates?.length) {
-            loadHandbookState(true);
-          }
-        } catch (_) { }
+      } else if (visible) {
+        hbState.visibleSecondsAcc = Math.min(90, hbState.visibleSecondsAcc + Math.min(90, elapsed / 1000));
       }
-    }, 15000);
+      visible = !document.hidden;
+      if (!ready || sending || hbState.visibleSecondsAcc < (flush ? 1 : 15)) return;
+      const seconds = Math.floor(hbState.visibleSecondsAcc);
+      hbState.visibleSecondsAcc -= seconds;
+      sending = true;
+      window.requestAPI("/api/handbook/heartbeat", {
+        method:"POST", keepalive:flush, body:JSON.stringify({visibleSeconds:seconds})
+      }).then(res => {
+        if (owner !== uid) return;
+        if (res.updates?.some(update => update.actionKey === "light_streak")) {
+          window.toast?.("Bạn đã thắp sáng chuỗi hôm nay!");
+          window.hydrateServer?.();
+        }
+        if (res.updates?.length || Math.floor(res.activeSecondsToday / 60) !== Math.floor((hbState.data?.activeSecondsToday || 0) / 60)) loadHandbookState(true);
+      }).catch(() => {
+        if (owner === uid) hbState.visibleSecondsAcc = Math.min(90,hbState.visibleSecondsAcc + seconds);
+      }).finally(() => { sending = false; });
+    }
+    window.hbTracksActivity = () => Boolean(window.session && hbState.data?.authenticated && !hbState.data.locked);
+    window.hbSyncActivity = tickActivity;
+    document.addEventListener("visibilitychange", () => tickActivity(true));
+    window.addEventListener("pagehide", () => { tickActivity(true); visible = false; });
+    window.addEventListener("pageshow", () => tickActivity(true));
+    setInterval(tickActivity,1000);
 
+    const resetReadClock = () => {
+      hbState.postReadTrack.last = 0;
+      hbState.docReadTrack.last = 0;
+    };
+    document.addEventListener("visibilitychange",resetReadClock);
+    const countReading = (track, now) => {
+      if (document.hidden || (track.last && now < track.last)) return;
+      if (track.last) track.ms += now - track.last;
+      track.last = now;
+    };
     setInterval(async () => {
       if (!window.session || document.visibilityState !== "visible") return;
 
+      const now = Date.now();
       const postPage = document.getElementById("postDetail");
       const detailModal = document.getElementById("detailModal");
       const activePostId = window.postReadActivePostId || null;
-      const viewingPost = Boolean((postPage && postPage.classList.contains("active-page")) || (detailModal && detailModal.open));
+      const viewingPost = !document.getElementById("documentViewerModal")?.open && Boolean((postPage && postPage.classList.contains("active-page")) || (detailModal && detailModal.open));
       if (viewingPost && activePostId) {
         if (hbState.postReadTrack.id !== activePostId) {
           hbState.postReadTrack.id = activePostId;
           hbState.postReadTrack.ms = 0;
+          hbState.postReadTrack.last = now;
           if (window.rsJourney) {
             hbState.postReadTrack.sentIds.delete(activePostId);
             try {
@@ -1802,8 +1829,8 @@
             } catch { hbState.postReadTrack.id=null; return; }
           }
         }
-        hbState.postReadTrack.ms += 2000;
-        if (hbState.postReadTrack.ms >= (window.rsJourney ? 62000 : 60000) && !hbState.postReadTrack.sentIds.has(activePostId)) {
+        countReading(hbState.postReadTrack,now);
+        if (hbState.postReadTrack.ms >= 60000 && !hbState.postReadTrack.sentIds.has(activePostId)) {
           hbState.postReadTrack.sentIds.add(activePostId);
           try {
             await window.requestAPI("/api/handbook/heartbeat", {
@@ -1824,6 +1851,7 @@
         if (hbState.docReadTrack.id !== activeDocId) {
           hbState.docReadTrack.id = activeDocId;
           hbState.docReadTrack.ms = 0;
+          hbState.docReadTrack.last = now;
           if (window.rsJourney) {
             hbState.docReadTrack.sentIds.delete(activeDocId);
             try {
@@ -1831,8 +1859,8 @@
             } catch { hbState.docReadTrack.id=null; return; }
           }
         }
-        hbState.docReadTrack.ms += 2000;
-        if (hbState.docReadTrack.ms >= (window.rsJourney ? 62000 : 60000) && !hbState.docReadTrack.sentIds.has(activeDocId)) {
+        countReading(hbState.docReadTrack,now);
+        if (hbState.docReadTrack.ms >= 60000 && !hbState.docReadTrack.sentIds.has(activeDocId)) {
           hbState.docReadTrack.sentIds.add(activeDocId);
           try {
             await window.requestAPI("/api/handbook/heartbeat", {
@@ -1856,7 +1884,7 @@
         hbState.docReadTrack.id = null;
         hbState.docReadTrack.ms = 0;
       }
-    }, 2000);
+    }, 1000);
   }
 
   window.hbResetArenaLoadout = function () {

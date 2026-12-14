@@ -979,9 +979,9 @@ function recordTask(db,userId,actionKey,refId) {
   for (let n = previous + 1; n <= target; n++) {
     const source = timed ? prefix + (n === 1 ? "" : ":" + n)
       : onceDaily.has(actionKey) ? prefix : prefix + ":ref:" + (refId || 0);
-    if (!progression.daily(db,userId,actionKey,cfg.label,source)) return complete;
+    const amount = cfg.contribEventType ? 0 : Math.min(cfg.points, Math.max(0, progression.cap - progression.todayAP(db,userId)));
+    if (!progression.daily(db,userId,actionKey,cfg.label,source,amount)) return complete;
     if (!cfg.contribEventType) {
-      const amount = Math.min(cfg.points, Math.max(0, progression.cap - progression.todayAP(db,userId)));
       if (amount) addedPoints += grantActivityPointsWithDouble(db,userId,"handbook_"+actionKey,amount,"handbook",refId || 0,cfg.label);
     }
     cur.count = n;
@@ -1673,7 +1673,17 @@ function handleHandbookApi(ctx) {
       }
     } catch (_) { }
 
-    const todayLog = getOrCreateDailyLog(db, user.id);
+    let todayLog = getOrCreateDailyLog(db, user.id);
+    if (todayLog.active_seconds >= 60) {
+      let recorded = {};
+      try { recorded = JSON.parse(todayLog.tasks_json || "{}"); } catch {}
+      const hours = Math.floor(todayLog.active_seconds / 3600);
+      if (!recorded.light_streak?.count || hours > (recorded.active_60m?.count || 0)) {
+        recordDailyTaskProgress(db,user.id,"light_streak",0);
+        if (hours) recordDailyTaskProgress(db,user.id,"active_60m",hours);
+        todayLog = getOrCreateDailyLog(db,user.id);
+      }
+    }
     let tasksState = {};
     try { tasksState = JSON.parse(todayLog.tasks_json || "{}"); } catch { tasksState = {}; }
 
@@ -1697,30 +1707,19 @@ function handleHandbookApi(ctx) {
         ? Math.min(progression.enabled ? progression.cap : cfg.maxPointsPerDay, (contribMap.get(cfg.contribEventType) || 0) + (contribMap.get(`handbook_${cfg.key}`) || 0))
         : (t.pointsEarned || 0);
       const isEnergyDone = (t.energyEarned || 0) >= cfg.maxEnergyPerDay;
-      let progressCurrent = isEnergyDone ? 1 : 0;
-      let progressTarget = 1;
-      let progressUnit = "";
-      if (cfg.key === "study_25m") {
-        progressTarget = 25;
-        progressCurrent = isEnergyDone ? 25 : Math.min(25, totalStudyMinsToday);
-        progressUnit = "phút";
-      } else if (cfg.key === "active_60m") {
-        progressTarget = 60;
-        progressCurrent = isEnergyDone ? 60 : Math.min(60, activeMinsToday);
-        progressUnit = "phút";
-      } else if (cfg.key === "light_streak") {
-        progressTarget = 5;
-        progressCurrent = isEnergyDone ? 5 : Math.min(5, activeMinsToday);
-        progressUnit = "phút";
-      }
-      const progressText = progressUnit
-        ? `${progressCurrent}/${progressTarget} ${progressUnit}`
-        : `${progressCurrent}/${progressTarget}`;
+      const hourly = cfg.key === "active_60m";
+      const timed = hourly || ["light_streak","read_post","read_doc"].includes(cfg.key);
+      const progressCurrent = hourly ? activeMinsToday : Number(isEnergyDone);
+      const progressTarget = hourly ? 60 * (1 + Math.floor(activeMinsToday / 60)) : 1;
+      const progressUnit = timed ? "phút" : "";
+      const progressText = onceDaily.has(cfg.key) || hourly
+        ? `${progressCurrent}/${progressTarget}${timed ? " phút" : ""}` : "";
       return {
         ...cfg,
+        label: hourly ? "Hoạt động " + progressText : cfg.label.replace(" (1 phút)", ""),
         points: isEnergyDone && onceDaily.has(cfg.key) ? 0 : Math.min(cfg.points, apLeft),
         xp: isEnergyDone && onceDaily.has(cfg.key) ? 0 : Math.min(progression.tasks[cfg.key][0], xpLeft),
-        rp: isEnergyDone && onceDaily.has(cfg.key) ? 0 : progression.tasks[cfg.key][1],
+        rp: hourly ? Math.min(cfg.points,apLeft) * progression.rate : isEnergyDone && onceDaily.has(cfg.key) ? 0 : progression.tasks[cfg.key][1],
         hasRP: progression.tasks[cfg.key][1] > 0,
         maxPointsPerDay:null,
         energyEarned: t.energyEarned || 0,
@@ -1871,16 +1870,23 @@ function handleHandbookApi(ctx) {
       const updates = [];
 
       if (progression.enabled && addSeconds>0) {
-        addSeconds = Math.min(addSeconds,Math.floor(progression.clock(db,user.id,"active",true,true)/1000));
+        const now = Date.now();
+        const midnight = Date.parse(dateKey + "T00:00:00+07:00");
+        const timer = db.prepare("SELECT started FROM trial_time WHERE user_id=? AND kind='active'").get(user.id);
+        const start = Math.max(midnight, timer?.started || now);
+        const elapsed = Math.max(0, now - start);
+        addSeconds = Math.min(addSeconds, Math.round(elapsed / 1000));
+        const next = Math.max(start + addSeconds * 1000, now - 500);
+        db.prepare("INSERT OR REPLACE INTO trial_time(user_id,kind,started,accumulated) VALUES(?,'active',?,0)").run(user.id,next);
       }
       if (progression.enabled && ["start_post","start_doc"].includes(eventAction) && Number.isSafeInteger(refId) && refId>0) {
         const valid = db.prepare(eventAction==="start_post" ? "SELECT 1 FROM posts WHERE id=? AND status='visible'" : "SELECT 1 FROM documents WHERE id=? AND status='approved'").get(refId);
         if (valid) progression.clock(db,user.id,eventAction.slice(6)+":"+refId,true,true);
       }
-      if (addSeconds > 0) {
+      if (addSeconds > 0) progression.atomic(db, () => {
         const newSec = Math.min(86400, (row.active_seconds || 0) + addSeconds);
         db.prepare("UPDATE daily_energy_logs SET active_seconds = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(newSec, row.id);
-        if (newSec >= 300) {
+        if (newSec >= 60) {
           const ls = recordDailyTaskProgress(db, user.id, "light_streak", 0);
           if (ls.addedEnergy > 0) updates.push(ls);
         }
@@ -1888,7 +1894,7 @@ function handleHandbookApi(ctx) {
           const a60 = recordDailyTaskProgress(db, user.id, "active_60m", Math.floor(newSec/3600));
           if (a60.ok && !a60.alreadyCompleted) updates.push(a60);
         }
-      }
+      });
 
       if (eventAction === "read_post" || eventAction === "read_doc") {
         if (progression.enabled && progression.elapsed(db,user.id,eventAction.slice(5)+":"+refId) < 60000) return error(response,400,"Bạn cần đọc đủ một phút.");

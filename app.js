@@ -3262,7 +3262,7 @@ function renderActivityRow(r) {
 
   const getActionText = () => {
     switch (r.action) {
-      case "web_active": return escapeHTML(stripHtml(r.reason) || "Hoạt động sôi nổi trên web 5 phút để thắp sáng chuỗi");
+      case "web_active": return escapeHTML(stripHtml(r.reason) || "Hoạt động sôi nổi trên web 1 phút để thắp sáng chuỗi");
       case "post_created": {
         const refPlain = stripHtml(r.referenceContent || "");
         if (refPlain.startsWith("Trích dẫn từ ")) {
@@ -4697,7 +4697,7 @@ function initWebActivityTracker() {
   webActivityTrackerInterval = setInterval(async () => {
     if (!session) return;
     if (document.visibilityState !== "visible") return;
-    if (Date.now() - lastUserInteractionTime > 90000) return;
+    if (window.hbTracksActivity?.() || Date.now() - lastUserInteractionTime > 90000) return;
 
     try {
       const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -4708,7 +4708,7 @@ function initWebActivityTracker() {
       sec += 1;
       localStorage.setItem(storageKey, String(sec));
 
-      if (sec >= 300) {
+      if (sec >= 60) {
         const recordedStatus = localStorage.getItem(recordedKey);
         if (!recordedStatus || recordedStatus !== "done") {
           localStorage.setItem(recordedKey, "done");
@@ -4718,7 +4718,7 @@ function initWebActivityTracker() {
           });
           if (res && res.success) {
             if (res.isNewToday) {
-              toast("🔥 Bạn đã hoạt động sôi nổi 5 phút hôm nay! Chuỗi ngày đã được thắp sáng!");
+              toast("🔥 Bạn đã hoạt động sôi nổi 1 phút hôm nay! Chuỗi ngày đã được thắp sáng!");
               if (typeof hydrateServer === "function") {
                 hydrateServer();
               }

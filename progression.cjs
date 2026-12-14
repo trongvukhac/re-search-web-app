@@ -18,7 +18,7 @@ const tasks = {
   reply_post: [15, 0],
   study_25m: [25, 0],
   arena_play: [20, 5],
-  active_60m: [15, 0],
+  active_60m: [45, 20],
 };
 const apSources = {
   post_created: "Đăng bài",
@@ -368,10 +368,29 @@ function contribution(db, uid, type, amount, refType, refId, reason, phase) {
     return { points, id };
   });
 }
-function daily(db, uid, key, label, source) {
+function awardWeeklyActivity(db, today = day()) {
+  const date = new Date(today + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() || 7));
+  const sunday = date.toISOString().slice(0,10);
+  date.setUTCDate(date.getUTCDate() - 6);
+  const monday = date.toISOString().slice(0,10);
+  const key = "weekly_active_reward_" + sunday;
+  return atomic(db, () => {
+    if (!db.prepare("INSERT OR IGNORE INTO kv_store(key,value) VALUES(?, '1')").run(key).changes) return 0;
+    const users = db.prepare(`SELECT user_id, count(DISTINCT activity_date) days FROM activity_days
+      WHERE activity_date BETWEEN ? AND ? GROUP BY user_id HAVING count(DISTINCT activity_date)>=3`).all(monday,sunday);
+    let awarded = 0;
+    for (const user of users) {
+      const rp = user.days >= 7 ? 50 : user.days >= 5 ? 40 : 30;
+      if (credit(db,user.user_id,"weekly:"+sunday,`Năng động tuần · Thắp sáng ${user.days}/7 ngày (${monday} – ${sunday})`,0,rp)) awarded++;
+    }
+    return awarded;
+  });
+}
+function daily(db, uid, key, label, source, points) {
   const reward = tasks[key];
   if (!reward) return;
-  if (!credit(db, uid, source, label, ...reward, true)) return false;
+  if (!credit(db, uid, source, label, reward[0], key === "active_60m" ? points * rate : reward[1], true)) return false;
   if (key === "read_post" || key === "read_doc") discover(db, uid, key.slice(5));
   return true;
 }
@@ -567,7 +586,7 @@ module.exports = {
   has,
   totals,
   contribution,
-  todayAP, xpAvailable,
+  todayAP, xpAvailable, awardWeeklyActivity,
   daily,
   discover,
   quiz,
