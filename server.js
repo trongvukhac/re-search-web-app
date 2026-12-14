@@ -5257,7 +5257,7 @@ async function api(request, response, url) {
     const origin = request.headers.origin;
     if (origin) {
       try {
-        if (new URL(origin).host !== request.headers.host) return error(response, 403, "Yêu cầu không hợp lệ.");
+        if (new URL(origin).host !== request.headers.host && origin !== "https://re-search-web-app.vercel.app") return error(response, 403, "Yêu cầu không hợp lệ.");
       } catch (_) { return error(response, 403, "Yêu cầu không hợp lệ."); }
     }
     const body = await readJSON(request, 1_800_000);
