@@ -841,6 +841,7 @@ async function requestAPI(url, options = {}) {
     ...(options.headers || {}),
   };
   const response = await fetch(url, {
+    cache: "no-store",
     credentials: "same-origin",
     ...options,
     headers,
@@ -858,12 +859,38 @@ async function requestAPI(url, options = {}) {
 window.requestAPI = requestAPI;
 window.fetchJSON = requestAPI;
 
+const webBuild = document.querySelector('meta[name="rs-build"]')?.content;
+let checkingWebBuild = false;
+async function checkWebBuild() {
+  if (!webBuild || checkingWebBuild || document.hidden || isUpdatePromptShowing) return;
+  checkingWebBuild = true;
+  try {
+    const response = await fetch("/web-build.json", {cache:"no-store"});
+    if (!response.ok) return;
+    const {build} = await response.json();
+    if (/^[a-f0-9]{10}$/.test(build) && build !== webBuild) triggerAppUpdate(build, window.APP_VERSION);
+  } catch {} finally {
+    checkingWebBuild = false;
+  }
+}
+function reloadLatestWeb() {
+  const url = new URL(location.href);
+  url.searchParams.set("rs_refresh", String(Date.now()));
+  location.replace(url.href);
+}
+if (new URLSearchParams(location.search).has("rs_refresh")) {
+  const url = new URL(location.href);
+  url.searchParams.delete("rs_refresh");
+  history.replaceState(history.state, "", url.href);
+}
+window.addEventListener("pageshow", checkWebBuild);
 let clientAppBuildId = null;
 let targetUpdateVersion = null;
 let isUpdatePromptShowing = false;
 let lastVersionCheckTime = 0;
 
 function handleAppBuildVersion(serverBuildId, serverVersion) {
+  if (webBuild) return;
   if (serverVersion) {
     targetUpdateVersion = serverVersion;
   }
@@ -960,21 +987,22 @@ function triggerAppUpdate(newBuildId, newVersion) {
       <div style="font-weight: 700; color: #38bdf8; margin-bottom: 3px;">Cập nhật phiên bản v${displayVer}</div>
       <div style="font-size: 12px; color: #94a3b8; line-height: 1.4;">Tự động cập nhật sau <strong id="appUpdateSec" style="color: #fff; font-size: 13px;">${formatCountdown(countdown)}</strong> để nạp tính năng mới nhất...</div>
     </div>
-    <button type="button" class="button button-small" style="background: #0284c7; color: #fff; border:none; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap;" onclick="window.location.reload(true)">Làm mới ngay</button>
+    <button type="button" class="button button-small" style="background: #0284c7; color: #fff; border:none; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap;" onclick="reloadLatestWeb()">Làm mới ngay</button>
   `;
 
   const timer = setInterval(() => {
+    if (document.hidden || !navigator.onLine || isUserBusyWithCriticalTask() || /^#(study|arena|competition)/.test(location.hash)) return;
     countdown -= 1;
     const secEl = document.getElementById("appUpdateSec");
     if (secEl) secEl.textContent = formatCountdown(countdown);
     if (countdown <= 0) {
       clearInterval(timer);
-      window.location.reload(true);
+      reloadLatestWeb();
     }
   }, 1000);
 }
 
-window.APP_VERSION = "5.2.4";
+window.APP_VERSION = "5.3.0";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -1102,6 +1130,7 @@ async function checkAppVersionInBackground() {
   const now = Date.now();
   if (now - lastVersionCheckTime < 45000) return;
   lastVersionCheckTime = now;
+  checkWebBuild();
   try {
     const res = await fetch("/api/app-version", { cache: "no-store", credentials: "same-origin" });
     const data = await res.json();

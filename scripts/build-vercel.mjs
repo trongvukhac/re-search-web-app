@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, readFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import release from "../app-version.cjs";
@@ -49,13 +49,21 @@ const appHeaders = {
 await rm(output, { recursive: true, force: true });
 await Promise.all(appFiles.map(copyAsset));
 await Promise.all(["public", "frames", "covers"].map(copyAssets));
+const webBuild = build.computeAppBuildId(true);
+const htmlPath = join(assets, "index.html");
+const html = (await readFile(htmlPath, "utf8"))
+  .replace(/((?:src|href)="(?!https?:)[^"]+\.(?:css|js))\?v=[^"]+"/g, "$1?v=" + webBuild + '"')
+  .replace("<head>", '<head><meta name="rs-build" content="' + webBuild + '">');
+await writeFile(htmlPath, html);
+await writeFile(join(assets, "web-build.json"), JSON.stringify({build:webBuild}));
+await writeFile(join(assets, "sw.js"), (await readFile(join(root, "sw.js"), "utf8")).replace("5.3.0-web", webBuild));
 await writeFile(join(output, "config.json"), JSON.stringify({
   version: 3,
   routes: [
     { src: "^(/api(?:/.*)?|/__admin)$", dest: `${backend.origin}$1` },
     { src: "^/.*$", headers: appHeaders, continue: true },
     {
-      src: "^/sw\\.js$",
+      src: "^/(?:web-build\\.json|sw\\.js)$",
       headers: { "Cache-Control": "no-store", "Service-Worker-Allowed": "/" },
       continue: true,
     },

@@ -7,7 +7,7 @@ const root = join(__dirname, "..");
 function computeAppBuildId(trial = false) {
   const files = ["index.html", "app.js", "styles.css", "namecard-grid.js"];
   if (trial) {
-    files.push("public/assets/points/journey.js", "public/assets/points/journey.css");
+    files.push("sw.js", "handbook_ui.js", "handbook.css", "book-reader.js", "public/assets/points/journey.js", "public/assets/points/journey.css");
   }
   const hash = createHash("md5");
   for (const file of files) {
