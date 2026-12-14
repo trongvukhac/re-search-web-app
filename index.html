@@ -130,7 +130,7 @@
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
   <link rel="stylesheet" href="styles.css?v=5.2.5-cost-optimization" />
-  <link rel="stylesheet" href="handbook.css?v=5.2.4-calendar-density" />
+  <link rel="stylesheet" href="handbook.css?v=5.3.0" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 
@@ -1462,7 +1462,7 @@
             <div class="communities-card-header">
               <p class="eyebrow">CỘNG ĐỒNG</p>
               <button type="button" class="btn-create-community" onclick="openCreateCommunityModal()"
-                title="Tạo cộng đồng mới (Yêu cầu chuỗi 50+)" aria-label="Tạo cộng đồng mới">
+                title="Tạo cộng đồng mới (Cấp 20)" aria-label="Tạo cộng đồng mới">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                   stroke-linecap="round">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -4648,7 +4648,7 @@
           Hỗ trợ: <a href="mailto:support@research.id.vn" class="site-footer-link">support@research.id.vn</a>
         </span>
         <span class="site-footer-version" id="siteFooterVersion" onclick="handleFooterVersionClick()"><em>Phiên bản
-            5.2.5</em></span>
+            5.3.0</em></span>
       </div>
     </div>
   </footer>
@@ -6922,7 +6922,7 @@
             <span>Nhật ký phiên bản (Changelog)</span>
           </h4>
           <span style="font-size: 12px; color: var(--muted, #64748b);">Phiên bản hiện tại: <strong
-              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.2.5</strong></span>
+              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.3.0</strong></span>
         </div>
         <p style="margin: 0 0 10px 0; font-size: 12.5px; color: var(--muted, #64748b); line-height: 1.45;">
           Nhập nội dung cập nhật cho phiên bản. Mặc định là <em>"Nâng cao trải nghiệm người dùng"</em>. Nhật ký chỉ tự
@@ -6934,7 +6934,7 @@
               style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Chọn phiên bản chỉnh sửa:</label>
             <select id="adminChangelogVersionSelect" class="select" onchange="onAdminChangelogVersionChange(this.value)"
               style="padding: 4px 10px; font-size: 13px; border-radius: 6px; font-weight: 600;">
-              <option value="5.2.5" selected>Phiên bản 5.2.5 (Hiện tại)</option>
+              <option value="5.3.0" selected>Phiên bản 5.3.0 (Hiện tại)</option>
               <option value="5.2.3">Phiên bản 5.2.3</option>
               <option value="5.2.1">Phiên bản 5.2.1</option>
               <option value="5.0.10">Phiên bản 5.0.10</option>
@@ -9712,7 +9712,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.2.5</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.3.0</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -10248,8 +10248,10 @@
 
   <script src="book-reader.js?v=5.2.5-namecard" defer></script>
   <script src="namecard-grid.js?v=5.2.5-namecard-grid" defer></script>
-  <script src="app.js?v=5.2.5-cost-optimization" defer></script>
-  <script src="handbook_ui.js?v=5.2.4-calendar-palettes" defer></script>
+  <link rel="stylesheet" href="/public/assets/points/journey.css?v=5.3.0" />
+  <script src="/public/assets/points/journey.js?v=5.3.0" defer></script>
+  <script src="app.js?v=5.3.0" defer></script>
+  <script src="handbook_ui.js?v=5.3.0" defer></script>
 </body>
 
 </html>

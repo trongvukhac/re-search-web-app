@@ -1,7 +1,4 @@
-/* ==========================================================================
-   SỔ TAY NĂNG ĐỘNG — BENTO HUB, LỊCH 6 TUẦN, TÚI ĐỒ Ô VUÔNG, RƯƠNG & ARENA
-   100% Thuần Việt · 100% Biểu tượng SVG tự thiết kế · Desktop 1 màn hình
-   ========================================================================== */
+
 
 :root {
   --hb-card-bg: #ffffff;
@@ -32,9 +29,6 @@ body.dark-theme,
   --hb-cal-text: #f0f5fb;
 }
 
-/* ==========================================================================
-   1. TRANG CHỦ: GIỚI THIỆU VÀ BANNER
-   ========================================================================== */
 .home-hero.home-hero-2col {
   --home-hero-background: linear-gradient(110deg, #0b2e34 45%, #103d40);
   --home-hero-radius: clamp(20px, 3vw, 38px);
@@ -136,7 +130,6 @@ body.dark-theme,
   }
 }
 
-/* Lối tắt nằm cùng hàng với ô tìm kiếm trên desktop. */
 @media (min-width: 861px) {
   .home-search-actions-row > .hero-actions-mobile { display: none !important; }
   .home-search-actions-row {
@@ -203,9 +196,6 @@ body.dark-theme,
   transition: width 0.35s ease;
 }
 
-/* ==========================================================================
-   2. TRANG SỔ TAY NĂNG ĐỘNG (#handbook) — DESKTOP 1 MÀN HÌNH, LỊCH DÀI ĐỦ 6 TUẦN
-   ========================================================================== */
 #handbook.page,
 #handbook.page.active-page {
   max-width: 1380px !important;
@@ -366,15 +356,13 @@ html.dark-theme .hb-exchange-banner-card {
   white-space: nowrap;
 }
 
-/* --- LỊCH NĂNG ĐỘNG --- */
-
 .hb-bento-card.hb-area-streak {
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
 :is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier] {
-  /* Các tông chính lấy từ ngọn lửa của từng bậc chuỗi. */
+
   --hb-streak-deep: #0e3324;
   --hb-streak-main: #2d7a58;
   --hb-streak-flare: #52b788;
@@ -668,8 +656,6 @@ html.dark-theme .hb-exchange-banner-card {
   cursor: wait;
 }
 
-/* --- Ô 2: SỔ TAY NĂNG ĐỘNG THU HẸP & THAY CHỮ NL/Đ BẰNG ICON --- */
-
 .hb-space-tabs {
   display: flex;
   align-items: center;
@@ -827,7 +813,6 @@ html.dark-theme .hb-space-tab.active {
   color: #ffffff;
 }
 
-/* --- Ô 3: KHUNG NHÂN VẬT SẠCH HOÀN TOÀN KHÔNG CHỮ (NỀN XANH ĐẬM ĐẶC TRƯNG) --- */
 .hb-area-character {
   background: linear-gradient(155deg, #0b3b2c 0%, #104e3b 58%, #08291f 100%) !important;
   border: 1px solid rgba(134, 239, 172, 0.22) !important;
@@ -835,7 +820,6 @@ html.dark-theme .hb-space-tab.active {
   padding: 0;
 }
 
-/* --- Ô 4: RƯƠNG MAY MẮN + XEM TỶ LỆ + TÚI ĐỒ Ô VUÔNG NHỎ --- */
 .hb-chest-card .hb-chest-panel { padding: 0; border: none; background: transparent; gap: 6px; }
 .hb-inv-card .hb-inventory-corner { flex: 1; min-height: 0; justify-content: center; gap: 6px; }
 
@@ -965,7 +949,6 @@ html.dark-theme .hb-admin-key-btn {
   color: #fbbf24;
 }
 
-/* TÚI ĐỒ Ô VUÔNG NHỎ GỌN (CHỈ ICON + SỐ LƯỢNG GÓC DƯỚI PHẢI) */
 .hb-inventory-corner {
   flex: 0 0 auto;
   min-height: 0;
@@ -1041,7 +1024,6 @@ html.dark-theme .hb-inv-shield-sync {
   transform: translateY(-2px);
 }
 
-/* 4 loại độ hiếm: Thường (common) | Phổ thông (rare) | Hiếm (epic) | Siêu hiếm (legendary) */
 .hb-inv-slot.rarity-common { border-color: rgba(100, 116, 139, 0.35); background: var(--hb-surface-soft); }
 .hb-inv-slot.rarity-rare { border-color: rgba(37, 99, 235, 0.55); background: linear-gradient(180deg, rgba(37, 99, 235, 0.11), var(--hb-surface-soft)); }
 .hb-inv-slot.rarity-epic { border-color: rgba(147, 51, 234, 0.62); background: linear-gradient(180deg, rgba(147, 51, 234, 0.13), var(--hb-surface-soft)); }
@@ -1074,7 +1056,6 @@ html.dark-theme .hb-inv-shield-sync {
   text-align: center;
 }
 
-/* --- Ô 5: ĐẤU TRƯỜNG ARENA TRỰC TIẾP LÀM Ô BENTO (KHÔNG KHUNG CHỨA BAO NGOÀI) --- */
 #weeklyCompetitionModule.hb-area-showcase {
   grid-column: 5 / 13;
   grid-row: 2;
@@ -1133,9 +1114,6 @@ html.dark-theme .hb-event-tag {
   color: #fbbf24;
 }
 
-/* ==========================================================================
-   3. MODAL CHI TIẾT, BẢNG TỶ LỆ RƯƠNG & MỞ RƯƠNG HOÀNH TRÁNG
-   ========================================================================== */
 .hb-dialog {
   border: 1px solid var(--hb-card-border);
   border-radius: 22px;
@@ -1290,7 +1268,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
   white-space: nowrap;
 }
 
-/* MODAL MỞ RƯƠNG */
 .hb-chest-dialog {
   max-width: 720px;
   width: 94vw;
@@ -1560,9 +1537,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
   }
 }
 
-/* ==========================================================================
-   4. VẬT PHẨM ARENA TRONG TRẬN & CHỌN TRANG BỊ ĐẦU CHẶNG
-   ========================================================================== */
 .arena-loadout-box {
   margin-top: 10px;
   padding: 11px 13px;
@@ -1827,9 +1801,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
   color: #ffffff;
 }
 
-/* ==========================================================================
-   5. RESPONSIVE MOBILE & TABLET — XẾP 1 HÀNG DỌC ĐỀU RỘNG 100%
-   ========================================================================== */
 @media (max-width: 860px) {
   #handbook.page,
   #handbook.page.active-page {
@@ -1944,10 +1915,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
   }
 }
 
-
-/* ==========================================================================
-   6. HIỆU ỨNG PHÁT HIỆN & LOẠI ĐÁP ÁN SAI KHI DÙNG KÍNH LÚP TRONG ĐẤU TRƯỜNG
-   ========================================================================== */
 @keyframes hbEliminateScan {
   0% {
     transform: scale(1);
@@ -2010,10 +1977,6 @@ html.dark-theme .quiz-option-btn.opt-eliminated::after {
   animation: hbEliminateScan 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-
-/* ==========================================================================
-   7. PHẨM CHẤT THẦN THOẠI (ĐỎ), THEO DÕI LƯỢT MỞ RƯƠNG & PHÂN TÁCH TÚI ĐỒ
-   ========================================================================== */
 .hb-inv-slot.rarity-mythic {
   border-color: rgba(239, 68, 68, 0.72) !important;
   background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(220, 38, 38, 0.05)) !important;
@@ -2074,10 +2037,6 @@ html.dark-theme .hb-chest-track-strip {
   font-size: 12px;
 }
 
-
-/* ==========================================================================
-   8. HOẠT ẢNH TRUY CẬP SỔ TAY KHÁM PHÁ & THANH NĂNG LƯỢNG ĐỘNG
-   ========================================================================== */
 @keyframes hbBentoCardIn {
   0% {
     opacity: 0;
@@ -2143,10 +2102,6 @@ html.dark-theme .hb-chest-track-strip {
   }
 }
 
-
-/* ==========================================================================
-   9. ĐỔI THƯỞNG GIỚI HẠN (BANNER 16:9 + MODAL NẤM THẦN KỲ 30 NGÀY)
-   ========================================================================== */
 .hb-ex-banner-copy {
   display: flex;
   flex-direction: column;
@@ -2487,7 +2442,7 @@ body:has(#bookReaderModal[open]) .hb-floating-tracker {
 }
 .hb-floating-tracker.is-open .hb-tracker-panel { transform: translate(0, -50%); }
 .hb-floating-tracker.is-open .hb-tracker-handle { opacity: 0; pointer-events: none; }
-/* A left-docked tracker opens inward from the left edge on every screen size. */
+
 .hb-floating-tracker[data-side="left"] .hb-tracker-handle {
   right: auto;
   left: 0;
@@ -2642,7 +2597,6 @@ body:has(#bookReaderModal[open]) .hb-floating-tracker {
 }
 .hb-tracker-open-btn:hover { background: rgba(22, 163, 74, 0.18); }
 
-/* Dark mode for Floating Mini Handbook */
 html.dark-theme .hb-floating-tracker,
 body.dark-theme .hb-floating-tracker { color: #e2e8f0; }
 html.dark-theme .hb-tracker-handle,
@@ -2699,7 +2653,6 @@ body.dark-theme .hb-tracker-open-btn {
 html.dark-theme .hb-tracker-open-btn:hover,
 body.dark-theme .hb-tracker-open-btn:hover { background: rgba(34, 197, 94, 0.25); }
 
-/* Nhiệm vụ đặc biệt & Nhiệm vụ sự kiện */
 .hb-special-quest { margin: 10px 0 12px; padding: 12px 14px; border: 1px solid rgba(245, 158, 11, 0.55); border-radius: 16px; background: linear-gradient(120deg, rgba(255, 247, 210, 0.92), rgba(255, 255, 255, 0.86) 48%, rgba(220, 252, 231, 0.8)); box-shadow: 0 7px 20px rgba(180, 115, 15, 0.12), inset 0 0 18px rgba(255, 255, 255, 0.65); }
 .hb-tasks-grid > .hb-special-quest { grid-column: 1 / -1; margin: 2px 0 4px; }
 .hb-special-quest-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
@@ -2717,7 +2670,6 @@ body.dark-theme .hb-tracker-open-btn:hover { background: rgba(34, 197, 94, 0.25)
 .hb-special-reroll { flex: 0 0 auto; padding: 5px 8px; border: 1px solid rgba(180, 83, 9, 0.28); border-radius: 9px; background: rgba(255, 255, 255, 0.78); color: #854d0e; font-size: 10px; font-weight: 800; cursor: pointer; }
 .hb-special-reroll:hover { background: #fff7ed; }
 
-/* Nhiệm vụ sự kiện Giáng sinh */
 .hb-special-event {
   border-color: rgba(22, 163, 74, 0.5);
   background: linear-gradient(125deg, rgba(220, 252, 231, 0.92), rgba(255, 255, 255, 0.9) 55%, rgba(254, 226, 226, 0.78));

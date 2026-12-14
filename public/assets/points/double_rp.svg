@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 90 90" role="img" aria-label="Thẻ nhân đôi RP">
+  <defs>
+    <linearGradient id="edge" x2=".68" y2="1">
+      <stop stop-color="#fff4c2"/><stop offset=".4" stop-color="#ffde6d"/><stop offset=".68" stop-color="#df8117"/><stop offset="1" stop-color="#ffde6d"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".34" y2="1">
+      <stop stop-color="#ffde6d"/><stop offset=".54" stop-color="#df8117"/><stop offset="1" stop-color="#8f4208"/>
+    </linearGradient>
+  </defs>
+  <rect x="11" y="9" width="49" height="64" rx="10" fill="#df8117" stroke="#8f4208" stroke-width="2" transform="rotate(-13 35 41)"/>
+  <rect x="17" y="3" width="51" height="68" rx="10" fill="url(#edge)" stroke="#8f4208" stroke-width="2"/>
+  <rect x="21" y="7" width="43" height="60" rx="7" fill="url(#face)" stroke="#fff4c2" stroke-width="1.6"/>
+  <path d="M22 16Q22 8 30 8H55L22 42Z" fill="#fff" opacity=".27"/>
+  <g transform="translate(23.5 9) scale(.6)"><defs>
+    <linearGradient id="rp-rim" x2=".35" y2="1">
+      <stop stop-color="#fff7af"/><stop offset=".45" stop-color="#ffce52"/><stop offset="1" stop-color="#e88b18"/>
+    </linearGradient>
+    <linearGradient id="rp-face" x2=".4" y2="1">
+      <stop stop-color="#fffad0"/><stop offset="1" stop-color="#ffce5b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="33" r="30" fill="#ad5f13"/>
+  <circle cx="32" cy="31" r="29.5" fill="url(#rp-rim)" stroke="#db8a20" stroke-width="1.5"/>
+  <circle cx="32" cy="31" r="24" fill="url(#rp-face)" stroke="#cc7714" stroke-width="1.6"/>
+  <path d="M12 16A25 25 0 0 1 43 8.55M43 53.45A25 25 0 0 0 53 44.56" fill="none" stroke="#fff7bd" stroke-width="2.5" stroke-linecap="round"/>
+  <g transform="translate(7.3 6.65) scale(.095)" fill="#123d32">
+    <path d="M107 281V82Q107 79 110 79H280C349 79 401 127 401 193Q401 260 335 288L310 257C367 203 326 120 256 120C211 120 175 155 175 199S209 284 267 277Q298 273 317 300L417 432H306Q296 432 291 424L227 333Q213 312 182 303Z"/>
+    <path d="M107 287Q190 314 190 371V430Q190 432 188 432H134Q107 430 107 404ZM195 338Q225 359 225 392V432H207V382Q207 358 195 338Z"/>
+    <path d="M214 231V212Q214 205 221 205H227Q234 205 234 212V231ZM244 231V191Q244 184 251 184H257Q264 184 264 191V231ZM273 231V169Q273 162 280 162H286Q293 162 293 169V231Z"/>
+  </g></g>
+  <path d="m64 2 2.6 7.2L74 12l-7.4 2.8L64 22l-2.6-7.2L54 12l7.4-2.8Z" fill="#fff" stroke="#ffde6d" stroke-width="1.3"/>
+  <g transform="translate(-21 -1)">
+  <rect x="24" y="44" width="53" height="32" rx="11" fill="#8f4208" stroke="url(#edge)" stroke-width="3"/>
+  <path d="m36 55 11 11m0-11L36 66m18-10c0-6 13-7 13 0 0 5-13 7-13 13h13" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+</svg>

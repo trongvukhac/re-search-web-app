@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 220" width="580" height="220">
+  <defs>
+    <linearGradient id="sea" x2=".96" y2=".2"><stop stop-color="#042d30"/><stop offset=".6" stop-color="#05443f"/><stop offset="1" stop-color="#148675"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#efffb6" stop-opacity=".68"/><stop offset="1" stop-color="#41e1b3" stop-opacity="0"/></radialGradient>
+    <linearGradient id="paper" x2=".3" y2="1"><stop stop-color="#fff8bc"/><stop offset="1" stop-color="#dfa657"/></linearGradient>
+    <path id="star" d="M0-7Q1-1 6 0Q1 1 0 7Q-1 1-6 0Q-1-1 0-7" fill="#ffec98"/>
+  </defs>
+  <path fill="url(#sea)" d="M0 0H580V220H0Z"/>
+  <circle cx="441" cy="106" r="154" fill="url(#light)"/>
+  <g fill="none" stroke="#f8df84" opacity=".55">
+    <circle cx="444" cy="112" r="82"/>
+    <circle cx="444" cy="112" r="89" stroke-dasharray="1 5" stroke-width="3"/>
+    <path d="M295 198Q306 72 422 47T580 2M323 220Q334 100 462 73T580 31" opacity=".43"/>
+  </g>
+  <path d="M0 182Q88 130 218 178T460 154T580 105V220H0" fill="#0a544e"/>
+  <path d="M0 134Q96 201 246 190T455 182T580 134V220H0" fill="#083b39"/>
+  <path d="M0 187Q120 142 236 196T580 167V220H0" fill="#022e32"/>
+  <g fill="none" stroke="#ebd890" opacity=".75">
+    <path d="M0 159Q117 222 250 192T508 175T580 150"/>
+    <path d="M0 169Q117 232 250 202T508 185T580 160"/>
+  </g>
+  <g transform="translate(444 106)">
+    <path fill="#063930" stroke="#e7ba60" stroke-width="3" d="M-66-5V39Q-33 35 0 53Q33 35 66 39V-5Z"/>
+    <path fill="url(#paper)" d="M-61-11Q-24-12 0 7Q24-12 61-11V33Q28 30 0 49Q-28 30-61 33Z"/>
+    <path fill="#fffae4" d="M-53-21Q-24-16 0 7Q24-16 53-21V26Q26 27 0 47Q-26 27-53 26Z"/>
+    <path fill="#75ba90" d="M0 7Q24-16 53-21Q22-4 0 47Z"/>
+    <path fill="#039177" d="M-45-12Q-11-2 0 42Q-34 31-45-12"/>
+    <path d="M0-52L6-31 25-25 6-19 0 1-6-19-25-25-6-31Z" fill="#ffe291" stroke="#fffad7" stroke-width="2"/>
+  </g>
+  <use href="#star" x="365" y="70"/><use href="#star" x="518" y="59"/><use href="#star" x="552" y="105"/><use href="#star" x="343" y="152"/><use href="#star" x="56" y="171"/>
+  <g fill="#ecfbd7"><circle cx="143" cy="191" r="2"/><circle cx="283" cy="41" r="1"/><circle cx="474" cy="46" r="2"/><circle cx="392" cy="79" r="2"/><circle cx="358" cy="117" r="1.5"/><circle cx="531" cy="153" r="1.6"/></g>
+</svg>

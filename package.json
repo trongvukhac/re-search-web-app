@@ -1,12 +1,15 @@
 {
   "name": "research-web-app",
-  "version": "5.2.5",
+  "version": "5.3.0",
   "private": true,
   "description": "RE:SEARCH — cộng đồng học thuật cho lớp Phương pháp nghiên cứu khoa học",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check namecard-grid.js && node --check app.js && node --check handbook_ui.js && node --check handbook_system.js",
-    "optimize-images": "python3 scripts/optimize_images.py"
+    "check": "node --check server.js && node --check namecard-grid.js && node --check app.js && node --check handbook_ui.js && node --check handbook_system.js && node --check progression.cjs && node --check public/assets/points/journey.js",
+    "optimize-images": "python3 scripts/optimize_images.py",
+    "trial": "node server.js --trial",
+    "test:trial": "node tests/trial.cjs && node tests/trial.cjs --control",
+    "preview:trial": "node tests/trial.cjs --preview"
   },
   "engines": {
     "node": ">=24"

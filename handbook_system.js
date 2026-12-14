@@ -1,4 +1,4 @@
-/* RE:SEARCH — Sổ tay khám phá, Lịch tháng, Mở Rương x1/x10, Túi đồ & Vật phẩm Đấu trường */
+const progression = require("./progression.cjs");
 
 const VN_TZ = "Asia/Ho_Chi_Minh";
 
@@ -105,6 +105,15 @@ function getSpecialQuestCycle(db, now = new Date(), excludeQuestKey = "") {
     reward = { type: "keys", amount: picked.rarity === "epic" ? 6 : 3 };
     db.prepare("UPDATE special_quest_cycles SET quest_data_json=?,reward_json=? WHERE cycle_key=?").run(JSON.stringify(questData), JSON.stringify(reward), cycleKey);
   }
+  if (progression.enabled && !reward.tier) {
+    const single = { special_chest_item: questData.rarity === "epic" ? 5 : 3, chest_opens: 4, meeting_room: 2, shelf_books: 2, submit_reference: 2 };
+    const tier = single[quest.key] || (quest.targets.length === 1 ? 1 : 1 + Math.round(4 * quest.targets.indexOf(cycle.target) / (quest.targets.length - 1)));
+    const pools = [["arena_lamp","arena_loupe_1"], ["arena_lamp","arena_hammer"], ["arena_hammer","double_xp_1","double_rp_1","keys"], ["arena_hammer","arena_eye","arena_cloak"], ["double_xp_2","double_rp_2","arena_eye","arena_cloak"]];
+    const pool = pools[tier-1];
+    const itemKey = pool[Math.floor(Math.random()*pool.length)];
+    reward = { type:"item", tier, rp:[10,20,30,50,75][tier-1], itemKey, level: itemKey.endsWith("_2") && itemKey.startsWith("double_") ? 2 : 1, rarity: ITEM_METADATA[itemKey]?.rarity || "rare" };
+    db.prepare("UPDATE special_quest_cycles SET reward_json=? WHERE cycle_key=?").run(JSON.stringify(reward),cycleKey);
+  }
   const label = quest.key === "special_chest_item"
     ? `Nhận ${ITEM_METADATA[questData.itemKey]?.name || questData.itemKey} (${questData.rarity === "epic" ? "tím" : "xanh lam"}) từ Rương may mắn`
     : quest.label.replace("{target}", String(cycle.target));
@@ -132,6 +141,7 @@ function rerollSpecialQuestCycle(db, now = new Date()) {
 }
 
 function recordSpecialQuestProgress(db, userId, eventKey, amount = 1, referenceKey = "", eventDetails = null) {
+  if(progression.enabled && (!progression.handbookOpen(db,userId) || !progression.hasPerk(db,userId,15,0))) return {ok:false};
   db.exec("SAVEPOINT special_quest_progress_event");
   try {
     const result = recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount, referenceKey, eventDetails);
@@ -167,7 +177,13 @@ function recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount = 1,
     .run(progress, completedAt, userId, quest.cycle_key);
   if (completedAt) {
     const reward = quest.reward;
-    if (reward.type === "keys") {
+    if (progression.enabled) {
+      if (progression.credit(db,userId,"special:"+quest.cycle_key,"Nhiệm vụ đặc biệt · Mức "+reward.tier,0,reward.rp)) {
+        const tools = trialTools(db,userId);
+        if (reward.itemKey==="keys") tools.keys(3);
+        else tools.item(reward.itemKey);
+      }
+    } else if (reward.type === "keys") {
       getOrCreateChestWallet(db, userId);
       db.prepare("UPDATE user_chest_wallet SET keys_count=keys_count+?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(reward.amount, userId);
     } else if (reward.type === "points") {
@@ -211,7 +227,6 @@ const STUDY_WALLPAPER_CATALOG = [
   { key: "sky_observatory", name: "Chinh phục bầu trời", tagId: "as1", cssBg: "linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #38bdf8 100%)", imageUrl: "/covers/chinh-phuc-bau-troi.webp", isSeasonReward: true }
 ];
 
-// Chỉ dùng các Khung/Ảnh bìa giới hạn (loại trừ đặc quyền Mùa AS1 và vật phẩm chuỗi)
 const DECOR_TRIAL_POOL = [
   { decorType: "frame", itemId: "ton_vinh_phai_dep", name: "Khung Tôn vinh phái đẹp" },
   { decorType: "frame", itemId: "bua_tiec_ma_mi", name: "Khung Bữa tiệc ma mị" },
@@ -257,7 +272,7 @@ const EXCHANGE_BANNER_CATALOG = [
 
 function getActiveExchangeBanner(nowMs = Date.now()) {
   const startMs = BANNER_CYCLE_EPOCH_MS;
-  const endMs = startMs + BANNER_CYCLE_DURATION_MS; // 2026-12-31T00:00:00+07:00 (hết 30/12/2026)
+  const endMs = startMs + BANNER_CYCLE_DURATION_MS;
   const tpl = EXCHANGE_BANNER_CATALOG[0];
   const isOpen = nowMs >= startMs && nowMs < endMs;
   const status = nowMs < startMs ? "upcoming" : (nowMs < endMs ? "open" : "ended");
@@ -306,20 +321,16 @@ const ITEM_METADATA = {
   mythic_mushroom: { name: "Nấm thần kỳ", category: "cuc_pham", rarity: "mythic", desc: "Vật phẩm Cực phẩm vĩnh viễn không hạn dùng. Dùng để đổi Khung thẻ tên, Ảnh bìa hoặc Ảnh nền Phòng tự học tại mục Đổi thưởng giới hạn (làm mới danh mục theo từng kỳ). Có thể tích trữ chờ các kỳ sau.", whereUsed: "Đổi thưởng giới hạn" }
 };
 
-// Bảng tỷ lệ rơi Rương May Mắn (5 bậc: Thường, Phổ thông - Xanh lam, Hiếm - Tím, Siêu hiếm - Vàng, Cực phẩm - Đỏ)
 const GACHA_TABLE = [
-  // 1. Điểm hoạt động
   { itemKey: "pts_1", level: 1, qty: 1, weight: 130, rarity: "common" },
   { itemKey: "pts_2", level: 1, qty: 2, weight: 70, rarity: "common" },
   { itemKey: "pts_3", level: 1, qty: 3, weight: 20, rarity: "rare" },
   { itemKey: "pts_5", level: 1, qty: 5, weight: 12, rarity: "epic" },
 
-  // 2. Khiên bảo vệ chuỗi (3 ngày, 7 ngày, 30 ngày - Siêu hiếm)
   { itemKey: "shield_normal", level: 1, qty: 1, durationDays: 7, weight: 125, rarity: "common" },
   { itemKey: "shield_sparkle", level: 2, qty: 1, durationDays: 14, weight: 32, rarity: "rare" },
   { itemKey: "shield_radiant", level: 3, qty: 1, durationDays: 30, weight: 6, rarity: "legendary" },
 
-  // 3. Vật phẩm hỗ trợ Đấu trường - Thường & Phổ thông
   { itemKey: "arena_loupe_1", level: 1, qty: 1, weight: 120, rarity: "common" },
   { itemKey: "arena_loupe_1", level: 1, qty: 2, weight: 55, rarity: "common" },
   { itemKey: "arena_loupe_1", level: 1, qty: 3, weight: 14, rarity: "rare" },
@@ -340,7 +351,6 @@ const GACHA_TABLE = [
   { itemKey: "arena_hammer", level: 1, qty: 2, weight: 10, rarity: "epic" },
   { itemKey: "arena_hammer", level: 1, qty: 3, weight: 6, rarity: "legendary" },
 
-  // 4. Vật phẩm Đấu trường - Hiếm & Siêu hiếm
   { itemKey: "arena_eye", level: 1, qty: 1, charges: 1, weight: 15, rarity: "epic" },
   { itemKey: "arena_eye", level: 2, qty: 1, charges: 3, weight: 8, rarity: "epic" },
   { itemKey: "arena_eye", level: 3, qty: 1, charges: 5, weight: 6, rarity: "legendary" },
@@ -349,19 +359,55 @@ const GACHA_TABLE = [
   { itemKey: "arena_cloak", level: 2, qty: 1, fixLimit: 2, weight: 8, rarity: "epic" },
   { itemKey: "arena_cloak", level: 3, qty: 1, fixLimit: 3, weight: 6, rarity: "legendary" },
 
-  // 5. Thẻ nhân đôi điểm hoạt động (I: 5đ, II: 10đ, III: 15đ)
   { itemKey: "double_pts_1", level: 1, qty: 1, bonusCap: 5, weight: 26, rarity: "rare" },
   { itemKey: "double_pts_2", level: 2, qty: 1, bonusCap: 10, weight: 14, rarity: "epic" },
   { itemKey: "double_pts_3", level: 3, qty: 1, bonusCap: 15, weight: 8, rarity: "legendary" },
 
-  // 6. Vật phẩm trang trí (1n/3n/7n)
   { itemKey: "trial_decor", level: 1, qty: 1, durationDays: 1, convertPts: 1, weight: 12, rarity: "rare" },
   { itemKey: "trial_decor", level: 2, qty: 1, durationDays: 3, convertPts: 2, weight: 7, rarity: "epic" },
   { itemKey: "trial_decor", level: 3, qty: 1, durationDays: 7, convertPts: 3, weight: 5, rarity: "legendary" },
 
-  // 7. Cực phẩm (Đỏ) - Nấm thần kỳ: xác suất rơi tự nhiên rất thấp (< mỗi món Vàng), chủ yếu nhận qua bảo hiểm 50 lượt
   { itemKey: "mythic_mushroom", level: 1, qty: 1, weight: 2, rarity: "mythic" }
 ];
+
+if (progression.enabled) {
+  for (const pts of [1,2,3,5]) {
+    Object.assign(ITEM_METADATA["pts_"+pts], {name: pts*progression.rate+" RP", desc:"Cộng thẳng vào ví RP. Không nhân đôi.", whereUsed:"Ví RP"});
+  }
+  for (const entry of GACHA_TABLE.filter(e=>e.itemKey.startsWith("double_pts_"))) {
+    const original = {...entry};
+    const key = entry.itemKey;
+    for (const kind of ["rp","xp"]) {
+      const itemKey = "double_"+kind+"_"+entry.level;
+      const bonusCap = entry.level*25;
+      const name = "Thẻ x2 "+kind.toUpperCase()+" "+["","I","II","III"][entry.level];
+      ITEM_METADATA[itemKey] = {...ITEM_METADATA[key],name,bonusCap,desc:"Cộng thêm tối đa "+bonusCap+" "+kind.toUpperCase()+" từ nhiệm vụ ngày"+(kind==="rp" ? " và AP hợp lệ." : ".")};
+      const updated = {...original,itemKey,weight:original.weight/2,bonusCap};
+      if (kind==="rp") Object.assign(entry,updated);
+      else GACHA_TABLE.push(updated);
+    }
+    delete ITEM_METADATA[key];
+  }
+}
+function trialTools(db,uid,maxShields=3) {
+  return {
+    keys(n) {
+      getOrCreateChestWallet(db,uid);
+      db.prepare("UPDATE user_chest_wallet SET keys_count=keys_count+? WHERE user_id=?").run(n,uid);
+    },
+    name(key) {return ITEM_METADATA[key].name;},
+    item(key) {
+      const entry = GACHA_TABLE.find(e=>e.itemKey===key);
+      if (!entry) throw Error("Thiếu vật phẩm "+key);
+      addInventoryStackItem(db,uid,key,entry.level,1,{rarity:entry.rarity,bonusCap:entry.bonusCap,meta:{charges:entry.charges,fixLimit:entry.fixLimit}});
+    },
+    shield() {
+      if (getInventoryShieldsCount(db,uid)>=maxShields) return false;
+      grantShieldWithCapacity(db,uid,"shield_milestone",1,null,"rare",maxShields,1,"Khiên tốt nghiệp");
+      return true;
+    }
+  };
+}
 
 function initHandbookTables(db) {
   db.exec(`
@@ -545,7 +591,6 @@ function initHandbookTables(db) {
     }
   } catch (e) { }
 
-  // Đồng bộ kích hoạt ngay lập tức cho mọi khiên đang tồn tại & chuyển khiên cũ trước cập nhật thành Khiên Thường
   try {
     const nowIso = new Date().toISOString();
     const legacyExpiresIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -583,10 +628,20 @@ function purgeExpiredInventory(db, userId) {
     LIMIT 1
   `).get(userId);
   if (!hasExpired) return;
-  db.prepare(`
-    DELETE FROM user_inventory
-    WHERE user_id = ? AND (quantity <= 0 OR (expires_at IS NOT NULL AND julianday(expires_at) <= julianday('now')))
-  `).run(userId);
+  progression.atomic(db, () => {
+    const expired = db.prepare(`
+      DELETE FROM user_inventory
+      WHERE user_id = ? AND (quantity <= 0 OR (expires_at IS NOT NULL AND julianday(expires_at) <= julianday('now')))
+      RETURNING item_key, category, quantity
+    `).all(userId).filter(row => row.category === "khien" && row.quantity > 0);
+    if (!progression.enabled || !expired.length) return;
+    let left = getInventoryShieldsCount(db,userId,true) + expired.reduce((n,row)=>n+row.quantity,0);
+    for (const row of expired) {
+      left -= row.quantity;
+      progression.shieldEvent(db,userId,row.item_key,-row.quantity,left,"Khiên hết hạn");
+    }
+    syncStreakShieldsTableCount(db,userId,left);
+  });
 }
 
 function getInventoryShieldsCount(db, userId, skipPurge = false) {
@@ -684,6 +739,7 @@ function reconcileUserShields(db, userId, maxShields = 3) {
     if (!dropRow) break;
     decrementInventoryRow(db, dropRow);
     total -= 1;
+    progression.shieldEvent(db,userId,dropRow.item_key,-1,total,"Điều chỉnh sức chứa kho khiên");
   }
 
   if (legacyShieldCount === null || legacyShieldCount !== total) {
@@ -710,48 +766,55 @@ function isShieldStrictlyStronger(incoming, existingRow) {
   return a.rarRank > b.rarRank;
 }
 
-function grantShieldWithCapacity(db, userId, itemKey, level, durationDays, rarity, maxShields = 3, qty = 1) {
-  if (!userId) return 0;
-  const cap = Math.max(1, Number(maxShields) || 3);
-  const amount = Math.max(1, Number(qty) || 1);
-  const nowIso = new Date().toISOString();
-  const resolvedRarity = rarity || ITEM_METADATA[itemKey]?.rarity || "common";
+function grantShieldWithCapacity(db, userId, itemKey, level, durationDays, rarity, maxShields = 3, qty = 1, origin = "") {
+  return progression.atomic(db, () => {
+    if (!userId) return 0;
+    const cap = Math.max(1, Number(maxShields) || 3);
+    const amount = Math.max(1, Number(qty) || 1);
+    const nowIso = new Date().toISOString();
+    const resolvedRarity = rarity || ITEM_METADATA[itemKey]?.rarity || "common";
 
-  for (let i = 0; i < amount; i++) {
-    let total = reconcileUserShields(db, userId, cap);
-    if (total >= cap) {
-      const dropRow = getLowestPriorityShieldRow(db, userId);
-      if (dropRow && !isShieldStrictlyStronger({ durationDays, expiresAt: null, rarity: resolvedRarity }, dropRow)) {
-        // Không ghi đè khiên đang có thời hạn/phẩm chất cao hơn hoặc tương đương — giữ nguyên khiên tốt hơn
-        continue;
+    for (let i = 0; i < amount; i++) {
+      let total = reconcileUserShields(db, userId, cap);
+      if (total >= cap) {
+        const dropRow = getLowestPriorityShieldRow(db, userId);
+        if (dropRow && !isShieldStrictlyStronger({ durationDays, expiresAt: null, rarity: resolvedRarity }, dropRow)) {
+          continue;
+        }
+        if (dropRow) {
+          decrementInventoryRow(db, dropRow);
+          total -= 1;
+          progression.shieldEvent(db,userId,dropRow.item_key,-1,total,"Thay bằng "+ITEM_METADATA[itemKey].name);
+        }
       }
-      if (dropRow) {
-        decrementInventoryRow(db, dropRow);
-      }
+      addInventoryStackItem(db, userId, itemKey, level || 1, 1, {
+        durationDays: durationDays || null,
+        expiresAt: null,
+        activatedAt: nowIso,
+        rarity: resolvedRarity,
+        meta: durationDays ? { durationDays } : { permanent: true }
+      });
+      progression.shieldEvent(db,userId,itemKey,1,total+1,origin || "Nhận khiên");
     }
-    addInventoryStackItem(db, userId, itemKey, level || 1, 1, {
-      durationDays: durationDays || null,
-      expiresAt: null,
-      activatedAt: nowIso,
-      rarity: resolvedRarity,
-      meta: durationDays ? { durationDays } : { permanent: true }
-    });
-  }
-
-  return reconcileUserShields(db, userId, cap);
+    return reconcileUserShields(db, userId, cap);
+  });
 }
 
 function consumeSoonestInventoryShield(db, userId, options = {}) {
-  purgeExpiredInventory(db, userId);
-  const shieldRow = getLowestPriorityShieldRow(db, userId, options);
-  if (!shieldRow) return false;
-  decrementInventoryRow(db, shieldRow);
-  const left = getInventoryShieldsCount(db, userId);
-  syncStreakShieldsTableCount(db, userId, left);
-  return shieldRow;
+  return progression.atomic(db, () => {
+    purgeExpiredInventory(db, userId);
+    const shieldRow = getLowestPriorityShieldRow(db, userId, options);
+    if (!shieldRow) return false;
+    decrementInventoryRow(db, shieldRow);
+    const left = getInventoryShieldsCount(db, userId);
+    syncStreakShieldsTableCount(db, userId, left);
+    progression.shieldEvent(db,userId,shieldRow.item_key,-1,left,options.reason || "Dùng khiên bảo vệ chuỗi");
+    return shieldRow;
+  });
 }
 
 function applyActiveDoubleBonus(db, userId, basePoints, sourceLabel) {
+  if (progression.enabled) return 0;
   const pts = Math.max(0, Math.floor(Number(basePoints) || 0));
   if (pts <= 0) return 0;
 
@@ -782,7 +845,26 @@ function applyActiveDoubleBonus(db, userId, basePoints, sourceLabel) {
   return bonus;
 }
 
-function grantActivityPointsWithDouble(db, userId, eventType, points, refType, refId, reason) {
+function grantStudyBlocks(db, userId, minutes) {
+  return progression.atomic(db, () => {
+    const earned = db.prepare(`SELECT count(*) n FROM contribution_events
+      WHERE user_id=? AND event_type IN ('study_session','handbook_study_25m') AND points>0
+      AND date(created_at,'+7 hours')=?`).get(userId,progression.day()).n;
+    let points = 0;
+    for (let block = earned + 1; block <= Math.floor(minutes / 25); block++) {
+      if (progression.todayAP(db,userId) >= progression.cap) break;
+      points += grantActivityPointsWithDouble(db,userId,"study_session",2,"study",block,`Tự học 25 phút · Lượt ${block}`);
+    }
+    return points;
+  });
+}
+
+function grantActivityPointsWithDouble(db, userId, eventType, points, refType, refId, reason, phase) {
+  if (progression.enabled) {
+    const result = progression.contribution(db,userId,eventType,points,refType,refId,reason,phase);
+    if (result.points>0) recordSpecialQuestProgress(db,userId,"activity_points",result.points,"grant:"+result.id);
+    return result.points;
+  }
   const cleanPts = Math.floor(Number(points) || 0);
   if (cleanPts <= 0) return 0;
 
@@ -821,7 +903,6 @@ function getOrCreateChestWallet(db, userId) {
     `).run(userId, currentMonthKey);
     w = db.prepare("SELECT * FROM user_chest_wallet WHERE user_id = ?").get(userId);
   } else if (w.month_key !== currentMonthKey) {
-    // Hết tháng: giữ nguyên số chìa khóa (keys_count) và tiến trình pity_10 / pity_50 (chu kỳ banner tự reset theo mốc 30 ngày)
     db.prepare(`
       UPDATE user_chest_wallet
       SET month_key = ?, month_opened = 0, updated_at = CURRENT_TIMESTAMP
@@ -870,6 +951,12 @@ function getGuaranteeStatus(db, userId, wallet = null) {
 }
 
 function recordDailyTaskProgress(db, userId, actionKey, refId = null) {
+  if(progression.enabled && !progression.handbookOpen(db,userId)) return {ok:false,addedEnergy:0,addedPoints:0};
+  if (progression.enabled) return progression.atomic(db,()=>recordTask(db,userId,actionKey,refId));
+  return recordTask(db,userId,actionKey,refId);
+}
+
+function recordTask(db,userId,actionKey,refId) {
   if (!userId) return { ok: false };
   const cfg = DAILY_TASK_MAP.get(actionKey);
   if (!cfg) return { ok: false };
@@ -896,6 +983,8 @@ function recordDailyTaskProgress(db, userId, actionKey, refId = null) {
     return { ok: true, alreadyCompleted: true, addedEnergy: 0, addedPoints: 0, totalEnergy: row.total_energy, keyAwardedNow: false };
   }
 
+  if (progression.enabled && ["read_doc","read_post"].includes(actionKey)) progression.discover(db,userId,actionKey.slice(5));
+  if (progression.enabled && addedEnergy > 0) progression.daily(db,userId,actionKey,cfg.label);
   cur.count = (cur.count || 0) + 1;
   tasks[actionKey] = cur;
 
@@ -1014,7 +1103,6 @@ function addInventoryStackItem(db, userId, itemKey, level, qty, extra = {}) {
     ? new Date(Date.now() + extra.durationDays * 24 * 60 * 60 * 1000).toISOString()
     : (extra.expiresAt || null);
 
-  // Vật phẩm tiêu hao vĩnh viễn không hạn (Đấu trường) -> gộp stack theo (item_key, level)
   if (!expiresAt && meta.category !== "the_diem" && meta.category !== "trang_tri") {
     const existing = db.prepare(`
       SELECT id, quantity FROM user_inventory
@@ -1027,7 +1115,6 @@ function addInventoryStackItem(db, userId, itemKey, level, qty, extra = {}) {
     }
   }
 
-  // Thẻ khiên có hạn dùng 3n / 7n -> tạo dòng riêng theo hạn mới nhận để không ghi đè hạn của khiên cũ
   const info = db.prepare(`
     INSERT INTO user_inventory (user_id, item_key, category, rarity, level, quantity, remaining_bonus, expires_at, activated_at, meta_json)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -1067,7 +1154,6 @@ function rollWeightedReward(options = {}) {
     pool = GACHA_TABLE.filter(e => !(excludedKeys && excludedKeys.has(e.itemKey)));
   }
 
-  // Cơ chế ngầm: trước lượt thứ 7 kể từ lần reset gần nhất, giảm mạnh xác suất ra Hiếm (Tím), Siêu hiếm (Vàng) & Cực phẩm (Đỏ)
   const weightedPool = pool.map(e => {
     let w = Number(e.weight) || 1;
     if (suppressEarlyEpic && minRank < 3) {
@@ -1108,8 +1194,12 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
   const nowIso = new Date().toISOString();
   const isPrivileged = userRow && (userRow.role === "admin" || userRow.role === "ta");
 
-  // 1. Điểm hoạt động
   if (entry.itemKey.startsWith("pts_")) {
+    if (progression.enabled) {
+      const rp = entry.qty*progression.rate;
+      progression.credit(db,userId,ctxOpts.source,"Rương may mắn",0,rp);
+      return {itemKey:entry.itemKey,name:formatRolledDisplayName(entry),rarity:entry.rarity,category:"diem",quantity:rp,awardedRP:rp,isConverted:false,autoActivated:true};
+    }
     const awarded = grantActivityPointsWithDouble(db, userId, "gacha_points", entry.qty, "chest", 0, `Điểm hoạt động nhận từ Rương may mắn (+${entry.qty}đ)`);
     return {
       itemKey: entry.itemKey,
@@ -1124,7 +1214,6 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
     };
   }
 
-  // 2. Khiên bảo vệ chuỗi (3 ngày / 7 ngày / 30 ngày) — kích hoạt ngay khi nhận & thay thế theo hạn/phẩm chất nếu đầy
   if (entry.itemKey.startsWith("shield_")) {
     const cap = Math.max(3, Number(ctxOpts.maxShields) || 3);
     const totalAfter = grantShieldWithCapacity(
@@ -1135,7 +1224,8 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
       entry.durationDays,
       entry.rarity,
       cap,
-      1
+      1,
+      "Nhận khiên từ rương"
     );
     return {
       itemKey: entry.itemKey,
@@ -1152,17 +1242,16 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
     };
   }
 
-  // 3. Thẻ trang trí thử nghiệm (Khung / Ảnh bìa 1n, 3n, 7n) -> Tự kích hoạt + Đưa vào túi đồ
   if (entry.itemKey === "trial_decor") {
     const pick = DECOR_TRIAL_POOL[Math.floor(Math.random() * DECOR_TRIAL_POOL.length)];
-    // Kiểm tra xem người dùng đã sở hữu vĩnh viễn chưa (hoặc Admin có sẵn tất cả)
     const permOwned = isPrivileged || Boolean(
       db.prepare("SELECT 1 FROM user_limited_items WHERE user_id = ? AND item_type = ? AND item_id = ? AND expires_at IS NULL").get(userId, pick.decorType, pick.itemId)
     );
 
     if (permOwned) {
       const convPts = entry.convertPts || 3;
-      grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi thẻ trang trí trùng (${pick.name}): +${convPts}đ`);
+      if (progression.enabled) progression.credit(db,userId,ctxOpts.source,"Vật phẩm trùng",0,convPts*progression.rate);
+      else grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi thẻ trang trí trùng (${pick.name}): +${convPts}đ`);
       return {
         itemKey: entry.itemKey,
         name: formatRolledDisplayName(entry, { decorName: pick.name }),
@@ -1170,13 +1259,13 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
         category: "trang_tri",
         quantity: 1,
         isConverted: true,
-        convertedPoints: convPts,
+        convertedPoints: progression.enabled ? 0 : convPts,
+        convertedRP: progression.enabled ? convPts*progression.rate : undefined,
         autoActivated: false
       };
     }
 
     const expIso = new Date(Date.now() + entry.durationDays * 24 * 60 * 60 * 1000).toISOString();
-    // Kích hoạt vào user_limited_items và đeo luôn lên thẻ tên người dùng!
     const existingLim = db.prepare("SELECT expires_at FROM user_limited_items WHERE user_id = ? AND item_type = ? AND item_id = ?").get(userId, pick.decorType, pick.itemId);
     let finalExpiresIso = expIso;
     if (existingLim) {
@@ -1187,14 +1276,12 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
       db.prepare("INSERT INTO user_limited_items (user_id, item_type, item_id, unlocked_at, expires_at) VALUES (?, ?, ?, ?, ?)").run(userId, pick.decorType, pick.itemId, nowIso, finalExpiresIso);
     }
 
-    // Tự động kích hoạt (đeo ngay)
     if (pick.decorType === "frame") {
       db.prepare("UPDATE users SET namecard_frame = ? WHERE id = ?").run(pick.itemId, userId);
     } else {
       db.prepare("UPDATE users SET cover_image = ? WHERE id = ?").run(pick.itemId, userId);
     }
 
-    // Lưu vào túi đồ để hiển thị thời gian thử còn lại
     const existingInvTrial = db.prepare(`
       SELECT id FROM user_inventory
       WHERE user_id = ? AND item_key = 'trial_decor' AND json_extract(meta_json, '$.itemId') = ? AND json_extract(meta_json, '$.decorType') = ?
@@ -1229,13 +1316,13 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
     };
   }
 
-  // 4. Ảnh nền Phòng tự học -> trùng hoặc danh mục không còn ảnh rương quy đổi +2đ
   if (entry.itemKey === "study_bg") {
     const eligibleBgs = STUDY_WALLPAPER_CATALOG.filter((b) => !b.isExchangeEvent && !b.isSeasonReward);
     const bgPick = eligibleBgs.length ? eligibleBgs[Math.floor(Math.random() * eligibleBgs.length)] : null;
     if (!bgPick) {
       const convPts = 2;
-      grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi ảnh nền tự học: +2đ`);
+      if (progression.enabled) progression.credit(db,userId,ctxOpts.source,"Vật phẩm trùng",0,convPts*progression.rate);
+      else grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi ảnh nền tự học: +2đ`);
       return {
         itemKey: entry.itemKey,
         name: "Ảnh nền Phòng tự học",
@@ -1243,14 +1330,16 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
         category: "trang_tri",
         quantity: 1,
         isConverted: true,
-        convertedPoints: convPts,
+        convertedPoints: progression.enabled ? 0 : convPts,
+        convertedRP: progression.enabled ? convPts*progression.rate : undefined,
         autoActivated: false
       };
     }
     const owned = db.prepare("SELECT 1 FROM user_study_backgrounds WHERE user_id = ? AND bg_key = ?").get(userId, bgPick.key);
     if (owned) {
       const convPts = 2;
-      grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi ảnh nền tự học trùng (${bgPick.name}): +2đ`);
+      if (progression.enabled) progression.credit(db,userId,ctxOpts.source,"Vật phẩm trùng",0,convPts*progression.rate);
+      else grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi ảnh nền tự học trùng (${bgPick.name}): +2đ`);
       return {
         itemKey: entry.itemKey,
         name: formatRolledDisplayName(entry, { bgName: bgPick.name }),
@@ -1258,7 +1347,8 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
         category: "trang_tri",
         quantity: 1,
         isConverted: true,
-        convertedPoints: convPts,
+        convertedPoints: progression.enabled ? 0 : convPts,
+        convertedRP: progression.enabled ? convPts*progression.rate : undefined,
         autoActivated: false
       };
     }
@@ -1282,7 +1372,6 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
     };
   }
 
-  // 4b. Vật phẩm Cực phẩm: Nấm thần kỳ (vĩnh viễn, cộng dồn không hạn dùng)
   if (entry.itemKey === "mythic_mushroom") {
     addInventoryStackItem(db, userId, "mythic_mushroom", 1, 1, {
       rarity: "mythic",
@@ -1300,7 +1389,6 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
     };
   }
 
-  // 5. Vật phẩm Đấu trường & Thẻ x2 điểm
   const extraMeta = {};
   if (entry.freezeSeconds) extraMeta.freezeSeconds = entry.freezeSeconds;
   if (entry.charges) extraMeta.charges = entry.charges;
@@ -1386,10 +1474,9 @@ function getFormattedUserInventory(db, userId) {
     };
   });
 
-  // Gộp các vật phẩm cùng loại (cùng itemKey + level / bgKey / decorId) thành 1 ô duy nhất trong Túi đồ
   const groupedMap = new Map();
   for (const item of mapped) {
-    const subKey = item.itemKey === "study_bg"
+    const subKey = progression.enabled && item.category==="the_diem" ? item.itemKey+"-"+item.activated : item.itemKey === "study_bg"
       ? `study_bg::${item.meta?.bgKey || item.name}`
       : item.itemKey === "trial_decor"
         ? `trial_decor::${item.meta?.decorType || ""}::${item.meta?.decorId || item.name}`
@@ -1485,7 +1572,7 @@ function awardArenaPhasePoints(db, competitionId, phase) {
         pts,
         "competition",
         competitionId,
-        `Thưởng Hạng ${rank} Chặng ${phase} Đấu trường (${comp.week_key} - Bảng ${cls}): +${pts}đ`
+        `Thưởng Hạng ${rank} Chặng ${phase} Đấu trường (${comp.week_key} - Bảng ${cls}): +${pts}đ`, phase
       );
       awarded++;
     }
@@ -1522,11 +1609,22 @@ function getChestCatalogWithRates() {
 function handleHandbookApi(ctx) {
   const { method, pathName, request, response, db, requireUser, requireCsrf, readJSON, json, error, sessionFrom, calculateUserStreak, isAdmin } = ctx;
 
+  if (progression.enabled && method === "POST" && pathName === "/api/handbook/discover") {
+    const user = requireUser(request,response);
+    if (!user || !requireCsrf(request,response,user)) return true;
+    return readJSON(request).then(body=>{
+      if (!progression.quiz(db,user.id,body.key,body.answer)) return error(response,400,"Chưa đúng rồi, bạn thử lại nhé.");
+      return json(response,200,{ok:true});
+    });
+  }
+
   if (method === "GET" && pathName === "/api/handbook/state") {
     const user = sessionFrom(request);
     if (!user) {
+      if(progression.enabled)return json(response,200,{authenticated:false,trial:progression.trial,locked:true});
       return json(response, 200, {
         authenticated: false,
+        trial: progression.trial || undefined,
         tasksConfig: DAILY_TASKS_CONFIG,
         totalEnergy: 0,
         energyTarget: 100,
@@ -1540,7 +1638,10 @@ function handleHandbookApi(ctx) {
       });
     }
 
-    // Tự động ghi nhận đăng nhập hôm nay khi tải Sổ tay khám phá
+    if(progression.enabled && !progression.handbookOpen(db,user.id)){
+      progression.settle(db,user.id,trialTools(db,user.id));
+      if(!progression.handbookOpen(db,user.id)) return json(response,200,{authenticated:true,trial:progression.trial,locked:true,keysCount:getOrCreateChestWallet(db,user.id).keys_count,inventory:getFormattedUserInventory(db,user.id),progression:progression.snapshot(db,user.id)});
+    }
     recordDailyTaskProgress(db, user.id, "login", 0);
 
     let totalStudyMinsToday = 0;
@@ -1549,14 +1650,14 @@ function handleHandbookApi(ctx) {
       const studySum = db.prepare(`
         SELECT coalesce(sum(duration_minutes), 0) AS totalMins
         FROM study_logs
-        WHERE user_id = ? AND date(datetime(completed_at, '+7 hours')) = ?
+        WHERE user_id = ? ${progression.enabled?"AND id>coalesce((SELECT study_id FROM trial_handbook_unlock WHERE user_id=study_logs.user_id),0)":""} AND date(datetime(completed_at, '+7 hours')) = ?
       `).get(user.id, todayStudyCheck);
       totalStudyMinsToday = Number(studySum?.totalMins || 0);
       if (totalStudyMinsToday >= 25) {
         recordDailyTaskProgress(db, user.id, "study_25m", 0);
 
-        // Reconcile the activity-points reward too. This covers study segments
-        // recorded before the 25-minute aggregation logic was deployed.
+        if (progression.enabled) grantStudyBlocks(db, user.id, totalStudyMinsToday);
+        else {
         const rewardAlreadyGranted = db.prepare(`
           SELECT count(*) AS count
           FROM contribution_events
@@ -1565,8 +1666,7 @@ function handleHandbookApi(ctx) {
             AND points > 0
             AND date(datetime(created_at, '+7 hours')) = ?
         `).get(user.id, todayStudyCheck);
-        if (!Number(rewardAlreadyGranted?.count || 0)) {
-          db.prepare(`
+        if (!Number(rewardAlreadyGranted?.count || 0)) db.prepare(`
             INSERT INTO contribution_events(user_id, event_type, points, reference_type, reference_id, reason)
             VALUES (?, 'study_session', 2, 'study', 0, ?)
           `).run(user.id, `Hoàn thành tổng ${Number(studySum.totalMins)} phút tự học trong ngày (+2đ)`);
@@ -1583,7 +1683,8 @@ function handleHandbookApi(ctx) {
       SELECT event_type, coalesce(sum(CASE WHEN points > 0 THEN points ELSE 0 END), 0) as pts
       FROM contribution_events
       WHERE user_id = ? AND date(datetime(created_at, '+7 hours')) = ?
-        AND event_type IN ('post_created', 'response_created', 'study_session', 'handbook_create_post', 'handbook_reply_post', 'handbook_study_25m')
+        ${progression.enabled?"AND id>coalesce((SELECT contribution_id FROM trial_handbook_unlock WHERE user_id=contribution_events.user_id),0)":""}
+      AND event_type IN ('post_created', 'response_created', 'study_session', 'handbook_create_post', 'handbook_reply_post', 'handbook_study_25m')
       GROUP BY event_type
     `).all(user.id, todayKey);
     const contribMap = new Map(dailyContribRows.map(r => [r.event_type, Number(r.pts || 0)]));
@@ -1592,7 +1693,7 @@ function handleHandbookApi(ctx) {
     const tasks = DAILY_TASKS_CONFIG.map(cfg => {
       const t = tasksState[cfg.key] || { energyEarned: 0, pointsEarned: 0, count: 0 };
       const syncedPts = cfg.contribEventType
-        ? Math.min(cfg.maxPointsPerDay, (contribMap.get(cfg.contribEventType) || 0) + (contribMap.get(`handbook_${cfg.key}`) || 0))
+        ? Math.min(progression.enabled ? progression.cap : cfg.maxPointsPerDay, (contribMap.get(cfg.contribEventType) || 0) + (contribMap.get(`handbook_${cfg.key}`) || 0))
         : (t.pointsEarned || 0);
       const isEnergyDone = (t.energyEarned || 0) >= cfg.maxEnergyPerDay;
       let progressCurrent = isEnergyDone ? 1 : 0;
@@ -1616,6 +1717,7 @@ function handleHandbookApi(ctx) {
         : `${progressCurrent}/${progressTarget}`;
       return {
         ...cfg,
+        ...(progression.enabled ? {xp:progression.tasks[cfg.key][0],rp:progression.tasks[cfg.key][1],maxPointsPerDay:null} : {}),
         energyEarned: t.energyEarned || 0,
         pointsEarned: syncedPts,
         count: t.count || 0,
@@ -1624,14 +1726,14 @@ function handleHandbookApi(ctx) {
         progressUnit,
         progressText,
         isEnergyDone,
-        // For post/reply tasks, one successful action completes the task. Their
-        // activity-point cap may require a second action, but that is a separate reward cap.
         isFullyDone: isEnergyDone &&
           (Boolean(cfg.contribEventType) || cfg.maxPointsPerDay === 0 || syncedPts >= cfg.maxPointsPerDay)
       };
     });
 
-    const specialQuest = getSpecialQuestCycle(db);
+    let specialQuest = null;
+    if (!progression.enabled || progression.hasPerk(db,user.id,15,0)) {
+    specialQuest = getSpecialQuestCycle(db);
     db.prepare("INSERT OR IGNORE INTO user_special_quest_progress(user_id,cycle_key) VALUES(?,?)").run(user.id, specialQuest.cycle_key);
     let specialProgress = db.prepare("SELECT progress,completed_at,reward_claimed_at FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(user.id, specialQuest.cycle_key);
     if (specialQuest.quest_key === "meeting_room" && !specialProgress?.completed_at && !specialProgress?.reward_claimed_at) {
@@ -1652,12 +1754,13 @@ function handleHandbookApi(ctx) {
     specialQuest.rewardClaimed = Boolean(specialProgress?.reward_claimed_at);
     specialQuest.endsAt = new Date(specialQuest.ends_at).toISOString();
     specialQuest.remainingMs = Math.max(0, new Date(specialQuest.endsAt).getTime() - Date.now());
-    specialQuest.rewardLabel = specialQuest.reward.type === "keys" ? `${specialQuest.reward.amount} chìa khóa`
+    specialQuest.rewardLabel = progression.enabled ? "Mức "+specialQuest.reward.tier+" · "+specialQuest.reward.rp+" RP + "+(specialQuest.reward.itemKey==="keys" ? "3 chìa khóa" : ITEM_METADATA[specialQuest.reward.itemKey].name) : specialQuest.reward.type === "keys" ? `${specialQuest.reward.amount} chìa khóa`
       : specialQuest.reward.type === "points" ? `${specialQuest.reward.amount} điểm hoạt động`
         : (ITEM_METADATA[specialQuest.reward.itemKey]?.name || specialQuest.reward.itemKey);
     specialQuest.rewardItemName = specialQuest.reward?.type === "item"
       ? (ITEM_METADATA[specialQuest.reward.itemKey]?.name || specialQuest.reward.itemKey)
       : null;
+    }
     const christmasCutoff = "2026-12-24";
     const christmasClaimed = Boolean(db.prepare("SELECT 1 FROM special_quest_events WHERE user_id=? AND event_key='special_event:christmas_tree_2026' AND reference_key='first-decoration'").get(user.id));
     const specialEvent = getVNDateKey() <= christmasCutoff ? {
@@ -1669,9 +1772,13 @@ function handleHandbookApi(ctx) {
       completed: christmasClaimed
     } : null;
 
-    const wallet = getOrCreateChestWallet(db, user.id);
     const streakInfo = calculateUserStreak(user.id);
     const maxShields = streakInfo.maxShields || getMaxShieldsForStreak(streakInfo.streak || 0);
+    if (progression.enabled) {
+      progression.settle(db,user.id,trialTools(db,user.id,maxShields));
+      if (!progression.elapsed(db,user.id,"active")) db.prepare("INSERT OR IGNORE INTO trial_time(user_id,kind,started) VALUES(?,?,?)").run(user.id,"active",Date.now());
+    }
+    const wallet = getOrCreateChestWallet(db, user.id);
     const totalShields = reconcileUserShields(db, user.id, maxShields);
     const inventory = getFormattedUserInventory(db, user.id);
     const calendar = getMonthlyEnergyCalendar(db, user.id);
@@ -1703,6 +1810,7 @@ function handleHandbookApi(ctx) {
     return json(response, 200, {
       authenticated: true,
       todayKey: todayLog.date_key,
+      progression: progression.enabled ? progression.snapshot(db,user.id) : undefined,
       totalEnergy: todayLog.total_energy || 0,
       energyTarget: 100,
       maxEnergy: 200,
@@ -1736,14 +1844,35 @@ function handleHandbookApi(ctx) {
 
     return (async () => {
       const body = await readJSON(request).catch(() => ({}));
-      const addSeconds = Math.min(90, Math.max(0, Math.floor(Number(body.visibleSeconds) || 0)));
+      let addSeconds = Math.min(90, Math.max(0, Math.floor(Number(body.visibleSeconds) || 0)));
       const eventAction = typeof body.action === "string" ? body.action.trim() : "";
       const refId = Number(body.refId) || 0;
 
       const dateKey = getVNDateKey();
+      if(progression.enabled && !progression.handbookOpen(db,user.id)){
+        const key=eventAction.split("_")[1];
+        if(!["start_post","read_post","start_doc","read_doc"].includes(eventAction))return error(response,403,"Sổ tay mở ở cấp 10.");
+        const clockKey=key+":"+refId;
+        if(eventAction.startsWith("start_")){
+          const valid=db.prepare(key==="doc" ? "SELECT id FROM documents WHERE id=? AND status='approved'" : "SELECT id FROM posts WHERE id=? AND status='visible'").get(refId);
+          if(!valid)return error(response,400,"Nội dung không hợp lệ.");
+          progression.clock(db,user.id,clockKey,true,true);
+        }else{
+          if(progression.elapsed(db,user.id,clockKey)<60000)return error(response,400,"Bạn cần đọc đủ một phút.");
+          progression.discover(db,user.id,key);
+        }
+        return json(response,200,{ok:true});
+      }
       const row = getOrCreateDailyLog(db, user.id, dateKey);
       const updates = [];
 
+      if (progression.enabled && addSeconds>0) {
+        addSeconds = Math.min(addSeconds,Math.floor(progression.clock(db,user.id,"active",true,true)/1000));
+      }
+      if (progression.enabled && ["start_post","start_doc"].includes(eventAction) && Number.isSafeInteger(refId) && refId>0) {
+        const valid = db.prepare(eventAction==="start_post" ? "SELECT 1 FROM posts WHERE id=? AND status='visible'" : "SELECT 1 FROM documents WHERE id=? AND status='approved'").get(refId);
+        if (valid) progression.clock(db,user.id,eventAction.slice(6)+":"+refId,true,true);
+      }
       if (addSeconds > 0) {
         const newSec = Math.min(86400, (row.active_seconds || 0) + addSeconds);
         db.prepare("UPDATE daily_energy_logs SET active_seconds = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(newSec, row.id);
@@ -1758,10 +1887,12 @@ function handleHandbookApi(ctx) {
       }
 
       if (eventAction === "read_post" || eventAction === "read_doc") {
+        if (progression.enabled && progression.elapsed(db,user.id,eventAction.slice(5)+":"+refId) < 60000) return error(response,400,"Bạn cần đọc đủ một phút.");
+        if (progression.enabled && eventAction === "read_post") progression.discover(db, user.id, "post");
         const resTask = recordDailyTaskProgress(db, user.id, eventAction, refId);
         if (resTask.addedEnergy > 0) updates.push(resTask);
       }
-      if (eventAction === "special_read_doc" && refId > 0) {
+      if (eventAction === "special_read_doc" && refId > 0 && (!progression.enabled || progression.elapsed(db,user.id,"doc:"+refId)>=300000)) {
         const validDoc = db.prepare("SELECT id FROM documents WHERE id=? AND status='approved'").get(refId);
         if (validDoc) recordSpecialQuestProgress(db, user.id, "document_read", 1, `document:${refId}`);
       }
@@ -1791,93 +1922,91 @@ function handleHandbookApi(ctx) {
 
     return (async () => {
       const body = await readJSON(request).catch(() => ({}));
-      const mode = body.mode === "x10" ? "x10" : "x1";
-      const keyCost = mode === "x10" ? 9 : 1;
-      const rollCount = mode === "x10" ? 10 : 1;
+      const execute = () => {
+        const mode = body.mode === "x10" ? "x10" : "x1";
+        const keyCost = mode === "x10" ? 9 : 1;
+        const rollCount = mode === "x10" ? 10 : 1;
 
-      const wallet = getOrCreateChestWallet(db, user.id);
-      if ((wallet.keys_count || 0) < keyCost) {
-        return error(response, 400, `Bạn cần ${keyCost} chìa khóa để mở (hiện có ${wallet.keys_count || 0} chìa).`);
-      }
-
-      const deductRes = db.prepare("UPDATE user_chest_wallet SET keys_count = keys_count - ?, total_opened = total_opened + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND keys_count >= ?")
-        .run(keyCost, rollCount, user.id, keyCost);
-      if (!deductRes || deductRes.changes === 0) {
-        return error(response, 400, "Không đủ chìa khóa để mở rương.");
-      }
-
-      const userRow = db.prepare("SELECT id, role FROM users WHERE id = ?").get(user.id);
-      const streakNow = calculateUserStreak(user.id);
-      const maxShields = streakNow.maxShields || getMaxShieldsForStreak(streakNow.streak || 0);
-      const results = [];
-      let monthOpened = Number(wallet.month_opened || 0);
-      let pity10 = Number(wallet.pity_10 || 0);
-      let pity50 = Number(wallet.pity_50 || 0);
-
-      for (let i = 0; i < rollCount; i++) {
-        monthOpened += 1;
-        pity10 += 1;
-        pity50 += 1;
-
-        const rollOptions = {};
-        if (pity50 >= 50) {
-          // Mỗi 50 lượt: chắc chắn nhận 1 Cực phẩm (Nấm thần kỳ)
-          rollOptions.exactItemKey = "mythic_mushroom";
-        } else if (pity10 >= 10) {
-          // Mỗi 10 lượt không trúng Tím+: chắc chắn nhận Hiếm (Tím) trở lên
-          rollOptions.minRarity = "epic";
-        } else if (pity10 < 7) {
-          // Cơ chế ngầm: giảm xác suất ra Tím/Vàng sớm trước lượt thứ 7
-          rollOptions.suppressEarlyEpic = true;
+        const wallet = getOrCreateChestWallet(db, user.id);
+        if ((wallet.keys_count || 0) < keyCost) {
+          return error(response, 400, `Bạn cần ${keyCost} chìa khóa để mở (hiện có ${wallet.keys_count || 0} chìa).`);
         }
 
-        const picked = rollWeightedReward(rollOptions);
-        const reward = processChestRollForUser(db, user.id, picked, userRow, { maxShields });
-
-        // Nếu ra Tím (epic), Vàng (legendary) hoặc Đỏ (mythic) -> reset chu kỳ 10 lượt về 0
-        if (reward.rarity === "epic" || reward.rarity === "legendary" || reward.rarity === "mythic") {
-          pity10 = 0;
+        const deductRes = db.prepare("UPDATE user_chest_wallet SET keys_count = keys_count - ?, total_opened = total_opened + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND keys_count >= ?")
+          .run(keyCost, rollCount, user.id, keyCost);
+        if (!deductRes || deductRes.changes === 0) {
+          return error(response, 400, "Không đủ chìa khóa để mở rương.");
         }
-        // Nếu ra Đỏ (mythic_mushroom) -> reset chu kỳ 50 lượt về 0
-        if (reward.rarity === "mythic") {
-          pity50 = 0;
+
+        const userRow = db.prepare("SELECT id, role FROM users WHERE id = ?").get(user.id);
+        const streakNow = calculateUserStreak(user.id);
+        const maxShields = streakNow.maxShields || getMaxShieldsForStreak(streakNow.streak || 0);
+        const results = [];
+        let monthOpened = Number(wallet.month_opened || 0);
+        let pity10 = Number(wallet.pity_10 || 0);
+        let pity50 = Number(wallet.pity_50 || 0);
+
+        for (let i = 0; i < rollCount; i++) {
+          monthOpened += 1;
+          pity10 += 1;
+          pity50 += 1;
+
+          const rollOptions = {};
+          if (pity50 >= 50) {
+            rollOptions.exactItemKey = "mythic_mushroom";
+          } else if (pity10 >= 10) {
+            rollOptions.minRarity = "epic";
+          } else if (pity10 < 7) {
+            rollOptions.suppressEarlyEpic = true;
+          }
+
+          const picked = rollWeightedReward(rollOptions);
+          const reward = processChestRollForUser(db, user.id, picked, userRow, { maxShields, source:"chest:"+(wallet.total_opened+i+1) });
+
+          if (reward.rarity === "epic" || reward.rarity === "legendary" || reward.rarity === "mythic") {
+            pity10 = 0;
+          }
+          if (reward.rarity === "mythic") {
+            pity50 = 0;
+          }
+
+          db.prepare(`
+            INSERT INTO chest_open_logs (user_id, open_mode, item_key, item_name, rarity, quantity, is_converted, converted_points)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(user.id, mode, reward.itemKey, reward.name, reward.rarity, reward.quantity || 1, reward.isConverted ? 1 : 0, reward.convertedPoints || 0);
+
+          results.push(reward);
         }
 
         db.prepare(`
-          INSERT INTO chest_open_logs (user_id, open_mode, item_key, item_name, rarity, quantity, is_converted, converted_points)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(user.id, mode, reward.itemKey, reward.name, reward.rarity, reward.quantity || 1, reward.isConverted ? 1 : 0, reward.convertedPoints || 0);
+          UPDATE user_chest_wallet
+          SET pity_counter = ?, month_opened = ?, pity_10 = ?, pity_50 = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ?
+        `).run(pity10, monthOpened, pity10, pity50, user.id);
 
-        results.push(reward);
-      }
-
-      db.prepare(`
-        UPDATE user_chest_wallet
-        SET pity_counter = ?, month_opened = ?, pity_10 = ?, pity_50 = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-      `).run(pity10, monthOpened, pity10, pity50, user.id);
-
-      const updatedWallet = getOrCreateChestWallet(db, user.id);
-      recordSpecialQuestProgress(db, user.id, "chest_open", rollCount, `${updatedWallet.total_opened}`);
-      for (const result of results) {
-        if (!result.isConverted && (result.rarity === "rare" || result.rarity === "epic") && result.itemKey !== "trial_decor" && result.itemKey !== "study_bg") {
-          recordSpecialQuestProgress(db, user.id, "rare_chest", 1, `${updatedWallet.total_opened}:${result.itemKey}:${results.indexOf(result)}`, { itemKey: result.itemKey, rarity: result.rarity });
+        const updatedWallet = getOrCreateChestWallet(db, user.id);
+        recordSpecialQuestProgress(db, user.id, "chest_open", rollCount, `${updatedWallet.total_opened}`);
+        for (const result of results) {
+          if (!result.isConverted && (result.rarity === "rare" || result.rarity === "epic") && result.itemKey !== "trial_decor" && result.itemKey !== "study_bg") {
+            recordSpecialQuestProgress(db, user.id, "rare_chest", 1, `${updatedWallet.total_opened}:${result.itemKey}:${results.indexOf(result)}`, { itemKey: result.itemKey, rarity: result.rarity });
+          }
         }
-      }
-      const syncedShields = reconcileUserShields(db, user.id, maxShields);
+        const syncedShields = reconcileUserShields(db, user.id, maxShields);
 
-      return json(response, 200, {
-        ok: true,
-        mode,
-        keyCost,
-        keysCount: updatedWallet.keys_count || 0,
-        shields: syncedShields,
-        maxShields,
-        guaranteeStatus: getGuaranteeStatus(db, user.id, updatedWallet),
-        exchangeBanner: getExchangeBannerForUser(db, user.id),
-        results,
-        inventory: getFormattedUserInventory(db, user.id)
-      });
+        return json(response, 200, {
+          ok: true,
+          mode,
+          keyCost,
+          keysCount: updatedWallet.keys_count || 0,
+          shields: syncedShields,
+          maxShields,
+          guaranteeStatus: getGuaranteeStatus(db, user.id, updatedWallet),
+          exchangeBanner: getExchangeBannerForUser(db, user.id),
+          results,
+          inventory: getFormattedUserInventory(db, user.id)
+        });
+      };
+      return progression.enabled ? progression.atomic(db,execute) : execute();
     })();
   }
 
@@ -1896,7 +2025,7 @@ function handleHandbookApi(ctx) {
       if (!item) return error(response, 404, "Không tìm thấy vật phẩm trong túi đồ hoặc đã hết hạn.");
 
       if (item.category === "the_diem") {
-        const alreadyActive = db.prepare(`
+        const alreadyActive = progression.enabled ? db.prepare("SELECT id FROM user_inventory WHERE user_id=? AND item_key GLOB ? AND activated_at IS NOT NULL AND remaining_bonus>0").get(user.id,item.item_key.slice(0,-1)+"*") : db.prepare(`
           SELECT id FROM user_inventory
           WHERE user_id = ? AND category = 'the_diem' AND activated_at IS NOT NULL AND remaining_bonus > 0
         `).get(user.id);
@@ -1923,7 +2052,6 @@ function handleHandbookApi(ctx) {
     })();
   }
 
-  // Test helper dành riêng cho Quản trị viên trên môi trường thử nghiệm (Cấp nhanh chìa khóa để test Mở x1 / Mở x10)
   if (method === "POST" && pathName === "/api/handbook/test/grant-keys") {
     const user = requireUser(request, response);
     if (!user) return true;
@@ -1973,7 +2101,6 @@ function handleHandbookApi(ctx) {
         return error(response, 400, `Bạn cần ${cost} Nấm thần kỳ để đổi phần thưởng này (hiện có ${mushroomCount}).`);
       }
 
-      // Trừ Nấm thần kỳ từ user_inventory
       let toDeduct = cost;
       const mushRows = db.prepare("SELECT id, quantity FROM user_inventory WHERE user_id = ? AND item_key = 'mythic_mushroom' AND quantity > 0 ORDER BY id ASC").all(user.id);
       for (const r of mushRows) {
@@ -2010,7 +2137,6 @@ function handleHandbookApi(ctx) {
     })();
   }
 
-  // API nhận quà tặng từ Admin gửi qua Thông báo
   const giftClaimMatch = pathName.match(/^\/api\/handbook\/gifts\/(\d+)\/claim$/);
   if (method === "POST" && giftClaimMatch) {
     const user = requireUser(request, response);
@@ -2031,7 +2157,6 @@ function handleHandbookApi(ctx) {
     }
   }
 
-  // Test helper dành riêng cho Quản trị viên: Reset mốc quay Cực phẩm & lịch sử đổi thưởng banner hiện tại để test
   if (method === "POST" && pathName === "/api/handbook/test/reset-mythics") {
     const user = requireUser(request, response);
     if (!user) return true;
@@ -2067,10 +2192,9 @@ function resolveGiftItemDisplay(rewardKind, itemKey, level = 1) {
     const roman = lv === 3 ? "III" : "II";
     itemName = `${meta.name} (Cấp ${roman})`;
   }
-  return { itemKey, level: leveledKeys.has(itemKey) ? lv : (itemKey === "double_pts_2" ? 2 : (itemKey === "double_pts_3" ? 3 : 1)), itemName };
+  return { itemKey, level: leveledKeys.has(itemKey) ? lv : (itemKey.startsWith("double_") ? Number(itemKey.slice(-1)) : 1), itemName };
 }
 
-/** Create a pending Admin gift record and return its formatted CTA label ("Nhận x<qty> <Tên>"). */
 function createHandbookGiftClaim(db, { targetUserId, actorId = null, rewardKind = "keys", itemKey = null, level = 1, quantity = 1 }) {
   const qty = Math.min(999, Math.max(1, parseInt(quantity, 10) || 1));
   const resolved = resolveGiftItemDisplay(rewardKind, itemKey, level);
@@ -2095,7 +2219,6 @@ function createHandbookGiftClaim(db, { targetUserId, actorId = null, rewardKind 
   };
 }
 
-/** Atomically claim an Admin gift into the recipient's chest wallet, shields, or inventory. */
 function claimHandbookGift(db, user, giftId, calculateUserStreakFn) {
   const claim = db.prepare("SELECT * FROM admin_gift_claims WHERE id = ? AND user_id = ?").get(giftId, user.id);
   if (!claim) return { notFound: true };
@@ -2122,10 +2245,11 @@ function claimHandbookGift(db, user, giftId, calculateUserStreakFn) {
   } else if (claim.item_key && claim.item_key.startsWith("pts_")) {
     const unitPts = parseInt(claim.item_key.split("_")[1], 10) || 1;
     const totalPts = unitPts * qty;
-    grantActivityPointsWithDouble(db, user.id, "admin_gift_points", totalPts, "handbook", claim.id, `Quà tặng từ RE:SEARCH: +${totalPts}đ`);
+    if (progression.enabled) progression.credit(db,user.id,"gift:"+claim.id,"Quà tặng từ RE:SEARCH",0,totalPts*progression.rate);
+    else grantActivityPointsWithDouble(db, user.id, "admin_gift_points", totalPts, "handbook", claim.id, `Quà tặng từ RE:SEARCH: +${totalPts}đ`);
   } else if (claim.item_key && claim.item_key.startsWith("shield_")) {
     const streakInfo = typeof calculateUserStreakFn === "function" ? calculateUserStreakFn(user.id) : { streak: 0 };
-    const maxShields = getMaxShieldsForStreak(streakInfo.streak || 0);
+    const maxShields = streakInfo.maxShields || getMaxShieldsForStreak(streakInfo.streak || 0);
     grantShieldWithCapacity(
       db,
       user.id,
@@ -2134,14 +2258,15 @@ function claimHandbookGift(db, user, giftId, calculateUserStreakFn) {
       meta.durationDays || null,
       meta.rarity || "common",
       maxShields,
-      qty
+      qty,
+      "Quà tặng từ RE:SEARCH"
     );
   } else if (claim.item_key) {
     const extra = { rarity: meta.rarity || "common", meta: {} };
     if (claim.item_key === "arena_hourglass") extra.meta.freezeSeconds = lv * 5;
     else if (claim.item_key === "arena_eye") extra.meta.charges = lv === 3 ? 5 : (lv === 2 ? 3 : 1);
     else if (claim.item_key === "arena_cloak") extra.meta.fixLimit = lv;
-    else if (claim.item_key.startsWith("double_pts_")) extra.bonusCap = meta.bonusCap || (lv * 5);
+    else if (claim.item_key.startsWith("double_")) extra.bonusCap = meta.bonusCap || (lv * 5);
 
     if (meta.category === "the_diem") {
       for (let i = 0; i < qty; i++) {
@@ -2165,6 +2290,7 @@ function claimHandbookGift(db, user, giftId, calculateUserStreakFn) {
 }
 
 module.exports = {
+  trialTools,
   DAILY_TASKS_CONFIG,
   STUDY_WALLPAPER_CATALOG,
   ITEM_METADATA,
@@ -2173,6 +2299,7 @@ module.exports = {
   getMaxShieldsForStreak,
   reconcileUserShields,
   grantShieldWithCapacity,
+  grantStudyBlocks,
   recordDailyTaskProgress,
   applyActiveDoubleBonus,
   grantActivityPointsWithDouble,

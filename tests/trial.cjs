@@ -1,0 +1,549 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const http = require("node:http");
+const { Readable, Writable } = require("node:stream");
+const { DatabaseSync } = require("node:sqlite");
+const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rs-check-"));
+fs.mkdirSync(path.join(dir, "scripts"));
+for (const file of [
+  "server.js",
+  "app-version.cjs",
+  "auth-secrets.cjs",
+  "scripts/app-build.cjs",
+  "handbook_system.js",
+  "progression.cjs",
+  "namecard-grid.js",
+  "arena_roster.json",
+  "package.json",
+  "index.html",
+  "app.js",
+  "styles.css",
+])
+  fs.copyFileSync(path.join(__dirname, "..", file), path.join(dir, file));
+fs.cpSync(path.join(__dirname, "../public/assets/points"), path.join(dir, "public/assets/points"), {
+  recursive: true,
+});
+if (!process.argv.includes("--control")) process.argv.push("--trial");
+process.env.RESEARCH_DB_DIR = path.join(dir, "control");
+process.env.RESEARCH_DB_PATH = path.join(dir, "control", "control.db");
+let server;
+http.Server.prototype.listen = function () {
+  server = this;
+};
+require(path.join(dir, "server.js"));
+const progress = require(path.join(dir, "progression.cjs"));
+const handbook = require(path.join(dir, "handbook_system.js"));
+const db = new DatabaseSync(
+  progress.trial
+    ? path.join(dir, "scratch", "progression-trial", "trial.db")
+    : process.env.RESEARCH_DB_PATH,
+);
+let cookie = "",
+  csrf = "";
+async function api(url, body, status = 200, method = body ? "POST" : "GET") {
+  const req = Readable.from(body ? [JSON.stringify(body)] : []);
+  req.headers = { host: "127.0.0.1:3100", "x-csrf-token": csrf, cookie, "x-research-trial": "start" };
+  req.url = url;
+  req.method = method;
+  req.socket = { remoteAddress: "127.0.0.1" };
+  let text = "";
+  const res = new Writable({
+    write(chunk, enc, next) {
+      text += chunk;
+      next();
+    },
+  });
+  res.req = req;
+  res.writeHead = (n) => {
+    res.statusCode = n;
+  };
+  res.setHeader = (name, v) => {
+    if (name === "Set-Cookie") cookie = v.split(";")[0];
+  };
+  const done = new Promise((resolve) => res.once("finish", resolve));
+  server.emit("request", req, res);
+  await done;
+  assert.equal(res.statusCode, status, url + " " + text.slice(0, 300));
+  return url.startsWith("/api/") ? JSON.parse(text) : text;
+}
+const state = () => api("/api/handbook/state");
+async function main() {
+  await api("/api/health");
+  const html = await api("/");
+  assert.equal(html.includes("journey.js"), progress.enabled);
+  if (progress.enabled) {
+    assert.ok((await api("/public/assets/points/journey.js")).includes("window.rsJourney"));
+    assert.equal((await state()).trial, progress.trial);
+    await api("/api/handbook/discover", { key: "shelf", answer: 1 }, 401);
+    await api("/api/me/points-history?kind=rp", null, 401);
+  }
+  if (!progress.trial) {
+    await api("/api/auth/register", {email:"test@testing.invalid", password:"local-research-123", displayName:"Học viên"},201);
+    const profile = await api("/api/session");
+    const id = profile.user.id;
+    assert.equal((await state()).locked,true);
+    db.exec("DELETE FROM kv_store WHERE key IN ('progression_rollout_v1','progression_grace_v1')");
+    db.prepare("INSERT OR IGNORE INTO user_streak_shields(user_id,shields) VALUES(?,0)").run(id);
+    db.prepare("UPDATE user_streak_shields SET custom_streak=7 WHERE user_id=?").run(id);
+    progress.init(db);
+    const existing = await state();
+    assert.equal(existing.progression.existingMember,true);
+    assert.equal(existing.progression.steps.length,9);
+    assert.ok(!existing.locked);
+    assert.ok(progress.hasPerk(db,id,18,3));
+    assert.ok(!progress.hasPerk(db,id,20,50));
+    const decor = async () => (await api("/api/users/" + id + "/namecard")).user.limitedItems;
+    const items = await decor();
+    assert.equal(items.covers.mua_anh_dao_no.remainingDays,30);
+    assert.ok(!items.covers.vuong_quoc_mua_dong.isUnlocked);
+    assert.equal(items.frames.leaves.remainingDays,30);
+    const until = progress.rolloutAccess(db,id).until;
+    progress.init(db);
+    assert.equal(progress.rolloutAccess(db,id).until,until);
+    db.prepare("UPDATE progression_grace SET expires_at=0 WHERE user_id=?").run(id);
+    assert.ok(!progress.hasPerk(db,id,18,3));
+    assert.ok(progress.handbookOpen(db,id));
+    assert.ok(!(await decor()).covers.mua_anh_dao_no.isUnlocked);
+    progress.credit(db,id,"test:level","Kiểm tra",1600,0);
+    assert.ok((await decor()).covers.mua_anh_dao_no.isPermanent);
+    return;
+  }
+  await api("/api/trial/start", {}, 201);
+  const session = await api("/api/session");
+  csrf = session.csrfToken;
+  let uid = session.user.id;
+  const s = await state();
+  assert.ok(s.locked);
+  assert.equal(s.progression.level,1);
+  assert.equal(s.tasks,undefined);
+  await api("/api/handbook/heartbeat",{visibleSeconds:60},403);
+  assert.equal(s.progression.xp, 0);
+  assert.equal((await state()).progression.rp, 0);
+  await api("/api/users/" + uid + "/namecard");
+  assert.equal((await state()).progression.xp, 5);
+  const context = {
+    window: {},
+    document: {
+      body: { append() {} },
+      querySelector() {
+        return null;
+      },
+      createElement() {
+        return { addEventListener() {}, setAttribute() {} };
+      },
+    },
+  };
+  require("node:vm").runInNewContext(
+    fs.readFileSync(path.join(dir, "public/assets/points/journey.js"), "utf8"),
+    context,
+  );
+  const ui = context.window.rsJourney;
+  assert.equal(ui.withIcons("Thẻ x2 RP III"), "Thẻ x2 RP III");
+  assert.equal(ui.withIcons("Thẻ x2 XP II"), "Thẻ x2 XP II");
+  assert.ok(ui.withIcons("20 RP + Thẻ x2 RP III").endsWith(" + Thẻ x2 RP III"));
+  assert.ok(ui.withIcons("9 chìa khoá").includes('aria-label="Chìa khóa"'));
+  assert.ok(ui.withIcons("10 chìa khóa").includes('aria-label="Chìa khóa"'));
+  const captured = (snapshot) => ({
+    ...snapshot,
+    ledger: Object.fromEntries(
+      ["rp", "xp", "ap", "shield", "keys"].map((k) => [k, progress.history(db, uid, k)]),
+    ),
+  });
+  const samples = [captured(s.progression)];
+  const before = s.progression;
+  assert.equal(before.xp, 0);
+  assert.equal(before.today, 0);
+  for (const [xp, level] of [
+    [0, 1],
+    [4, 1],
+    [5, 2],
+    [224, 9],
+    [225, 10],
+    [326, 10],
+    [327, 11],
+    [3025, 30],
+    [7235, 50],
+    [1e7, 100],
+  ])
+    assert.equal(progress.levelOf(xp).level, level);
+
+  const p = () => progress.snapshot(db, uid);
+  const collect = async () => {
+    const x = (await state()).progression;
+    samples.push(captured(x));
+    return x;
+  };
+  const quest = handbook.getSpecialQuestCycle(db);
+  db.prepare(
+    "UPDATE special_quest_cycles SET quest_key='activity_points',target=15,reward_json=? WHERE cycle_key=?",
+  ).run("{}", quest.cycle_key);
+  await collect();
+  await api("/api/me/avatar", { avatar: "🌿" }, 200, "PATCH");
+  await collect();
+  await api("/api/me/profile", { coverImage: "khu_rung_tri_thuc", namecardFrame: "leaves" }, 403, "PATCH");
+  const post = before.guideId;
+  assert.ok(post);
+  await api("/api/posts/" + post);
+  const heartbeat = (action, status = 200) => api("/api/handbook/heartbeat", { action, refId: post }, status);
+  await heartbeat("read_post", 400);
+  await heartbeat("start_post");
+  await heartbeat("read_post", 400);
+  db.prepare("UPDATE trial_time SET started=started-61000 WHERE user_id=? AND kind=?").run(
+    uid,
+    "post:" + post,
+  );
+  await heartbeat("read_post");
+  await heartbeat("read_post");
+  assert.equal((await collect()).xp, 30);
+  await api("/api/posts/" + post + "/save", {});
+  await collect();
+  const answer = (key, answer, status) => api("/api/handbook/discover", { key, answer }, status);
+  await answer("arena",2,400);
+  await answer("profile", 0, 400);
+  await api("/api/documents");
+  await answer("doc",1,400);
+  await answer("doc",0);
+  await collect();
+  await answer("shelf", 0, 400);
+  await answer("shelf", 1);
+  await answer("shelf", 1);
+  await collect();
+  await api("/api/study/sync", { mode: "focus", isRunning: true });
+  await answer("study",1);
+  await collect();
+
+  await api("/api/competition/status");
+  await answer("arena", 1, 400);
+  await answer("arena", 2);
+  assert.equal(p().xp,225);
+  assert.equal((await collect()).level,10);
+  assert.deepEqual(p().awards.map(a=>a.level), [2,3,4,5,6,7,8,9,10]);
+  const beforeAck = p().rp;
+  await api("/api/trial/level-seen",{level:2});
+  await api("/api/trial/level-seen",{level:2});
+  assert.equal(p().awards[0].level,3);
+  assert.equal(p().rp,beforeAck);
+  assert.equal(p().graduated,false);
+  assert.equal((await state()).locked,true);
+  await answer("explore",[1,2],400);
+  await answer("explore",[1,2,0],400);
+  await answer("explore",[1,2,4]);
+  const graduate = await state();
+  await api("/api/documents");
+  await api("/api/study/sync",{mode:"focus",isRunning:true});
+  samples.push(captured(graduate.progression));
+  db.exec("SAVEPOINT simulate_days");
+  const initial = p().rp;
+  const real = Date.now;
+  for (let i = 1; i <= 6; i++) {
+    Date.now = () => real() + i * 86400000 * 2;
+    progress.settle(db, uid, handbook.trialTools(db, uid));
+    progress.settle(db, uid, handbook.trialTools(db, uid));
+    assert.equal(p().days, i + 1);
+    samples.push(captured(p()));
+  }
+  Date.now = real;
+  assert.equal(p().rp, initial + 300);
+  assert.equal(
+    db.prepare("SELECT keys_count FROM user_chest_wallet WHERE user_id=?").get(uid).keys_count,
+    29,
+  );
+  db.exec("ROLLBACK TO simulate_days;RELEASE simulate_days");
+  assert.equal(graduate.progression.rp, 815);
+  assert.equal(graduate.progression.days, 1);
+  assert.equal(graduate.progression.graduated, true);
+  assert.equal(graduate.keysCount, 19);
+  assert.equal(graduate.shields, 3);
+  assert.equal((await state()).keysCount, 19);
+  const nc = await api("/api/users/" + uid + "/namecard");
+  assert.equal(nc.user.level, 10);
+  assert.ok(nc.user.limitedItems.frames.leaves.isPermanent);
+  assert.ok(nc.user.limitedItems.covers.khu_rung_tri_thuc.isPermanent);
+  assert.equal(nc.user.rp, undefined);
+  assert.equal(nc.user.graduated, true);
+  await api("/api/me/profile", { coverImage: "khu_rung_tri_thuc", namecardFrame: "leaves" }, 200, "PATCH");
+  const equipped = await api("/api/users/" + uid + "/namecard");
+  assert.equal(equipped.user.coverImage, "khu_rung_tri_thuc");
+  assert.equal(equipped.user.namecardFrame, "leaves");
+  const ledger = (kind, before = 0) => api("/api/me/points-history?kind=" + kind + "&before=" + before);
+  await api("/api/me/points-history?kind=other", null, 400);
+  await api("/api/me/points-history?kind=xp&before=-1", null, 400);
+  assert.equal((await ledger("shield")).rows.filter((r) => r.label === "Khiên tốt nghiệp").length, 2);
+  assert.equal(
+    (await ledger("xp")).rows.reduce((n, r) => n + r.amount, 0),
+    p().xp,
+  );
+  assert.equal(
+    (await ledger("rp")).rows.reduce((n, r) => n + r.amount, 0),
+    p().rp,
+  );
+  const cards = graduate.inventory.filter((i) => i.category === "the_diem");
+  assert.equal(cards.length, 2);
+  assert.deepEqual(cards.map((c) => c.name).sort(), ["Thẻ x2 RP III", "Thẻ x2 XP III"]);
+  const filtered = async (kind, flow) =>
+    (await api("/api/me/points-history?kind=" + kind + "&flow=" + flow)).rows;
+  await api("/api/me/points-history?kind=ap&flow=invalid", null, 400);
+  assert.deepEqual(
+    (await filtered("shield", "in")).map((r) => r.itemKey),
+    ["shield_milestone", "shield_milestone", "shield_normal"],
+  );
+  assert.deepEqual(await filtered("shield", "out"), []);
+  for (const card of cards) {
+    assert.equal(card.quantity, 2);
+    assert.equal(card.remainingBonus, 75);
+    await api("/api/handbook/inventory/use", { inventoryId: card.id });
+    await api("/api/handbook/inventory/use", { inventoryId: card.batches[1].id }, 400);
+  }
+  assert.equal((await state()).specialQuest,null);
+  progress.credit(db,uid,"test:special","Mở nhiệm vụ đặc biệt",720,0);
+  assert.equal(progress.levelReward(51).rp,245);
+  assert.equal(progress.levelReward(100).rp,265);
+  for (let level=2; level<=100; level++) assert.equal(progress.levelReward(level).rp % 5,0);
+  const savedRP = p().rp;
+  const postBody = {
+    title: "Bài kiểm tra tích luỹ kinh nghiệm",
+    content: "Chia sẻ kinh nghiệm tìm kiếm tài liệu học thuật trên diễn đàn.",
+    topic: "Thảo luận chung",
+  };
+  await api("/api/posts", postBody, 201);
+  await api("/api/posts", { ...postBody, title: "Bài kiểm tra tích luỹ thứ hai" }, 201);
+  await api("/api/posts", { ...postBody, title: "Bài kiểm tra vượt trần bài viết" }, 201);
+  assert.equal(p().today, 9);
+  assert.equal(p().rp, savedRP + 90);
+  assert.equal(p().xp, 1000);
+  const earn = (type, amount, id) =>
+    progress.contribution(db, uid, type, amount, "test", id, "Thử nghiệm").points;
+  assert.equal(earn("helpful_received", 2, 1), 2);
+  assert.equal(earn("weekly_active_reward", 5, 2), 5);
+  assert.equal(p().today, 9);
+  assert.equal(p().rp, savedRP + 90);
+  assert.equal(earn("response_created", 2, 3), 2);
+  assert.equal(earn("response_created", 2, 4), 2);
+  assert.equal(earn("document_discussion", 1, 5), 1);
+  assert.equal(p().today, 14);
+  assert.equal(earn("document_approved", 5, 7), 1);
+  assert.equal(earn("community_created", 15, 8), 0);
+  assert.equal(p().today, 15);
+  assert.equal(p().rp, savedRP + 150);
+  const comp = db.prepare("SELECT id FROM weekly_competitions LIMIT 1").get().id;
+  for (const phase of [1, 2, 3]) {
+    db.prepare(
+      "INSERT INTO competition_phase_results(competition_id,user_id,phase,best_score) VALUES(?,?,?,?)",
+    ).run(comp, uid, phase, 1000);
+    assert.equal(handbook.awardArenaPhasePoints(db, comp, phase).awarded, 1);
+    assert.equal(handbook.awardArenaPhasePoints(db, comp, phase).awarded, 0);
+  }
+  assert.equal(p().today, 15);
+  assert.equal(p().ap, 42);
+  assert.equal(p().rp, savedRP + 250 + 30);
+  assert.equal((await state()).specialQuest.rewardClaimed, true);
+  handbook.recordSpecialQuestProgress(db, uid, "activity_points", 15, "repeat");
+  assert.equal(p().rp, savedRP + 280);
+  const beforeChest = p();
+  const keysBefore = (await state()).keysCount;
+  const result = await api("/api/handbook/chest/open", { mode: "x10" });
+  assert.equal(result.results.length, 10);
+  assert.equal((await filtered("keys", "out"))[0].amount, -9);
+  assert.ok((await filtered("keys", "in")).every((r) => r.amount > 0));
+  assert.equal(
+    (await ledger("keys")).rows.reduce((n, r) => n + r.amount, 0),
+    result.keysCount,
+  );
+  assert.equal(result.keysCount, keysBefore - 9);
+  assert.equal(p().ap, beforeChest.ap);
+  assert.equal(p().xp, beforeChest.xp);
+  assert.equal(
+    p().rp,
+    beforeChest.rp + result.results.reduce((n, r) => n + (r.awardedRP || r.convertedRP || 0), 0),
+  );
+  db.prepare("UPDATE user_chest_wallet SET keys_count=8 WHERE user_id=?").run(uid);
+  await api("/api/handbook/chest/open", { mode: "x10" }, 400);
+  db.prepare("UPDATE trial_time SET started=started-1500000 WHERE user_id=? AND kind='focus'").run(uid);
+  const study = await api("/api/study/complete", { durationMinutes: 25 });
+  assert.equal(study.pointsAwarded, 0);
+  for (const key of ["light_streak", "active_60m", "reply_post", "arena_play"]) {
+    handbook.recordDailyTaskProgress(db, uid, key);
+    handbook.recordDailyTaskProgress(db, uid, key);
+  }
+  const daily = db
+    .prepare(
+      "SELECT SUM(xp-bonus_xp) xp, SUM(rp-bonus_rp) rp, SUM(bonus_xp) bx FROM reward_log WHERE user_id=? AND source GLOB 'daily:*'",
+    )
+    .get(uid);
+  assert.equal(daily.xp, 115);
+  assert.equal(daily.rp, 20);
+  assert.equal(daily.bx, 75);
+  assert.equal((await state()).progression.today, 15);
+  assert.equal(progress.day(Date.parse("2026-12-13T16:59:59Z")), "2026-12-13");
+  assert.equal(progress.day(Date.parse("2026-12-13T17:00:00Z")), "2026-12-14");
+  const postRef = db
+    .prepare(
+      "SELECT reference_id FROM contribution_events WHERE user_id=? AND event_type='post_created' AND points>0 LIMIT 1",
+    )
+    .get(uid).reference_id;
+  const balance = p().rp;
+  progress.contribution(db, uid, "post_hidden", -3, "post", postRef, "Ẩn");
+  assert.equal(p().rp, balance - 30);
+  assert.equal(p().today, 15);
+  progress.contribution(db, uid, "post_restored", 3, "post", postRef, "Hoàn");
+  assert.equal(p().rp, balance);
+  assert.equal(p().today, 15);
+  const apLog = await ledger("ap");
+  assert.ok(apLog.rows.some((r) => r.amount === -3));
+  assert.equal(
+    apLog.rows.reduce((n, r) => n + r.amount, 0),
+    p().ap,
+  );
+
+  for (let i = 0; i < 26; i++) progress.credit(db, uid, "entry" + i, "Page", 0, 1);
+  const page = await ledger("rp");
+  assert.equal(page.rows.length, 20);
+  assert.ok(page.before > 0);
+  const nextPage = await ledger("rp", page.before);
+  assert.ok(nextPage.rows.length > 0 && nextPage.rows.every((r) => r.id < page.before));
+
+  const saved = p().rp;
+  assert.throws(() =>
+    progress.atomic(db, () => {
+      progress.credit(db, uid, "failed", "Rollback", 1, 100);
+      throw Error("rollback");
+    }),
+  );
+  assert.equal(p().rp, saved);
+  assert.equal(progress.has(db, uid, "failed"), false);
+  cookie = "";
+  csrf = "";
+  await api("/api/trial/start", {}, 201);
+  const student = await api("/api/session");
+  uid = student.user.id;
+  csrf = student.csrfToken;
+  const gift=handbook.createHandbookGiftClaim(db,{targetUserId:uid,rewardKind:"item",itemKey:"double_rp_1"});
+  await api("/api/handbook/gifts/"+gift.id+"/claim",{});
+  const lockedState=await state();
+  assert.equal(lockedState.locked,true);
+  assert.ok(lockedState.inventory.some(item=>item.itemKey==="double_rp_1"));
+  assert.equal(lockedState.tasks,undefined);
+  assert.notEqual(uid, session.user.id);
+  assert.deepEqual((await ledger("ap")).rows, []);
+  await api("/api/study/sync",{mode:"focus",isRunning:true},403);
+  await api("/api/documents",null,403);
+  await api("/api/competition/status",null,403);
+  await api("/api/handbook/chest/open",{mode:"x1"},403);
+  for(const step of progress.steps.slice(0,6)) assert.ok(progress.discover(db,uid,step.key));
+  progress.credit(db,uid,"test:unlock","Cấp 10",225,0);
+  progress.credit(db,uid,"intro:explore","Sổ tay khám phá",0,0);
+  const focus = async (minutes) => {
+    await api("/api/study/sync", { mode: "focus", isRunning: true });
+    db.prepare("UPDATE trial_time SET started=started-? WHERE user_id=? AND kind='focus'").run(
+      minutes * 60000,
+      uid,
+    );
+    return (await api("/api/study/complete", { durationMinutes: minutes })).pointsAwarded;
+  };
+  assert.equal(await focus(25), 2);
+  assert.equal(await focus(50), 4);
+  for (let i = 0; i < 2; i++) {
+    const studyState = await state();
+    assert.equal(studyState.progression.today, 6);
+    assert.equal(studyState.tasks.find((t) => t.key === "study_25m").pointsEarned, 6);
+  }
+  assert.equal(await focus(125), 9);
+  assert.equal((await state()).progression.today, 15);
+  assert.equal((await ledger("ap")).rows.length, 8);
+  assert.equal((await ledger("rp")).rows.filter((r) => r.label === "Tự học").length, 8);
+  cookie = "";
+  csrf = "";
+  await api("/api/trial/start", {}, 201);
+  const writer = await api("/api/session");
+  uid = writer.user.id;
+  csrf = writer.csrfToken;
+  progress.credit(db,uid,"test:unlock","Cấp 10",225,0);
+  progress.credit(db,uid,"intro:explore","Sổ tay khám phá",0,0);
+  await state();
+  for (let i = 1; i <= 8; i++) {
+    await api("/api/posts/" + post + "/responses", { content: "Phản hồi thử nghiệm thứ " + i }, 201);
+  }
+  const replyState = await state();
+  const replyTask = replyState.tasks.find((t) => t.key === "reply_post");
+  assert.equal(replyTask.pointsEarned, 15);
+  assert.equal(replyTask.maxPointsPerDay, null);
+  assert.equal(replyState.progression.today, 15);
+  assert.equal(replyState.specialQuest, null);
+  assert.equal(replyState.progression.rp, 5 + 15 * 5 + 260);
+  assert.equal(
+    (await ledger("rp")).rows
+      .filter((row) => row.label === "Phản hồi")
+      .reduce((sum, row) => sum + row.amount, 0),
+    75,
+  );
+  assert.equal((await ledger("ap")).rows.length, 8);
+  assert.equal((await ledger("xp")).rows.filter((row) => row.label === replyTask.label).length, 1);
+  const shieldBalance = (await ledger("shield")).rows.length;
+  db.prepare(
+    "UPDATE user_inventory SET expires_at=datetime('now','-1 hour') WHERE user_id=? AND category='khien'",
+  ).run(uid);
+  handbook.getInventoryShieldsCount(db, uid);
+  handbook.getInventoryShieldsCount(db, uid);
+  const expired = (await ledger("shield")).rows;
+  assert.equal(expired.length, shieldBalance + 1);
+  assert.equal(expired[0].amount, -1);
+  assert.equal(expired[0].itemKey, "shield_normal");
+  const grant = (key, days, rarity) =>
+    handbook.grantShieldWithCapacity(db, uid, key, 1, days, rarity, 1, 1, "Quà tặng");
+  grant("shield_normal", 7, "common");
+  grant("shield_sparkle", 14, "rare");
+  grant("shield_radiant", 30, "legendary");
+  grant("shield_normal", 7, "common");
+  assert.equal(handbook.getInventoryShieldsCount(db, uid), 1);
+  const movements = (await ledger("shield")).rows.slice(0, 5).map((r) => [r.itemKey, r.amount]);
+  assert.deepEqual(movements, [
+    ["shield_radiant", 1],
+    ["shield_sparkle", -1],
+    ["shield_sparkle", 1],
+    ["shield_normal", -1],
+    ["shield_normal", 1],
+  ]);
+  handbook.consumeSoonestInventoryShield(db, uid);
+  assert.equal((await filtered("shield", "out"))[0].itemKey, "shield_radiant");
+  assert.equal(
+    (await ledger("shield")).rows.reduce((n, r) => n + r.amount, 0),
+    0,
+  );
+  const original = p();
+  assert.ok(progress.debit(db, uid, "test:debit", "Điều chỉnh thử nghiệm", 1, 2));
+  assert.equal(progress.debit(db, uid, "test:debit", "Điều chỉnh thử nghiệm", 1, 2), false);
+  assert.equal((await filtered("xp", "out"))[0].amount, -1);
+  assert.equal((await filtered("rp", "out"))[0].amount, -2);
+  assert.equal(p().xp, original.xp - 1);
+  assert.equal(p().rp, original.rp - 2);
+  assert.throws(() => progress.debit(db, uid, "test:excess", "Vượt số dư", original.xp, 0));
+  const prior = await ledger("shield");
+  progress.init(db);
+  assert.deepEqual(await ledger("shield"), prior);
+  assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
+  if (process.argv.includes("--preview")) {
+    const out = path.join(__dirname, "..", "scratch", "RESEARCH-Trial.html");
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    require("../scripts/trial-preview.cjs")(samples, out);
+    console.log(out);
+  }
+  console.log("9 steps, graduation, 7 days, caps, Arena, chest, cards, rollback passed");
+}
+process.on("exit", () => {
+  db.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+setTimeout(() => {
+  console.error("Timeout");
+  process.exit(2);
+}, 12000);
+main()
+  .then(() => {
+    console.log("OK");
+    process.exit(0);
+  })
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
