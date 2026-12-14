@@ -11028,7 +11028,7 @@ async function api(request, response, url) {
 
     if (minutes >= 25 || totalTodayMinutes >= 25) {
       const eligibleMinutes = progress.enabled ? db.prepare("SELECT coalesce(sum(duration_minutes),0) n FROM study_logs WHERE user_id=? AND date(completed_at,'+7 hours')=? AND id>coalesce((SELECT study_id FROM trial_handbook_unlock WHERE user_id=?),0)").get(userId,todayVNStudy,userId).n : totalTodayMinutes;
-      if(eligibleMinutes>=25) studyTaskRes = handbook.recordDailyTaskProgress(db, userId, "study_25m", 0);
+      if(eligibleMinutes>=25) studyTaskRes = handbook.recordDailyTaskProgress(db, userId, "study_25m", Math.floor(eligibleMinutes/25));
       if (progress.enabled) {
         db.prepare("INSERT OR IGNORE INTO activity_days(user_id,activity_date) VALUES (?,?)").run(userId, todayVNStudy);
         recordUserActivity(userId);
@@ -12806,6 +12806,7 @@ async function api(request, response, url) {
       `).run(sessionToken, user.id, comp.id, phase, attemptNumber, nowMs, ARENA_QUESTION_SECONDS, ARENA_QUESTION_SECONDS, isOnTime, JSON.stringify(loadoutItems));
 
       activeSession = db.prepare("SELECT * FROM competition_sessions WHERE session_token = ?").get(sessionToken);
+      if (progress.enabled) handbook.recordDailyTaskProgress(db,user.id,"arena_play",activeSession.id);
     }
 
     const questions = getCompetitionQuestionsForUser(rawQuestions, {
@@ -12843,7 +12844,6 @@ async function api(request, response, url) {
         }
       } catch { }
     }
-    if (progress.enabled) handbook.recordDailyTaskProgress(db,user.id,"arena_play",comp.id);
     const allowArenaItems = true;
     const arenaInventory = handbook.getFormattedUserInventory(db, user.id).filter(it => it.category === "dau_truong");
 

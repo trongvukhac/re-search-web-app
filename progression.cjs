@@ -272,11 +272,20 @@ function bonus(db, uid, kind, amount) {
     db.prepare("UPDATE user_inventory SET remaining_bonus=remaining_bonus-? WHERE id=?").run(extra, card.id);
   return extra;
 }
+function xpAvailable(db, uid, today = day()) {
+  const offset = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
+  const used = db.prepare(`SELECT coalesce(sum(xp),0) n FROM reward_log
+    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND xp>0 AND source NOT GLOB 'intro:*'`)
+    .get(uid, today, "-" + offset + " days", today).n;
+  return Math.max(0, 1000 - used);
+}
 function credit(db, uid, source, label, xp, rp, double = false) {
   if (![xp, rp].every(Number.isSafeInteger) || xp < 0 || rp < 0) throw Error("Giá trị thưởng không hợp lệ");
   return atomic(db, () => {
     if (has(db, uid, source)) return false;
-    const bx = double ? bonus(db, uid, "xp", xp) : 0;
+    const available = xp && !source.startsWith("intro:") ? xpAvailable(db, uid) : xp * 2;
+    xp = Math.min(xp, available);
+    const bx = double ? bonus(db, uid, "xp", Math.min(xp, available - xp)) : 0;
     const br = double ? bonus(db, uid, "rp", rp) : 0;
     db.prepare(
       "INSERT INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp) VALUES(?,?,?,?,?,?,?,?)",
@@ -303,7 +312,8 @@ function totals(db, uid) {
     .get(uid);
   return { ...levelOf(row.xp), rp: row.rp };
 }
-const types = Object.keys(apSources);
+const taskTypes = new Set(["login","read_post","read_doc","light_streak","arena_play","active_60m"].map(key => "handbook_" + key));
+const types = [...Object.keys(apSources), ...taskTypes];
 function todayAP(db, uid) {
   return db
     .prepare(
@@ -326,7 +336,7 @@ function contribution(db, uid, type, amount, refType, refId, reason, phase) {
           : type + ":" + refType + ":" + refId;
     if ((arena || normal) && has(db, uid, source)) return { points: 0 };
     let points = amount;
-    if (normal && points > 0) {
+    if ((normal || taskTypes.has(type)) && points > 0) {
       points = Math.min(amount, Math.max(0, cap - todayAP(db, uid)));
       if (points < amount) reason = (reason || apSources[type]) + " (Trần 15 AP/ngày)";
     }
@@ -358,11 +368,12 @@ function contribution(db, uid, type, amount, refType, refId, reason, phase) {
     return { points, id };
   });
 }
-function daily(db, uid, key, label) {
+function daily(db, uid, key, label, source) {
   const reward = tasks[key];
   if (!reward) return;
-  credit(db, uid, "daily:" + day() + ":" + key, label, ...reward, true);
+  if (!credit(db, uid, source, label, ...reward, true)) return false;
   if (key === "read_post" || key === "read_doc") discover(db, uid, key.slice(5));
+  return true;
 }
 function discover(db, uid, key) {
   const step = steps.find((s) => s.key === key);
@@ -556,7 +567,7 @@ module.exports = {
   has,
   totals,
   contribution,
-  todayAP,
+  todayAP, xpAvailable,
   daily,
   discover,
   quiz,

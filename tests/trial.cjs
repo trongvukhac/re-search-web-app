@@ -106,6 +106,9 @@ async function main() {
     assert.ok(progress.handbookOpen(db,id));
     assert.ok(!(await decor()).covers.mua_anh_dao_no.isUnlocked);
     progress.credit(db,id,"test:level","Kiểm tra",1600,0);
+    assert.equal(progress.xpAvailable(db,id),0);
+    db.prepare("UPDATE reward_log SET day=date(day,'-7 days') WHERE user_id=? AND source='test:level'").run(id);
+    progress.credit(db,id,"test:level-next","Tuần tiếp theo",605,0);
     assert.ok((await decor()).covers.mua_anh_dao_no.isPermanent);
     return;
   }
@@ -296,6 +299,33 @@ async function main() {
     await api("/api/handbook/inventory/use", { inventoryId: card.batches[1].id }, 400);
   }
   assert.equal((await state()).specialQuest,null);
+  db.exec("SAVEPOINT daily_limits");
+  assert.equal(progress.xpAvailable(db,uid),995);
+  progress.credit(db,uid,"test:near","Gần trần",977,0);
+  const remaining = () => db.prepare("SELECT remaining_bonus n FROM user_inventory WHERE user_id=? AND item_key='double_xp_3' AND activated_at IS NOT NULL").get(uid).n;
+  const runTask = (key, ref) => handbook.recordDailyTaskProgress(db,uid,key,ref);
+  const xpBefore = p().xp;
+  assert.equal(runTask("light_streak",0).addedPoints,1);
+  assert.equal(p().xp,xpBefore+18);
+  assert.equal(remaining(),67);
+  assert.equal(runTask("active_60m",1).addedPoints,4);
+  assert.equal(runTask("active_60m",1).addedPoints,0);
+  assert.equal(runTask("active_60m",2).addedPoints,4);
+  assert.equal(runTask("arena_play",11).addedPoints,2);
+  assert.equal(runTask("arena_play",11).addedPoints,0);
+  assert.equal(runTask("arena_play",12).addedPoints,2);
+  assert.equal(p().today,14);
+  assert.equal(runTask("read_post",12).addedPoints,1);
+  assert.equal(runTask("read_doc",14).addedPoints,0);
+  for (const key of ["login","read_post","read_doc","light_streak"]) assert.ok(runTask(key,55).alreadyCompleted);
+  const counts = JSON.parse(db.prepare("SELECT tasks_json FROM daily_energy_logs WHERE user_id=? ORDER BY id DESC LIMIT 1").get(uid).tasks_json);
+  assert.equal(counts.arena_play.energyEarned,20);
+  assert.equal(counts.active_60m.count,2);
+  assert.equal(remaining(),67);
+  assert.equal(p().today,15);
+  progress.credit(db,uid,"intro:test","Tân binh",5,0);
+  assert.equal(p().xp,xpBefore+23);
+  db.exec("ROLLBACK TO daily_limits; RELEASE daily_limits");
   progress.credit(db,uid,"test:special","Mở nhiệm vụ đặc biệt",720,0);
   assert.equal(progress.levelReward(51).rp,245);
   assert.equal(progress.levelReward(100).rp,265);
@@ -309,23 +339,23 @@ async function main() {
   await api("/api/posts", postBody, 201);
   await api("/api/posts", { ...postBody, title: "Bài kiểm tra tích luỹ thứ hai" }, 201);
   await api("/api/posts", { ...postBody, title: "Bài kiểm tra vượt trần bài viết" }, 201);
-  assert.equal(p().today, 9);
-  assert.equal(p().rp, savedRP + 90);
-  assert.equal(p().xp, 1000);
+  assert.equal(p().today, 10);
+  assert.equal(p().rp, savedRP + 165);
+  assert.equal(p().xp, 1100);
   const earn = (type, amount, id) =>
     progress.contribution(db, uid, type, amount, "test", id, "Thử nghiệm").points;
   assert.equal(earn("helpful_received", 2, 1), 2);
   assert.equal(earn("weekly_active_reward", 5, 2), 5);
-  assert.equal(p().today, 9);
-  assert.equal(p().rp, savedRP + 90);
+  assert.equal(p().today, 10);
+  assert.equal(p().rp, savedRP + 165);
   assert.equal(earn("response_created", 2, 3), 2);
   assert.equal(earn("response_created", 2, 4), 2);
   assert.equal(earn("document_discussion", 1, 5), 1);
-  assert.equal(p().today, 14);
-  assert.equal(earn("document_approved", 5, 7), 1);
+  assert.equal(p().today, 15);
+  assert.equal(earn("document_approved", 5, 7), 0);
   assert.equal(earn("community_created", 15, 8), 0);
   assert.equal(p().today, 15);
-  assert.equal(p().rp, savedRP + 150);
+  assert.equal(p().rp, savedRP + 215);
   const comp = db.prepare("SELECT id FROM weekly_competitions LIMIT 1").get().id;
   for (const phase of [1, 2, 3]) {
     db.prepare(
@@ -336,10 +366,10 @@ async function main() {
   }
   assert.equal(p().today, 15);
   assert.equal(p().ap, 42);
-  assert.equal(p().rp, savedRP + 250 + 30);
+  assert.equal(p().rp, savedRP + 320 + 30);
   assert.equal((await state()).specialQuest.rewardClaimed, true);
   handbook.recordSpecialQuestProgress(db, uid, "activity_points", 15, "repeat");
-  assert.equal(p().rp, savedRP + 280);
+  assert.equal(p().rp, savedRP + 350);
   const beforeChest = p();
   const keysBefore = (await state()).keysCount;
   const result = await api("/api/handbook/chest/open", { mode: "x10" });
@@ -371,7 +401,7 @@ async function main() {
       "SELECT SUM(xp-bonus_xp) xp, SUM(rp-bonus_rp) rp, SUM(bonus_xp) bx FROM reward_log WHERE user_id=? AND source GLOB 'daily:*'",
     )
     .get(uid);
-  assert.equal(daily.xp, 115);
+  assert.equal(daily.xp, 165);
   assert.equal(daily.rp, 20);
   assert.equal(daily.bx, 75);
   assert.equal((await state()).progression.today, 15);
@@ -445,13 +475,13 @@ async function main() {
   assert.equal(await focus(50), 4);
   for (let i = 0; i < 2; i++) {
     const studyState = await state();
-    assert.equal(studyState.progression.today, 6);
+    assert.equal(studyState.progression.today, 7);
     assert.equal(studyState.tasks.find((t) => t.key === "study_25m").pointsEarned, 6);
   }
-  assert.equal(await focus(125), 9);
+  assert.equal(await focus(125), 8);
   assert.equal((await state()).progression.today, 15);
   assert.equal((await ledger("ap")).rows.length, 8);
-  assert.equal((await ledger("rp")).rows.filter((r) => r.label === "Tự học").length, 8);
+  assert.equal((await ledger("rp")).rows.filter((r) => r.label === "Tự học").length, 7);
   cookie = "";
   csrf = "";
   await api("/api/trial/start", {}, 201);
@@ -466,19 +496,23 @@ async function main() {
   }
   const replyState = await state();
   const replyTask = replyState.tasks.find((t) => t.key === "reply_post");
-  assert.equal(replyTask.pointsEarned, 15);
+  assert.equal(replyTask.count, 8);
+  assert.equal(replyTask.energyEarned, 30);
+  assert.equal(replyTask.points, 0);
+  assert.equal(replyTask.xp, 15);
+  assert.equal(replyTask.pointsEarned, 14);
   assert.equal(replyTask.maxPointsPerDay, null);
   assert.equal(replyState.progression.today, 15);
   assert.equal(replyState.specialQuest, null);
-  assert.equal(replyState.progression.rp, 5 + 15 * 5 + 260);
+  assert.equal(replyState.progression.rp, 5 + 14 * 5 + 260 + 45);
   assert.equal(
     (await ledger("rp")).rows
       .filter((row) => row.label === "Phản hồi")
       .reduce((sum, row) => sum + row.amount, 0),
-    75,
+    70,
   );
   assert.equal((await ledger("ap")).rows.length, 8);
-  assert.equal((await ledger("xp")).rows.filter((row) => row.label === replyTask.label).length, 1);
+  assert.equal((await ledger("xp")).rows.filter((row) => row.label === replyTask.label).length, 8);
   const shieldBalance = (await ledger("shield")).rows.length;
   db.prepare(
     "UPDATE user_inventory SET expires_at=datetime('now','-1 hour') WHERE user_id=? AND category='khien'",
@@ -522,6 +556,8 @@ async function main() {
   progress.init(db);
   assert.deepEqual(await ledger("shield"), prior);
   assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
+  progress.credit(db,uid,"test:cap","Đủ điểm",1000,0);
+  assert.ok((await state()).tasks.every(t=>t.xp===0 && t.points===0));
   if (process.argv.includes("--preview")) {
     const out = path.join(__dirname, "..", "scratch", "RESEARCH-Trial.html");
     fs.mkdirSync(path.dirname(out), { recursive: true });

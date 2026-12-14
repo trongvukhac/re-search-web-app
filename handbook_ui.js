@@ -570,7 +570,7 @@
     const pct = Math.min(100, Math.round((totalEnergy / Math.max(1, energyTarget)) * 100));
     const taskRows = tasks.map((task) => {
       const done = Boolean(task.isFullyDone);
-      const prog = task.progressText ? `<span class="hb-tracker-task-prog">${escapeHtml(task.progressText)}</span>` : "";
+      const prog = !done && task.progressText ? `<span class="hb-tracker-task-prog">${escapeHtml(task.progressText)}</span>` : "";
       return `<div class="hb-tracker-task ${done ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span class="hb-tracker-task-label">${escapeHtml(task.label)}</span>${prog}<span class="hb-task-status" aria-label="${done ? "Đã hoàn thành" : "Chưa hoàn thành"}">${done ? SVG_ICONS.check(11) : ""}</span></div>`;
     }).join("");
     const sq = data.specialQuest;
@@ -929,13 +929,13 @@
 
     const tasksHtml = filtered.map((t) => {
       const done = Boolean(t.isEnergyDone);
-      const ptsLabel = t.points > 0
+      const ptsLabel = t.points != null
         ? `<span class="hb-metric-inline hb-badge-pt">+${t.points} ${window.rsJourney?.icon("ap",16) || SVG_ICONS.points(13)}</span>`
         : "";
       const ptsCapNote = !window.rsJourney && t.points > 0 && t.maxPointsPerDay > t.points
         ? `<span>(${t.pointsEarned}/${t.maxPointsPerDay})</span>`
         : "";
-      const progBadge = t.progressText
+      const progBadge = !done && t.progressText
         ? `<span class="hb-task-prog-pill ${done ? "is-done" : ""}">${escapeHtml(t.progressText)}</span>`
         : "";
       return `
@@ -944,9 +944,9 @@
           <div class="hb-task-info">
             <div class="hb-task-name">${escapeHtml(t.label)}</div>
             <div class="hb-task-rewards">
-              <span class="hb-metric-inline hb-badge-nl">+${t.energy} ${SVG_ICONS.energy(13)}</span>
-              ${t.xp ? `<span class="hb-metric-inline">+${t.xp} ${window.rsJourney.icon("xp",16)}</span>` : ""}
-              ${t.rp ? `<span class="hb-metric-inline">+${t.rp} ${window.rsJourney.icon("rp",16)}</span>` : ""}
+              ${done ? "" : `<span class="hb-metric-inline hb-badge-nl">+${t.energy} ${SVG_ICONS.energy(13)}</span>`}
+              ${t.xp != null ? `<span class="hb-metric-inline">+${t.xp} ${window.rsJourney.icon("xp",16)}</span>` : ""}
+              ${t.hasRP || t.rp ? `<span class="hb-metric-inline">+${t.rp} ${window.rsJourney.icon("rp",16)}</span>` : ""}
               ${ptsLabel}
               ${ptsCapNote}
               ${progBadge}
