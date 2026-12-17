@@ -794,28 +794,56 @@
   const shieldStamp = calendarStamp(`<path stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>`);
   let restoringStreak = false;
 
-  async function restoreCalendarStreak(event) {
-    if (restoringStreak) return;
-    restoringStreak = true;
-    const button = event.currentTarget;
-    button.disabled = true;
-    const label = button.textContent;
-    button.textContent = "Đang khôi phục…";
-    try {
-      const result = await window.requestAPI("/api/auth/restore-streak", { method: "POST" });
-      window.toast(result?.message || "Đã khôi phục chuỗi thành công!");
-      await loadHandbookState();
-      await window.hydrateServer?.(true);
-    } catch (error) {
-      window.toast(error?.message || "Không thể khôi phục chuỗi.");
-    } finally {
-      restoringStreak = false;
-      const currentButton = document.querySelector("#hbStreakCalendarBody .hb-streak-restore");
-      if (currentButton) {
-        currentButton.disabled = false;
-        if (currentButton === button) currentButton.textContent = label;
+  function restoreCalendarStreak() {
+    if (restoringStreak || document.querySelector(".hb-shield-picker")) return;
+    const cost = Number(hbState.data?.restoreShieldsCost);
+    if (!cost) return;
+    const rows = hbState.data.inventory.filter(item => item.category === "khien")
+      .flatMap(item => item.batches || [item]).filter(item => item.quantity > 0)
+      .sort((a,b) => (a.remainingSeconds ?? Infinity) - (b.remainingSeconds ?? Infinity));
+    const picker = document.createElement("dialog");
+    picker.className = "hb-dialog hb-shield-picker";
+    picker.setAttribute("aria-labelledby","hbPickerTitle");
+    picker.innerHTML = `<form>
+      <h3 id="hbPickerTitle">Khôi phục chuỗi</h3>
+      <p>Chọn ${cost} khiên cho ${cost} ngày đã bỏ lỡ.</p>
+      <div class="hb-shield-options">${rows.map((item,i) => {
+        const expiry = item.expiresAt ? "Hết hạn " + new Date(item.expiresAt).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Ho_Chi_Minh"}) : "Vĩnh viễn";
+        return `<label>${getItemIconSVG(item.itemKey,32)}<span><b>${escapeHtml(item.name)} ×${item.quantity}</b><small>${expiry}</small></span>
+          <select aria-label="Số ${escapeHtml(item.name)}" data-index="${i}">${Array.from({length:1+Math.min(cost,item.quantity)},(_,n)=>`<option value="${n}">${n}</option>`).join("")}</select></label>`;
+      }).join("")}</div>
+      <div class="hb-picker-actions"><button type="button" class="button secondary">Hủy</button><button type="submit" class="button" disabled>Xác nhận (0/${cost})</button></div></form>`;
+    document.body.appendChild(picker);
+    const submit = picker.querySelector('[type="submit"]');
+    const selects = [...picker.querySelectorAll("select")];
+    const selection = () => selects.flatMap((select,i) => Array(Number(select.value)).fill(rows[i].id));
+    picker.onchange = () => {
+      const total = selection().length;
+      for (const select of selects) for (const option of select.options) option.disabled = total - Number(select.value) + Number(option.value) > cost;
+      submit.disabled = total !== cost;
+      submit.textContent = `Xác nhận (${total}/${cost})`;
+    };
+    picker.querySelector('[type="button"]').onclick = () => picker.close();
+    picker.onclose = () => picker.remove();
+    picker.onsubmit = async event => {
+      event.preventDefault();
+      const shieldIds = selection();
+      if (restoringStreak || shieldIds.length !== cost) return;
+      restoringStreak = true;
+      submit.disabled = true;
+      picker.close();
+      try {
+        await window.requestAPI("/api/auth/restore-streak",{method:"POST",body:JSON.stringify({shieldIds})});
+        window.toast("Đã khôi phục chuỗi thành công!");
+        await window.hydrateServer?.(true);
+      } catch (error) {
+        window.toast(error?.message || "Không thể khôi phục chuỗi.");
+      } finally {
+        restoringStreak = false;
+        await loadHandbookState();
       }
-    }
+    };
+    picker.showModal();
   }
 
   function renderStreakAndCalendar(data) {
@@ -958,7 +986,11 @@
     }).join("");
     const special = data.specialQuest;
     const specialPct = special ? Math.min(100, Math.round((Number(special.progress || 0) / Math.max(1, Number(special.target || 1))) * 100)) : 0;
-    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong>${rewardText(special.rewardLabel || "Phần thưởng ngẫu nhiên")}</strong>${window.session?.role === "admin" ? `<button type="button" class="hb-special-reroll" onclick="hbRerollSpecialQuestForTest()" title="Đổi nhiệm vụ kiểm thử">Đổi để thử</button>` : ""}</div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div></article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${rewardText(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status"><span>${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</span>${!data.specialEvent.completed ? `<button type="button" class="hb-special-event-cta" onclick="if(typeof go==='function')go('christmas-tree')">Trang trí ngay →</button>` : ""}</div></article>` : ""}`;
+    const prize = special?.reward;
+    const rewardIcons = prize?.tier && window.rsJourney
+      ? `<span class="hb-metric-inline">+${prize.rp} ${window.rsJourney.icon("rp",16)}</span><span class="hb-metric-inline">+${prize.itemKey==="keys" ? 3 : 1} ${prize.itemKey==="keys" ? SVG_ICONS.key(16) : getItemIconSVG(prize.itemKey,18,prize.level)}</span>`
+      : rewardText(special?.rewardLabel || "Phần thưởng ngẫu nhiên");
+    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT${prize?.tier ? " · MỨC "+prize.tier : ""}</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong class="hb-special-rewards" title="${escapeHtml(special.rewardLabel)}" aria-label="${escapeHtml(special.rewardLabel)}">${rewardIcons}</strong></div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div>${window.session?.role === "admin" ? `<button type="button" class="hb-special-reroll" onclick="hbRerollSpecialQuestForTest()" title="Đổi nhiệm vụ kiểm thử">Đổi để thử</button>` : ""}</article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${rewardText(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status"><span>${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</span>${!data.specialEvent.completed ? `<button type="button" class="hb-special-event-cta" onclick="if(typeof go==='function')go('christmas-tree')">Trang trí ngay →</button>` : ""}</div></article>` : ""}`;
 
     el.innerHTML = `
       <div class="hb-card-head">
@@ -1157,7 +1189,7 @@
             <div style="font-size:12px;font-weight:700;opacity:0.85;">Còn lại: ${formatCountdownDH(banner.remainingMs || 0)}</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <span class="hb-exchange-token-pill">Đang có: ${mushrooms} ${SVG_ICONS.pixelMushroomSprite(18)}</span>
+            <span class="hb-exchange-token-pill"><span class="hb-token-label">Đang có</span> ${mushrooms} ${SVG_ICONS.pixelMushroomSprite(18)}</span>
             <button type="button" class="hb-exchange-close-btn" onclick="document.getElementById('handbookExchangeModal').close()" aria-label="Đóng">✕</button>
           </div>
         </div>

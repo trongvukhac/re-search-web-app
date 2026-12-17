@@ -173,6 +173,7 @@ var HOME_LB_CATEGORIES = {
     scoreIconHtml: `<svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="#f97316" stroke="#f97316" stroke-width="1.2" aria-hidden="true" style="margin-right: 3px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
     unit: "ngày"
   },
+  levels: {title:"Nhà khai phá", hasPeriods:false, unit:"cấp"},
   likes: {
     title: "Vạn người mê",
     hasPeriods: false,
@@ -2140,7 +2141,7 @@ window.openStreakShieldModal = async function () {
     if (statusDot && statusText) {
       if (count > 0) {
         statusDot.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="#10b981"><circle cx="12" cy="12" r="10"/></svg>`;
-        statusText.textContent = `Đang sẵn sàng tự động giữ chuỗi: Bạn có ${count} khiên bảo vệ phòng khi bận rộn.`;
+        statusText.textContent = `Bạn có ${count} khiên. Chọn khiên trong lịch Sổ tay để khôi phục chuỗi.`;
       } else {
         statusDot.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="#94a3b8"><circle cx="12" cy="12" r="10"/></svg>`;
         statusText.textContent = "Đang cạn khiên: Hãy duy trì hoạt động hoặc mở Rương may mắn trong Sổ tay khám phá để nhận thêm!";
@@ -21459,6 +21460,7 @@ function getHomeLeaderboardScoreHtml(options, scoreVal, scoreIconHtml, streakTie
   let desktopScore = "";
   let mobileScore = "";
 
+  if (cat === "levels") return window.rsJourney?.badge(Number(scoreVal)) || `Cấp ${Number(scoreVal)}`;
   if (cat === "streak") {
     const flameSvg = getFlameSVG(streakTier, flameSize);
     desktopScore = `${flameSvg} <span>${cleanScore} ngày</span>`;
@@ -22327,9 +22329,15 @@ async function executeStartQuizSession(targetPhase) {
     if (arenaMusicBtn) arenaMusicBtn.style.display = "";
     playArenaMusic(res.sessionToken, Boolean(res.isResumed));
     renderQuizQuestion();
-    runQuizReadyCountdown(() => {
-      startQuizTimer();
-    });
+    compState.selectionSequence = res.selectionSequence || 0;
+    if (res.review) {
+      compState.isSubmittingAnswer = true;
+      window.hbHandleArenaAnswerSpecial(res.review);
+      return;
+    }
+    if (res.savedOption) selectQuizOption(res.savedOption);
+    if (res.isResumed) startQuizTimer();
+    else runQuizReadyCountdown(startQuizTimer);
   } catch (e) {
     toast(e.message || "Không thể bắt đầu lượt thi.");
   }
@@ -22620,7 +22628,7 @@ function renderQuizQuestion() {
   const confirmBtn = $("#quizConfirmNextBtn");
   const confirmText = $("#quizConfirmNextText");
   const isLastQ = compState.currentQIndex >= compState.activeQuestions.length - 1;
-  if (confirmBtn) confirmBtn.disabled = true;
+  if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.onclick = confirmQuizAnswer; }
   if (confirmText) confirmText.textContent = isLastQ ? "Chốt & Nộp bài" : "Qua câu tiếp theo";
 
   compState.initialDisabledOptions = [];
@@ -22638,6 +22646,15 @@ function selectQuizOption(selectedOption) {
   if (compState.isSubmittingAnswer) return;
 
   compState.selectedOption = selectedOption;
+  const active = compState.activeQuestions[compState.currentQIndex];
+  if (active && compState.sessionToken) {
+    compState.selectionSequence = (compState.selectionSequence || 0) + 1;
+    requestAPI("/api/competition/session/selection", {
+      method:"POST",
+      body:JSON.stringify({sessionToken:compState.sessionToken,questionId:active.id,questionIndex:compState.currentQIndex+1,
+        selectedOption,sequence:compState.selectionSequence})
+    }).catch(()=>{});
+  }
   $$(".quiz-option-btn").forEach(btn => {
     const opt = btn.getAttribute("data-option");
     btn.classList.toggle("opt-selected", opt === selectedOption);
@@ -22755,7 +22772,7 @@ async function submitBlindQuizAnswer(chosenOption, isTimeoutAuto = false) {
       if (isTimeoutAuto || res.questionTimeExpired) {
         toast("⏱️ Hết 60 giây! Đã chuyển sang câu tiếp theo.");
       }
-      compState.currentQIndex++;
+      compState.currentQIndex = res.currentQuestionIndex ? res.currentQuestionIndex-1 : compState.currentQIndex+1;
       compState.questionTries = 0;
       compState.selectedOption = null;
       compState.currentQuestionEffects = res.nextQuestionEffects || { disabledOptions: [], hammerActive: false, hintText: null };
@@ -22768,8 +22785,11 @@ async function submitBlindQuizAnswer(chosenOption, isTimeoutAuto = false) {
     toast(e.message || "Lỗi khi chốt đáp án.");
     compState.isSubmittingAnswer = false;
     if (confirmBtn && compState.selectedOption) confirmBtn.disabled = false;
-    if (!isTimeoutAuto && compState.quizRemainingSeconds > 0) {
-      startQuizTimer();
+    if (compState.quizRemainingSeconds > 0) startQuizTimer();
+    else if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.onclick = handleQuestionTimeExpired;
+      $("#quizConfirmNextText").textContent = "Gửi lại đáp án";
     }
   }
 }
@@ -30516,7 +30536,9 @@ function renderCurrentHomeLeaderboard() {
     }
   } else {
     let rawList = [];
-    if (cat === "streak") {
+    if (cat === "levels") {
+      rawList = data.levelLeaderboard || [];
+    } else if (cat === "streak") {
       rawList = (data.streakLeaderboard || []).map((u, i) => ({
         ...u,
         userId: u.userId || u.id,
@@ -30539,7 +30561,7 @@ function renderCurrentHomeLeaderboard() {
         unit: "lượt yêu thích"
       }));
     }
-    listData = { top10: rawList.slice(0, 10), currentUserEntry: null };
+    listData = { top10: rawList.slice(0, 10), currentUserEntry: cat === "levels" ? data.levelCurrentUser : null };
   }
 
   renderHomeLeaderboardData(listData, cat);

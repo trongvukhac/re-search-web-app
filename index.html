@@ -1092,7 +1092,6 @@
             <h2 class="home-lb-title">Bảng xếp hạng</h2>
           </div>
 
-          <!-- Thanh 5 danh mục bảng xếp hạng (Đại sứ tri thức, Tinh thông thần tốc, Ong chăm chỉ, Người giữ lửa, Vạn người mê) -->
           <div class="home-lb-cat-nav" role="tablist" aria-label="Danh mục xếp hạng">
             <button type="button" class="home-lb-cat-btn active" data-category="contributions"
               onclick="switchHomeLeaderboardCategory('contributions')" role="tab" aria-selected="true">
@@ -1110,6 +1109,7 @@
               onclick="switchHomeLeaderboardCategory('streak')" role="tab" aria-selected="false">
               Người giữ lửa
             </button>
+            <button type="button" class="home-lb-cat-btn" data-category="levels" onclick="switchHomeLeaderboardCategory('levels')" role="tab" aria-selected="false">Nhà khai phá</button>
             <button type="button" class="home-lb-cat-btn" data-category="likes"
               onclick="switchHomeLeaderboardCategory('likes')" role="tab" aria-selected="false">
               Vạn người mê
@@ -6760,8 +6760,7 @@
         </div>
         <div id="shieldActiveBreakdown" class="shield-active-breakdown" style="display: none;"></div>
         <div class="shield-status-pill" id="shieldModalStatusPill">
-          <span id="shieldModalStatusDot">🟢</span> <span id="shieldModalStatusText">Đang sẵn sàng tự động bảo vệ chuỗi
-            khi lỡ quên 1 ngày.</span>
+          <span id="shieldModalStatusDot">🟢</span> <span id="shieldModalStatusText">Chọn khiên trong lịch Sổ tay để khôi phục chuỗi.</span>
         </div>
       </div>
 
@@ -6783,8 +6782,7 @@
               style="margin-right: 8px; flex-shrink: 0;">
               <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" />
             </svg>
-            <span><strong>Tự động giữ chuỗi:</strong> Nếu bạn lỡ quên hoặc không kịp vào web trong 1 ngày, hệ thống sẽ
-              tự động dùng 1 khiên để giữ nguyên số ngày chuỗi (không bị reset về 0).</span>
+            <span><strong>Khôi phục chuỗi</strong> · Trong lịch Sổ tay, chọn Khôi phục chuỗi và chọn một khiên cho mỗi ngày bỏ lỡ, tối đa hai ngày liên tiếp.</span>
           </li>
           <li>
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -6794,11 +6792,7 @@
               <polyline points="1 20 1 14 7 14"></polyline>
               <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
             </svg>
-            <span><strong>Giới hạn lưu trữ theo chuỗi:</strong> Mặc định tối đa <strong>3 khiên</strong>; đạt chuỗi
-              50 ngày tối đa <strong>4 khiên</strong>; 100 ngày tối đa <strong>5 khiên</strong>; 200 ngày tối đa
-              <strong>6 khiên</strong>; 365 ngày tối đa <strong>8 khiên</strong>. Khi đầy, khiên mới kích hoạt ngay và
-              thay thế khiên còn ít ngày nhất (bằng ngày thì bỏ phẩm chất thấp hơn). Không áp dụng giữ chuỗi quá 2 ngày
-              bỏ lỡ liên tiếp.</span>
+            <span><strong>Sức chứa khiên</strong> · Ban đầu bạn giữ được 3 khiên. Mỗi mốc cấp 40, 50, 60, 80 và 100 tăng thêm một chỗ, tối đa 8 khiên.</span>
           </li>
           <li>
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"

@@ -2398,51 +2398,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
   streakRestores.forEach(r => restoreMap.set(r.restored_date, r.created_at));
 
   handbook.reconcileUserShields(db, userId, 8);
-  let autoShieldUsed = false;
-  const missingDates = [];
-  let priorStreakDate = null;
-  let probeDate = new Date(yesterdayDate);
-  for (let i = 0; i < 32; i++) {
-    const dateStr = formatYMD(probeDate);
-    if (activityMap.has(dateStr) || restoreMap.has(dateStr)) {
-      priorStreakDate = dateStr;
-      break;
-    }
-    missingDates.push(dateStr);
-    probeDate.setDate(probeDate.getDate() - 1);
-  }
-
-  if (priorStreakDate && missingDates.length > 0) {
-    missingDates.reverse();
-    let requiresRadiant = restoreMap.has(priorStreakDate);
-
-    for (let i = 0; i < missingDates.length; i++) {
-      const restoreDate = missingDates[i];
-      const reason = `Tự động bảo vệ chuỗi ngày ${formatDMY(restoreDate)}`;
-      let consumedInvShield;
-
-      if (requiresRadiant) {
-        consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId, { reason, requiredItemKey: "shield_radiant" });
-      } else {
-        const protectRadiantForNextMiss = i < missingDates.length - 1;
-        consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId, protectRadiantForNextMiss ? { reason, excludedItemKey: "shield_radiant" } : {reason});
-        if (!consumedInvShield && protectRadiantForNextMiss) {
-          consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId,{reason});
-        }
-      }
-
-      if (!consumedInvShield) break;
-
-      db.prepare("INSERT OR IGNORE INTO streak_restores(user_id, restored_date) VALUES (?,?)").run(userId, restoreDate);
-      restoreMap.set(restoreDate, new Date().toISOString());
-      autoShieldUsed = true;
-      const leftInv = handbook.getInventoryShieldsCount(db, userId);
-      const sLabel = handbook.ITEM_METADATA[consumedInvShield.item_key]?.name || "Khiên bảo vệ";
-      if (!progress.enabled) logShieldTransaction(userId, 'use', 1, leftInv, `Dùng ${sLabel} bảo vệ chuỗi ngày ${formatDMY(restoreDate)}`);
-      requiresRadiant = true;
-    }
-  }
-
+  const autoShieldUsed = false;
   let currentStreak = 0;
   let streakStartDate = null;
   let streakStartCreatedAt = null;
@@ -2482,7 +2438,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
   for (const m of milestones) {
     if (currentStreak >= m.streak && highestPassed < m.streak) {
       if (m.streak > highestPassed) highestPassed = m.streak;
-      const balanceAfter = handbook.grantShieldWithCapacity(db, userId, "shield_milestone", 1, null, "rare", maxShields, m.reward, `Thưởng đạt mốc chuỗi ${m.streak} ngày`);
+      const balanceAfter = handbook.grantShieldWithCapacity(db, userId, "shield_milestone", 1, null, "mythic", maxShields, m.reward, `Thưởng đạt mốc chuỗi ${m.streak} ngày`);
       if (!progress.enabled) logShieldTransaction(userId, 'add', m.reward, balanceAfter, `Thưởng đạt mốc chuỗi ${m.streak} ngày (+${m.reward} khiên)`);
       earnedMilestone = true;
     }
@@ -4475,10 +4431,52 @@ function formatNextQuestionPayload(q) {
   };
 }
 
+function arenaReview(session, shuffledQuestions, activeItems) {
+  const wrongRows = db.prepare("SELECT question_index, history_json FROM competition_answers WHERE session_id = ? AND is_correct = 0 ORDER BY question_index ASC").all(session.id);
+  const wrongIndices = wrongRows.map(r => r.question_index);
+  const wrongSelectedMap = new Map();
+  for (const r of wrongRows) {
+    let sel = null;
+    try {
+      const h = JSON.parse(r.history_json || "[]");
+      if (Array.isArray(h) && h.length > 0) {
+        const lastOpt = String(h[h.length - 1] || "").toUpperCase().trim();
+        if (["A", "B", "C", "D"].includes(lastOpt)) sel = lastOpt;
+      }
+    } catch (_) { }
+    wrongSelectedMap.set(r.question_index, sel);
+  }
+  if (wrongIndices.length > 0) {
+    const questionsSummary = shuffledQuestions.map(sq => ({
+      index: sq.questionIndex,
+      questionText: sq.questionText,
+      text: sq.questionText,
+      optionA: sq.optionA,
+      optionB: sq.optionB,
+      optionC: sq.optionC,
+      optionD: sq.optionD || null,
+      selectedOption: wrongSelectedMap.has(sq.questionIndex) ? wrongSelectedMap.get(sq.questionIndex) : null,
+      isWrong: wrongIndices.includes(sq.questionIndex)
+    }));
+
+    return {
+      cloakReview: true,
+      cloakLimit: Number(activeItems.cloakLimit),
+      wrongQuestionIndices: wrongIndices,
+      questionsSummary,
+      sessionCompleted: false,
+      isQuizCompleted: false
+    };
+  }
+  return null;
+}
+
 function syncUnpausedSessionTimeout(session, userId, nowMs, questionsOverride = null) {
   if (!session || session.status !== "in_progress") {
     return { expired: session?.status === "expired", session, remaining: 0 };
   }
+  const items = JSON.parse(session.active_items_json || "{}");
+  if (items.cloakPending) return {expired:false,session,remaining:1,review:true};
   if (session.is_paused) {
     return {
       expired: false,
@@ -4490,8 +4488,8 @@ function syncUnpausedSessionTimeout(session, userId, nowMs, questionsOverride = 
   const baseRem = Math.min(ARENA_QUESTION_SECONDS, Math.max(0, Number(session.remaining_seconds ?? ARENA_QUESTION_SECONDS)));
   const elapsed = Math.max(0, Math.floor((nowMs - session.server_start_timestamp_ms) / 1000));
   const rem = baseRem - elapsed - (session.accumulated_penalty_seconds || 0);
-  if (rem > 0) {
-    return { expired: false, session, remaining: Math.min(ARENA_QUESTION_SECONDS, rem) };
+  if (rem >= -2) {
+    return { expired: false, session, remaining: Math.max(1, Math.min(ARENA_QUESTION_SECONDS, rem)) };
   }
 
   let questions = questionsOverride;
@@ -4515,17 +4513,38 @@ function syncUnpausedSessionTimeout(session, userId, nowMs, questionsOverride = 
   const skippedCount = 1 + Math.floor(overdue / ARENA_QUESTION_SECONDS);
   const newIdx = currentIdx + skippedCount;
 
-  const insertSkipped = db.prepare(`
-    INSERT OR IGNORE INTO competition_answers (session_id, question_id, question_index, tries_count, is_correct, is_first_try, history_json, is_finalized)
-    VALUES (?, ?, ?, 1, 0, 0, '["TIMEOUT"]', 1)
-  `);
+  const effects = JSON.parse(session.item_effects_json || "{}");
+  const finishSkipped = db.prepare(`
+    INSERT INTO competition_answers(session_id,question_id,question_index,tries_count,is_correct,is_first_try,history_json,is_finalized)
+    VALUES(?,?,?,1,?,?,?,1)
+    ON CONFLICT(session_id,question_index) DO UPDATE SET tries_count=tries_count+1,
+      is_correct=excluded.is_correct,is_first_try=excluded.is_first_try,history_json=excluded.history_json,is_finalized=1
+    WHERE is_finalized=0`);
   const stopIdx = Math.min(totalQuestions, newIdx - 1);
-  for (let idx = currentIdx; idx <= stopIdx; idx++) {
-    const qObj = questions[idx - 1];
-    if (qObj) insertSkipped.run(session.id, qObj.id, idx);
+  for (let idx=currentIdx; idx<=stopIdx; idx++) {
+    const q = questions[idx-1];
+    if (!q) continue;
+    const option = effects["q_"+idx]?.savedOption || "TIMEOUT";
+    const correct = Number(option===q.correctOption);
+    const result = finishSkipped.run(session.id,q.id,idx,correct,correct,JSON.stringify([option]));
+    if (correct && result.changes) {
+      session.correct_count++;
+      session.first_try_correct_count++;
+      session.correct_points += session.phase===3 ? 90 : 60;
+      db.prepare("UPDATE competition_sessions SET correct_count=?,first_try_correct_count=?,correct_points=? WHERE id=?")
+        .run(session.correct_count,session.first_try_correct_count,session.correct_points,session.id);
+    }
   }
 
   if (newIdx > totalQuestions) {
+    if (items.cloakLimit && !items.cloakUsed && arenaReview(session,questions,items)) {
+      items.cloakPending = true;
+      session.active_items_json = JSON.stringify(items);
+      session.current_question_index = totalQuestions;
+      db.prepare("UPDATE competition_sessions SET current_question_index=?, active_items_json=? WHERE id=?")
+        .run(totalQuestions,session.active_items_json,session.id);
+      return {expired:false,session,remaining:1,review:true};
+    }
     const vnNow = getVietnamNow();
     const comp = db.prepare("SELECT * FROM weekly_competitions WHERE id = ?").get(session.competition_id);
     const isSessionOnTime = comp ? isPhaseOnTimeWindow(comp, session.phase, vnNow) : false;
@@ -5332,6 +5351,7 @@ async function api(request, response, url) {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
 
+    const {shieldIds} = await readJSON(request).catch(() => ({})) || {};
     const preStreak = calculateUserStreak(user.id);
     if ((preStreak.shields || 0) < 1) {
       return error(response, 400, "Bạn không có đủ khiên bảo vệ để khôi phục chuỗi.");
@@ -5359,6 +5379,9 @@ async function api(request, response, url) {
       return error(response, 400, `Bạn cần ${missingDays.length} khiên để khôi phục chuỗi ngày bị nhỡ.`);
     }
 
+    if (!Array.isArray(shieldIds) || shieldIds.length !== missingDays.length || !shieldIds.every(id => Number.isSafeInteger(id) && id > 0)) {
+      return error(response,400,`Hãy chọn đúng ${missingDays.length} khiên để khôi phục chuỗi.`);
+    }
     db.exec("BEGIN TRANSACTION;");
     try {
       for (const d of missingDays) {
@@ -5366,8 +5389,11 @@ async function api(request, response, url) {
       }
 
       for (let k = 0; k < missingDays.length; k++) {
-        const used = handbook.consumeSoonestInventoryShield(db, user.id, {reason: `Khôi phục thủ công chuỗi ngày ${formatDMY(missingDays[k])}`});
-        if (progress.enabled && !used) throw Error("Không đủ khiên");
+        const used = handbook.consumeSoonestInventoryShield(db, user.id, {inventoryId:shieldIds[k], reason: `Khôi phục thủ công chuỗi ngày ${formatDMY(missingDays[k])}`});
+        if (!used) {
+          db.exec("ROLLBACK");
+          return error(response,409,"Khiên đã hết hạn hoặc không còn đủ. Vui lòng chọn lại.");
+        }
       }
       const newShieldCount = handbook.reconcileUserShields(db, user.id, preStreak.maxShields || 3);
       if (!progress.enabled) logShieldTransaction(user.id, 'use', missingDays.length, newShieldCount, `Khôi phục thủ công chuỗi ngày ${missingDays.map(formatDMY).join(', ')}`);
@@ -7477,6 +7503,19 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
+    const explorers = getCachedLeaderboardRows("alltime:levels", () => db.prepare(`
+      SELECT u.id, u.display_name displayName, u.avatar, u.role, u.cover_image coverImage, u.namecard_frame namecardFrame,
+        sum(r.xp) xp, max(CASE WHEN r.xp>0 THEN r.id END) reached
+      FROM users u JOIN reward_log r ON r.user_id=u.id WHERE u.id!=89
+      GROUP BY u.id HAVING sum(r.xp)>0 ORDER BY xp DESC, reached ASC, u.id ASC
+    `).all());
+    const explorerEntry = (row,index) => {
+      const level = progress.levelOf(row.xp).level;
+      return {id:row.id,userId:row.id,displayName:row.displayName,avatar:row.avatar,initials:row.avatar || getAvatarEmoji(row.displayName),
+        role:row.role,coverImage:row.coverImage || "default",namecardFrame:row.namecardFrame || "none",
+        rank:index+1,streakTier:getAuthorStreakTier(row.id),level,score:level};
+    };
+    const explorerIndex = user ? explorers.findIndex(row=>row.id===user.id) : -1;
     const allLikesUsers = getCommunityLikesLeaderboardRows();
 
     const topLikesUsers = allLikesUsers.slice(0, 10).map((u, idx) => ({
@@ -7679,6 +7718,8 @@ async function api(request, response, url) {
       leaderboard: topUsers,
       streakLeaderboard: topStreakUsers,
       arenaLeaderboard: topArenaUsers,
+      levelLeaderboard: explorers.slice(0,10).map(explorerEntry),
+      levelCurrentUser: explorerIndex < 0 ? null : explorerEntry(explorers[explorerIndex],explorerIndex),
       likesLeaderboard: topLikesUsers,
       studyLeaderboard: topStudyUsers,
       currentUser: currentUserData,
@@ -12803,7 +12844,7 @@ async function api(request, response, url) {
         INSERT INTO competition_sessions (
           session_token, user_id, competition_id, phase, attempt_number, server_start_timestamp_ms, initial_seconds, remaining_seconds, is_paused, exit_count, is_on_time, on_time_bonus, status, is_shuffled, active_items_json, item_effects_json
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 0, 'in_progress', 1, ?, '{}')
-      `).run(sessionToken, user.id, comp.id, phase, attemptNumber, nowMs, ARENA_QUESTION_SECONDS, ARENA_QUESTION_SECONDS, isOnTime, JSON.stringify(loadoutItems));
+      `).run(sessionToken, user.id, comp.id, phase, attemptNumber, nowMs + 5000, ARENA_QUESTION_SECONDS, ARENA_QUESTION_SECONDS, isOnTime, JSON.stringify(loadoutItems));
 
       activeSession = db.prepare("SELECT * FROM competition_sessions WHERE session_token = ?").get(sessionToken);
       if (progress.enabled) handbook.recordDailyTaskProgress(db,user.id,"arena_play",activeSession.id);
@@ -12876,6 +12917,9 @@ async function api(request, response, url) {
       isPaused: false,
       allowArenaItems,
       activeItems: activeItemsObj,
+      review: activeItemsObj.cloakPending ? arenaReview(activeSession,questions,activeItemsObj) : null,
+      savedOption: curQEffects.savedOption || null,
+      selectionSequence: curQEffects.sequence || 0,
       currentQuestionEffects: {
         disabledOptions: curDisabledOpts,
         hammerActive: Boolean(curQEffects.hammerActive),
@@ -12974,7 +13018,8 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, ...effectResult, arenaInventory: updatedInv });
   }
 
-  if (method === "POST" && pathName === "/api/competition/session/answer") {
+  if (method === "POST" && ["/api/competition/session/answer", "/api/competition/session/selection"].includes(pathName)) {
+    const saveSelection = pathName.endsWith("/selection");
     const user = requireUser(request, response);
     if (!user) return;
     if (!requireCsrf(request, response, user)) return;
@@ -12990,6 +13035,9 @@ async function api(request, response, url) {
     const session = db.prepare("SELECT * FROM competition_sessions WHERE session_token = ? AND user_id = ?").get(sessionToken, user.id);
     if (!session) return error(response, 404, "Không tìm thấy phiên thi đấu.");
 
+    if (session.status==="in_progress" && !saveSelection && Number(questionIndex) < session.current_question_index) {
+      return json(response,200,{currentQuestionIndex:session.current_question_index,remainingSeconds:Math.max(0,session.remaining_seconds-Math.floor((getVietnamTimestampMs()-session.server_start_timestamp_ms)/1000)),questionTimeExpired:true});
+    }
     const currentExpectedIndex = session.current_question_index || 1;
     if (questionIndex !== undefined && questionIndex !== null && Number(questionIndex) !== currentExpectedIndex) {
       return error(response, 400, `Thứ tự câu hỏi không khớp. Phiên thi đang ở câu ${currentExpectedIndex}.`);
@@ -13023,7 +13071,7 @@ async function api(request, response, url) {
     const isWithinNetworkGrace = hammerActive || (elapsed <= (baseRemaining + 2));
 
     const isTimeoutRequest = (selectedOption === "TIMEOUT");
-    const normalizedOption = isTimeoutRequest ? "TIMEOUT" : String(selectedOption).toUpperCase().trim();
+    let normalizedOption = isTimeoutRequest ? "TIMEOUT" : String(selectedOption).toUpperCase().trim();
     if (!isTimeoutRequest && !["A", "B", "C", "D"].includes(normalizedOption)) {
       return error(response, 400, "Đáp án không hợp lệ.");
     }
@@ -13045,6 +13093,18 @@ async function api(request, response, url) {
       return error(response, 400, "Mã câu hỏi không khớp với câu hỏi hiện tại.");
     }
 
+    if (activeItems.cloakPending) return json(response,200,arenaReview(session,shuffledQuestions,activeItems));
+    if (saveSelection) {
+      if (isTimeoutRequest || !question["option"+normalizedOption] || session.is_paused || !effectiveRemaining) return json(response,200,{saved:false});
+      const sequence = Number(body.sequence);
+      if (!Number.isSafeInteger(sequence) || sequence <= (qEffect.sequence || 0)) return json(response,200,{saved:false});
+      itemEffects["q_"+questionIndex] = {...qEffect,savedOption:normalizedOption,sequence};
+      db.prepare("UPDATE competition_sessions SET item_effects_json=? WHERE id=?").run(JSON.stringify(itemEffects),session.id);
+      return json(response,200,{saved:true});
+    }
+    const expired = isTimeoutRequest || (!isWithinNetworkGrace && effectiveRemaining<=0);
+    if (expired) normalizedOption = qEffect.savedOption || "TIMEOUT";
+
     let answerRow = db.prepare(
       "SELECT * FROM competition_answers WHERE session_id = ? AND question_index = ?"
     ).get(session.id, questionIndex);
@@ -13061,12 +13121,12 @@ async function api(request, response, url) {
       return error(response, 400, "Câu hỏi này đã được chốt đáp án.");
     }
 
-    const isQuestionExpired = isTimeoutRequest || (!isWithinNetworkGrace && effectiveRemaining <= 0);
+    const isQuestionExpired = normalizedOption === "TIMEOUT";
     const isCorrect = !isQuestionExpired && (normalizedOption === question.correctOption);
 
     let eyeRevealUsed = false;
     let eyeRemainingNow = Number(activeItems.eyeRemaining || 0);
-    const useEye = body.useEye === true;
+    const useEye = !expired && body.useEye === true;
     if (!isQuestionExpired && useEye && eyeRemainingNow <= 0) {
       return error(response, 400, "Mắt thần đã hết lượt sử dụng.");
     }
@@ -13077,6 +13137,9 @@ async function api(request, response, url) {
       db.prepare("UPDATE competition_sessions SET active_items_json = ? WHERE id = ?").run(JSON.stringify(activeItems), session.id);
 
       if (!isCorrect) {
+        delete qEffect.savedOption;
+        itemEffects["q_"+questionIndex] = qEffect;
+        db.prepare("UPDATE competition_sessions SET item_effects_json=? WHERE id=?").run(JSON.stringify(itemEffects),session.id);
         let hist = [];
         try { hist = JSON.parse(answerRow.history_json || "[]"); } catch { hist = []; }
         if (!hist.includes(normalizedOption)) hist.push(normalizedOption);
@@ -13126,52 +13189,12 @@ async function api(request, response, url) {
     const nextQIndex = questionIndex + 1;
     if (nextQIndex > shuffledQuestions.length) {
       if (Number(activeItems.cloakLimit || 0) > 0 && !activeItems.cloakUsed) {
-        const wrongRows = db.prepare("SELECT question_index, history_json FROM competition_answers WHERE session_id = ? AND is_correct = 0 ORDER BY question_index ASC").all(session.id);
-        const wrongIndices = wrongRows.map(r => r.question_index);
-        const wrongSelectedMap = new Map();
-        for (const r of wrongRows) {
-          let sel = null;
-          try {
-            const h = JSON.parse(r.history_json || "[]");
-            if (Array.isArray(h) && h.length > 0) {
-              const lastOpt = String(h[h.length - 1] || "").toUpperCase().trim();
-              if (["A", "B", "C", "D"].includes(lastOpt)) sel = lastOpt;
-            }
-          } catch (_) { }
-          wrongSelectedMap.set(r.question_index, sel);
-        }
-        if (wrongIndices.length > 0) {
-          db.prepare(`
-            UPDATE competition_sessions
-            SET current_question_index = ?,
-                correct_count = ?,
-                first_try_correct_count = ?,
-                correct_points = ?,
-                first_try_bonus = ?,
-                time_points = ?
-            WHERE id = ?
-          `).run(shuffledQuestions.length, newCorrectCount, newFirstTryCount, newCorrectPoints, newFirstTryBonus, newTimePoints, session.id);
-
-          const questionsSummary = shuffledQuestions.map(sq => ({
-            index: sq.questionIndex,
-            questionText: sq.questionText,
-            text: sq.questionText,
-            optionA: sq.optionA,
-            optionB: sq.optionB,
-            optionC: sq.optionC,
-            optionD: sq.optionD || null,
-            selectedOption: wrongSelectedMap.has(sq.questionIndex) ? wrongSelectedMap.get(sq.questionIndex) : null,
-            isWrong: wrongIndices.includes(sq.questionIndex)
-          }));
-
-          return json(response, 200, {
-            cloakReview: true,
-            cloakLimit: Number(activeItems.cloakLimit),
-            wrongQuestionIndices: wrongIndices,
-            questionsSummary,
-            sessionCompleted: false,
-            isQuizCompleted: false
-          });
+        const review = arenaReview(session,shuffledQuestions,activeItems);
+        if (review) {
+          activeItems.cloakPending = true;
+          db.prepare("UPDATE competition_sessions SET current_question_index=?, correct_count=?, first_try_correct_count=?, correct_points=?, first_try_bonus=?, time_points=?, active_items_json=? WHERE id=?")
+            .run(shuffledQuestions.length,newCorrectCount,newFirstTryCount,newCorrectPoints,newFirstTryBonus,newTimePoints,JSON.stringify(activeItems),session.id);
+          return json(response,200,review);
         }
       }
 
@@ -13276,6 +13299,9 @@ async function api(request, response, url) {
       isShuffled: Boolean(session.is_shuffled)
     });
 
+    if (!shuffledQuestions.length || !shuffledQuestions.every(q=>db.prepare("SELECT 1 FROM competition_answers WHERE session_id=? AND question_index=? AND is_finalized=1").get(session.id,q.questionIndex))) {
+      return error(response,400,"Hãy hoàn thành tất cả câu hỏi trước khi sửa bài.");
+    }
     const list = Array.isArray(corrections) ? corrections.slice(0, cloakLimit) : [];
     let addCorrect = 0;
     let addCorrectPts = 0;
@@ -13299,6 +13325,7 @@ async function api(request, response, url) {
     }
 
     activeItems.cloakUsed = true;
+    activeItems.cloakPending = false;
     const newCorrectCount = (session.correct_count || 0) + addCorrect;
     const newCorrectPoints = (session.correct_points || 0) + addCorrectPts;
     const newFirstTryBonus = (session.first_try_bonus || 0) + addBonusPts;
@@ -13369,6 +13396,7 @@ async function api(request, response, url) {
 
     const nowMs = getVietnamTimestampMs();
     const syncState = syncUnpausedSessionTimeout(session, user.id, nowMs);
+    if (syncState.review) return json(response,200,{ok:true,review:true});
     const syncedSession = syncState.session;
     const serverRemaining = syncState.remaining;
 

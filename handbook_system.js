@@ -301,10 +301,10 @@ const ITEM_METADATA = {
   pts_3: { name: "3 Điểm hoạt động", category: "diem", rarity: "rare", desc: "Cộng trực tiếp 3 điểm hoạt động vào bảng xếp hạng tuần.", whereUsed: "Hệ thống điểm" },
   pts_5: { name: "5 Điểm hoạt động", category: "diem", rarity: "epic", desc: "Cộng trực tiếp 5 điểm hoạt động vào bảng xếp hạng tuần.", whereUsed: "Hệ thống điểm" },
 
-  shield_normal: { name: "Khiên Thường", category: "khien", rarity: "common", durationDays: 7, desc: "Kích hoạt ngay khi nhận. Tự động bảo vệ chuỗi nếu lỡ bỏ lỡ 1 ngày (Hạn 7 ngày).", whereUsed: "Chuỗi học tập" },
+  shield_normal: { name: "Khiên Thường", category: "khien", rarity: "common", durationDays: 7, desc: "Kích hoạt ngay khi nhận. Dùng để khôi phục một ngày bị lỡ. Hạn dùng 7 ngày.", whereUsed: "Chuỗi học tập" },
   shield_sparkle: { name: "Khiên Lấp Lánh", category: "khien", rarity: "rare", durationDays: 14, desc: "Kích hoạt ngay khi nhận. Khiên cao cấp bảo vệ chuỗi (Hạn 14 ngày).", whereUsed: "Chuỗi học tập" },
   shield_radiant: { name: "Khiên Long Lanh", category: "khien", rarity: "legendary", durationDays: 30, desc: "Kích hoạt ngay khi nhận. Siêu hiếm bảo vệ chuỗi bền bỉ suốt 30 ngày.", whereUsed: "Chuỗi học tập" },
-  shield_milestone: { name: "Khiên Bền Bỉ", category: "khien", rarity: "rare", durationDays: null, desc: "Khiên vĩnh viễn không hết hạn nhận từ quà khởi đầu hoặc đạt mốc chuỗi.", whereUsed: "Chuỗi học tập" },
+  shield_milestone: { name: "Khiên Bền Bỉ", category: "khien", rarity: "mythic", durationDays: null, desc: "Khiên vĩnh viễn không hết hạn nhận từ quà khởi đầu hoặc đạt mốc chuỗi.", whereUsed: "Chuỗi học tập" },
 
   arena_loupe_1: { name: "Kính lúp thường", category: "dau_truong", rarity: "common", desc: "Loại bỏ ngẫu nhiên 1 đáp án sai ở câu hỏi hiện tại.", whereUsed: "Đấu trường (Trong trận)" },
   arena_loupe_2: { name: "Kính lúp vạn năng", category: "dau_truong", rarity: "rare", desc: "Loại bỏ ngẫu nhiên 2 đáp án sai ở câu hỏi hiện tại.", whereUsed: "Đấu trường (Trong trận)" },
@@ -405,7 +405,7 @@ function trialTools(db,uid,maxShields=3) {
     },
     shield() {
       if (getInventoryShieldsCount(db,uid)>=maxShields) return false;
-      grantShieldWithCapacity(db,uid,"shield_milestone",1,null,"rare",maxShields,1,"Khiên tốt nghiệp");
+      grantShieldWithCapacity(db,uid,"shield_milestone",1,null,"mythic",maxShields,1,"Khiên tốt nghiệp");
       return true;
     }
   };
@@ -611,6 +611,7 @@ function initHandbookTables(db) {
           meta_json = '{"source":"legacy_migrated","durationDays":7}'
       WHERE item_key = 'shield_milestone' AND meta_json LIKE '%milestone_migrated%'
     `).run(legacyExpiresIso, nowIso);
+    db.prepare("UPDATE user_inventory SET rarity='mythic' WHERE item_key='shield_milestone' AND rarity!='mythic'").run();
   } catch (e) { }
 }
 
@@ -774,7 +775,7 @@ function grantShieldWithCapacity(db, userId, itemKey, level, durationDays, rarit
     const cap = Math.max(1, Number(maxShields) || 3);
     const amount = Math.max(1, Number(qty) || 1);
     const nowIso = new Date().toISOString();
-    const resolvedRarity = rarity || ITEM_METADATA[itemKey]?.rarity || "common";
+    const resolvedRarity = itemKey === "shield_milestone" ? "mythic" : rarity || ITEM_METADATA[itemKey]?.rarity || "common";
 
     for (let i = 0; i < amount; i++) {
       let total = reconcileUserShields(db, userId, cap);
@@ -805,7 +806,8 @@ function grantShieldWithCapacity(db, userId, itemKey, level, durationDays, rarit
 function consumeSoonestInventoryShield(db, userId, options = {}) {
   return progression.atomic(db, () => {
     purgeExpiredInventory(db, userId);
-    const shieldRow = getLowestPriorityShieldRow(db, userId, options);
+    const shieldRow = options.inventoryId == null ? getLowestPriorityShieldRow(db, userId, options)
+      : db.prepare("SELECT * FROM user_inventory WHERE id=? AND user_id=? AND category='khien' AND quantity>0 AND (expires_at IS NULL OR datetime(expires_at)>CURRENT_TIMESTAMP)").get(options.inventoryId,userId);
     if (!shieldRow) return false;
     decrementInventoryRow(db, shieldRow);
     const left = getInventoryShieldsCount(db, userId);

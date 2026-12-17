@@ -622,6 +622,58 @@ async function main() {
     db.exec("ROLLBACK TO tier; RELEASE tier");
   }
   db.exec("ROLLBACK TO weekly; RELEASE weekly");
+  const board = await api("/api/leaderboard");
+  assert.equal(board.levelCurrentUser.level,p().level);
+  assert.ok(board.levelLeaderboard.some(u=>u.id===uid));
+  assert.ok(board.levelLeaderboard.every((u,i,all)=>u.rank===i+1 && !("xp" in u) && (!i || u.level<=all[i-1].level)));
+  db.prepare("DELETE FROM activity_days WHERE user_id=?").run(uid);
+  db.prepare("INSERT INTO activity_days(user_id,activity_date) VALUES(?,date(?,'-3 days'))").run(uid,progress.day());
+  handbook.grantShieldWithCapacity(db,uid,"shield_milestone",1,null,"rare",3,1,"Mốc chuỗi");
+  handbook.grantShieldWithCapacity(db,uid,"shield_sparkle",1,14,"rare",3,1,"Thử khiên");
+  const bag = await state();
+  assert.equal(bag.restoreShieldsCost,2);
+  assert.equal(bag.shields,3);
+  const lasting = bag.inventory.find(x=>x.itemKey==="shield_milestone");
+  const sparkle = bag.inventory.find(x=>x.itemKey==="shield_sparkle");
+  assert.equal(lasting.rarity,"mythic");
+  const restore = (shieldIds,status) => api("/api/auth/restore-streak",{shieldIds},status);
+  await restore([],400);
+  await restore([lasting.id],400);
+  await restore([lasting.id,lasting.id],409);
+  await restore([lasting.id,9999999],409);
+  assert.equal((await state()).shields,3);
+  assert.equal((await restore([sparkle.id,lasting.id],200)).shields,1);
+  const restored = await state();
+  assert.equal(restored.restoreShieldsCost,0);
+  assert.equal(restored.inventory.find(x=>x.category==="khien").itemKey,"shield_normal");
+  await restore([lasting.id,sparkle.id],400);
+  progress.credit(db,uid,"intro:arena","Đấu trường",0,0);
+  const arena = "/api/competition/session/";
+  for (const track of ["main","free"]) {
+    db.prepare("DELETE FROM competition_questions WHERE competition_id=? AND phase=2 AND track=?").run(comp,track);
+    for (let i=1;i<=10;i++) db.prepare("INSERT INTO competition_questions(competition_id,phase,question_index,question_text,option_a,option_b,option_c,option_d,correct_option,track) VALUES(?,2,?,'Câu hỏi','1','2','3','4','A',?)").run(comp,i,track);
+  }
+  for (const attempt of [1,2]) {
+    const sessionToken = "timer-test-"+attempt;
+    const sid = db.prepare("INSERT INTO competition_sessions(session_token,user_id,competition_id,phase,attempt_number,server_start_timestamp_ms,remaining_seconds,is_shuffled,active_items_json) VALUES(?,?,?,2,?,?,60,0,?)").run(sessionToken,uid,comp,attempt,Date.now(),JSON.stringify({cloakLimit:1})).lastInsertRowid;
+    const answer = (questionIndex,selectedOption,sequence=0) => api(arena+(sequence ? "selection" : "answer"),{sessionToken,questionIndex,selectedOption,sequence});
+    const expire = () => db.prepare("UPDATE competition_sessions SET server_start_timestamp_ms=? WHERE id=?").run(Date.now()-66000,sid);
+    await api(arena+"cloak-submit",{sessionToken,corrections:[]},400);
+    for(let i=1;i<=9;i++) await answer(i,i===2?"B":"A");
+    assert.deepEqual(await answer(10,"A",2),{saved:true});
+    assert.deepEqual(await answer(10,"B",1),{saved:false});
+    expire();
+    if (attempt===2) await api(arena+"heartbeat",{sessionToken});
+    const review = await answer(10,"A");
+    assert.deepEqual(review.wrongQuestionIndices,[2]);
+    assert.equal(review.questionsSummary[1].selectedOption,"B");
+    assert.ok(review.questionsSummary.every(q=>!q.correctOption));
+    assert.equal((await api(arena+"heartbeat",{sessionToken})).status,"in_progress");
+    const result = await api(arena+"cloak-submit",{sessionToken,corrections:[{questionIndex:2,selectedOption:"A"}]});
+    assert.equal(result.finalResult.correctCount,10);
+    assert.equal(result.finalResult.correctPoints,580);
+    await api(arena+"cloak-submit",{sessionToken,corrections:[]},400);
+  }
   if (process.argv.includes("--preview")) {
     const out = path.join(__dirname, "..", "scratch", "RESEARCH-Trial.html");
     fs.mkdirSync(path.dirname(out), { recursive: true });

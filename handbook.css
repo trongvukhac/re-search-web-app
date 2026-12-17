@@ -234,6 +234,7 @@ body.dark-theme,
   min-height: 0;
 }
 .hb-exchange-banner-card {
+  overflow-y: auto;
   width: 100%;
   aspect-ratio: 16 / 9;
   flex-shrink: 0;
@@ -2140,7 +2141,11 @@ dialog.hb-exchange-dialog {
   border-radius: 26px;
   background: linear-gradient(145deg, #dcfce7 0%, #c6f6d5 100%);
   color: #14532d;
-  overflow: hidden;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: 0 24px 60px rgba(6, 78, 59, 0.28);
 }
 html.dark-theme dialog.hb-exchange-dialog {
@@ -2170,6 +2175,7 @@ html.dark-theme dialog.hb-exchange-dialog {
   gap: 12px;
 }
 .hb-exchange-token-pill {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2345,6 +2351,7 @@ html.dark-theme .hb-rar-mythic { color: #f87171; }
     flex-wrap: wrap;
     justify-content: center;
   }
+  .hb-token-label,
   .hb-exchange-head-spacer {
     display: none;
   }
@@ -2810,3 +2817,47 @@ body.dark-theme .hb-special-event-cta:hover,
     border-radius: 0 16px 16px 0;
   }
 }
+
+.hb-special-quest-head > strong.hb-special-rewards {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  white-space: nowrap;
+  margin-inline-start: auto;
+}
+.hb-special-quest .hb-special-reroll {
+  display: block;
+  margin: 8px 0 0 auto;
+}
+.hb-special-quest .hb-special-reroll[hidden] { display: none; }
+dialog.hb-shield-picker {
+  width: min(400px,92vw);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 20px;
+  box-sizing: border-box;
+}
+.hb-shield-picker::backdrop { background: rgb(6 30 26 / .48); }
+.hb-shield-picker h3 { margin: 0; font-size: 18px; }
+.hb-shield-picker p { font-size: 14px; color: var(--muted); }
+.hb-shield-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.hb-shield-options small { display: block; color: var(--muted); margin-top: 4px; }
+.hb-shield-options select {
+  width: 64px;
+  margin-left: auto;
+  min-height: 42px;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: inherit;
+  background: var(--hb-card-bg);
+}
+.hb-picker-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+.hb-picker-actions button:disabled { opacity: .5; cursor: default; }
