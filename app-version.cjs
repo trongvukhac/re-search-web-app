@@ -1,6 +1,7 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
+  ["5.3.1", "Ra mắt bảng xếp hạng Nhà khai phá và hiệu ứng đá cấp độ mới. Khi đứt chuỗi, bạn có thể chọn khiên để khôi phục ngay từ thông báo. Khiên Bền Bỉ thuộc độ hiếm Cực phẩm. Sửa lỗi ghi nhận đáp án khi hết giờ với Áo choàng tiên tri. Cải thiện hiển thị điểm thi, cài đặt Phòng tự học, đổi thưởng giới hạn và nhiệm vụ đặc biệt."],
   ["5.3.0", "Ra mắt hệ thống cấp độ, XP, RP và Nhiệm vụ Tân binh. Tài khoản đã có trước bản cập nhật có thể làm nhiệm vụ và tiếp tục sử dụng các tính năng trong hành trình Tân binh. Các quyền và trang trí đang sở hữu chuyển sang hệ thống cấp độ được duy trì thêm 30 ngày. Đạt mốc tương ứng để mở khóa vĩnh viễn."],
   ["5.2.3", "Tối ưu tải âm thanh và giảm chi phí vận hành Fly.io."],
   ["5.2.4", [

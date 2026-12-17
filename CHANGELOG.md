@@ -4,6 +4,10 @@ Tất cả các thay đổi đáng chú ý của dự án **RE:SEARCH — Cộng
 
 ---
 
+## 5.3.1 · 18/12/2026
+
+Ra mắt bảng xếp hạng Nhà khai phá và hiệu ứng đá cấp độ mới. Khi đứt chuỗi, bạn có thể chọn khiên để khôi phục ngay từ thông báo. Khiên Bền Bỉ thuộc độ hiếm Cực phẩm. Sửa lỗi ghi nhận đáp án khi hết giờ với Áo choàng tiên tri. Cải thiện hiển thị điểm thi, cài đặt Phòng tự học, đổi thưởng giới hạn và nhiệm vụ đặc biệt.
+
 ## [5.2.5] - 2026-12-08
 ### Giảm truyền dữ liệu và egress, tối ưu tải diễn đàn
 - **Giảm polling nền**: thay việc tải lại toàn bộ session, bài viết, tài liệu, bảng xếp hạng, chủ đề và cộng đồng mỗi 30 giây bằng làm mới bài viết tối đa 5 phút/lần khi đang xem trang chủ hoặc diễn đàn.
