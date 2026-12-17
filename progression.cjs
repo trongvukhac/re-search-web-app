@@ -1,7 +1,7 @@
 const trial = process.argv.includes("--trial");
 const enabled = true;
 function existingMember(db, uid) {
-  return Boolean(db.prepare("SELECT 1 FROM progression_existing_users WHERE user_id=?").get(uid));
+  return Boolean(db.prepare("SELECT 1 FROM progression_existing_users WHERE user_id=? UNION ALL SELECT 1 FROM users WHERE id=? AND role='admin'").get(uid,uid));
 }
 function handbookOpen(db, uid) {
   return existingMember(db, uid) || has(db, uid, "intro:explore");
@@ -97,17 +97,21 @@ function levelReward(level) {
     : 245 + 5 * Math.floor((level - 51) / 10);
   return {level, rp, keys: level >= 30 && level % 10 === 0 ? 2 : 1, cover: covers[level], benefits: benefits[level] || []};
 }
+function levelCost(level) {
+  return level < 10 ? level * 5 : level < 30 ? 102 + (level - 10) * 4 : level < 50 ? 182 + (level - 30) * 3 : 242 + (level - 50) * 12;
+}
 function levelOf(xp) {
   let level = 1,
     start = 0;
   while (level < 100) {
-    const needed = level < 10 ? level * 5 : level < 30 ? 102 + (level - 10) * 4 : level < 50 ? 182 + (level - 30) * 3 : 242 + (level - 50) * 12;
+    const needed = levelCost(level);
     if (start + needed > xp) return { level, xp, current: xp - start, needed };
     start += needed;
     level++;
   }
   return { level, xp, current: xp - start, needed: 0 };
 }
+const adminStartXP = Array.from({length:89}, (_, i) => levelCost(i+1)).reduce((sum, cost) => sum + cost, 0);
 function atomic(db, fn) {
   db.exec("SAVEPOINT rs_progress");
   try {
@@ -190,6 +194,18 @@ function init(db) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,source)
     );
     ${migrate ? "INSERT INTO reward_log SELECT * FROM trial_unsigned_rewards; DROP TABLE trial_unsigned_rewards;" : ""}
+    CREATE TABLE IF NOT EXISTS admin_level_offsets(
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, xp INTEGER NOT NULL
+    );
+    INSERT OR IGNORE INTO admin_level_offsets(user_id,xp)
+      SELECT id, max(0,${adminStartXP}-coalesce((SELECT sum(xp) FROM reward_log WHERE user_id=users.id),0))
+      FROM users WHERE role='admin';
+    CREATE TRIGGER IF NOT EXISTS admin_level_insert AFTER INSERT ON users WHEN NEW.role='admin' BEGIN
+      INSERT OR IGNORE INTO admin_level_offsets VALUES(NEW.id,${adminStartXP});
+    END;
+    CREATE TRIGGER IF NOT EXISTS admin_level_promote AFTER UPDATE OF role ON users WHEN NEW.role='admin' AND OLD.role!='admin' BEGIN
+      INSERT OR IGNORE INTO admin_level_offsets VALUES(NEW.id,max(0,${adminStartXP}-coalesce((SELECT sum(xp) FROM reward_log WHERE user_id=NEW.id),0)));
+    END;
     CREATE TABLE IF NOT EXISTS trial_key_log(
       id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       amount INTEGER NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -308,7 +324,7 @@ function credit(db, uid, source, label, xp, rp, double = false) {
 }
 function totals(db, uid) {
   const row = db
-    .prepare("SELECT coalesce(sum(xp),0) xp,coalesce(sum(rp),0) rp FROM reward_log WHERE user_id=?")
+    .prepare("SELECT coalesce(sum(r.xp),0)+coalesce(a.xp,0) xp,coalesce(sum(r.rp),0) rp FROM users u LEFT JOIN reward_log r ON r.user_id=u.id LEFT JOIN admin_level_offsets a ON a.user_id=u.id AND u.role='admin' WHERE u.id=?")
     .get(uid);
   return { ...levelOf(row.xp), rp: row.rp };
 }

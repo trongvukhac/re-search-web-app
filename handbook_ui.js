@@ -505,6 +505,7 @@
         hbState.suppressNextRewardNotice = false;
         hbState.rewardSnapshot = res.authenticated ? nextSnapshot : null;
         hbState.data = res;
+        syncRestoreReminder(res, curUserId);
         window.hbSyncActivity?.();
         window.rsJourney?.update(res);
         window.handbookUnlockedStudyBackgrounds = res.unlockedStudyBackgrounds || [];
@@ -794,6 +795,32 @@
   const shieldStamp = calendarStamp(`<path stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>`);
   let restoringStreak = false;
 
+  let lastRestoreReminder = "";
+  function syncRestoreReminder(data, uid) {
+    const notice = document.getElementById("hbRestoreReminder");
+    if (!uid || !data.authenticated || !data.restoreShieldsCost || data.locked) {
+      notice?.remove();
+      lastRestoreReminder = "";
+      return;
+    }
+    const key = uid + ":" + data.todayKey;
+    if (key === lastRestoreReminder) return;
+    lastRestoreReminder = key;
+    notice?.remove();
+    const reminder = document.createElement("aside");
+    reminder.id = "hbRestoreReminder";
+    reminder.setAttribute("role","status");
+    reminder.innerHTML = `${getItemIconSVG("shield_milestone",32)}
+      <div>Hãy sử dụng khiên để khôi phục chuỗi.<button type="button">Chọn khiên khôi phục</button></div>
+      <button type="button" aria-label="Đóng thông báo">×</button>`;
+    reminder.querySelector("div button").onclick = () => {
+      if (String(window.session?.id) === String(uid)) restoreCalendarStreak();
+      reminder.remove();
+    };
+    reminder.lastElementChild.onclick = () => reminder.remove();
+    document.body.append(reminder);
+  }
+
   function restoreCalendarStreak() {
     if (restoringStreak || document.querySelector(".hb-shield-picker")) return;
     const cost = Number(hbState.data?.restoreShieldsCost);
@@ -843,6 +870,7 @@
         await loadHandbookState();
       }
     };
+    document.getElementById("hbRestoreReminder")?.remove();
     picker.showModal();
   }
 

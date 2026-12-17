@@ -142,6 +142,26 @@ async function main() {
     context,
   );
   const ui = context.window.rsJourney;
+  assert.equal((ui.badge(39).match(/class="rs-glint"/g) || []).length,0);
+  assert.equal(ui.badge(90).match(/class="rs-glint"/g).length,4);
+  assert.equal(ui.badge(100).match(/class="rs-glint"/g).length,5);
+  const countAwards = () => db.prepare("SELECT count(*) n FROM trial_level_awards WHERE user_id=?").get(uid).n;
+  const priorAwards = countAwards();
+  db.exec("SAVEPOINT admin_test");
+  try {
+    db.prepare("UPDATE users SET role='admin' WHERE id=?").run(uid);
+    const admin = progress.totals(db,uid);
+    assert.equal(admin.level,90);
+    assert.equal(admin.current,0);
+    progress.credit(db,uid,"test:admin","Kiểm tra",10,0);
+    assert.equal(progress.totals(db,uid).current,10);
+    assert.equal(progress.totals(db,uid).rp,admin.rp);
+    assert.equal(countAwards(),priorAwards);
+    db.prepare("UPDATE users SET role='student' WHERE id=?").run(uid);
+    assert.equal(progress.totals(db,uid).xp,15);
+  } finally {
+    db.exec("ROLLBACK TO admin_test; RELEASE admin_test");
+  }
   assert.equal(ui.withIcons("Thẻ x2 RP III"), "Thẻ x2 RP III");
   assert.equal(ui.withIcons("Thẻ x2 XP II"), "Thẻ x2 XP II");
   assert.ok(ui.withIcons("20 RP + Thẻ x2 RP III").endsWith(" + Thẻ x2 RP III"));

@@ -31996,7 +31996,7 @@ body:has(#study.has-custom-bg) #studyRoomsModal .meeting-room-card {
   -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal,
 body:has(#study.has-custom-bg) dialog.study-method-guide-modal,
 body:has(#study.has-custom-bg) dialog.study-confirm-modal,
 body:has(#study.has-custom-bg) dialog.study-rooms-modal {
@@ -32007,9 +32007,9 @@ body:has(#study.has-custom-bg) dialog.study-rooms-modal {
   -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal h2,
-body:has(#study.has-custom-bg) dialog.study-settings-modal h3,
-body:has(#study.has-custom-bg) dialog.study-settings-modal label,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal h2,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal h3,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal label,
 body:has(#study.has-custom-bg) dialog.study-rooms-modal h2,
 body:has(#study.has-custom-bg) dialog.study-rooms-modal .eyebrow,
 body:has(#study.has-custom-bg) dialog.study-method-guide-modal h2,
@@ -32018,7 +32018,7 @@ body:has(#study.has-custom-bg) dialog.study-confirm-modal p {
   color: #f1f5f9 !important;
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group,
 body:has(#study.has-custom-bg) dialog.study-method-guide-modal .method-card {
   background: rgba(15,23,42,calc(1 - var(--study-card-opacity,.5) * .65)) !important;
   border-color: rgba(255,255,255,.2) !important;
@@ -46105,9 +46105,9 @@ body:has(#study.has-custom-bg) dialog.study-confirm-modal .modal-head .eyebrow {
 body:has(#study.has-custom-bg) dialog.study-confirm-modal input:not([type="checkbox"]):not([type="range"]),
 body:has(#study.has-custom-bg) dialog.study-confirm-modal textarea,
 body:has(#study.has-custom-bg) dialog.study-confirm-modal select,
-body:has(#study.has-custom-bg) dialog.study-settings-modal input:not([type="checkbox"]):not([type="range"]),
-body:has(#study.has-custom-bg) dialog.study-settings-modal textarea,
-body:has(#study.has-custom-bg) dialog.study-settings-modal select {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal input:not([type="checkbox"]):not([type="range"]),
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal textarea,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal select {
   background: rgba(8,14,22,.92) !important;
   border-color: rgba(255,255,255,.22) !important;
   color: #f8fafc !important;
@@ -46115,17 +46115,17 @@ body:has(#study.has-custom-bg) dialog.study-settings-modal select {
 
 body:has(#study.has-custom-bg) dialog.study-confirm-modal input::placeholder,
 body:has(#study.has-custom-bg) dialog.study-confirm-modal textarea::placeholder,
-body:has(#study.has-custom-bg) dialog.study-settings-modal input::placeholder,
-body:has(#study.has-custom-bg) dialog.study-settings-modal textarea::placeholder {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal input::placeholder,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal textarea::placeholder {
   color: #94a3b8 !important;
   opacity: 1;
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-box,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .sound-tab-pane,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-settings-row {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-box,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .sound-tab-pane,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-settings-row {
   color: #e2e8f0 !important;
   background: rgba(15,23,42,calc(1 - var(--study-card-opacity,.5) * .65)) !important;
   border-color: rgba(255,255,255,.2) !important;
@@ -46133,24 +46133,24 @@ body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-settings-row {
   -webkit-backdrop-filter: blur(calc(8px + var(--study-card-opacity,.5) * 26px)) saturate(180%);
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track.active {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track.active {
   background: rgba(16,84,65,calc(1 - var(--study-card-opacity,.5) * .55)) !important;
   border-color: #34d399 !important;
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-name,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-name strong,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track small,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track-sub,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-sub,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-sub small,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group h3,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-settings-row,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-volume-box,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-rings-box,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-rings-box label,
-body:has(#study.has-custom-bg) dialog.study-settings-modal #alarmVolumeVal,
-body:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group label {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-name,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-name strong,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track small,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .ambient-track-sub,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-sub,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .custom-audio-sub small,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group h3,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-settings-row,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-volume-box,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-rings-box,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .alarm-rings-box label,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal #alarmVolumeVal,
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .settings-group label {
   color: #e2e8f0 !important;
 }
 
@@ -46357,7 +46357,7 @@ body.dark-theme dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-
   border-color: #10b981 !important;
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-card {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-card {
   color: #f1f5f9 !important;
   background: rgba(15, 23, 42, .92) !important;
   border-color: rgba(255, 255, 255, .24) !important;
@@ -46365,25 +46365,25 @@ body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab
   -webkit-backdrop-filter: blur(12px) saturate(150%);
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-name {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-name {
   color: #f1f5f9 !important;
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-card.selected {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tab-panel .preset-thumb-card.selected {
   background: rgba(16, 84, 65, .94) !important;
   border-color: #34d399 !important;
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs {
   background: rgba(15, 23, 42, .9) !important;
   border-color: rgba(255, 255, 255, .24) !important;
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs .sub-tab-pill {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs .sub-tab-pill {
   color: #cbd5e1 !important;
 }
 
-body:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs .sub-tab-pill.active {
+body.dark-theme:has(#study.has-custom-bg) dialog.study-settings-modal .wallpaper-preset-tabs .sub-tab-pill.active {
   color: #f8fafc !important;
   background: #1e293b !important;
 }
@@ -49129,3 +49129,48 @@ dialog.quiz-arena-modal[data-arena-theme="ocean"],
   0% { transform: scale(1.25); opacity: 0.4; }
   100% { transform: scale(1); opacity: 1; }
 }
+
+#studySettingsModal {
+  color-scheme: light;
+  color: #18382e;
+}
+body.dark-theme #studySettingsModal {
+  color-scheme: dark;
+  color: #f1f5f9;
+}
+.attempt-stat-box, .phase-journey-card .pj-score-box {
+  background: #edf5f1;
+  color: #193a31;
+  --arena-label: #435d54;
+  --arena-gold: #894500;
+  --arena-bonus: #006548;
+}
+:is(body.dark-theme, [data-user-theme="midnight"], [data-user-theme="dark"]) :is(.attempt-stat-box, .phase-journey-card .pj-score-box) {
+  background: #172c32;
+  color: #f1faf7;
+  --arena-label: #c3d5d6;
+  --arena-gold: #ffdc75;
+  --arena-bonus: #74edbd;
+}
+.attempt-stat-box :is(.attempt-stat-label, .attempt-sub), .pj-score-box .pj-score-label { color: var(--arena-label); }
+.attempt-stat-box .attempt-stat-val { color: inherit; }
+.attempt-stat-box .star-val, .phase-journey-card .pj-score-box .pj-score-val { color: var(--arena-gold); }
+.attempt-stat-box .bonus-val { color: var(--arena-bonus); }
+#quizResultView {
+  background: linear-gradient(155deg,#103c35,#101f2e);
+  color: #f1faf7;
+}
+#quizResultView :is(.score-max-label,.res-label,.result-leaderboard-notice) { color: #d2e5df; }
+#resultAttemptScores li {
+  background: #142c33;
+  color: #f4fbff;
+  border-color: #466363;
+}
+#resultAttemptScores .is-official {
+  background: #154c40;
+  color: #c1ffdf;
+  border-color: #56c7a4;
+}
+#resultAttemptScores strong, #resultTotalScore { color: #ffe080; }
+#resultBreakdownTitle { color: #f4fbff; }
+#compBestScoreTeaser { background: #18342e; color: #ffe080; padding: 3px 8px; border-radius: 8px; }
