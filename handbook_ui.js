@@ -62,15 +62,19 @@
   async function swingLid(button) {
     const lid = button.querySelector(".rs-lid");
     const parts = Array.from(lid.querySelectorAll("[data-part]"));
+    // The hinge midpoint is x=163. Stop when the leading edge is
+    // centered over the rim (x=126), keeping both hinge ends fixed.
+    const stop = Math.acos((163 - 126) / 76);
+    const rebound = 3 * Math.PI / 180;
     const start = performance.now();
     await new Promise(resolve => {
       function frame(now) {
         if (!lid.isConnected) return resolve();
         const t = Math.min(1, Math.max(0,(now-start)/670));
-        // Accelerate, meet the hinge stop, then settle back by four degrees.
-        const degrees = t < .76 ? 93*(.5-.5*Math.cos(Math.PI*t/.76))
-          : 89+2*(1+Math.cos(Math.PI*(t-.76)/.24));
-        const pose = lidPose(degrees*Math.PI/180);
+        const angle = t < .76
+          ? (stop + rebound) * (.5 - .5 * Math.cos(Math.PI * t / .76))
+          : stop + rebound * (.5 + .5 * Math.cos(Math.PI * (t - .76) / .24));
+        const pose = lidPose(angle);
         for (const part of parts) {
           const key = part.dataset.part;
           part.setAttribute(part.tagName.toLowerCase()==="path" ? "d" : "transform", pose[key]);
