@@ -29,6 +29,149 @@
     </svg>`;
   }
 
+  // Instance-specific paint servers keep icons independent across dialogs and toolbars.
+  let lootArtId = 0;
+  // Project a rigid half-cylinder. Local axes run along the hinge, toward
+  // the clasp and upward. Only the latter two rotate when the chest opens.
+  function lidPose(angle) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const dx = -76*c, dy = 38*c - 111*s;
+    const zx = 76*s, zy = -38*s - 111*c;
+    const matrix = (...values) => "matrix(" + values.map(v=>+v.toFixed(4)).join(" ") + ")";
+    const point = (u,d,z) => [87+152*u+dx*d+zx*z,62+30*u+dy*d+zy*z];
+    const xy = args => point(...args).map(v=>+v.toFixed(2)).join(" ");
+    const path = points => "M"+points.map(xy).join("L")+"Z";
+    // The visible part of the curved roof ends at its tangent to the camera.
+    const a = dy - dx*30/152, b = zy - zx*30/152;
+    const end = Math.atan2(-b, -a);
+    const arc = Array.from({length:19},(_,i)=>{
+      const t = end*i/18;
+      return [(1+Math.cos(t))/2,.14+.5*Math.sin(t)];
+    });
+    const band = (lo,hi) => path([...arc.map(p=>[lo,...p]),...arc.map(p=>[hi,...p]).reverse()]);
+    return {
+      roof: band(.035,.965), left: band(.025,.175), right: band(.825,1),
+      side: matrix(dx,dy,zx,zy,239,92),
+      front: matrix(1,30/152,-zx/111,-zy/111,...point(0,1,.14)),
+      lip: path([[1,0,0],[1,1,0],[1,1,.14],[1,0,.14]]),
+      lining: matrix(1,30/152,dx/111,dy/111,87,62),
+      inside: a < 0
+    };
+  }
+
+  async function swingLid(button) {
+    const lid = button.querySelector(".rs-lid");
+    const parts = Array.from(lid.querySelectorAll("[data-part]"));
+    const start = performance.now();
+    await new Promise(resolve => {
+      function frame(now) {
+        if (!lid.isConnected) return resolve();
+        const t = Math.min(1, Math.max(0,(now-start)/670));
+        // Accelerate, meet the hinge stop, then settle back by four degrees.
+        const degrees = t < .76 ? 93*(.5-.5*Math.cos(Math.PI*t/.76))
+          : 89+2*(1+Math.cos(Math.PI*(t-.76)/.24));
+        const pose = lidPose(degrees*Math.PI/180);
+        for (const part of parts) {
+          const key = part.dataset.part;
+          part.setAttribute(part.tagName.toLowerCase()==="path" ? "d" : "transform", pose[key]);
+          if (key==="lining") part.setAttribute("visibility",pose.inside ? "visible" : "hidden");
+        }
+        if (t < 1) requestAnimationFrame(frame);
+        else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+
+  function lootIcon(size, key = false) {
+    const id = "hbLoot" + (++lootArtId);
+    const paint = name => "url(#" + id + name + ")";
+    const gold = paint("metal"), rim = paint("rim"), jade = paint("jade");
+    const seal = (x,y,r) => `<g transform="translate(${x} ${y}) scale(${r/32})">
+      <circle cy="3" r="32" fill="#703822"/>
+      <circle r="32" fill="${gold}"/><circle r="25" fill="${jade}" stroke="#fffad1" stroke-width="2"/>
+      <g transform="translate(-24 -23) scale(.092)" fill="#fffbe0">
+        <path d="M107 281V82Q107 79 110 79H280C349 79 401 127 401 193Q401 260 335 288L310 257C367 203 326 120 256 120C211 120 175 155 175 199S209 284 267 277Q298 273 317 300L417 432H306Q296 432 291 424L227 333Q213 312 182 303Z"/>
+    <path d="M107 287Q190 314 190 371V430Q190 432 188 432H134Q107 430 107 404ZM195 338Q225 359 225 392V432H207V382Q207 358 195 338Z"/>
+    <path d="M214 231V212Q214 205 221 205H227Q234 205 234 212V231ZM244 231V191Q244 184 251 184H257Q264 184 264 191V231ZM273 231V169Q273 162 280 162H286Q293 162 293 169V231Z"/>
+      </g></g>`;
+    const defs = `<defs>
+      <linearGradient id="${id}metal" x1="0" y1="0" x2=".15" y2="1">
+        <stop stop-color="var(--lit,#fff6ac)"/><stop offset=".21" stop-color="#fffde7"/>
+        <stop offset=".52" stop-color="var(--mid,#ffca54)"/><stop offset=".88" stop-color="var(--shade,#cf7420)"/><stop offset="1" stop-color="var(--mid,#ffca54)"/>
+      </linearGradient>
+      <linearGradient id="${id}rim">
+        <stop stop-color="var(--shade,#cf7420)"/><stop offset=".06" stop-color="var(--lit,#fff6ac)"/>
+        <stop offset=".38" stop-color="var(--mid,#ffca54)"/><stop offset=".57" stop-color="var(--lit,#fff6ac)"/>
+        <stop offset=".65" stop-color="var(--mid,#ffca54)"/><stop offset=".72" stop-color="var(--shade,#cf7420)"/>
+        <stop offset="1" stop-color="var(--mid,#ffca54)"/>
+      </linearGradient>
+      <radialGradient id="${id}jade" cx=".28" cy=".15" r=".88">
+        <stop stop-color="#40d6b2"/><stop offset=".55" stop-color="#04795f"/><stop offset="1" stop-color="#073c36"/>
+      </radialGradient>
+      <radialGradient id="${id}shell" cx=".3" cy=".22" r=".82">
+        <stop stop-color="var(--shine,#6ef7cd)"/><stop offset=".55" stop-color="var(--shell,#0ab091)"/>
+        <stop offset="1" stop-color="var(--shadow,#005548)"/>
+      </radialGradient>
+      <linearGradient id="${id}side" x1="0" y1="0" x2=".95" y2=".48">
+        <stop stop-color="var(--shell,#0ab091)"/><stop offset="1" stop-color="var(--shadow,#005548)"/>
+      </linearGradient>
+      <pattern id="${id}stitch" patternUnits="userSpaceOnUse" width="38" height="38" patternTransform="skewY(10)">
+        <path d="M0 0 38 38M38 0 0 38" stroke="#181133" opacity=".13" stroke-width="3"/>
+        <path d="M0 2 38 40M38 2 0 40" stroke="white" opacity=".14" stroke-width="2"/>
+        <circle cx="19" cy="19" r="2.8" fill="#170829" opacity=".2"/>
+      </pattern>
+    </defs>`;
+    if (key) return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 104 109" style="vertical-align:middle" aria-hidden="true">
+      ${defs}
+      <g transform="rotate(44 50 50)" stroke-linejoin="round">
+        <path d="M41 28H59V63H71V76H59V84H74V99H54Q41 99 41 90Z" fill="#a15318" stroke="#99501e" stroke-width="5"/>
+        <path d="M41 28H59V60H71V73H59V81H74V96H54Q41 96 41 87Z" fill="${rim}"/>
+        <path d="M45 40V86Q45 92 52 92M59 62H69M59 83H72" fill="none" stroke="#fff6ac" stroke-width="4" stroke-linecap="round"/>
+        <rect x="36" y="35" width="28" height="10" rx="5" fill="${gold}"/>
+      </g>${seal(69,30,29)}
+    </svg>`;
+    const body = "M21 105 230 86V166Q230 177 220 182L165 208Q154 214 139 210L33 184Q21 181 21 170Z";
+    const pose = lidPose(0);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 260 232" style="vertical-align:middle;overflow:visible" aria-hidden="true">
+      ${defs}
+      <path d="${body}" fill="${paint('shell')}"/>
+      ${size>48 ? `<path d="${body}" fill="${paint('stitch')}"/>` : ""}
+      <path d="M150 122 230 91V170L150 209Z" fill="#15104c" opacity=".22"/>
+      <path d="M16 161Q16 154 25 156L145 184Q152 186 160 182L228 152Q236 149 236 158V174Q236 179 229 182L220 186V192Q220 197 207 201L197 198 172 210V216Q152 229 132 219V211L49 191V197Q23 196 21 183L16 177Z" fill="${rim}"/>
+      <path d="M20 160 145 190Q153 192 162 188L231 157" stroke="#fff" stroke-width="4" opacity=".58" fill="none"/>
+      <path d="M24 123 152 154 230 122V106L22 108Z" opacity=".3" fill="#191332"/>
+      <path d="M187 140Q178 167 199 163L229 150Q249 139 226 119" fill="none" stroke="#40223c" stroke-opacity=".45" stroke-width="14" stroke-linecap="round"/>
+      <path d="M185 136Q178 162 199 158L229 145Q249 134 226 115" fill="none" stroke="${gold}" stroke-width="11" stroke-linecap="round"/>
+      <path d="M11 100 87 63 241 94V110Q241 116 232 120L163 149Q154 153 143 150L21 122Q11 120 11 111Z" fill="${rim}"/>
+      <path d="M13 99 87 62 239 92 153 132Z" fill="${gold}"/>
+      <path d="M34 96 90 72 218 94 152 119Z" fill="var(--shadow,#005548)"/>
+      <path class="rs-light" style="opacity:0" fill="#fffde4" d="M32 96 90 71 220 94 152 121Z"/>
+      <g class="rs-lid">
+        <path data-part="roof" d="${pose.roof}" fill="${paint('shell')}"/>
+        ${size>48 ? `<path data-part="roof" d="${pose.roof}" fill="${paint('stitch')}"/>` : ""}
+        <path data-part="left" d="${pose.left}" fill="${gold}"/>
+        <path data-part="right" d="${pose.right}" fill="${gold}"/>
+        <g data-part="side" transform="${pose.side}">
+          <path d="M0 .14A.5 .5 0 0 0 1 .14Z" fill="${rim}"/>
+          <path d="M.12 .14A.38 .38 0 0 0 .88 .14Z" fill="${paint('side')}"/>
+        </g>
+        <path data-part="lip" d="${pose.lip}" fill="${rim}"/>
+        <g data-part="lining" transform="${pose.lining}" visibility="hidden">
+          <rect width="152" height="111" rx="9" fill="${gold}"/>
+          <rect x="12" y="12" width="128" height="87" rx="8" fill="${paint('shell')}" stroke="var(--shadow,#005548)" stroke-width="5"/>
+          <path d="M20 6H50M102 6H132" stroke="${rim}" stroke-width="12" stroke-linecap="round"/>
+        </g>
+        <g data-part="front" transform="${pose.front}">
+          <rect width="152" height="16" rx="5" fill="${rim}"/>
+          <path d="M5 3H147" stroke="#fff" stroke-width="3" opacity=".65" stroke-linecap="round"/>
+          ${seal(76,14,size>48 ? 28 : 36)}
+        </g>
+      </g>
+    </svg>`;
+  }
+
   const SVG_ICONS = {
     book: (size = 18) => squircleIcon(size, "#22C55E", "#15803D", "#BBF7D0", `
       <rect x="17" y="13" width="30" height="34" rx="6" fill="#15803D" opacity="0.28" transform="translate(1.5,2.5)"/>
@@ -1601,191 +1744,162 @@
     }
   };
 
-  let activeChestReleaseTimer = null;
+  const chestTiers = rarityOrder().reverse();
 
-  async function executeChestReveal(mode, dlg, stage) {
-    if (!dlg || !stage || stage.dataset.opening === "1") return;
-    stage.dataset.opening = "1";
-
-    const chestBtn = stage.querySelector("#hbChestInteractiveBtn");
-    const statusLabel = stage.querySelector(".hb-chest-status-label");
-    const cancelBtn = stage.querySelector("#hbChestCancelBtn");
-    if (cancelBtn) cancelBtn.style.display = "none";
-    if (chestBtn) {
-      chestBtn.classList.remove("is-charging", "is-tap-bump");
-      chestBtn.classList.add("is-shaking");
-      chestBtn.disabled = true;
-    }
-    if (statusLabel) {
-      statusLabel.textContent = `Đang khai mở Rương may mắn (${mode === "x10" ? "x10" : "x1"})...`;
-    }
-
-    try {
-      const [res] = await Promise.all([
-        window.requestAPI("/api/handbook/chest/open", {
-          method: "POST",
-          body: JSON.stringify({ mode })
-        }),
-        new Promise((r) => setTimeout(r, 620))
-      ]);
-
-      if (chestBtn) {
-        chestBtn.classList.remove("is-shaking");
-        chestBtn.innerHTML = SVG_ICONS.chestOpen(142);
-        chestBtn.classList.add("is-open-reveal");
-      }
-      if (statusLabel) {
-        statusLabel.textContent = "Khai mở thành công!";
-      }
-      await new Promise((r) => setTimeout(r, 540));
-
-      const results = res?.results || [];
-      const isSingle = results.length <= 1;
-      const bestRarity = results.reduce((best, r) => {
-        const ranks = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
-        return (ranks[r.rarity] || 0) > (ranks[best] || 0) ? r.rarity : best;
-      }, "common");
-      const hasGoldOrRed = results.some((r) => r.rarity === "legendary" || r.rarity === "mythic");
-
-      const cardsHtml = results.map((r, idx) => {
-        const subTxt = r.awardedRP ? "Đã cộng vào ví" : r.convertedRP ? `Vật phẩm trùng · +${r.convertedRP} RP` : r.isConverted
-          ? `Trùng: +${r.convertedPoints} điểm`
-          : r.awardedPoints > 0
-            ? `+${r.awardedPoints} điểm hoạt động`
-            : r.autoActivated
-              ? `Tự kích hoạt ${r.durationDays} ngày`
-              : `Nhận x${r.quantity || 1}`;
-        return `
-          <div class="hb-gacha-card rarity-${r.rarity || "common"} ${r.rarity === "legendary" ? "is-high-tier" : ""} ${r.rarity === "mythic" ? "is-top-tier" : ""}" style="animation-delay: ${idx * 65}ms;">
-            <div>${getItemIconSVG(r.itemKey, 36, r.level || 1)}</div>
-            <div class="hb-gacha-card-name">${r.awardedRP ? rewardText(r.name) : escapeHtml(r.name)}</div>
-            <div class="hb-gacha-card-sub">${rewardText(subTxt)}</div>
-            ${r.isConverted && !r.convertedRP ? `<span class="hb-gacha-converted">+${r.convertedPoints} quy đổi</span>` : ""}
-          </div>
-        `;
-      }).join("");
-
-      stage.innerHTML = `
-        <div class="hb-chest-aura ${hasGoldOrRed ? `is-${bestRarity}` : ""}" style="opacity:0.72;"></div>
-        ${hasGoldOrRed ? `<div class="hb-gacha-grand-flash is-${bestRarity}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>` : ""}
-        <div class="hb-chest-result-top ${hasGoldOrRed ? `is-${bestRarity}` : ""}">${SVG_ICONS.chestOpen(42)}<span>${bestRarity === "mythic" ? "CỰC PHẨM!" : bestRarity === "legendary" ? "SIÊU HIẾM!" : "Chúc mừng! Bạn nhận được"}</span></div>
-        <div class="hb-gacha-grid ${isSingle ? "is-single" : ""}">${cardsHtml}</div>
-        <div class="hb-chest-result-actions">
-          <button type="button" class="button button-primary" onclick="document.getElementById('handbookChestModal').close()">Nhận tất cả</button>
-        </div>
-      `;
-
-      hbState.suppressNextRewardNotice = true;
-      await loadHandbookState(true);
-      if (typeof window.hydrateServer === "function") window.hydrateServer();
-    } catch (e) {
-      if (dlg.open) dlg.close();
-      if (typeof window.toast === "function") window.toast(e.message || "Không thể mở rương lúc này.");
-    }
+  function chestPrize(r, size) {
+    const detail = r.awardedRP ? "Đã cộng vào ví" : r.convertedRP ? `Vật phẩm trùng · +${r.convertedRP} RP`
+      : r.isConverted ? `Trùng · +${r.convertedPoints} điểm`
+      : r.awardedPoints > 0 ? `+${r.awardedPoints} điểm hoạt động`
+      : r.autoActivated ? `Tự kích hoạt ${r.durationDays} ngày` : `×${r.quantity || 1}`;
+    return `<span class="loot-art">${getItemIconSVG(r.itemKey,size,r.level || 1)}</span>
+      <strong>${r.awardedRP ? rewardText(r.name) : escapeHtml(r.name)}</strong>
+      <span>${rewardText(detail)}</span>`;
   }
 
   window.hbOpenChest = function (mode) {
     const dlg = document.getElementById("handbookChestModal");
     const stage = document.getElementById("hbChestStage");
-    if (!dlg || !stage) return;
+    if (!stage || !dlg || dlg.open) return;
+    const count = mode === "x10" ? 10 : 1;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pause = ms => new Promise(resolve => setTimeout(resolve, reduced ? 0 : ms));
+    let rewards, rank = 0, index = 0, busy = false;
+    dlg.oncancel = e => {
+      if (busy || (rewards && stage.querySelector(".loot-tap"))) e.preventDefault();
+      else if (rewards && count > 1 && !stage.querySelector(".loot-grid")) {
+        e.preventDefault();
+        summary();
+      }
+    };
+    dlg.onclose = () => {
+      stage.onclick = null;
+      stage.replaceChildren();
+      dlg.oncancel = null;
+    };
+    dlg.setAttribute("aria-label","Mở rương may mắn");
+    dlg.showModal();
 
-    if (activeChestReleaseTimer) {
-      clearTimeout(activeChestReleaseTimer);
-      activeChestReleaseTimer = null;
+    function render(body, action, handler) {
+      stage.onclick = null;
+      stage.innerHTML = `<div class="loot-rays"></div>
+        <div class="loot-head">${rewards && count > 1 ? `<b>${index+1} / ${count}</b>` : ""}</div>
+        ${body}
+        <button class="loot-action" type="button">${action}</button>`;
+      stage.querySelector(".loot-action").onclick = handler;
+      stage.querySelector("button").focus({preventScroll:true});
+      stage.scrollTop = 0;
     }
 
-    const modeLabel = mode === "x10" ? `Mở x10 (9 ${SVG_ICONS.key(16)})` : `Mở x1 (1 ${SVG_ICONS.key(16)})`;
-    stage.dataset.opening = "0";
-    stage.innerHTML = `
-      <div class="hb-chest-aura"></div>
-      <div style="font-size:12px;font-weight:800;color:#FDE68A;letter-spacing:0.04em;text-transform:uppercase;z-index:2;">${modeLabel}</div>
-      <button type="button" id="hbChestInteractiveBtn" class="hb-chest-hero-svg hb-chest-touch-btn" aria-label="Chạm để khai mở">
-        ${SVG_ICONS.chest(136)}
-      </button>
-      <div class="hb-chest-status-label" style="font-size:15px;font-weight:800;letter-spacing:0.02em;z-index:2;">Chạm để khai mở</div>
-      <button type="button" id="hbChestCancelBtn" class="button button-outline button-sm" style="z-index:2;color:#cbd5e1;border-color:rgba(148,163,184,0.35);" onclick="document.getElementById('handbookChestModal').close()">Đóng lại</button>
-    `;
+    function summary() {
+      stage.dataset.tier = chestTiers[rank];
+      index = count - 1;
+      render(`<h2>Phần thưởng của bạn</h2><div class="loot-grid">${rewards.map((r,i) =>
+        `<div data-tier="${r.rarity}" style="animation-delay:${i*45}ms"><small>${rarityLabel(r.rarity)}</small>${chestPrize(r,44)}</div>`
+      ).join("")}</div>`, "Hoàn tất", () => dlg.close());
+    }
 
-    try {
-      if (dlg.open) dlg.close();
-      dlg.showModal();
-    } catch (_) { }
-
-    const chestBtn = stage.querySelector("#hbChestInteractiveBtn");
-    const auraEl = stage.querySelector(".hb-chest-aura");
-
-    let pressDownAt = 0;
-    let isPressed = false;
-    let holdTick = null;
-    let chargePct = 0;
-
-    const updateAuraGlow = () => {
-      if (auraEl) auraEl.style.opacity = String(0.45 + (Math.min(100, chargePct) / 100) * 0.55);
-    };
-
-    const startPress = (ev) => {
-      if (ev && ev.cancelable) ev.preventDefault();
-      if (stage.dataset.opening === "1" || isPressed) return;
-      if (activeChestReleaseTimer) {
-        clearTimeout(activeChestReleaseTimer);
-        activeChestReleaseTimer = null;
+    function showPrize() {
+      const reward = rewards[index];
+      stage.dataset.tier = reward.rarity;
+      const last = index === count - 1;
+      const special = reward.rarity === "legendary" || reward.rarity === "mythic";
+      const advance = () => {
+        if (count === 1) dlg.close();
+        else if (last) summary();
+        else { index++; showPrize(); }
+      };
+      const halo = special ? `<div class="loot-halo" aria-hidden="true">
+        <i></i><i></i>${Array.from({length:12},(_,i) => `<b style="--a:${i*30}deg;--delay:${-i*.23}s"></b>`).join("")}
+      </div>` : "";
+      render(`<div class="loot-title">${rarityLabel(reward.rarity)}</div>
+        <div class="loot-prize" role="status">${halo}${chestPrize(reward,144)}</div>
+        <div class="loot-burst" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="--angle:${15*i}deg;--reach:${15+i%4*4}vmin"></i>`).join("")}</div>
+        ${count > 1 ? '<span class="loot-sr">Chạm để tiếp tục</span>' : ""}`,
+        count === 1 ? "Hoàn tất" : last ? "Xem 10 phần thưởng" : "Bỏ qua",
+        count === 1 ? advance : summary);
+      if (count > 1) {
+        // Keep the skip button separate from the single-item advance gesture.
+        stage.onclick = event => {
+          if (!event.target.closest("button") && !window.getSelection?.()?.toString()) advance();
+        };
       }
-      isPressed = true;
-      pressDownAt = Date.now();
-      chargePct = Math.min(100, chargePct + 24);
-      chestBtn.classList.remove("is-tap-bump");
-      void chestBtn.offsetWidth;
-      chestBtn.classList.add("is-charging", "is-tap-bump");
-      updateAuraGlow();
+    }
 
-      if (holdTick) clearInterval(holdTick);
-      holdTick = setInterval(() => {
-        if (!isPressed || stage.dataset.opening === "1") return;
-        chargePct = Math.min(100, chargePct + 8);
-        updateAuraGlow();
-      }, 45);
-    };
-
-    const finishPress = () => {
-      if (!isPressed) return;
-      isPressed = false;
-      if (holdTick) { clearInterval(holdTick); holdTick = null; }
-      chestBtn.classList.remove("is-charging");
-      if (stage.dataset.opening === "1") return;
-
-      const heldMs = Date.now() - pressDownAt;
-      if (heldMs >= 450) {
-        chargePct = 100;
-        updateAuraGlow();
-        executeChestReveal(mode, dlg, stage);
-      } else {
-        activeChestReleaseTimer = setTimeout(() => {
-          activeChestReleaseTimer = null;
-          if (!dlg.open || isPressed) return;
-          chargePct = 100;
-          updateAuraGlow();
-          executeChestReveal(mode, dlg, stage);
-        }, 380);
-      }
-    };
-
-    chestBtn.addEventListener("pointerdown", startPress);
-    window.addEventListener("pointerup", finishPress, { passive: true });
-    window.addEventListener("pointercancel", finishPress, { passive: true });
-    chestBtn.addEventListener("keydown", (e) => {
-      if ((e.key === " " || e.key === "Enter") && !e.repeat) startPress(e);
-    });
-    chestBtn.addEventListener("keyup", (e) => {
-      if (e.key === " " || e.key === "Enter") finishPress();
-    });
-
-    const cleanupListeners = () => {
-      if (holdTick) { clearInterval(holdTick); holdTick = null; }
-      if (activeChestReleaseTimer) { clearTimeout(activeChestReleaseTimer); activeChestReleaseTimer = null; }
-      window.removeEventListener("pointerup", finishPress);
-      window.removeEventListener("pointercancel", finishPress);
-    };
-    dlg.addEventListener("close", cleanupListeners, { once: true });
+    function start() {
+      let taps = 0, extraTap = false;
+      stage.dataset.tier = "common";
+      render(`<div class="loot-title" aria-live="polite">Thường</div>
+        <button class="loot-tap" type="button" aria-label="Chạm để mở rương">
+          ${lootIcon(250)}
+          <span class="loot-steps" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="loot-hint">×${count} · ${count===10?9:1} ${lootIcon(24,true)}<span class="loot-sr">chìa khóa</span></span>
+        </button>`, "Đóng", () => dlg.close());
+      const btn = stage.querySelector(".loot-tap");
+      const hint = btn.querySelector(".loot-hint");
+      const action = stage.querySelector(".loot-action");
+      btn.onclick = async () => {
+        if (busy || taps >= (extraTap ? 4 : 3)) return;
+        busy = true;
+        action.disabled = true;
+        btn.classList.remove("bounce", "bonus-ready");
+        void btn.offsetWidth;
+        btn.classList.add("bounce");
+        btn.querySelectorAll("i")[taps++].classList.add("lit");
+        if (!rewards) {
+          hint.textContent = "Đang mở rương…";
+          try {
+            const res = await window.requestAPI("/api/handbook/chest/open", {
+              method:"POST", body:JSON.stringify({mode})
+            });
+            if (res?.results?.length !== count) throw Error("Hãy kiểm tra lịch sử mở rương.");
+            rewards = res.results;
+            rank = Math.max(0, ...rewards.map(r => chestTiers.indexOf(r.rarity)));
+          } catch (error) {
+            busy = false;
+            dlg.close();
+            window.toast?.(error.message || "Không thể mở rương lúc này.");
+            return;
+          }
+          hbState.suppressNextRewardNotice = true;
+          loadHandbookState(true).then(() => window.hydrateServer?.()).catch(console.error);
+          action.style.visibility = "hidden";
+        }
+        const upgrade = tier => {
+          if (stage.dataset.tier === tier) return;
+          stage.dataset.tier = tier;
+          stage.querySelector(".loot-title").textContent = rarityLabel(tier);
+          const wave = document.createElement("div");
+          wave.className = "loot-wave";
+          stage.prepend(wave);
+          setTimeout(() => wave.remove(), 500);
+        };
+        upgrade(chestTiers[Math.min(rank,taps)]);
+        hint.textContent = "";
+        await pause(360);
+        if (taps === 3 && rank === 4) {
+          // Reveal the fourth step only after the gold chest has shaken.
+          btn.classList.add("bonus-shake");
+          await pause(820);
+          btn.classList.remove("bonus-shake");
+          btn.querySelector(".loot-steps").insertAdjacentHTML("beforeend", '<i class="bonus-step"></i>');
+          btn.classList.add("bonus-ready");
+          hint.textContent = "Chạm thêm một lần";
+          btn.setAttribute("aria-label", hint.textContent);
+          extraTap = true;
+        } else if (taps >= 3) {
+          await pause(taps === 4 ? 490 : 210);
+          btn.classList.add("unseal");
+          if (!reduced) {
+            await swingLid(btn);
+            await pause(230);
+          }
+          showPrize();
+        }
+        action.disabled = false;
+        busy = false;
+      };
+    }
+    start();
   };
 
   window.hbGrantTestKeys = async function () {

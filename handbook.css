@@ -2894,3 +2894,132 @@ body.dark-theme #hbRestoreReminder { background: #122e2b; color: #e8fff7; border
 }
 #hbRestoreReminder > button { align-self: start; font-size: 22px; line-height: 1; min-width: 32px; text-decoration: none; }
 #hbRestoreReminder > :first-child { flex: none; }
+
+/* Full-screen chest reveal */
+body:has(#handbookChestModal[open]) { overflow:hidden }
+#handbookChestModal[open] {
+  position:fixed; inset:0; margin:0; padding:0; border:0; border-radius:0;
+  width:100%; height:100dvh; max-width:none; max-height:none;
+  background:#11203a; color:white; box-sizing:border-box;
+}
+#hbChestStage [data-tier],#hbChestStage {
+  --glow:#84b6bb; --deep:#143b46; --shine:#aff6df; --shell:#30ad98; --shadow:#075450;
+  --lit:#efffff; --mid:#b5cde6; --shade:#54669b;
+}
+:is(#hbChestStage,#hbChestStage *)[data-tier=rare] {
+  --glow:#50d9ff; --deep:#084294; --shine:#73faff; --shell:#0b9ef5; --shadow:#123a9b;
+}
+:is(#hbChestStage,#hbChestStage *)[data-tier=epic] {
+  --glow:#c584ff; --deep:#421588; --shine:#f5afff; --shell:#af48ed; --shadow:#521693;
+  --lit:#fff3ff; --mid:#e9c2ff; --shade:#8655bc;
+}
+:is(#hbChestStage,#hbChestStage *)[data-tier=legendary] {
+  --glow:#ffde82; --deep:#763416; --shine:#ffebb0; --shell:#ff9e18; --shadow:#ae411b;
+  --lit:#fffbb7; --mid:#ffcf51; --shade:#b66116;
+}
+:is(#hbChestStage,#hbChestStage *)[data-tier=mythic] {
+  --glow:#ff7599; --deep:#780837; --shine:#ffa09a; --shell:#ff3448; --shadow:#940338;
+  --lit:#fff2b8; --mid:#ffa575; --shade:#bf4936;
+}
+#hbChestStage {
+  min-height:0; isolation:isolate; overflow-x:hidden; gap:clamp(14px,4dvh,46px);
+  padding:max(22px,env(safe-area-inset-top)) 16px max(26px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse closest-side,var(--glow),transparent 120%),linear-gradient(var(--deep),#0b1229);
+  text-align:center; text-shadow:0 2px 5px #140b354d;
+}
+#hbChestStage > * {flex:none}
+#hbChestStage button {touch-action:manipulation;cursor:pointer;font:inherit;font-weight:800;border:none}
+#hbChestStage button:focus-visible {outline:3px solid white;outline-offset:5px}
+.loot-head {display:flex;align-items:center;justify-content:flex-end;min-height:34px;width:min(100%,820px);margin-bottom:auto;font-weight:750}
+.loot-head b {padding:7px 16px;border-radius:50px;background:#08072555;font-variant-numeric:tabular-nums}
+.loot-title,#hbChestStage h2 {margin:0;color:white;font:900 clamp(26px,5vmin,48px)/1.2 Unbounded,system-ui,sans-serif;letter-spacing:-.03em;text-shadow:0 4px 0 #13113b44}
+.loot-tap,.loot-prize {display:grid;justify-items:center;align-content:center;gap:clamp(12px,3dvh,28px);min-height:38dvh;width:min(94%,480px);padding:8px;background:none;color:white}
+.loot-tap>svg {width:min(61vw,32dvh,310px);height:auto;filter:drop-shadow(0 14px 0 #10073524);transform-origin:50% 88%;animation:lootFloat 2.7s ease-in-out infinite}
+.loot-tap.bounce>svg {animation:lootBounce .36s both}
+.loot-tap.bonus-shake>svg {animation:lootShake .82s both;transform-origin:50% 72%}
+.loot-tap.bonus-ready>svg {animation:lootSurprise .48s both,lootFloat 2.7s .48s ease-in-out infinite}
+.loot-steps .bonus-step {background:#fff8ce;border-color:white;box-shadow:0 0 18px 4px #ffca46;animation:lootExtra .55s both}
+.loot-steps .bonus-step.lit {background:#ff356a;box-shadow:0 0 18px #ff6690}
+@keyframes lootShake {
+  10% {transform:scale(1.05,.89)}
+  19%,35%,49%,61%,71%,80% {transform:translateX(-5%) rotate(-8deg)}
+  27%,42%,55%,66%,76%,84% {transform:translateX(5%) rotate(8deg)}
+  94% {transform:scale(1.11,.83)}
+  100% {transform:scale(1.08,.88)}
+}
+@keyframes lootSurprise {
+  from {transform:scale(1.08,.88)}
+  38% {transform:translateY(-13%) scale(.98,1.07)}
+  75% {transform:scale(1.04,.95)}
+  to {transform:none}
+}
+@keyframes lootExtra {
+  from {opacity:0;transform:translate(-15px,-36px) scale(.1) rotate(-135deg)}
+  60% {opacity:1;transform:translateY(-6px) scale(1.6) rotate(55deg)}
+  to {transform:scale(1.18) rotate(45deg)}
+}
+.loot-tap.unseal>svg {animation:lootOpen .9s both}
+.loot-steps {display:flex;gap:14px;padding:7px}
+.loot-steps i {width:15px;height:15px;border:2px solid #ffffffa8;background:#10234855;transform:rotate(45deg);border-radius:4px}
+.loot-steps .lit {background:#ffe051;box-shadow:0 0 16px #ffda52}
+.loot-hint {min-height:26px;font-size:clamp(16px,2.6vmin,21px);line-height:26px}
+.loot-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#hbChestStage .loot-action {margin-top:auto;padding:15px 28px;border-radius:18px;color:#222044;background:white;box-shadow:0 5px #c5c9e3;min-width:min(260px,90%)}
+#hbChestStage .loot-tap~.loot-action {background:transparent;box-shadow:none;color:white;font-weight:600}
+.loot-action:active {transform:translateY(3px)}
+.loot-rays,.loot-wave,.loot-burst {position:absolute;pointer-events:none;left:50%;top:50%;z-index:-1}
+.loot-rays {position:fixed;width:140vmax;aspect-ratio:1;background:repeating-conic-gradient(#fff2 0 8deg,transparent 9deg 22.5deg);mask-image:radial-gradient(closest-side,#000,transparent 78%);animation:lootSpin 55s linear infinite}
+.loot-wave {position:fixed;width:150vmax;aspect-ratio:1;background:var(--glow);border-radius:50%;animation:lootWave .5s both}
+.loot-burst i {position:absolute;width:9px;height:15px;border-radius:3px;background:#ffdf4d;animation:lootBurst 1s both}
+.loot-burst i:nth-child(odd) {background:white;height:9px}
+.loot-prize {animation:lootDrop .65s both;font-size:18px;font-weight:650}
+.loot-prize strong {font-size:clamp(22px,4vmin,36px);line-height:1.2}
+.loot-art {display:grid;place-items:center;filter:drop-shadow(0 7px 5px #18063938)}
+.loot-grid {width:min(100%,840px);display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.loot-grid>div {padding:16px 6px;display:grid;justify-items:center;align-content:start;gap:8px;background:linear-gradient(var(--deep),#101b34);border:2px solid var(--glow);border-radius:20px;animation:lootDrop .45s backwards;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.loot-grid small {color:var(--glow);font-size:12px;font-weight:800}
+.loot-grid strong {font-size:14px}
+@media(max-width:680px){
+  .loot-grid {grid-template-columns:repeat(2,1fr);gap:7px}
+  .loot-grid>div {grid-template-columns:44px 1fr;padding:9px 5px;gap:3px;align-content:center;border-radius:14px}
+  .loot-grid .loot-art {grid-column:1;grid-row:1/4}
+  .loot-grid strong {font-size:12px}
+  .loot-grid small,.loot-grid>div>span:last-child {font-size:11px}
+}
+@keyframes lootFloat {50%{transform:translateY(-5%)}}
+@keyframes lootSpin {from{transform:translate(-50%,-50%)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes lootWave {from{transform:translate(-50%,-50%) scale(0);opacity:.95}to{transform:translate(-50%,-50%);opacity:0}}
+@keyframes lootBounce {24%{transform:scale(1.14,.78) rotate(-5deg)}55%{transform:translateY(-9%) scale(.91,1.13) rotate(5deg)}80%{transform:scale(1.04,.96) rotate(-2deg)}}
+.unseal .rs-light {animation:lootShine .48s .27s both}
+@keyframes lootShine {from{opacity:0}to{opacity:1;filter:drop-shadow(0 0 15px #fff9a4) drop-shadow(0 0 28px white)}}
+@keyframes lootOpen {
+  0% {transform:translateY(0)}
+  55%,80% {transform:translate(-5%,8%) scale(1.04)}
+  100% {transform:translate(-5%,8%) scale(1.1);filter:brightness(1.45) drop-shadow(0 0 22px #fff9b5)}
+}
+#hbChestStage:has(.loot-prize):has(.loot-sr) {cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.loot-prize {position:relative;isolation:isolate}
+.loot-halo {
+  pointer-events:none;position:absolute;z-index:-1;left:50%;top:calc(50% - 52px);
+  width:min(76vw,38dvh,330px);aspect-ratio:1;transform:translate(-50%,-50%);
+  color:#fff5ac;background:radial-gradient(closest-side,#fffeceee,#ffbf2759 63%,transparent);
+}
+.loot-halo i {position:absolute;inset:5%;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 18px currentColor,inset 0 0 12px currentColor;animation:lootRipple 2.1s ease-out infinite}
+.loot-halo i:nth-child(2) {animation-delay:-1.05s}
+.loot-halo b {position:absolute;left:48%;top:48%;width:5%;aspect-ratio:1;background:currentColor;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);animation:lootStar 2s var(--delay) ease-out infinite}
+@keyframes lootStar {from{opacity:0;transform:rotate(var(--a)) translateY(-65px) scale(.2)}40%{opacity:1}to{opacity:0;transform:rotate(var(--a)) translateY(-165px) scale(1.5)}}
+@keyframes lootRipple {from{opacity:.96;transform:scale(.48)}to{opacity:0;transform:scale(1.22)}}
+#hbChestStage[data-tier=mythic] .loot-halo {color:#ffefd1;background:radial-gradient(closest-side,#fff8e7,#ff154aa8 64%,transparent)}
+#hbChestStage[data-tier=mythic] .loot-halo i {border-radius:24%;animation:lootOrbit 9s linear infinite;box-shadow:0 0 24px #ff175f,inset 0 0 18px #ffd99e}
+#hbChestStage[data-tier=mythic] .loot-halo i:nth-child(2) {inset:11%;animation-direction:reverse;animation-duration:6s}
+#hbChestStage[data-tier=mythic] .loot-halo b {background:#fff7ab;animation-duration:1.45s}
+#hbChestStage[data-tier=mythic] .loot-burst i:nth-child(even) {background:#ff477a;height:26px}
+#hbChestStage:has(.loot-halo) .loot-title {text-shadow:0 3px 0 #53204266,0 0 24px var(--glow)}
+@keyframes lootOrbit {to{transform:rotate(360deg)}}
+@keyframes lootDrop {0%{opacity:0;transform:translateY(-14vh) scale(.55)}55%{opacity:1;transform:translateY(5%) scale(1.04,.96)}75%{transform:translateY(-4%)}}
+@keyframes lootBurst {from{transform:rotate(var(--angle))}to{transform:translateY(10vh) rotate(var(--angle)) translateY(var(--reach)) rotate(270deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  #hbChestStage * {animation:none!important}
+  .loot-rays {transform:translate(-50%,-50%)}
+  .loot-wave,.loot-burst,.loot-halo b {display:none}
+}
