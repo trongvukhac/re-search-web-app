@@ -7505,8 +7505,8 @@ async function api(request, response, url) {
 
     const explorers = getCachedLeaderboardRows("alltime:levels", () => db.prepare(`
       SELECT u.id, u.display_name displayName, u.avatar, u.role, u.cover_image coverImage, u.namecard_frame namecardFrame,
-        sum(r.xp)+coalesce(a.xp,0) xp, max(CASE WHEN r.xp>0 THEN r.id END) reached
-      FROM users u JOIN reward_log r ON r.user_id=u.id LEFT JOIN admin_level_offsets a ON a.user_id=u.id AND u.role='admin' WHERE u.id!=89
+        sum(r.xp) xp, max(CASE WHEN r.xp>0 THEN r.id END) reached
+      FROM users u JOIN reward_log r ON r.user_id=u.id WHERE u.id!=89
       GROUP BY u.id HAVING sum(r.xp)>0 ORDER BY xp DESC, reached ASC, u.id ASC
     `).all());
     const explorerEntry = (row,index) => {

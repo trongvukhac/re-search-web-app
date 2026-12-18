@@ -450,10 +450,35 @@ dialog.rs-dialog[open] {
   overflow: visible;
   flex: none;
 }
+.rs-gem-rim {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: rs-rim-light 13.7s cubic-bezier(.38,.08,.6,.94) infinite;
+}
+@keyframes rs-rim-light {
+  0% { transform: rotate(0deg); }
+  14% { transform: rotate(46deg); }
+  30% { transform: rotate(188deg); }
+  51% { transform: rotate(260deg); }
+  64% { transform: rotate(389deg); }
+  82% { transform: rotate(455deg); }
+  100% { transform: rotate(720deg); }
+}
 .rs-gem-orbit {
   transform-box: view-box;
   transform-origin: 50% 50%;
-  animation: rs-gem-orbit 7.6s linear infinite;
+  animation: rs-gem-orbit 4.2s linear infinite;
+}
+.rs-gem-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rs-gem-pulse 5.6s cubic-bezier(.37, 0, .63, 1) infinite;
+}
+@keyframes rs-gem-pulse {
+  0% { opacity: 0; transform: scale(.2); }
+  16% { opacity: .8; transform: scale(.55); }
+  48% { opacity: 1; transform: scale(1); }
+  75%, 100% { opacity: 0; transform: scale(1.12); }
 }
 .rs-gem-halo {
   animation: rs-gem-breathe 7.6s ease-in-out infinite;
@@ -466,40 +491,98 @@ dialog.rs-dialog[open] {
   0%, 100% { opacity: .42; }
   50% { opacity: .95; }
 }
-@keyframes rs-sheen {
-  from {
-    background-position: 0% center;
-  }
-  to {
-    background-position: 200% center;
-  }
+.rs-meter .rs-track {flex:1;min-width:106px}
+.rs-earned {
+  font: 500 11px/1.25 Inter,system-ui,sans-serif;
+  color: inherit;
+  white-space: nowrap;
+  letter-spacing: normal;
+}
+.rs-earned strong {
+  font-weight: 750;
+  margin-left: 2px;
 }
 .rs-track {
-  height: 7px;
-  flex: 1;
-  min-width: 22px;
-  border-radius: 999px;
-  background: #85969e40;
-  box-shadow: inset 0 1px 2px #233c4112;
-  overflow: hidden;
-}
-.rs-journey :is(.rs-strip, .rs-top) .rs-track {
-  background: #fff3;
+  display:grid;
+  position:relative;
+  place-items:center;
+  height:1.62em;
+  font-size:17px;
+  box-sizing:border-box;
+  overflow:hidden;
+  border-radius:999px;
+  background:linear-gradient(#090e19,#253246);
+  border:3px solid #101723;
+  box-shadow:inset 0 2px 4px #000a,0 1px 0 #ffffff38;
 }
 .rs-track i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(105deg, var(--gem-base), var(--gem-light), var(--gem-base));
-  background-size: 200% 100%;
+  position:absolute;
+  inset:0 auto 0 0;
+  overflow:hidden;
+  border-radius:inherit;
+  background:linear-gradient(100deg,var(--gem-base),var(--gem-light));
+  box-shadow:inset 0 1px 2px #ffffff47,inset 0 -3px 5px #0e14353b;
 }
-.rs-meter:not(.rs-tier-0, .rs-tier-1) .rs-track i {
-  animation: rs-sheen 5s linear infinite;
+.rs-track i::before {
+  content:"";
+  position:absolute;
+  inset:0 -12px 0 -36px;
+  background:repeating-linear-gradient(90deg,#ffffff40 0 7px,transparent 7px 24px);
+  transform:skewX(-26deg);
+  animation:rs-stripes 1.55s linear infinite;
+}
+@keyframes rs-stripes {
+  from {transform:translateX(0) skewX(-26deg)}
+  to {transform:translateX(24px) skewX(-26deg)}
+}
+.rs-track .rs-track-text {
+  position:relative;
+  color:white;
+  white-space:nowrap;
+  font:750 11px/1 Inter,system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 3px #081731,0 0 2px #081731,0 0 5px #081731b3;
+}
+.rs-dial {
+  display:grid;
+  justify-items:center;
+  gap:6px;
+  padding:16px 0 8px;
+  font-variant-numeric:tabular-nums;
+}
+.rs-dial-face {
+  display:grid;
+  place-items:center;
+  width:min(100%,clamp(172px,27dvh,224px));
+  aspect-ratio:1;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--dial-light) 24%,transparent),transparent 81%);
+}
+.rs-dial-face>svg,.rs-dial-stone {grid-area:1/1;width:100%;height:100%}
+.rs-dial-stone {display:grid;place-items:center;container-type:inline-size}
+.rs-dial-stone .rs-badge {display:grid;place-items:center;width:72%;gap:0}
+.rs-dial-stone .rs-badge .rs-gem,.rs-dial-stone .rs-badge b {grid-area:1/1}
+.rs-dial-stone .rs-badge .rs-gem {width:100%;height:auto}
+.rs-dial-stone .rs-badge b {
+  position:relative;
+  font-size:15cqi;
+  color:white;
+  text-shadow:0 1px 3px #180f48,0 0 7px var(--dial-deep);
+}
+.rs-dial-stone.rs-ink .rs-badge b {color:#131c38;text-shadow:0 0 4px white,0 0 8px var(--dial-light)}
+.rs-dial-stone[data-sides="3"] b {transform:translateY(24%);font-size:12cqi}
+.rs-dial-stone [data-level="100"] b {font-size:12cqi}
+.rs-dial-xp {margin-top:-.95em;font:700 17px/1.25 Unbounded,system-ui,sans-serif}
+.rs-dial .rs-earned {font-size:12px}
+.rs-xp-total {
+  font-size: 13px;
+  margin: 0 0 10px;
 }
 @media (prefers-reduced-motion: reduce) {
+  .rs-track i::before,
+  .rs-gem-rim,
   .rs-gem-orbit,
-  .rs-gem-halo,
-  .rs-meter .rs-track i {
+  .rs-gem-pulse,
+  .rs-gem-halo {
     animation: none !important;
   }
 }
@@ -518,7 +601,7 @@ dialog.rs-dialog[open] {
   line-height: 1.25 !important;
 }
 .rs-name .rs-badge {
-  font-size: 16px;
+  font-size: 19px;
   align-self: center;
   gap: 3px;
   line-height: 1.25;
@@ -643,7 +726,7 @@ dialog.rs-dialog[open] {
   padding: 6px 12px;
 }
 .rs-top .rs-meter {
-  max-width: 64%;
+  max-width: min(100%, 270px);
   color: white;
 }
 .rs-heading {
@@ -812,9 +895,10 @@ dialog.rs-dialog.rs-simple {
     gap: 10px;
     justify-content: space-between;
   }
+  .rs-journey .rs-strip.rs-compact { flex-wrap: wrap; }
   .rs-strip .rs-meter {
-    flex: 1;
-    min-width: 105px;
+    flex: 1 0 184px;
+    min-width: min(184px,100%);
   }
   .rs-strip .rs-link {
     justify-content: center;
@@ -873,8 +957,8 @@ dialog.rs-dialog.rs-simple {
   letter-spacing: -0.04em;
 }
 .rs-name .rs-badge .rs-gem {
-  width: 1.42em;
-  height: 1.34em;
+  width: 1.92em;
+  height: 1.92em;
 }
 .rs-lines .rs-reason {
   display: block;
@@ -929,7 +1013,7 @@ dialog.rs-dialog.rs-simple {
 .rs-celebration::backdrop{background:#091320ad}
 .rs-celebration h2{margin:0 0 12px}.rs-celebration h3{margin:20px 0 8px;font-size:15px}
 .rs-celebration .rs-badge{display:flex;flex-direction:column;font-size:32px}.rs-celebration .rs-gem{width:104px;height:104px}
-.rs-celebration progress{display:block;width:80%;height:8px;margin:14px auto;accent-color:#78ebc4}
+.rs-celebration .rs-track{width:80%;margin:14px auto}
 .rs-prizes{display:flex;justify-content:center;gap:12px}.rs-prizes>div{width:78px}.rs-prize{aspect-ratio:1;position:relative;display:grid;place-items:center;background:#ffffff10;border:1px solid #ffffff31;border-radius:12px;overflow:hidden}.rs-prize>img:not(.rs-token){width:100%;height:100%;object-fit:cover}.rs-prize b{position:absolute;right:2px;bottom:2px;padding:0 4px;background:#152832;border-radius:4px;font-size:12px}.rs-prizes small{display:block;margin-top:5px}
 .rs-celebration button{border:0;background:#94e8cb;color:#10362b;font-weight:700;border-radius:12px;padding:12px 28px;margin-top:22px;cursor:pointer}
 

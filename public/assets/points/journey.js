@@ -144,8 +144,15 @@
       </radialGradient>` : "";
     const reflection = luminous ? `
       <g class="rs-gem-orbit" fill="url(#${id}-beam)">
-        <ellipse cx="22" cy="22" rx="17" ry="12" transform="rotate(-42 22 22)"/>
-        <ellipse cx="46" cy="46" rx="12" ry="6" transform="rotate(-42 46 46)" opacity=".65"/>
+        <g transform="rotate(-42 22 22)"><ellipse class="rs-gem-pulse" cx="22" cy="22" rx="17" ry="12"/></g>
+        <g transform="rotate(-42 46 46)" opacity=".65"><ellipse class="rs-gem-pulse" cx="46" cy="46" rx="12" ry="6"/></g>
+      </g>` : "";
+    const rim = level >= 60 ? `
+      <g mask="url(#${id}-rim)">
+        <g class="rs-gem-rim" style="animation-delay:-${(level*17%91)/10}s">
+          <circle cx="32" cy="8" r="16" fill="url(#${id}-beam)"/>
+          <circle cx="32" cy="56" r="9" fill="url(#${id}-beam)" opacity=".65"/>
+        </g>
       </g>` : "";
     return `<span class="rs-badge rs-stone" data-level="${level}" title="Cấp ${level}">
       <svg class="rs-gem" viewBox="0 0 64 64" aria-hidden="true">
@@ -154,6 +161,7 @@
             <stop stop-color="white"/><stop offset=".3" stop-color="${light}"/>${core}
             <stop offset=".72" stop-color="${deep}"/><stop offset="1" stop-color="${sides===6?"#ffcae7":light}"/>
           </linearGradient>
+          ${rim ? `<mask id="${id}-rim" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><polygon points="${outline}" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round"/></mask>` : ""}
           <clipPath id="${id}-cut"><polygon points="${outline}"/></clipPath>${glow}
         </defs>
         ${luminous ? `<circle class="rs-gem-halo" cx="32" cy="32" r="${26+level*.035}" fill="url(#${id}-halo)"/>` : ""}
@@ -163,7 +171,7 @@
           ${facets}
           <polygon points="${inner.join(" ")}" stroke="white" stroke-opacity=".55" stroke-width=".65"/>
           ${luminous ? `<g opacity="${.59+level*.0038}">${reflection}</g>` : ""}
-        </g>
+        </g>${rim}
       </svg><b>${level}</b></span>`;
   }
   const celebration = document.createElement("dialog");
@@ -179,8 +187,7 @@
     const tile = (art, qty, label) => `<div><div class="rs-prize">${art}<b>×${qty}</b></div><small>${safe(label)}</small></div>`;
     const cover = award.cover;
     const same = data.level === award.level;
-    const percent = same && data.needed ? Math.min(100,100*data.current/data.needed) : 100;
-    celebration.innerHTML = `<h2>Chúc mừng lên cấp</h2>${badge(award.level)}<progress max="100" value="${percent}" aria-label="Tiến độ cấp"></progress><h3>Phần thưởng lên cấp</h3><div class="rs-prizes">${tile(icon("rp",38),award.rp,"Điểm RE:SEARCH")}${tile(icon("keys",38),award.keys,"Chìa khóa")}${cover?tile('<img src="/covers/'+cover[0].replaceAll("_","-")+'.webp" alt="">',1,"Ảnh bìa "+cover[1]):""}</div>${award.benefits.length?"<h3>Mở khoá quyền lợi mới</h3><p>"+award.benefits.map(safe).join(" · ")+"</p>":""}<button>Xác nhận</button>`;
+    celebration.innerHTML = `<h2>Chúc mừng lên cấp</h2>${badge(award.level)}${xpTrack(data.current,data.needed,!same,award.level)}<h3>Phần thưởng lên cấp</h3><div class="rs-prizes">${tile(icon("rp",38),award.rp,"Điểm RE:SEARCH")}${tile(icon("keys",38),award.keys,"Chìa khóa")}${cover?tile('<img src="/covers/'+cover[0].replaceAll("_","-")+'.webp" alt="">',1,"Ảnh bìa "+cover[1]):""}</div>${award.benefits.length?"<h3>Mở khoá quyền lợi mới</h3><p>"+award.benefits.map(safe).join(" · ")+"</p>":""}<button>Xác nhận</button>`;
     celebration.showModal();
   }
   celebration.addEventListener("cancel",e=>e.preventDefault());
@@ -209,11 +216,52 @@
     currentBadge?.remove();
     if (level) name.insertAdjacentHTML("afterend", badge(level));
   }
+  function xpLabel(current, needed) {
+    return (needed ? fmt(current) + " / " + fmt(needed) : fmt(data.xp)) + " XP";
+  }
+  function xpTrack(current, needed, completed = false, level = data.level) {
+    const [, , light, deep] = stones[ranks.findLastIndex(n => level >= n)];
+    const colors = `--gem-base:${deep};--gem-light:${light}`;
+    if (!needed && !completed) return `<span class="rs-track rs-total-xp" style="${colors}"><i style="width:100%"></i><span class="rs-track-text">${xpLabel(current,needed)}</span></span>`;
+    const width = completed || !needed ? 100 : Math.min(100, Math.max(0,100 * current / needed));
+    const text = completed ? "Đã hoàn thành" : xpLabel(current,needed);
+    const total = "Tổng XP tích lũy · " + fmt(data.xp);
+    return `<span class="rs-track" style="${colors}" role="progressbar" aria-label="Kinh nghiệm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(width)}" aria-valuetext="${text}" title="${total}"><i style="width:${width}%"${width ? "" : " hidden"}></i><span class="rs-track-text">${text}</span></span>`;
+  }
+  function todayXP() {
+    return data.todayXP == null ? "" : `<span class="rs-earned">Hôm nay <strong>+${fmt(data.todayXP)} XP</strong></span>`;
+  }
+  function levelDial() {
+    const {level,current,needed} = data;
+    const [rank,sides,light,deep] = stones[ranks.findLastIndex(n => level >= n)];
+    const value = needed ? Math.min(100,Math.max(0,current*100/needed)) : 100;
+    const earned = Math.min(value, Math.max(0, data.todayXP || 0) * 100 / (needed || data.xp || 1));
+    const id = "rs-arc-" + ++serial;
+    const arc = "M 36.36 163.64 A 90 90 0 1 1 163.64 163.64";
+    const darkInk = [15,25,40,100].includes(rank);
+    return `<div class="rs-dial" aria-label="Cấp ${level}">
+      <div class="rs-dial-face" style="--dial-light:${light};--dial-deep:${deep}">
+        <svg viewBox="0 0 200 200" aria-hidden="true" fill="none" stroke-linecap="round">
+          <defs><linearGradient id="${id}" x1="0%" x2="100%"><stop stop-color="${deep}"/><stop offset="1" stop-color="${light}"/></linearGradient></defs>
+          <path d="${arc}" stroke="currentColor" opacity=".11" stroke-width="19"/>
+          ${value ? `<path d="${arc}" pathLength="100" stroke="url(#${id})" stroke-dasharray="${value} 100" stroke-width="19"/>` : ""}
+          <path d="${arc}" stroke="white" opacity=".6" stroke-width=".9"/>
+          ${Array.from({length:7},(_,i)=>`<path transform="rotate(${45*i-135} 100 100)" d="M100 6v8" stroke="white" stroke-width="1.8" opacity=".92"/>`).join("")}
+          ${earned > 0 ? `<g stroke-dasharray="${earned} 100" stroke-dashoffset="${earned-value}">
+            <path d="${arc}" pathLength="100" stroke="${deep}" stroke-width="19"/>
+            <path d="${arc}" pathLength="100" stroke="${light}" stroke-width="13"/>
+            <path d="${arc}" pathLength="100" stroke="white" stroke-opacity=".56" stroke-width="13"/>
+          </g>` : ""}
+        </svg>
+        <span class="rs-dial-stone ${darkInk?"rs-ink":""}" data-sides="${sides}">${badge(level)}</span>
+      </div>
+      <strong class="rs-dial-xp">${xpLabel(current,needed)}</strong>${todayXP()}
+    </div>`;
+  }
   function meter() {
     const { current, needed, level } = data;
-    const width = needed ? Math.min(100, (100 * current) / needed) : 100;
-    const text = needed ? fmt(current) + " / " + fmt(needed) + " XP" : "Cấp tối đa";
-    return `<span class="rs-meter rs-tier-${ranks.findLastIndex((l) => level >= l)}">${badge(level)}<span class="rs-track" role="progressbar" aria-label="Kinh nghiệm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(width)}" aria-valuetext="${text}" title="${text}"><i style="width:${width}%"></i></span></span>`;
+    const tier = ranks.findLastIndex(l => level >= l);
+    return `<span class="rs-meter rs-tier-${tier}">${badge(level)}${xpTrack(current,needed)}</span>`;
   }
   const labels = { rp: "RP", ap: "AP", xp: "XP", shield: "Khiên", keys: "Chìa khóa" };
   let kind = "rp",
@@ -231,7 +279,7 @@
       .join("")}</div>`;
   }
   function historyPanel() {
-    return `${balances()}<h3>Lịch sử biến động</h3><nav aria-label="Loại giao dịch">${Object.entries(labels)
+    return `${balances()}<h3>Lịch sử biến động</h3>${kind === "xp" ? `<p class="rs-xp-total">Tổng XP tích lũy · <strong>${fmt(data.xp)} XP</strong></p>` : ""}<nav aria-label="Loại giao dịch">${Object.entries(labels)
       .filter(([k]) => k !== "keys" || data.historyVersion >= 2)
       .map(
         ([key, label]) =>
@@ -386,7 +434,7 @@
     profile.hidden = !data;
     document.querySelector("#account")?.classList.toggle("rs-enabled", Boolean(data));
     if (data && changed) {
-      profile.innerHTML = `<button type="button" data-op="open" class="rs-account-level" title="${data.graduated ? "Số dư và lịch sử" : "Nhiệm vụ Tân binh"}" aria-label="Cấp ${data.level} · ${data.needed ? data.current + " / " + data.needed + " XP" : "Cấp tối đa"} · Xem ${data.graduated ? "số dư và lịch sử" : "nhiệm vụ Tân binh"}">${meter()}</button>`;
+      profile.innerHTML = `<button type="button" data-op="open" class="rs-account-level" title="${data.graduated ? "Thể lệ và lịch sử" : "Nhiệm vụ Tân binh"}" aria-label="Cấp ${data.level} · ${xpLabel(data.current,data.needed)} · Xem ${data.graduated ? "thể lệ và lịch sử" : "nhiệm vụ Tân binh"}">${meter()}</button>`;
       attachLevel(document.querySelector("#demoNamecardDisplayName"), data.level);
     }
     if (!data) profile.replaceChildren();
@@ -396,7 +444,7 @@
     previous = data;
     showAward();
   }
-  function open(section = data.graduated ? "history" : "steps", selected = "rp") {
+  function open(section = data.graduated ? "rules" : "steps", selected = "rp") {
     tab = section;
     kind = selected;
     flow = "all";
@@ -443,7 +491,7 @@
     dialog.classList.toggle("rs-simple", !intro);
     dialog.setAttribute(
       "aria-label",
-      intro ? "Nhiệm vụ Tân binh" : tab === "week" ? "Quà tặng Tân binh" : "Số dư và lịch sử",
+      intro ? "Nhiệm vụ Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : tab === "week" ? "Quà tặng Tân binh" : "Số dư và lịch sử",
     );
     const tabs = (!data.graduated ? [["steps", "Nhiệm vụ Tân binh"]] : []).concat(
       !data.graduated && data.days < data.gifts.length
@@ -468,7 +516,7 @@
         : tab === "week"
           ? `<p>Nhận quà trong 7 ngày đăng nhập, bắt đầu từ ngày tốt nghiệp. Nghỉ một ngày vẫn giữ tiến độ.</p>${week}`
           : tab === "rules" ? "" : quizPanel;
-    dialog.innerHTML = `${intro ? `<div class="rs-top">${close}<div class="rs-eyebrow">RE:SEARCH &nbsp; / &nbsp; TÂN BINH</div><h2>Nhiệm vụ Tân binh</h2>${meter()}</div>` : `<div class="rs-heading"><h2>${tab === "week" ? "Quà tặng Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : "Số dư và lịch sử"}</h2>${close}</div>`}<div class="rs-body">${intro && tab === "steps" ? award : ""}${switcher}${tab==="rules" ? `<section class="rs-rules"><p>Cấp độ là hệ thống thể hiện hành trình khám phá của bạn trên RE:SEARCH.</p><p><strong>Tích lũy XP để lên cấp. Hoàn thành lần lượt 9 nhiệm vụ Tân binh để mở khoá toàn bộ các tính năng của RE:SEARCH.</strong></p><p><strong>Sau cấp 10, lượng XP cần để lên cấp tăng dần. Cấp tối đa hiện tại là 100.</strong></p><p>Các đặc quyền sẽ được mở khoá dần theo từng cấp độ.</p><div>${ranks.map(level=>badge(level)).join("")}</div></section>` : ""}${content}</div>`;
+    dialog.innerHTML = `${intro ? `<div class="rs-top">${close}<div class="rs-eyebrow">RE:SEARCH &nbsp; / &nbsp; TÂN BINH</div><h2>Nhiệm vụ Tân binh</h2>${meter()}</div>` : `<div class="rs-heading"><h2>${tab === "week" ? "Quà tặng Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : "Số dư và lịch sử"}</h2>${close}</div>`}<div class="rs-body">${intro && tab === "steps" ? award : ""}${switcher}${tab==="rules" ? `${levelDial()}<section class="rs-rules"><p>Cấp độ là hệ thống thể hiện hành trình khám phá của bạn trên RE:SEARCH.</p><p><strong>Tích lũy XP để lên cấp. Hoàn thành lần lượt 9 nhiệm vụ Tân binh để mở khoá toàn bộ các tính năng của RE:SEARCH.</strong></p><p><strong>Sau cấp 10, lượng XP cần để lên cấp tăng dần. Cấp tối đa hiện tại là 100.</strong></p><p>Các đặc quyền sẽ được mở khoá dần theo từng cấp độ.</p><div>${ranks.map(level=>badge(level)).join("")}</div></section>` : ""}${content}</div>`;
     const body = dialog.querySelector(".rs-body");
     body.scrollTop = 0;
     if (quiz) body.scrollTop = body.scrollHeight;

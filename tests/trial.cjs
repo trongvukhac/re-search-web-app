@@ -144,8 +144,11 @@ async function main() {
   const ui = context.window.rsJourney;
   for (let level = 1; level <= 100; level++) {
     const stone = ui.badge(level);
-    assert.doesNotMatch(stone, /rs-glint|<path |animation-delay/);
+    assert.doesNotMatch(stone, /rs-glint|<path /);
+    assert.equal((stone.match(/animation-delay:/g) || []).length,level >= 60 ? 1 : 0);
+    assert.equal((stone.match(/class="rs-gem-rim"/g) || []).length,level >= 60 ? 1 : 0);
     assert.equal((stone.match(/class="rs-gem-orbit"/g) || []).length,level >= 40 ? 1 : 0);
+    assert.equal((stone.match(/class="rs-gem-pulse"/g) || []).length,level >= 40 ? 2 : 0);
     assert.equal((stone.match(/class="rs-gem-halo"/g) || []).length,level >= 40 ? 1 : 0);
     assert.ok(stone.includes(`<b>${level}</b>`));
   }
@@ -153,16 +156,46 @@ async function main() {
   const priorAwards = countAwards();
   db.exec("SAVEPOINT admin_test");
   try {
+    const availableBeforeAdmin = progress.xpAvailable(db,uid);
     db.prepare("UPDATE users SET role='admin' WHERE id=?").run(uid);
+    assert.equal(progress.xpAvailable(db,uid),availableBeforeAdmin);
     const admin = progress.totals(db,uid);
+    assert.equal(admin.xp,26275);
+    assert.equal(admin.needed,722);
+    assert.equal(progress.snapshot(db,uid).todayXP,5);
+    assert.equal(progress.history(db,uid,"xp").rows[0].amount,26270);
     assert.equal(admin.level,90);
     assert.equal(admin.current,0);
     progress.credit(db,uid,"test:admin","Kiểm tra",10,0);
     assert.equal(progress.totals(db,uid).current,10);
+    assert.equal(progress.snapshot(db,uid).todayXP,15);
     assert.equal(progress.totals(db,uid).rp,admin.rp);
     assert.equal(countAwards(),priorAwards);
     db.prepare("UPDATE users SET role='student' WHERE id=?").run(uid);
-    assert.equal(progress.totals(db,uid).xp,15);
+    assert.equal(progress.totals(db,uid).xp,26285);
+    db.prepare("UPDATE users SET role='admin' WHERE id=?").run(uid);
+    assert.equal(progress.totals(db,uid).xp,26285);
+    db.exec("CREATE TABLE IF NOT EXISTS admin_level_offsets(user_id INTEGER PRIMARY KEY,xp INTEGER NOT NULL)");
+    db.prepare("INSERT OR REPLACE INTO admin_level_offsets VALUES(?,?)").run(uid,26270);
+    db.prepare("DELETE FROM reward_log WHERE user_id=? AND source='admin:level90'").run(uid);
+    progress.init(db);
+    progress.init(db);
+    assert.equal(progress.totals(db,uid).xp,26285);
+    assert.equal(progress.totals(db,uid).current,10);
+    assert.equal(countAwards(),priorAwards);
+    progress.credit(db,uid,"test:next","Lên cấp",712,0);
+    assert.equal(progress.totals(db,uid).level,91);
+    assert.equal(countAwards(),priorAwards+1);
+    progress.credit(db,uid,"intro:level-test","Kiểm tra",34035-progress.totals(db,uid).xp,0);
+    const maximum = progress.totals(db,uid);
+    assert.equal(maximum.level,100);
+    assert.equal(maximum.needed,0);
+    const earnedAwards = countAwards();
+    progress.credit(db,uid,"test:after100","Kiểm tra",2500,0);
+    assert.equal(progress.totals(db,uid).xp,36535);
+    assert.equal(progress.totals(db,uid).level,100);
+    assert.equal(countAwards(),earnedAwards);
+    assert.equal(progress.totals(db,uid).rp,maximum.rp);
   } finally {
     db.exec("ROLLBACK TO admin_test; RELEASE admin_test");
   }

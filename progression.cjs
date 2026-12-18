@@ -194,17 +194,26 @@ function init(db) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,source)
     );
     ${migrate ? "INSERT INTO reward_log SELECT * FROM trial_unsigned_rewards; DROP TABLE trial_unsigned_rewards;" : ""}
-    CREATE TABLE IF NOT EXISTS admin_level_offsets(
-      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, xp INTEGER NOT NULL
-    );
-    INSERT OR IGNORE INTO admin_level_offsets(user_id,xp)
-      SELECT id, max(0,${adminStartXP}-coalesce((SELECT sum(xp) FROM reward_log WHERE user_id=users.id),0))
-      FROM users WHERE role='admin';
-    CREATE TRIGGER IF NOT EXISTS admin_level_insert AFTER INSERT ON users WHEN NEW.role='admin' BEGIN
-      INSERT OR IGNORE INTO admin_level_offsets VALUES(NEW.id,${adminStartXP});
+    DROP TRIGGER IF EXISTS admin_level_insert;
+    DROP TRIGGER IF EXISTS admin_level_promote;
+    ${db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_level_offsets'").get() ? `
+      INSERT OR IGNORE INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp)
+      SELECT a.user_id,'admin:level90','XP khởi điểm cấp 90',date('now','+7 hours'),a.xp,0,0,0
+      FROM admin_level_offsets a JOIN users u ON u.id=a.user_id WHERE u.role='admin' AND a.xp>0;
+    ` : ""}
+    INSERT OR IGNORE INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp)
+      SELECT u.id,'admin:level90','XP khởi điểm cấp 90',date('now','+7 hours'),${adminStartXP}-coalesce(sum(r.xp),0),0,0,0
+      FROM users u LEFT JOIN reward_log r ON r.user_id=u.id WHERE u.role='admin'
+      GROUP BY u.id HAVING coalesce(sum(r.xp),0)<${adminStartXP};
+    CREATE TRIGGER IF NOT EXISTS admin_xp_insert AFTER INSERT ON users WHEN NEW.role='admin' BEGIN
+      INSERT OR IGNORE INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp)
+      VALUES(NEW.id,'admin:level90','XP khởi điểm cấp 90',date('now','+7 hours'),${adminStartXP},0,0,0);
     END;
-    CREATE TRIGGER IF NOT EXISTS admin_level_promote AFTER UPDATE OF role ON users WHEN NEW.role='admin' AND OLD.role!='admin' BEGIN
-      INSERT OR IGNORE INTO admin_level_offsets VALUES(NEW.id,max(0,${adminStartXP}-coalesce((SELECT sum(xp) FROM reward_log WHERE user_id=NEW.id),0)));
+    CREATE TRIGGER IF NOT EXISTS admin_xp_promote AFTER UPDATE OF role ON users WHEN NEW.role='admin' AND OLD.role!='admin' BEGIN
+      INSERT OR IGNORE INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp)
+      SELECT NEW.id,'admin:level90','XP khởi điểm cấp 90',date('now','+7 hours'),${adminStartXP}-coalesce(sum(xp),0),0,0,0
+      FROM reward_log WHERE user_id=NEW.id HAVING coalesce(sum(xp),0)<${adminStartXP}
+      AND NOT EXISTS(SELECT 1 FROM reward_log WHERE user_id=NEW.id AND source='admin:level90');
     END;
     CREATE TABLE IF NOT EXISTS trial_key_log(
       id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -288,10 +297,12 @@ function bonus(db, uid, kind, amount) {
     db.prepare("UPDATE user_inventory SET remaining_bonus=remaining_bonus-? WHERE id=?").run(extra, card.id);
   return extra;
 }
+const maxLevelXP = Array.from({length:99}, (_, i) => levelCost(i+1)).reduce((total,cost) => total+cost,0);
 function xpAvailable(db, uid, today = day()) {
+  if (db.prepare("SELECT sum(xp) AS total FROM reward_log WHERE user_id=?").get(uid).total >= maxLevelXP) return Infinity;
   const offset = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
   const used = db.prepare(`SELECT coalesce(sum(xp),0) n FROM reward_log
-    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND xp>0 AND source NOT GLOB 'intro:*'`)
+    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND xp>0 AND source<>'admin:level90' AND source NOT GLOB 'intro:*'`)
     .get(uid, today, "-" + offset + " days", today).n;
   return Math.max(0, 1000 - used);
 }
@@ -324,7 +335,7 @@ function credit(db, uid, source, label, xp, rp, double = false) {
 }
 function totals(db, uid) {
   const row = db
-    .prepare("SELECT coalesce(sum(r.xp),0)+coalesce(a.xp,0) xp,coalesce(sum(r.rp),0) rp FROM users u LEFT JOIN reward_log r ON r.user_id=u.id LEFT JOIN admin_level_offsets a ON a.user_id=u.id AND u.role='admin' WHERE u.id=?")
+    .prepare("SELECT coalesce(sum(xp),0) xp, coalesce(sum(rp),0) rp FROM reward_log WHERE user_id=?")
     .get(uid);
   return { ...levelOf(row.xp), rp: row.rp };
 }
@@ -554,6 +565,7 @@ function snapshot(db, uid) {
     ...totals(db, uid),
     ap: db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(uid).n,
     today: todayAP(db, uid),
+    todayXP: db.prepare("SELECT coalesce(sum(xp),0) n FROM reward_log WHERE user_id=? AND day=? AND xp>0 AND source<>'admin:level90'").get(uid,day()).n,
     cap,
     rate,
     graduated: ids.has("graduate"),
