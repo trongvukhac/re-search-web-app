@@ -31,21 +31,26 @@
 
   // Instance-specific paint servers keep icons independent across dialogs and toolbars.
   let lootArtId = 0;
-  // Project a rigid half-cylinder. Local axes run along the hinge, toward
-  // the clasp and upward. Only the latter two rotate when the chest opens.
+  // Shared rim corners, in SVG units. The lid seats on the very same
+  // parallelogram as the body and pivots on its rear edge.
+  const chestRim = {
+    frontLeft: [11,100], frontRight: [152,133], rearRight: [241,94]
+  };
   function lidPose(angle) {
+    const [x,y] = chestRim.frontLeft;
+    const [fx,fy] = chestRim.frontRight;
+    const [rx,ry] = chestRim.rearRight;
+    const width = fx-x, rise = fy-y;
+    const hx = rx-width, hy = ry-rise;
     const c = Math.cos(angle), s = Math.sin(angle);
-    // Turn the raised lid left in the horizontal projection only.
-    // The rear edge stays on the hinge and the closed pose is unchanged.
-    const left = 38*s;
-    const dx = -76*c - left*s, dy = 38*c - 111*s;
-    const zx = 76*s - left*c, zy = -38*s - 111*c;
+    const dx = (fx-rx)*c, dy = (fy-ry)*c - 111*s;
+    const zx = (rx-fx)*s, zy = (ry-fy)*s - 111*c;
     const matrix = (...values) => "matrix(" + values.map(v=>+v.toFixed(4)).join(" ") + ")";
-    const point = (u,d,z) => [87+152*u+dx*d+zx*z,62+30*u+dy*d+zy*z];
+    const point = (u,d,z) => [hx+width*u+dx*d+zx*z,hy+rise*u+dy*d+zy*z];
     const xy = args => point(...args).map(v=>+v.toFixed(2)).join(" ");
     const path = points => "M"+points.map(xy).join("L")+"Z";
     // The visible part of the curved roof ends at its tangent to the camera.
-    const a = dy - dx*30/152, b = zy - zx*30/152;
+    const a = dy - dx*rise/width, b = zy - zx*rise/width;
     const end = Math.atan2(-b, -a);
     const arc = Array.from({length:19},(_,i)=>{
       const t = end*i/18;
@@ -53,11 +58,12 @@
     });
     const band = (lo,hi) => path([...arc.map(p=>[lo,...p]),...arc.map(p=>[hi,...p]).reverse()]);
     return {
-      roof: band(.035,.965), left: band(.025,.175), right: band(.825,1),
-      side: matrix(dx,dy,zx,zy,239,92),
-      front: matrix(1,30/152,-zx/111,-zy/111,...point(0,1,.14)),
+      rim: `M${x} ${y}L${hx} ${hy}L${rx} ${ry}L${fx} ${fy}Z`,
+      roof: band(.035,.965), left: band(0,.175), right: band(.825,1),
+      side: matrix(dx,dy,zx,zy,rx,ry),
+      front: matrix(width/152,rise/152,-zx/111,-zy/111,...point(0,1,.14)),
       lip: path([[1,0,0],[1,1,0],[1,1,.14],[1,0,.14]]),
-      lining: matrix(1,30/152,dx/111,dy/111,87,62),
+      lining: matrix(width/152,rise/152,dx/111,dy/111,hx,hy),
       inside: a < 0
     };
   }
@@ -65,7 +71,7 @@
   async function swingLid(button) {
     const lid = button.querySelector(".rs-lid");
     const parts = Array.from(lid.querySelectorAll("[data-part]"));
-    // Keep the original opening angle and rebound independent of yaw.
+    // Keep the opening angle and rebound independent of rim width.
     const stop = Math.acos(37 / 76);
     const rebound = 3 * Math.PI / 180;
     const start = performance.now();
@@ -150,10 +156,10 @@
       <path d="M24 123 152 154 230 122V106L22 108Z" opacity=".3" fill="#191332"/>
       <path d="M187 140Q178 167 199 163L229 150Q249 139 226 119" fill="none" stroke="#40223c" stroke-opacity=".45" stroke-width="14" stroke-linecap="round"/>
       <path d="M185 136Q178 162 199 158L229 145Q249 134 226 115" fill="none" stroke="${gold}" stroke-width="11" stroke-linecap="round"/>
-      <path d="M11 100 87 63 241 94V110Q241 116 232 120L163 149Q154 153 143 150L21 122Q11 120 11 111Z" fill="${rim}"/>
-      <path d="M13 99 87 62 239 92 153 132Z" fill="${gold}"/>
-      <path d="M34 96 90 72 218 94 152 119Z" fill="var(--shadow,#005548)"/>
-      <path class="rs-light" style="opacity:0" fill="#fffde4" d="M32 96 90 71 220 94 152 121Z"/>
+      <path d="M${chestRim.frontLeft} L${chestRim.frontRight} L${chestRim.rearRight} V110Q241 116 232 120L163 149Q154 153 143 150L21 122Q11 120 11 111Z" fill="${rim}"/>
+      <path d="${pose.rim}" fill="${gold}"/>
+      <path d="M34 98 101 70 218 97 151 124Z" fill="var(--shadow,#005548)"/>
+      <path class="rs-light" style="opacity:0" fill="#fffde4" d="M34 98 101 70 218 97 151 124Z"/>
       <g class="rs-lid">
         <path data-part="roof" d="${pose.roof}" fill="${paint('shell')}"/>
         ${size>48 ? `<path data-part="roof" d="${pose.roof}" fill="${paint('stitch')}"/>` : ""}
@@ -170,7 +176,7 @@
           <path d="M20 6H50M102 6H132" stroke="${rim}" stroke-width="12" stroke-linecap="round"/>
         </g>
         <g data-part="front" transform="${pose.front}">
-          <rect width="152" height="16" rx="5" fill="${rim}"/>
+          <rect width="152" height="15.54" fill="${rim}"/>
           <path d="M5 3H147" stroke="#fff" stroke-width="3" opacity=".65" stroke-linecap="round"/>
           ${seal(76,14,size>48 ? 28 : 36)}
         </g>
