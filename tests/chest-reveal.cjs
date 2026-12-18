@@ -28,11 +28,18 @@ async function check(results, highest, skipAt = -1) {
     calls++;
     return {results};
   }};
+  const card = {};
   const document = {
     addEventListener() {}, createElement: node,
-    getElementById: id => ({hbChestStage:stage,handbookChestModal:dialog})[id],
+    getElementById: id => ({hbChestBody:card,hbChestStage:stage,handbookChestModal:dialog})[id],
   };
-  vm.runInNewContext(source, {window, document, console, setInterval() {}, matchMedia:()=>({matches:true}), setTimeout:fn=>fn()});
+  vm.runInNewContext(source.replace('  function renderChestAndInventory(data) {','  window.renderChestAndInventory = renderChestAndInventory; function renderChestAndInventory(data) {'), {window, document, console, setInterval() {}, matchMedia:()=>({matches:true}), setTimeout:fn=>fn()});
+  window.renderChestAndInventory({keysCount:9});
+  assert.match(card.innerHTML,/hb-loot-entry/);
+  assert.match(card.innerHTML,/class="rs-lid"/);
+  assert.equal((card.innerHTML.match(/viewBox="0 0 104 109"/g)||[]).length,3);
+  assert.match(window.hbGetKeyIconSVG(22),/viewBox="0 0 104 109"/);
+  assert.match(card.innerHTML,/hbOpenChest\('x10'\)/);
   window.hbOpenChest(results.length === 10 ? "x10" : "x1");
   const tap = stage.querySelector(".loot-tap");
   assert.equal(stage.dataset.tier,"common");

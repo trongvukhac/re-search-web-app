@@ -3023,3 +3023,27 @@ body:has(#handbookChestModal[open]) { overflow:hidden }
   .loot-rays {transform:translate(-50%,-50%)}
   .loot-wave,.loot-burst,.loot-halo b {display:none}
 }
+
+/* The handbook entry and full-screen reveal use the same chest and key artwork. */
+#hbChestBody {
+  background:radial-gradient(ellipse at 8% 44%,#13c49826,transparent 58%),var(--hb-card-bg);
+  container-type:inline-size;
+}
+.hb-loot-entry .hb-chest-top,.hb-loot-entry .hb-chest-top-right {flex-wrap:wrap}
+.hb-loot-entry .hb-chest-top-right {margin-left:auto;justify-content:flex-end}
+.hb-loot-entry .hb-chest-title {font-size:14px}
+.hb-loot-entry .hb-keys-badge {padding:2px 9px;font-size:13px;color:#fff4bc;background:#104b40}
+.hb-loot-row {display:grid;grid-template-columns:minmax(48px,23%) minmax(0,1fr);gap:10px;align-items:center}
+.hb-loot-art {display:grid;place-items:center;filter:drop-shadow(0 4px 3px #002a242b)}
+.hb-loot-art svg {width:100%;max-width:82px;height:auto}
+.hb-loot-entry .hb-chest-open-btn {flex-direction:column;gap:2px;padding:5px 2px;border-radius:13px;line-height:1.2;min-height:54px;font-size:13px}
+.hb-loot-entry .hb-chest-open-btn.is-x1 {background:linear-gradient(155deg,#117b69,#054d42);box-shadow:0 3px #013d35}
+.hb-loot-entry .hb-chest-open-btn.is-x10 {color:#442600;background:linear-gradient(150deg,#ffed9a,#ffb92c);box-shadow:0 3px #c67c14}
+.hb-loot-cost {display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.hb-loot-entry .hb-chest-open-btn:not(:disabled):active {transform:translateY(2px);box-shadow:none}
+.hb-loot-entry .hb-chest-track-strip {margin-top:3px}
+@container (max-width:260px) {
+  .hb-loot-row {gap:6px}
+  .hb-loot-entry .hb-chest-btns {gap:5px}
+  .hb-loot-entry .hb-chest-open-btn {font-size:12px}
+}

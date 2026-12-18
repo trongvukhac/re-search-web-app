@@ -186,71 +186,8 @@
       <path d="M35 11L17 34h12l-2 17 20-23H35l0-17z" fill="#FFFFFF"/>
       <path d="M35 15L22 32h9l-1.2 10.5L42.5 29H35V15z" fill="#DCFCE7" opacity="0.7"/>
     `),
-    key: (size = 18) => squircleIcon(size, "#FFB020", "#CC7700", "#FFE5A3", `
-      <g fill="#B45309" opacity="0.28" transform="translate(1.5,2.5)">
-        <circle cx="22" cy="39" r="10"/>
-        <path d="M29 32L46 15l5 5-4 4 4 4-4.5 4.5-4-4-7.5 7.5z"/>
-      </g>
-      <circle cx="22" cy="39" r="10" fill="#FFFFFF"/>
-      <circle cx="22" cy="39" r="4.2" fill="#FFB020"/>
-      <path d="M28 33L45 16l5 5-4 4 4 4-4.5 4.5-4-4-7.5 7.5z" fill="#FFFFFF"/>
-      <path d="M32 33l12-12 2.5 2.5-12 12z" fill="#FEF3C7"/>
-    `),
-    chest: (size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 120 120" fill="none" style="vertical-align:middle;overflow:visible;" aria-hidden="true" focusable="false">
-      <ellipse cx="60" cy="108" rx="44" ry="7" fill="#042F2E" opacity="0.24"/>
-      <path d="M16 58h88l-4 38c-.6 5-4.8 9-10 9H30c-5.2 0-9.4-4-10-9l-4-38z" fill="#0F766E"/>
-      <path d="M18 62h84l-3 31c-.5 4-3.8 7-8 7H29c-4.2 0-7.5-3-8-7l-3-31z" fill="#115E59"/>
-      <path d="M22 65h22v35H30c-4 0-6.5-2.5-7-6.5L22 65z" fill="#0D9488"/>
-      <path d="M76 65h22l-1 28.5c-.5 4-3 6.5-7 6.5H76V65z" fill="#0D9488"/>
-      <path d="M16 54c0-17 11-31 28-35h32c17 4 28 18 28 35v5H16v-5z" fill="#14B8A6"/>
-      <path d="M25 53c0-13 8-24 21-28h28c13 4 21 15 21 28v3H25v-3z" fill="#2DD4BF"/>
-      <ellipse cx="38" cy="33" rx="9" ry="4" transform="rotate(-24 38 33)" fill="#CCFBF1" opacity="0.65"/>
-      <path d="M13 53c0-3.3 2.7-6 6-6h82c3.3 0 6 2.7 6 6v8c0 2.8-2.2 5-5 5H18c-2.8 0-5-2.2-5-5v-8z" fill="#F59E0B"/>
-      <path d="M15 52c0-2.5 2-4.5 4.5-4.5h81c2.5 0 4.5 2 4.5 4.5v5.5H15V52z" fill="#FDE047"/>
-      <path d="M40 19h11v86H39L40 19z" fill="#D97706"/>
-      <path d="M42 19h7v86h-7V19z" fill="#FBBF24"/>
-      <path d="M69 19h11l1 86H69V19z" fill="#D97706"/>
-      <path d="M71 19h7v86h-7V19z" fill="#FBBF24"/>
-      <path d="M21 96h78l-1.5 8c-.6 2.5-2.8 4-5.5 4H28c-2.7 0-4.9-1.5-5.5-4L21 96z" fill="#D97706"/>
-      <rect x="46" y="47" width="28" height="27" rx="8" fill="#B45309"/>
-      <rect x="48" y="48" width="24" height="23" rx="6.5" fill="#FEF08A"/>
-      <path d="M60 53l7 7-7 8-7-8 7-7z" fill="#0284C7"/>
-      <path d="M60 54.5l4.5 5-4.5 5.5-4.5-5.5 4.5-5z" fill="#7DD3FC"/>
-      <circle cx="88" cy="31" r="2.6" fill="#FFFFFF" opacity="0.9"/>
-    </svg>`,
-    chestOpen: (size = 128) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 120 120" fill="none" style="vertical-align:middle;overflow:visible;" aria-hidden="true" focusable="false">
-      <ellipse cx="60" cy="110" rx="45" ry="6.5" fill="#042F2E" opacity="0.28"/>
-      <path d="M22 50L38 4h44l16 46-38 10z" fill="#FDE047" opacity="0.26"/>
-
-      <path d="M22 44c2-19 14-31 38-31s36 12 38 31l-7 7H29l-7-7z" fill="#0F766E"/>
-      <path d="M27 42c2-14 12-23 33-23s31 9 33 23l-5 5H32l-5-5z" fill="#14B8A6"/>
-      <path d="M41 14h9v32h-9z" fill="#F59E0B"/><path d="M43 14h5v32h-5z" fill="#FEF08A"/>
-      <path d="M70 14h9v32h-9z" fill="#F59E0B"/><path d="M72 14h5v32h-5z" fill="#FEF08A"/>
-      <path d="M18 42h84l-6 14H24l-6-14z" fill="#B45309"/>
-      <path d="M23 44h74l-5 10H28l-5-10z" fill="#FDE047"/>
-
-      <polygon points="18,56 26,44 94,44 102,56" fill="#042F2E"/>
-      <circle cx="43" cy="51" r="7.5" fill="#F59E0B"/><circle cx="43" cy="50" r="5" fill="#FEF08A"/>
-      <circle cx="77" cy="51" r="7.5" fill="#F59E0B"/><circle cx="77" cy="50" r="5" fill="#FEF08A"/>
-      <circle cx="60" cy="48" r="9.5" fill="#FBBF24"/><circle cx="60" cy="47" r="6" fill="#FEF9C3"/>
-      <path d="M60 35l7 9-7 9-7-9 7-9z" fill="#38BDF8"/><path d="M60 38l4 6-4 6-4-6 4-6z" fill="#E0F2FE"/>
-
-      <path d="M16 58h88l-4 39c-.6 5-4.8 9-10 9H30c-5.2 0-9.4-4-10-9l-4-39z" fill="#0F766E"/>
-      <path d="M18 62h84l-3 32c-.5 4-3.8 7-8 7H29c-4.2 0-7.5-3-8-7l-3-32z" fill="#115E59"/>
-      <path d="M22 65h20v35H30c-4 0-6.5-2.5-7-6.5L22 65z" fill="#0D9488"/>
-      <path d="M78 65h20l-1 28.5c-.5 4-3 6.5-7 6.5H78V65z" fill="#0D9488"/>
-      <path d="M40 58h11v48H39L40 58z" fill="#D97706"/><path d="M42 58h7v48h-7V58z" fill="#FBBF24"/>
-      <path d="M69 58h11l1 48H69V58z" fill="#D97706"/><path d="M71 58h7v48h-7V58z" fill="#FBBF24"/>
-      <path d="M14 55h92c2.2 0 4 1.8 4 4v5c0 2.2-1.8 4-4 4H14c-2.2 0-4-1.8-4-4v-5c0-2.2 1.8-4 4-4z" fill="#F59E0B"/>
-      <path d="M16 56h88v5H16v-5z" fill="#FDE047"/>
-      <rect x="49" y="62" width="22" height="17" rx="5.5" fill="#B45309"/>
-      <rect x="51" y="63" width="18" height="14" rx="4.5" fill="#FEF08A"/>
-      <rect x="57.5" y="67" width="5" height="7" rx="2.5" fill="#0F766E"/>
-
-      <path d="M26 22l2.5 5.5 5.5 2.5-5.5 2.5L26 38l-2.5-5.5L18 30l5.5-2.5z" fill="#FEF08A"/>
-      <path d="M94 20l2.5 5.5 5.5 2.5-5.5 2.5L94 36l-2.5-5.5L86 28l5.5-2.5z" fill="#FEF08A"/>
-      <path d="M60 6l2 4.5 4.5 2-4.5 2L60 19l-2-4.5L53.5 12.5 58 10.5z" fill="#E0F2FE"/>
-    </svg>`,
+    key: (size = 18) => lootIcon(size, true),
+    chest: (size = 24) => lootIcon(size),
     chestBig: (size = 122) => SVG_ICONS.chest(size),
     calendar: (size = 18) => squircleIcon(size, "#22C55E", "#15803D", "#BBF7D0", `
       <rect x="14" y="16" width="36" height="31" rx="7" fill="#15803D" opacity="0.26" transform="translate(1.5,2.5)"/>
@@ -1257,10 +1194,9 @@
 
     if (chestEl) {
       chestEl.innerHTML = `
-        <div class="hb-chest-panel">
+        <div class="hb-chest-panel hb-loot-entry">
           <div class="hb-chest-top">
             <div class="hb-chest-title-wrap">
-              ${SVG_ICONS.chest(20)}
               <span class="hb-chest-title">Rương may mắn</span>
             </div>
             <div class="hb-chest-top-right">
@@ -1270,16 +1206,19 @@
                 ${SVG_ICONS.info(13)}
                 <span>Tỷ lệ</span>
               </button>
-              <span class="hb-keys-badge">${SVG_ICONS.key(13)} ${keys}</span>
+              <span class="hb-keys-badge" aria-label="${keys} chìa khóa">${SVG_ICONS.key(21)} ${keys}</span>
             </div>
           </div>
+          <div class="hb-loot-row">
+          <div class="hb-loot-art">${SVG_ICONS.chest(76)}</div>
           <div class="hb-chest-btns">
             <button type="button" class="hb-chest-open-btn is-x1" onclick="hbOpenChest('x1')" ${keys < 1 ? "disabled" : ""}>
-              <span style="display:inline-flex;align-items:center;gap:4px;">Mở x1 (1 ${SVG_ICONS.key(13)})</span>
+              <span>Mở ×1</span><span class="hb-loot-cost">1 ${SVG_ICONS.key(19)}<span class="loot-sr">chìa khóa</span></span>
             </button>
             <button type="button" class="hb-chest-open-btn is-x10" onclick="hbOpenChest('x10')" ${keys < 9 ? "disabled" : ""}>
-              <span style="display:inline-flex;align-items:center;gap:4px;">Mở x10 (9 ${SVG_ICONS.key(13)})</span>
+              <span>Mở ×10</span><span class="hb-loot-cost">9 ${SVG_ICONS.key(19)}<span class="loot-sr">chìa khóa</span></span>
             </button>
+          </div>
           </div>
           <div class="hb-chest-track-strip">
             ${trackLines.map((ln) => `<div>${ln}</div>`).join("")}
