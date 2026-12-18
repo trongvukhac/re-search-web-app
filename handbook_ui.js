@@ -35,8 +35,11 @@
   // the clasp and upward. Only the latter two rotate when the chest opens.
   function lidPose(angle) {
     const c = Math.cos(angle), s = Math.sin(angle);
-    const dx = -76*c, dy = 38*c - 111*s;
-    const zx = 76*s, zy = -38*s - 111*c;
+    // Turn the raised lid left in the horizontal projection only.
+    // The rear edge stays on the hinge and the closed pose is unchanged.
+    const left = 38*s;
+    const dx = -76*c - left*s, dy = 38*c - 111*s;
+    const zx = 76*s - left*c, zy = -38*s - 111*c;
     const matrix = (...values) => "matrix(" + values.map(v=>+v.toFixed(4)).join(" ") + ")";
     const point = (u,d,z) => [87+152*u+dx*d+zx*z,62+30*u+dy*d+zy*z];
     const xy = args => point(...args).map(v=>+v.toFixed(2)).join(" ");
@@ -62,9 +65,8 @@
   async function swingLid(button) {
     const lid = button.querySelector(".rs-lid");
     const parts = Array.from(lid.querySelectorAll("[data-part]"));
-    // The hinge midpoint is x=163. Stop when the leading edge is
-    // centered over the rim (x=126), keeping both hinge ends fixed.
-    const stop = Math.acos((163 - 126) / 76);
+    // Keep the original opening angle and rebound independent of yaw.
+    const stop = Math.acos(37 / 76);
     const rebound = 3 * Math.PI / 180;
     const start = performance.now();
     await new Promise(resolve => {
