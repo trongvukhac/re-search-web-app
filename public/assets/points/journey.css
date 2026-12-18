@@ -449,34 +449,22 @@ dialog.rs-dialog[open] {
   height: 1.62em;
   overflow: visible;
   flex: none;
-  filter: drop-shadow(0 1px 1px #102d5221);
 }
-.rs-badge:not(.rs-tier-0, .rs-tier-1) .rs-gem stop:nth-child(2) {
-  animation: rs-jewel 5s ease-in-out infinite;
+.rs-gem-orbit {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: rs-gem-orbit 7.6s linear infinite;
 }
-.rs-badge:is(.rs-tier-5, .rs-tier-6, .rs-tier-7, .rs-tier-8) .rs-gem stop:first-child {
-  animation: rs-fire 4s ease-in-out infinite;
+.rs-gem-halo {
+  animation: rs-gem-breathe 7.6s ease-in-out infinite;
 }
-.rs-badge:is(.rs-tier-7, .rs-tier-8) .rs-gem {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--gem-flare) 45%, transparent));
+@keyframes rs-gem-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
-@keyframes rs-jewel {
-  0%,
-  100% {
-    stop-color: var(--gem-base);
-  }
-  50% {
-    stop-color: var(--gem-flare, var(--gem-light));
-  }
-}
-@keyframes rs-fire {
-  0%,
-  100% {
-    stop-color: var(--gem-light);
-  }
-  50% {
-    stop-color: var(--gem-base);
-  }
+@keyframes rs-gem-breathe {
+  0%, 100% { opacity: .42; }
+  50% { opacity: .95; }
 }
 @keyframes rs-sheen {
   from {
@@ -509,7 +497,8 @@ dialog.rs-dialog[open] {
   animation: rs-sheen 5s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .rs-badge .rs-gem stop,
+  .rs-gem-orbit,
+  .rs-gem-halo,
   .rs-meter .rs-track i {
     animation: none !important;
   }
@@ -936,7 +925,6 @@ dialog.rs-dialog.rs-simple {
 
 .rs-question fieldset{border:0;padding:0;margin:16px 0}.rs-question legend{font-weight:700;margin-bottom:6px}.rs-question label{display:block;padding:5px 0;cursor:pointer}
 
-.rs-badge .rs-gem{filter:drop-shadow(0 0 var(--gem-glow) var(--gem-flare))}
 .rs-celebration{box-sizing:border-box;width:min(390px,92vw);max-height:92dvh;padding:28px;border:1px solid #78d8bb55;border-radius:26px;background:radial-gradient(ellipse at top,#244e4c,#101e2b 72%);color:#f0fff9;text-align:center;font:500 15px/1.45 system-ui}
 .rs-celebration::backdrop{background:#091320ad}
 .rs-celebration h2{margin:0 0 12px}.rs-celebration h3{margin:20px 0 8px;font-size:15px}
@@ -969,31 +957,3 @@ dialog.rs-dialog.rs-simple {
   box-sizing:border-box;
 }
 .rs-dialog .rs-switch:has(>button:nth-child(2):last-child)>button {width:100%;min-width:0}
-
-.rs-glint { transform-origin: 0 0; opacity: .9; }
-.rs-refraction polygon { opacity: .13; }
-.rs-stone:is([data-lights="4"],[data-lights="5"]) .rs-gem {
-  filter: drop-shadow(0 0 1px var(--gem-base)) drop-shadow(0 0 var(--gem-glow) var(--gem-flare));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .rs-glint { animation: rs-twinkle var(--rs-cycle) ease-in-out infinite; }
-  .rs-refraction polygon { animation: rs-facet var(--rs-cycle) ease-in-out infinite; }
-  .rs-stone:is([data-lights="3"],[data-lights="4"],[data-lights="5"]) .rs-gem stop:nth-child(3) {
-    animation: rs-prism 6s ease-in-out infinite;
-  }
-}
-@keyframes rs-twinkle {
-  0%, 65%, 100% { opacity: .08; transform: scale(.28) rotate(-20deg); }
-  16% { opacity: 1; transform: scale(1.14) rotate(0); }
-  38% { opacity: .52; transform: scale(.63) rotate(16deg); }
-  46% { opacity: .85; transform: scale(.82) rotate(20deg); }
-}
-@keyframes rs-facet {
-  0%, 48%, 100% { opacity: .03; }
-  18% { opacity: .54; }
-  30% { opacity: .16; }
-}
-@keyframes rs-prism {
-  35% { stop-color: var(--gem-flare); }
-  70% { stop-color: #e8caff; }
-}

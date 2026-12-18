@@ -142,9 +142,13 @@ async function main() {
     context,
   );
   const ui = context.window.rsJourney;
-  assert.equal((ui.badge(39).match(/class="rs-glint"/g) || []).length,0);
-  assert.equal(ui.badge(90).match(/class="rs-glint"/g).length,4);
-  assert.equal(ui.badge(100).match(/class="rs-glint"/g).length,5);
+  for (let level = 1; level <= 100; level++) {
+    const stone = ui.badge(level);
+    assert.doesNotMatch(stone, /rs-glint|<path |animation-delay/);
+    assert.equal((stone.match(/class="rs-gem-orbit"/g) || []).length,level >= 40 ? 1 : 0);
+    assert.equal((stone.match(/class="rs-gem-halo"/g) || []).length,level >= 40 ? 1 : 0);
+    assert.ok(stone.includes(`<b>${level}</b>`));
+  }
   const countAwards = () => db.prepare("SELECT count(*) n FROM trial_level_awards WHERE user_id=?").get(uid).n;
   const priorAwards = countAwards();
   db.exec("SAVEPOINT admin_test");

@@ -128,14 +128,43 @@
       const angle=(i+.5)*2*Math.PI/sides-Math.PI/2;
       return tip+" "+[32+Math.cos(angle)*20,32+Math.sin(angle)*20].join(",");
     }).join(" ");
-    const lights = level >= 100 ? 5 : level >= 80 ? 4 : level >= 60 ? 3 : level >= 40 ? 2 : 0;
-    const glints = [[49,13,1],[12,40,.78],[42,51,.67],[18,10,.66],[56,32,.58]]
-      .slice(0,lights).map(([x,y,size],i) =>
-        `<g transform="translate(${x} ${y}) scale(${size})"><path class="rs-glint" style="animation-delay:-${i*.91}s" fill="white" stroke="${light}" stroke-width=".8" d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"/></g>`).join("");
-    const prism = lights ? `<g class="rs-refraction" fill="white">${inner.map((point,i) =>
-      `<polygon points="32,30 ${point} ${outer[(i+1)%sides]}" style="animation-delay:-${i*.73}s"/>`).join("")}</g>` : "";
     const core = sides === 6 ? `<stop offset=".53" stop-color="${level>=100?"#ff8fb9":level>=80?"#fe599b":"#538cff"}"/>` : "";
-    return `<span class="rs-badge rs-stone" data-lights="${lights}" style="--rs-cycle:${5.6-lights*.4}s;--gem-base:${deep};--gem-flare:${light};--gem-glow:${1+level*.045}px" title="Cấp ${level}"><svg class="rs-gem" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x2="85%" y2="100%"><stop stop-color="white"/><stop offset=".3" stop-color="${light}"/>${core}<stop offset=".72" stop-color="${deep}"/><stop offset="1" stop-color="${sides===6?"#ffcae7":light}"/></linearGradient></defs><defs><clipPath id="${id}-cut"><polygon points="${outline}"/></clipPath></defs><polygon points="${outline}" fill="${deep}" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/><g clip-path="url(#${id}-cut)" fill="url(#${id})"><polygon points="${outline}" stroke="${light}" stroke-width="2"/>${facets}<polygon points="${inner.join(" ")}" stroke="white" stroke-opacity=".55" stroke-width=".65"/>${prism}<path d="M25 21q5 4 10 0-5 5-3 11-3-6-8-7 4-1 1-4Z" fill="white" opacity=".84"/></g><path d="m24 17 1.4 4.6L30 23l-4.6 1.4L24 29l-1.4-4.6L18 23l4.6-1.4Z" fill="white" opacity="${.35+level*.006}"/>${glints}</svg><b>${level}</b></span>`;
+    const luminous = level >= 40;
+    const glow = luminous ? `
+      <radialGradient id="${id}-halo">
+        <stop offset=".4" stop-color="${deep}"/>
+        <stop offset=".7" stop-color="${light}" stop-opacity=".65"/>
+        <stop offset="1" stop-color="${light}" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="${id}-beam">
+        <stop stop-color="white"/>
+        <stop offset=".28" stop-color="white" stop-opacity=".83"/>
+        <stop offset=".62" stop-color="${light}" stop-opacity=".5"/>
+        <stop offset="1" stop-color="${light}" stop-opacity="0"/>
+      </radialGradient>` : "";
+    const reflection = luminous ? `
+      <g class="rs-gem-orbit" fill="url(#${id}-beam)">
+        <ellipse cx="22" cy="22" rx="17" ry="12" transform="rotate(-42 22 22)"/>
+        <ellipse cx="46" cy="46" rx="12" ry="6" transform="rotate(-42 46 46)" opacity=".65"/>
+      </g>` : "";
+    return `<span class="rs-badge rs-stone" data-level="${level}" title="Cấp ${level}">
+      <svg class="rs-gem" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="${id}" x2="85%" y2="100%">
+            <stop stop-color="white"/><stop offset=".3" stop-color="${light}"/>${core}
+            <stop offset=".72" stop-color="${deep}"/><stop offset="1" stop-color="${sides===6?"#ffcae7":light}"/>
+          </linearGradient>
+          <clipPath id="${id}-cut"><polygon points="${outline}"/></clipPath>${glow}
+        </defs>
+        ${luminous ? `<circle class="rs-gem-halo" cx="32" cy="32" r="${26+level*.035}" fill="url(#${id}-halo)"/>` : ""}
+        <polygon points="${outline}" fill="${deep}" stroke="${deep}" stroke-width="3" stroke-linejoin="round"/>
+        <g clip-path="url(#${id}-cut)" fill="url(#${id})">
+          <polygon points="${outline}" stroke="${light}" stroke-width="2"/>
+          ${facets}
+          <polygon points="${inner.join(" ")}" stroke="white" stroke-opacity=".55" stroke-width=".65"/>
+          ${luminous ? `<g opacity="${.59+level*.0038}">${reflection}</g>` : ""}
+        </g>
+      </svg><b>${level}</b></span>`;
   }
   const celebration = document.createElement("dialog");
   celebration.className = "rs-celebration";
@@ -175,7 +204,9 @@
     }
     const holder = name.parentElement;
     holder.classList.add("rs-name");
-    holder.querySelector(".rs-badge")?.remove();
+    const currentBadge = holder.querySelector(".rs-badge");
+    if (level && currentBadge?.dataset.level === String(level)) return;
+    currentBadge?.remove();
     if (level) name.insertAdjacentHTML("afterend", badge(level));
   }
   function meter() {
