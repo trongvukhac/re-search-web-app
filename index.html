@@ -1378,7 +1378,7 @@
                   </button>
 
                   <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommEditHero" onclick="openEditCommunityModal()" style="display: none;"
+                    id="btnCommEditHero" onclick="openCommunityModPage()" style="display: none;"
                     title="Chỉnh sửa thông tin cộng đồng" aria-label="Chỉnh sửa">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -1490,7 +1490,7 @@
               <div><strong id="commAboutMembers">0</strong><span>Thành viên</span></div>
               <div><strong id="commAboutPosts">0</strong><span>Đóng góp</span></div>
             </div>
-            <button type="button" class="button button-outline button-sm comm-sidebar-full-btn" onclick="openCommunityRulesModal()">Hướng dẫn cộng đồng</button>
+            <button type="button" class="button button-outline button-sm comm-sidebar-full-btn" onclick="openCommunityGuideModal()">Hướng dẫn cộng đồng</button>
           </section>
 
           <section class="mini-card comm-sidebar-card" id="commRulesCard" style="display: none;">
@@ -1537,6 +1537,155 @@
             </div>
           </section>
         </aside>
+      </div>
+    </section>
+
+    <section id="communityMod" class="page comm-mod-page" data-page="communityMod">
+      <div class="comm-mod-shell">
+        <!-- CỘT TRÁI: DANH SÁCH CÁC MỤC -->
+        <aside class="comm-mod-sidebar">
+          <button type="button" class="comm-mod-back" onclick="closeCommunityModPage()">
+            <span aria-hidden="true">←</span> Quay lại cộng đồng
+          </button>
+          <div class="comm-mod-identity">
+            <span class="comm-mod-avatar" id="commModAvatar">📚</span>
+            <div class="comm-mod-slug-wrap">
+              <strong id="commModSlug">re/cong-dong</strong>
+              <span>Công cụ quản lý (Mod Tools)</span>
+            </div>
+          </div>
+
+          <div class="comm-mod-nav-group">
+            <p class="comm-mod-nav-label">THÔNG TIN</p>
+            <button type="button" class="comm-mod-nav-item active" data-mod-tab="general" onclick="switchCommModTab('general')">
+              <span>Thông tin chung</span>
+            </button>
+            <button type="button" class="comm-mod-nav-item" data-mod-tab="privacy" onclick="switchCommModTab('privacy')">
+              <span>Quyền riêng tư</span>
+            </button>
+          </div>
+
+          <div class="comm-mod-nav-group">
+            <p class="comm-mod-nav-label">QUẢN LÝ</p>
+            <button type="button" class="comm-mod-nav-item" data-mod-tab="rules" onclick="switchCommModTab('rules')">
+              <span>Nội quy cộng đồng</span>
+            </button>
+            <button type="button" class="comm-mod-nav-item" data-mod-tab="members" onclick="switchCommModTab('members')">
+              <span>Thành viên</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- CỘT GIỮA: NỘI DUNG QUẢN LÝ -->
+        <div class="comm-mod-main">
+          <!-- TAB 1: THÔNG TIN CHUNG -->
+          <div class="comm-mod-panel" id="commModPanelGeneral">
+            <div class="comm-mod-header">
+              <h1>Thông tin chung</h1>
+              <p>Chỉnh sửa tên hiển thị, mô tả và hướng dẫn dành cho thành viên mới của cộng đồng.</p>
+            </div>
+            <div class="comm-mod-form">
+              <div class="rcw-field">
+                <label for="modGeneralName">Tên cộng đồng</label>
+                <input type="text" id="modGeneralName" maxlength="50" oninput="renderCommModPreview()" />
+              </div>
+              <div class="rcw-field">
+                <label for="modGeneralDesc">Mô tả cộng đồng</label>
+                <textarea id="modGeneralDesc" rows="3" maxlength="500" oninput="renderCommModPreview()"></textarea>
+              </div>
+              <div class="rcw-field">
+                <label for="modGeneralGuide">Hướng dẫn cộng đồng</label>
+                <textarea id="modGeneralGuide" rows="5" maxlength="3000" placeholder="Lời chào và hướng dẫn tổng quan khi thành viên tham gia cộng đồng..." oninput="renderCommModPreview()"></textarea>
+                <small>Phân tách riêng với Nội quy cộng đồng. Dùng để định hướng cách đặt câu hỏi và chia sẻ tài liệu.</small>
+              </div>
+              <div class="comm-mod-save-row">
+                <button type="button" class="rcw-btn-primary" onclick="saveCommModGeneral()">Lưu thông tin chung</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: QUYỀN RIÊNG TƯ -->
+          <div class="comm-mod-panel" id="commModPanelPrivacy" hidden>
+            <div class="comm-mod-header">
+              <h1>Quyền riêng tư &amp; Hiển thị</h1>
+              <p>Kiểm soát ai có thể xem, tham gia và tìm thấy cộng đồng của bạn.</p>
+            </div>
+            <div class="comm-mod-form">
+              <div class="rcw-privacy-list" id="modPrivacyTypeList">
+                <label class="rcw-privacy-row">
+                  <span class="rcw-privacy-icon">🌐</span>
+                  <span class="rcw-privacy-copy">
+                    <strong>Công khai</strong>
+                    <span>Mọi người đều có thể xem, đăng bài và bình luận.</span>
+                  </span>
+                  <input type="radio" name="modCommPrivacy" value="public" onchange="renderCommModPreview()" />
+                </label>
+                <label class="rcw-privacy-row">
+                  <span class="rcw-privacy-icon">👁️</span>
+                  <span class="rcw-privacy-copy">
+                    <strong>Hạn chế</strong>
+                    <span>Mọi người đều có thể xem, nhưng chỉ thành viên được cấp quyền mới có thể đăng bài.</span>
+                  </span>
+                  <input type="radio" name="modCommPrivacy" value="restricted" onchange="renderCommModPreview()" />
+                </label>
+                <label class="rcw-privacy-row">
+                  <span class="rcw-privacy-icon">🔒</span>
+                  <span class="rcw-privacy-copy">
+                    <strong>Riêng tư</strong>
+                    <span>Chỉ thành viên được duyệt mới có thể xem và đóng góp.</span>
+                  </span>
+                  <input type="radio" name="modCommPrivacy" value="private" onchange="renderCommModPreview()" />
+                </label>
+              </div>
+
+              <label class="comm-mod-switch-row">
+                <div>
+                  <strong>Hiển thị trên danh sách cộng đồng</strong>
+                  <span>Khi tắt, cộng đồng sẽ ẩn khỏi trang Khám phá Cộng đồng và chỉ có thể truy cập qua đường dẫn trực tiếp (re/slug).</span>
+                </div>
+                <input type="checkbox" id="modPrivacyVisible" checked onchange="renderCommModPreview()" />
+              </label>
+
+              <div class="comm-mod-save-row">
+                <button type="button" class="rcw-btn-primary" onclick="saveCommModPrivacy()">Lưu quyền riêng tư</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: NỘI QUY CỘNG ĐỒNG -->
+          <div class="comm-mod-panel" id="commModPanelRules" hidden>
+            <div class="comm-mod-header comm-mod-header-row">
+              <div>
+                <h1>Nội quy cộng đồng</h1>
+                <p>Thiết lập các quy tắc rõ ràng giúp giữ chất lượng thảo luận học thuật.</p>
+              </div>
+              <button type="button" class="rcw-btn-primary" onclick="addCommModRule()">+ Thêm nội quy</button>
+            </div>
+            <div id="modRulesList" class="comm-mod-rules-list"></div>
+            <div class="comm-mod-save-row" style="margin-top:16px;">
+              <button type="button" class="rcw-btn-primary" onclick="saveCommModRules()">Lưu nội quy</button>
+            </div>
+          </div>
+
+          <!-- TAB 4: THÀNH VIÊN -->
+          <div class="comm-mod-panel" id="commModPanelMembers" hidden>
+            <div class="comm-mod-header">
+              <h1>Thành viên</h1>
+              <p>Quản lý thành viên, phê duyệt yêu cầu tham gia, cấp quyền đăng bài và danh sách hạn chế.</p>
+            </div>
+            <div class="comm-mod-subtabs">
+              <button type="button" class="comm-mod-subtab active" data-members-sub="all" onclick="switchCommModMembersSub('all')">Thành viên &amp; Cấp quyền</button>
+              <button type="button" class="comm-mod-subtab" data-members-sub="restricted" onclick="switchCommModMembersSub('restricted')">Thành viên bị hạn chế</button>
+            </div>
+            <div class="comm-mod-member-search">
+              <input type="search" id="modMembersSearch" placeholder="Tìm thành viên theo tên..." oninput="renderCommModMembers()" />
+            </div>
+            <div id="modMembersList" class="comm-mod-members-list"></div>
+          </div>
+        </div>
+
+        <!-- CỘT PHẢI: XEM TRƯỚC / THÔNG TIN BỔ SUNG -->
+        <aside class="comm-mod-aside" id="commModAside"></aside>
       </div>
     </section>
 
@@ -1626,7 +1775,7 @@
             <div class="submit-identity-card anonymous-choice">
               <div>
                 <strong>Danh tính khi đăng</strong>
-                <span>Bạn luôn có thể được TA/Admin xác định khi cần xử lý nội dung.</span>
+                <span>Trợ giảng và quản trị viên có thể xác định người đăng khi cần xử lý nội dung.</span>
               </div>
               <div class="switch-group" id="submitIdentitySwitch">
                 <button type="button" class="submit-identity-choice selected" data-anonymous="false">Hiển thị tên</button>
@@ -5202,7 +5351,7 @@
     </div>
     <div id="submitTopicList" class="submit-topic-list"></div>
     <div class="modal-actions">
-      <span class="submit-topic-counter-note" id="submitTopicModalCounter">Đã chọn 0/3 chủ đề</span>
+      <span class="submit-topic-counter-note" id="submitTopicModalCounter" aria-live="polite">Đã chọn 0/3 chủ đề</span>
       <button type="button" class="button button-primary" onclick="document.getElementById('submitTopicModal').close()">Xong</button>
     </div>
   </dialog>
@@ -5337,7 +5486,7 @@
             </div>
 
             <div class="rcw-field">
-              <label for="newCommSlug">Tên hyperlink (đường dẫn) *</label>
+              <label for="newCommSlug">Đường dẫn cộng đồng *</label>
               <div class="rcw-slug-wrap">
                 <span>re/</span>
                 <input id="newCommSlug" required pattern="^[a-z0-9\-]+$" minlength="3" maxlength="50" placeholder="giai-dap-giai-tich-1" oninput="handleCreateCommSlugInput()" />
@@ -5353,20 +5502,7 @@
           </div>
 
           <div class="rcw-step3-preview">
-            <div class="rcw-preview-card" id="commStep3PreviewCard">
-              <div class="rcw-preview-banner" id="commPreviewCover"></div>
-              <div class="rcw-preview-body">
-                <div class="rcw-preview-head">
-                  <span class="rcw-preview-icon" id="commPreviewAvatar">📚</span>
-                  <div>
-                    <strong id="commPreviewSlug">re/ten-cong-dong</strong>
-                    <span>1 thành viên · 1 đóng góp tuần này</span>
-                  </div>
-                </div>
-                <div class="rcw-preview-title" id="commPreviewName">Tên cộng đồng</div>
-                <p class="rcw-preview-desc" id="commPreviewDesc">Mô tả cộng đồng của bạn sẽ hiển thị tại đây.</p>
-              </div>
-            </div>
+            <div id="commStep3PreviewCard" inert></div>
           </div>
         </div>
 
@@ -5390,8 +5526,8 @@
             </div>
             <p class="rcw-step4-lead">Nội quy và Hướng dẫn cộng đồng đã được thiết lập sẵn. Bạn có thể tuỳ chỉnh lại trong trang tuỳ chỉnh cộng đồng bất cứ lúc nào.</p>
             <div class="rcw-status-pills">
-              <span class="rcw-status-pill">✓ Nội quy cộng đồng</span>
-              <span class="rcw-status-pill">✓ Hướng dẫn cộng đồng</span>
+              <span class="rcw-status-pill">Nội quy cộng đồng</span>
+              <span class="rcw-status-pill">Hướng dẫn cộng đồng</span>
             </div>
           </div>
 
@@ -5417,9 +5553,10 @@
                   </div>
                 </div>
                 <p class="rcw-preview-desc" id="commStep4Desc"></p>
+                <button type="button" class="rcw-color-pill-btn" onclick="openCommColorEditor('wizard','key')">Màu nhấn<span class="rcw-color-dot" id="commStep4KeyDot"></span></button>
                 <button type="button" class="rcw-color-pill-btn" id="btnWizardOpenColor" onclick="openCommColorEditor('wizard', 'base')">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                  <span>Màu nền &amp; chủ đạo</span>
+                  <span>Màu nền</span>
                   <span class="rcw-color-dot" id="commStep4ColorDot" style="background:#eef5f1;"></span>
                 </button>
               </div>
@@ -5528,12 +5665,27 @@
   </dialog>
 
   <!-- MODAL: CHỈNH SỬA THÔNG TIN CỘNG ĐỒNG (14 ngày sửa 1 lần, hoặc giải tán) -->
+  <!-- MODAL HƯỚNG DẪN CỘNG ĐỒNG -->
+  <dialog id="communityGuideModal" class="modal rcw-sub-modal" style="max-width:540px !important;">
+    <div class="rcw-sub-head">
+      <div>
+        <p class="eyebrow" style="margin-bottom:4px;">HƯỚNG DẪN CỘNG ĐỒNG</p>
+        <h2 id="commGuideModalTitle">Hướng dẫn cộng đồng</h2>
+      </div>
+      <button class="close-modal rcw-close" type="button" onclick="this.closest('dialog').close()" aria-label="Đóng">×</button>
+    </div>
+    <div class="comm-guide-modal-body" id="commGuideModalBody"></div>
+    <div class="rcw-sub-footer">
+      <button type="button" class="rcw-btn-primary" onclick="this.closest('dialog').close()">Đã hiểu</button>
+    </div>
+  </dialog>
+
   <dialog id="communityAppearanceModal" class="modal comm-appearance-modal reddit-appearance-modal">
     <form method="dialog" id="communityAppearanceForm" onsubmit="event.preventDefault(); handleCommunityAppearanceSubmit();">
       <div class="rcw-sub-head" style="padding: 20px 22px 0;">
         <div>
           <p class="eyebrow" style="margin-bottom:4px;">TÙY CHỈNH CỘNG ĐỒNG</p>
-          <h2>Giao diện &amp; Bộ màu riêng</h2>
+          <h2>Giao diện và màu sắc</h2>
         </div>
         <button class="close-modal rcw-close" type="button" onclick="this.closest('dialog').close()" aria-label="Đóng">×</button>
       </div>
@@ -5542,7 +5694,7 @@
         <div class="comm-app-live-cover" id="commAppLiveCover"></div>
         <div class="comm-app-live-bar">
           <span class="comm-app-live-badge" id="commAppLiveBtn">+ Tạo bài đăng</span>
-          <span class="comm-app-live-pin" id="commAppLivePin">📌 Bài viết được ghim mẫu</span>
+          <span class="comm-app-live-pin" id="commAppLivePin">Bài viết đã ghim</span>
         </div>
       </div>
 
@@ -5553,15 +5705,15 @@
             <span id="commCoverLevelBadge">Mở khóa tải ảnh riêng ở Cấp 60</span>
           </div>
           <div class="rcw-app-menu-right">
-            <span class="rcw-app-menu-action">Chọn / Tải lên</span>
+            <span class="rcw-app-menu-action">Chọn ảnh</span>
             <span aria-hidden="true">›</span>
           </div>
         </button>
 
         <button type="button" class="rcw-app-menu-row" onclick="openCommColorEditor('appearance', 'key')">
           <div class="rcw-app-menu-copy">
-            <strong>Màu nhấn chính (Key color)</strong>
-            <span>Nút bấm, huy hiệu, tab đang chọn</span>
+            <strong>Màu nhấn chính</strong>
+            <span>Nút bấm, huy hiệu và mục đang chọn</span>
           </div>
           <div class="rcw-app-menu-right">
             <span class="rcw-color-dot" id="commKeyDot" style="background:#2f7a5b"></span>
@@ -5572,7 +5724,7 @@
 
         <button type="button" class="rcw-app-menu-row" onclick="openCommColorEditor('appearance', 'base')">
           <div class="rcw-app-menu-copy">
-            <strong>Màu nền UI (Base color)</strong>
+            <strong>Màu nền</strong>
             <span>Phủ sắc nhẹ lên thẻ và viền cộng đồng</span>
           </div>
           <div class="rcw-app-menu-right">
@@ -5584,7 +5736,7 @@
 
         <button type="button" class="rcw-app-menu-row" onclick="openCommColorEditor('appearance', 'pinned')">
           <div class="rcw-app-menu-copy">
-            <strong>Màu bài viết ghim (Pinned post)</strong>
+            <strong>Màu bài viết đã ghim</strong>
             <span>Làm nổi bật bài được Ban điều hành ghim</span>
           </div>
           <div class="rcw-app-menu-right">
@@ -5595,9 +5747,9 @@
         </button>
       </div>
 
-      <input type="color" id="commKeyColorInput" value="#2f7a5b" hidden />
-      <input type="color" id="commBaseColorInput" value="#eef5f1" hidden />
-      <input type="color" id="commPinnedColorInput" value="#d97706" hidden />
+      <input type="hidden" id="commKeyColorInput" value="#2f7a5b" hidden />
+      <input type="hidden" id="commBaseColorInput" value="#eef5f1" hidden />
+      <input type="hidden" id="commPinnedColorInput" value="#d97706" hidden />
       <input type="file" id="commAppCoverFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
       <input type="hidden" id="commAppCoverValue" value="default" />
 
@@ -5641,34 +5793,38 @@
     <div class="rcw-color-grid">
       <div class="rcw-color-controls">
         <div class="rcw-color-title-wrap">
-          <strong id="rcwColorFieldTitle">Màu nền (Base color)</strong>
+          <strong id="rcwColorFieldTitle">Màu nền</strong>
           <span id="rcwColorFieldHint">Tạo sắc thái cho nút bấm, đường viền và nền thẻ cộng đồng.</span>
         </div>
         <div class="rcw-color-swatch-bar" id="rcwColorSwatchBar" style="background:#FFC107;"></div>
         <div class="rcw-quick-swatches" id="rcwQuickSwatches"></div>
 
         <div class="rcw-slider-group">
-          <div class="rcw-slider-label"><span>HUE</span><strong id="rcwHueVal">45</strong></div>
-          <input type="range" id="rcwHueRange" min="0" max="360" value="45" class="rcw-hue-slider" oninput="syncCommColorFromSliders()" />
+          <div class="rcw-slider-label"><span>Sắc độ</span><strong id="rcwHueVal">45</strong></div>
+          <input type="range" aria-label="Sắc độ" id="rcwHueRange" min="0" max="360" value="45" class="rcw-hue-slider" oninput="syncCommColorFromSliders()" />
         </div>
 
         <div class="rcw-slider-group">
-          <div class="rcw-slider-label"><span>SATURATION</span><strong id="rcwSatVal">100</strong></div>
-          <input type="range" id="rcwSatRange" min="0" max="100" value="100" class="rcw-sat-slider" oninput="syncCommColorFromSliders()" />
+          <div class="rcw-slider-label"><span>Độ bão hoà</span><strong id="rcwSatVal">100</strong></div>
+          <input type="range" aria-label="Độ bão hoà" id="rcwSatRange" min="0" max="100" value="100" class="rcw-sat-slider" oninput="syncCommColorFromSliders()" />
         </div>
 
+        <div class="rcw-slider-group">
+          <div class="rcw-slider-label"><label for="rcwLightRange">Độ sáng</label><strong id="rcwLightVal"></strong></div>
+          <input type="range" id="rcwLightRange" min="0" max="100" value="50" oninput="syncCommColorFromSliders()" />
+        </div>
         <div class="rcw-hex-box">
-          <label for="rcwHexInput">Mã màu Hex (tuỳ chọn)</label>
-          <input type="text" id="rcwHexInput" maxlength="7" value="#FFC107" oninput="syncCommColorFromHexInput()" />
+          <label for="rcwHexInput">Mã màu</label>
+          <input type="text" id="rcwHexInput" required pattern="#?[a-fA-F0-9]{6}" title="Nhập 6 ký tự, ví dụ #2F7A5B" maxlength="7" value="#FFC107" oninput="syncCommColorFromHexInput()" />
         </div>
 
         <label class="rcw-dark-toggle">
           <span>Xem trước chế độ tối</span>
-          <input type="checkbox" id="rcwColorDarkPreview" onchange="renderCommColorModalPreview()" />
+          <input type="checkbox" role="switch" id="rcwColorDarkPreview" onchange="renderCommColorModalPreview()" />
         </label>
 
         <button type="button" class="rcw-outline-btn" onclick="resetCommColorEditorToDefault()">↺ Đặt lại mặc định</button>
-        <button type="button" class="rcw-outline-btn" onclick="removeCommColorInEditor()">🗑 Xoá màu</button>
+
       </div>
 
       <div class="rcw-color-preview-col">
@@ -5679,11 +5835,15 @@
             <div class="rcw-preview-head">
               <span class="rcw-preview-icon" id="rcwColorPreviewIcon">📚</span>
               <div>
-                <strong id="rcwColorPreviewSlug">re/cong-dong</strong>
-                <span>1 thành viên · 1 đóng góp tuần này</span>
+                <strong id="rcwColorPreviewName">Tên cộng đồng</strong>
+                <span id="rcwColorPreviewSlug">re/cong-dong</span>
               </div>
             </div>
             <p class="rcw-preview-desc" id="rcwColorPreviewDesc">Mô tả cộng đồng sẽ hiển thị tại đây.</p>
+            <div class="comm-app-live-bar">
+              <span class="comm-app-live-badge">+ Tạo bài đăng</span>
+              <span class="comm-app-live-pin">Bài viết đã ghim</span>
+            </div>
           </div>
         </div>
       </div>
@@ -5713,7 +5873,7 @@
       <button type="button" class="rcw-upload-dropzone" onclick="document.getElementById('rcwBannerUploadInput').click()">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <strong>Tải ảnh lên từ thiết bị</strong>
-        <span id="rcwBannerUploadLevelNote">Mở khóa tải ảnh riêng từ Cấp 60 (hoặc Admin)</span>
+        <span id="rcwBannerUploadLevelNote">Tải ảnh riêng từ cấp 60 hoặc với quyền quản trị viên</span>
       </button>
       <div id="rcwBannerUploadPreview" class="rcw-upload-preview" hidden></div>
     </div>

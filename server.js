@@ -890,7 +890,7 @@ try {
   }
 } catch (e) { }
 
-for (const [column,type] of [["academic_subject","TEXT"],["accent_color","TEXT"],["base_color","TEXT"],["pinned_color","TEXT"]]) {
+for (const [column,type] of [["academic_subject","TEXT"],["accent_color","TEXT"],["base_color","TEXT"],["pinned_color","TEXT"],["guide","TEXT"],["is_hidden","INTEGER NOT NULL DEFAULT 0"]]) {
   if (!db.prepare("PRAGMA table_info(communities)").all().some(row=>row.name===column)) db.exec(`ALTER TABLE communities ADD COLUMN ${column} ${type}`);
 }
 try { db.exec("ALTER TABLE communities ADD COLUMN rules TEXT DEFAULT NULL;"); } catch (e) { }
@@ -3279,7 +3279,7 @@ function serializePost(row, viewer, preloadedDocs) {
     status: row.status || 'visible',
   };
 }
-function listPosts(viewer, search = "", communityFilter = null, page = null) {
+function listPosts(viewer, search = "", communityFilter = null, page = null, mineOnly = false) {
   const needle = `%${search.trim()}%`;
   const viewerId = (viewer && viewer.id != null) ? Number(viewer.id) : null;
   const isAdminOrTa = Boolean(viewer && (viewer.role === 'admin' || viewer.role === 'ta'));
@@ -3291,6 +3291,12 @@ function listPosts(viewer, search = "", communityFilter = null, page = null) {
     const cf = String(communityFilter).trim();
     commFilterSql = " AND (comm.slug = ? OR comm.id = ?)";
     params.push(cf, Number(cf) || 0);
+  }
+
+  if (mineOnly) {
+    if (viewerId === null) return [];
+    commFilterSql += " AND p.author_id = ?";
+    params.push(viewerId);
   }
 
   if (page?.topic) {
@@ -5897,7 +5903,7 @@ async function api(request, response, url) {
     const rows = db.prepare(`
       SELECT 
         c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent, c.base_color AS baseColor, c.pinned_color AS pinnedColor, c.cover_image as coverImage, c.avatar, c.privacy,
-        c.rules, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
+        c.rules, c.guide, COALESCE(c.is_hidden, 0) as isHidden, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
         (SELECT count(*) FROM community_members cm WHERE cm.community_id = c.id AND (cm.status IS NULL OR cm.status = 'active')) as membersCount,
@@ -5912,12 +5918,21 @@ async function api(request, response, url) {
       ORDER BY c.created_at ASC
     `).all();
 
-    const list = rows.map(r => {
+    const list = rows
+      .filter(r => {
+        const isMember = r.userRole != null && r.memberStatus === 'active';
+        const isCreator = viewerId != null && viewerId === r.creatorId;
+        const isCommAdmin = r.userRole === 'admin';
+        const isManager = Boolean(isCreator || isCommAdmin || isAdminOrTa);
+        if (r.isHidden && !isManager && !isMember) return false;
+        return true;
+      })
+      .map(r => {
       const isMember = r.userRole != null && r.memberStatus === 'active';
       const isPending = r.userRole != null && r.memberStatus === 'pending';
       const isCreator = viewerId != null && viewerId === r.creatorId;
       const isCommAdmin = r.userRole === 'admin';
-      const isManager = Boolean(isCreator || isCommAdmin);
+      const isManager = Boolean(isCreator || isCommAdmin || isAdminOrTa);
 
       return {
         id: r.id,
@@ -5931,6 +5946,8 @@ async function api(request, response, url) {
         avatar: r.avatar || "📚",
         privacy: r.privacy,
         rules: r.rules || "",
+        guide: r.guide || "",
+        isHidden: Boolean(r.isHidden),
         status: r.status || "active",
         dissolvedAt: r.dissolvedAt || null,
         deleteScheduledAt: r.deleteScheduledAt || null,
@@ -5948,7 +5965,7 @@ async function api(request, response, url) {
         canPost: isManager || (isMember && r.userCanPost !== 0),
         canComment: isManager || (isMember && r.userCanComment !== 0),
         isMuted: Boolean(r.isMuted),
-        canView: r.privacy !== "private" || isMember || isManager,
+        canView: r.privacy !== "private" || isMember || isManager || isAdminOrTa,
         membersPreview: getCommunityMembersPreview(r.id, r.creatorId),
         moderators: getCommunityModerators(r.id, r.creatorId)
       };
@@ -5968,7 +5985,7 @@ async function api(request, response, url) {
     const comm = db.prepare(`
       SELECT 
         c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent, c.base_color AS baseColor, c.pinned_color AS pinnedColor, c.cover_image as coverImage, c.avatar, c.privacy,
-        c.rules, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
+        c.rules, c.guide, COALESCE(c.is_hidden, 0) as isHidden, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
         (SELECT count(*) FROM community_members cm WHERE cm.community_id = c.id AND (cm.status IS NULL OR cm.status = 'active')) as membersCount,
@@ -5989,8 +6006,8 @@ async function api(request, response, url) {
     const isPending = comm.userRole != null && comm.memberStatus === 'pending';
     const isCreator = viewerId != null && viewerId === comm.creatorId;
     const isCommAdmin = comm.userRole === 'admin';
-    const isManager = Boolean(isCreator || isCommAdmin);
-    const canView = comm.privacy !== "private" || isMember || isManager;
+    const isManager = Boolean(isCreator || isCommAdmin || isAdminOrTa);
+    const canView = comm.privacy !== "private" || isMember || isManager || isAdminOrTa;
 
     return json(response, 200, {
       community: {
@@ -6008,6 +6025,8 @@ async function api(request, response, url) {
         avatar: comm.avatar || "📚",
         privacy: comm.privacy,
         rules: comm.rules || "",
+        guide: comm.guide || "",
+        isHidden: Boolean(comm.isHidden),
         status: comm.status || "active",
         dissolvedAt: comm.dissolvedAt || null,
         deleteScheduledAt: comm.deleteScheduledAt || null,
@@ -6066,10 +6085,11 @@ async function api(request, response, url) {
     }
 
     const defaultRules = typeof rules === "string" && rules.trim() ? rules.trim().slice(0, 2000) : "1. Tôn trọng và văn minh trong thảo luận học thuật.\n2. Không chia sẻ tài liệu vi phạm bản quyền hoặc thông tin sai lệch.\n3. Đăng bài đúng chủ đề và ghi rõ nguồn tham khảo.";
+    const defaultGuide = "Chào mừng bạn đến với cộng đồng! Hãy đọc kỹ phần giới thiệu, chọn đúng chủ đề khi đăng bài và tích cực trao đổi học thuật cùng mọi người.";
 
     const result = db.prepare(`
-      INSERT INTO communities (name, slug, description, cover_image, avatar, privacy, creator_id, rules, academic_subject,accent_color,status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+      INSERT INTO communities (name, slug, description, cover_image, avatar, privacy, creator_id, rules, guide, academic_subject,accent_color,status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
     `).run(
       trimmedName,
       slug,
@@ -6078,7 +6098,7 @@ async function api(request, response, url) {
       typeof avatar === "string" && avatar.trim() ? avatar.trim() : "📚",
       cleanPrivacy,
       user.id,
-      defaultRules, String(subject || "").trim().slice(0, 80),
+      defaultRules, defaultGuide, String(subject || "").trim().slice(0, 80),
       /^#[0-9a-f]{6}$/i.test(accent) ? accent : null
     );
 
@@ -6262,6 +6282,65 @@ async function api(request, response, url) {
         coverImage: nextCover,
       }
     });
+  }
+
+    const patchCommMatch = pathName.match(/^\/api\/communities\/(\d+)$/);
+  if (method === "PATCH" && patchCommMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(patchCommMatch[1]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    const isCreatorOrAdmin = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id;
+    if (!isCreatorOrAdmin) return error(response, 403, "Không có quyền chỉnh sửa cộng đồng.");
+    const { avatar } = await readJSON(request);
+    if (typeof avatar === "string" && avatar.trim()) {
+      db.prepare("UPDATE communities SET avatar = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(avatar.trim().slice(0, 16), commId);
+    }
+    return json(response, 200, { ok: true });
+  }
+
+  const modSettingsMatch = pathName.match(/^\/api\/communities\/(\d+)\/mod-settings$/);
+  if (method === "POST" && modSettingsMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(modSettingsMatch[1]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    const memRow = db.prepare("SELECT role, status FROM community_members WHERE community_id = ? AND user_id = ?").get(commId, user.id);
+    const isCommMod = Boolean(memRow && memRow.status === "active" && (memRow.role === "admin" || memRow.role === "moderator"));
+    const canManage = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id || isCommMod;
+    if (!canManage) {
+      return error(response, 403, "Bạn không có quyền quản lý cài đặt cộng đồng này.");
+    }
+    const { section, name, description, guide, privacy, isHidden, rules } = await readJSON(request);
+    if (section === "general") {
+      const nextName = typeof name === "string" ? name.trim() : comm.name;
+      if (!nextName || nextName.length < 3 || nextName.length > 50) {
+        return error(response, 400, "Tên cộng đồng phải từ 3 đến 50 ký tự.");
+      }
+      const dup = db.prepare("SELECT id FROM communities WHERE LOWER(name) = LOWER(?) AND id != ?").get(nextName, commId);
+      if (dup) return error(response, 400, "Tên cộng đồng này đã tồn tại.");
+      const nextDesc = typeof description === "string" ? description.trim().slice(0, 500) : (comm.description || "");
+      const nextGuide = typeof guide === "string" ? guide.trim().slice(0, 3000) : (comm.guide || "");
+      db.prepare("UPDATE communities SET name = ?, description = ?, guide = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(nextName, nextDesc, nextGuide, commId);
+      return json(response, 200, { ok: true, name: nextName, description: nextDesc, guide: nextGuide });
+    }
+    if (section === "privacy") {
+      const nextPrivacy = ["public", "restricted", "private"].includes(privacy) ? privacy : comm.privacy;
+      const nextHidden = isHidden ? 1 : 0;
+      db.prepare("UPDATE communities SET privacy = ?, is_hidden = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(nextPrivacy, nextHidden, commId);
+      return json(response, 200, { ok: true, privacy: nextPrivacy, isHidden: Boolean(nextHidden) });
+    }
+    if (section === "rules") {
+      const nextRules = typeof rules === "string" ? rules.trim().slice(0, 3000) : (comm.rules || "");
+      db.prepare("UPDATE communities SET rules = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(nextRules, commId);
+      return json(response, 200, { ok: true, rules: nextRules });
+    }
+    return error(response, 400, "Phân mục cài đặt không hợp lệ.");
   }
 
   const editCommMatch = pathName.match(/^\/api\/communities\/(\d+)\/edit$/);
@@ -6602,10 +6681,7 @@ async function api(request, response, url) {
     const searchQuery = url.searchParams.get("q") || "";
     const commFilter = url.searchParams.get("community") || url.searchParams.get("community_id") || url.searchParams.get("community_slug") || null;
     const mineOnly = url.searchParams.get("mine") === "1";
-    let postList = listPosts(viewer, searchQuery, commFilter);
-    if (mineOnly) {
-      postList = viewer ? postList.filter(p => p.authorId === viewer.id) : [];
-    }
+    const postList = listPosts(viewer, searchQuery, commFilter, null, mineOnly);
     const statsRow = db.prepare(`
       SELECT 
         count(*) as totalPosts,
