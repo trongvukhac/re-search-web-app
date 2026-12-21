@@ -6031,7 +6031,7 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
           <strong class="${post.isAnonymous ? "" : getNameClass(authorTier)}">${escapeHTML(author)}</strong>
           ${!post.isAnonymous ? renderAuthorLevelBadge(authorLevel) : ""}
         </div>
-        ${stats ? `<p class="detail-author-title">${escapeHTML(stats.title)}</p>
+        ${stats ? `${stats.badge ? `<div class="detail-author-title-badge has-ach" id="detailAuthorTitleBadge"></div>` : `<p class="detail-author-title">${escapeHTML(stats.title)}</p>`}
         <dl>
           <div><dt>Điểm hoạt động</dt><dd>${Number(stats.ap || 0).toLocaleString("vi-VN")}</dd></div>
           <div><dt>Số bài đăng</dt><dd>${Number(stats.posts || 0).toLocaleString("vi-VN")}</dd></div>
@@ -6047,6 +6047,10 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
       ? `<section><h2>Lưu ý khi Phản hồi</h2><p>Góp ý đúng trọng tâm, tôn trọng người viết, trích dẫn rõ nguồn nếu phản biện và giữ tinh thần trao đổi văn minh trong cộng đồng.</p></section>`
       : `<section><h2>Lưu ý khi Phản hồi</h2><p>Cứ trao đổi thoải mái nhưng nhớ giữ thái độ tôn trọng và ngôn từ lịch sự nha. Nếu chưa rõ ý bạn viết, cứ hỏi lại nhẹ nhàng thay vì vội phán xét.</p></section>`;
     $("#detailAside").innerHTML = `${commBlock}${authorBlock}${relatedBlock}${replyNoteBlock}`;
+    if (stats?.badge && typeof window.rsTitles?.paint === "function") {
+      const badgeEl = $("#detailAuthorTitleBadge");
+      if (badgeEl) window.rsTitles.paint(badgeEl, stats.badge);
+    }
     const replies = data.responses;
 
     const commTagEl = $("#postDetailCommunityTag");
@@ -31501,7 +31505,9 @@ function applyCommunityAppearanceTokens(comm) {
 
 function renderCommunityDetailSidebar(comm) {
   const hasComm = Boolean(comm);
-  for (const [id, disp] of [["commTopBreadcrumb","flex"],["commAboutCard","block"],["commRulesCard","block"],["commModsCard","block"]]) {
+  const forumEl = $("#forum");
+  if (forumEl) forumEl.classList.toggle("is-inside-community", hasComm);
+  for (const [id, disp] of [["commTopBreadcrumb","flex"],["commAboutCard","grid"],["commRulesCard","grid"],["commModsCard","grid"]]) {
     const el = $("#" + id);
     if (el) el.style.display = hasComm ? disp : "none";
   }

@@ -6778,15 +6778,30 @@ async function api(request, response, url) {
         anonymous: Boolean(r.is_anonymous),
       }));
     if (viewer?.role !== "admin") return json(response,200,{post:serializePost(row,viewer),responses});
-    const authorStats = row.is_anonymous ? null : {
-      level:progress.enabled ? progress.totals(db,row.author_id).level : null,
-      streakTier: getAuthorStreakTier(row.author_id),
-      namecardFrame: row.namecard_frame || "default",
-      title:getStreakTitle(calculateUserStreak(row.author_id).streak),
-      ap:db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(row.author_id).n,
-      posts:db.prepare("SELECT count(*) n FROM posts WHERE author_id=? AND status='visible'").get(row.author_id).n,
-      helpful:db.prepare("SELECT count(*) n FROM votes v WHERE vote_value>0 AND ((target_type='post' AND EXISTS(SELECT 1 FROM posts p WHERE p.id=v.target_id AND p.author_id=? AND p.status='visible')) OR (target_type='response' AND EXISTS(SELECT 1 FROM responses r WHERE r.id=v.target_id AND r.author_id=? AND r.status='visible')))").get(row.author_id,row.author_id).n
-    };
+    const authorStats = row.is_anonymous ? null : (() => {
+      const st = calculateUserStreak(row.author_id);
+      const streakTitle = getStreakTitle(st.streak);
+      let badge = null;
+      let displayTitle = streakTitle;
+      try {
+        const uRow = db.prepare("SELECT namecard_layout FROM users WHERE id=?").get(row.author_id);
+        const titles = [...getNamecardTitles(Math.max(st.streak, st.maxStreak || 0)), ...achievements.owned(db, row.author_id)];
+        const layout = normalizeNamecardLayout(uRow?.namecard_layout, titles);
+        const selected = titles.find(t => t.id === layout.title);
+        if (selected?.level) badge = selected;
+        displayTitle = layout.title === "auto" ? streakTitle : layout.title === "none" ? "" : (selected?.label || streakTitle);
+      } catch {}
+      return {
+        level: progress.enabled ? progress.totals(db, row.author_id).level : null,
+        streakTier: getAuthorStreakTier(row.author_id),
+        namecardFrame: row.namecard_frame || "default",
+        title: displayTitle || streakTitle,
+        badge,
+        ap: db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(row.author_id).n,
+        posts: db.prepare("SELECT count(*) n FROM posts WHERE author_id=? AND status='visible'").get(row.author_id).n,
+        helpful: db.prepare("SELECT count(*) n FROM votes v WHERE vote_value>0 AND ((target_type='post' AND EXISTS(SELECT 1 FROM posts p WHERE p.id=v.target_id AND p.author_id=? AND p.status='visible')) OR (target_type='response' AND EXISTS(SELECT 1 FROM responses r WHERE r.id=v.target_id AND r.author_id=? AND r.status='visible')))").get(row.author_id, row.author_id).n
+      };
+    })();
     const related=listPosts(viewer,"",null,{topic:row.topic,exclude:row.id}).slice(0,3).map(p=>({id:p.id,title:p.title}));
     return json(response, 200, { post: serializePost(row, viewer), responses,authorStats,related });
 
