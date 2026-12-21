@@ -49359,9 +49359,9 @@ body:has(:is(#home,#communities,#forum,#postDetail).active-page) {
 .journal-compose button,.journal-compose input{font:inherit;font-size:14px;border:1px solid var(--journal-line);border-radius:24px;padding:9px 13px;background:transparent;color:var(--journal-ink);min-height:40px}.journal-compose button{cursor:pointer}.journal-compose button:first-child,#communities .forum-heading button{background:var(--ink);color:var(--paper);border-color:transparent;font-weight:700}.journal-compose input{margin-left:auto;min-width:110px;width:28%}
 .journal-stream-head{display:flex;justify-content:space-between;align-items:center}.journal-stream-head h2{font-size:19px;margin:4px 0 12px}
 #homePostList,#forumFeed{display:grid;gap:10px}
-:is(#homePostList,#forumFeed) .journal-entry{position:relative;display:block;padding:clamp(16px,2vw,25px);background:var(--journal-card);border:1px solid var(--journal-line);border-radius:12px;color:var(--journal-ink);box-shadow:none;transform:none;text-align:left}
+:is(#homePostList, #forumFeed, #myPostsContainer, #savedPostsContainer) .journal-entry{position:relative;display:block;padding:clamp(16px,2vw,25px);background:var(--journal-card);border:1px solid var(--journal-line);border-radius:12px;color:var(--journal-ink);box-shadow:none;transform:none;text-align:left}
 .journal-entry header,.journal-byline,.journal-entry footer{display:flex;align-items:center;gap:9px}.journal-entry header{justify-content:space-between;font-size:12px;color:var(--journal-muted)}.journal-source>span:not(.post-tag){opacity:.6;margin-inline:3px}.journal-byline{margin:12px 0 7px;font-size:13px}.journal-byline time{font-size:12px;color:var(--journal-muted)}.journal-entry .avatar{width:25px;height:25px}.journal-entry h3 a{color:inherit;text-decoration:none}.journal-entry h3 a:hover{text-decoration:underline}
-:is(#homePostList,#forumFeed) .journal-entry h3{margin:4px 0 8px;font-size:clamp(18px,1.7vw,24px);line-height:1.27;letter-spacing:-.025em}
+:is(#homePostList, #forumFeed, #myPostsContainer, #savedPostsContainer) .journal-entry h3{margin:4px 0 8px;font-size:clamp(18px,1.7vw,24px);line-height:1.27;letter-spacing:-.025em}
 .journal-excerpt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--journal-muted);margin:0;line-height:1.55;font-size:14px}.journal-entry footer{margin-top:16px;border-top:1px solid var(--journal-line);padding-top:10px;color:var(--journal-muted);font-size:12px}.journal-entry footer span:last-child{margin-left:auto}
 #home .home-rail>.mini-card,.detail-aside section,.directory-card{border:1px solid var(--journal-line);border-radius:12px;background:var(--journal-card);color:var(--journal-ink);box-shadow:none}
 #feedMeters:has(.journal-meter){display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
@@ -49987,16 +49987,16 @@ body:not(.stack-compact) #stackHead {justify-content:flex-start;padding-inline:8
 #feedRankingList .comp-lb-row.rank-3 .lb-rank-badge { background: #b45309; color: #fff; border-color: #b45309; }
 #feedRankingList .comp-lb-row .lb-name-text { font-size: 11.8px; }
 #feedRankingList .comp-lb-row .lb-score-val { font-size: 11.2px; }
-#homePostList .journal-entry.has-comm-card-theme {
+:is(#homePostList, #myPostsContainer, #savedPostsContainer) .journal-entry.has-comm-card-theme {
   border-left: 4px solid var(--comm-key, var(--primary));
   background: color-mix(in srgb, var(--comm-base, var(--surface-card)) 24%, var(--journal-card));
 }
-#homePostList .journal-entry.has-comm-card-theme .post-comm-tag {
+:is(#homePostList, #myPostsContainer, #savedPostsContainer) .journal-entry.has-comm-card-theme .post-comm-tag {
   border-color: color-mix(in srgb, var(--comm-key, var(--primary)) 40%, var(--line));
   background: color-mix(in srgb, var(--comm-key, var(--primary)) 12%, var(--surface-card));
   color: var(--comm-key, var(--primary));
 }
-#homePostList .journal-entry.has-comm-card-theme.is-pinned-entry {
+:is(#homePostList, #myPostsContainer, #savedPostsContainer) .journal-entry.has-comm-card-theme.is-pinned-entry {
   border-left-color: var(--comm-pinned, var(--comm-key, #d97706));
 }
 #sideNavigation .stack-scroll button,
@@ -50172,8 +50172,10 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
 /* ===== ACCOUNT MY POSTS & SAVED POSTS FIX ===== */
 #myPostsContainer,
 #savedPostsContainer {
-  gap: 12px;
+  gap: 14px;
   width: 100%;
+  border-top: 0;
+  padding-top: 4px;
 }
 #myPostsContainer .post-card,
 #savedPostsContainer .post-card {
@@ -50682,8 +50684,8 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
 
 /* ===== REDDIT-STYLE 4-STEP CREATE COMMUNITY WIZARD & EDITORS ===== */
 .reddit-wizard-modal {
-  max-width: 760px !important;
-  width: min(760px, 95vw) !important;
+  max-width: 920px !important;
+  width: min(920px, 95vw) !important;
   padding: 0 !important;
   overflow: hidden !important;
 }
@@ -50775,26 +50777,57 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
   border-color: var(--primary);
   color: var(--primary);
 }
+.rcw-important-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid #f59e0b66;
+  background: color-mix(in srgb, #f59e0b 12%, var(--paper));
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rcw-important-callout svg {
+  flex-shrink: 0;
+  color: #d97706;
+  margin-top: 1px;
+}
 .rcw-privacy-list {
   display: grid;
-  gap: 6px;
+  gap: 10px;
   margin-bottom: 14px;
 }
 .rcw-privacy-row {
+  position: relative;
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 22px;
+  grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid transparent;
+  gap: 14px;
+  padding: 15px 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease, transform 0.12s ease;
 }
-.rcw-privacy-row:hover,
+.rcw-privacy-list:has(input:checked) .rcw-privacy-row:not(:has(input:checked)) {
+  opacity: 0.45;
+}
+.rcw-privacy-list:has(input:checked) .rcw-privacy-row:not(:has(input:checked)):hover {
+  opacity: 0.82;
+}
 .rcw-privacy-row:has(input:checked) {
-  background: var(--surface-hover, #f1f5f9);
-  border-color: var(--line);
+  opacity: 1;
+  background: color-mix(in srgb, #16a34a 11%, var(--paper));
+  border-color: #16a34a;
+  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.12);
+}
+.rcw-privacy-row:has(input:checked) .rcw-privacy-icon,
+.rcw-privacy-row:has(input:checked) .rcw-privacy-copy strong {
+  color: #15803d;
 }
 .rcw-privacy-icon {
   color: var(--ink);
@@ -50812,14 +50845,16 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
   color: var(--muted);
 }
 .rcw-privacy-row input[type="radio"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary);
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 0;
+  height: 0;
 }
 .rcw-step3-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
   align-items: start;
 }
 .rcw-step3-inputs {
