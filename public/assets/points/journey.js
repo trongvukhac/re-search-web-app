@@ -432,8 +432,10 @@
     if (data?.graduated && (tab === "steps" || (tab === "week" && data.days >= data.gifts.length)))
       tab = "history";
     const guest = !data && response.trial;
+    const hideHomeBanner = Boolean(data && data.graduated && data.days >= data.gifts.length);
     for (const el of [home, handbook]) {
-      el.hidden = !data && !guest;
+      el.hidden = (!data && !guest) || (el === home && hideHomeBanner);
+      if (el.hidden) { el.replaceChildren(); continue; }
       if (!changed && data && el.childElementCount) continue;
       el.innerHTML = data
         ? summary()

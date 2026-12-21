@@ -2869,10 +2869,6 @@ async function hydrateServer(force = false) {
 
     const current = await sessionPromise;
     csrfToken = current.csrfToken;
-    if (current.user?.role!=="admin") {
-      location.replace("/"+location.hash);
-      return;
-    }
     applySession(current.user);
     if (homeRequest) refreshFeedActivity();
     if (current.user?.limitedItems?.studyBackgrounds) {
@@ -2962,7 +2958,7 @@ async function hydrateServer(force = false) {
           isSaved: Boolean(d.isSaved),
         });
       });
-      if (!currentActiveRoute || currentActiveRoute === "documents") renderDocuments();
+      renderDocuments();
     }
 
     if (homeRequest && currentActiveRoute === "home") renderHome();
