@@ -31271,7 +31271,7 @@ function renderCommunityDirectory() {
   const groups=forumCommunitiesList.filter(c=>!filter.value || c.subject===filter.value);
   $("#directoryList").innerHTML=groups.map(c=>{
     const color=/^#[0-9a-f]{6}$/i.test(c.accent)?c.accent:"#477653";
-    return `<article class="directory-card journal-group" style="--group-color:${color}">
+    return `<article class="directory-card journal-group" data-community="${escapeHTML(c.slug)}" style="--group-color:${color}">
       <div class="directory-cover" aria-hidden="true"></div>
       <div class="directory-body">
         <div class="directory-identity"><span class="group-monogram">${escapeHTML(c.avatar || "📚")}</span>
@@ -32143,6 +32143,58 @@ async function rejectCommMember(commId, userId) {
 }
 
 
+function renderCommRulesBuilder(containerId, rulesText) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const lines = String(rulesText || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
+  container.innerHTML = "";
+  if (!lines.length) {
+    addCommRuleRow(containerId);
+    return;
+  }
+  lines.forEach((line) => {
+    const clean = line.replace(/^\d+[\.\)]\s*/, "");
+    const idx = clean.indexOf(": ");
+    const title = idx > -1 ? clean.slice(0, idx) : clean;
+    const detail = idx > -1 ? clean.slice(idx + 2) : "";
+    addCommRuleRow(containerId, title, detail);
+  });
+}
+
+function addCommRuleRow(containerId, title = "", detail = "") {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const row = document.createElement("div");
+  row.className = "comm-rule-builder-row";
+  row.innerHTML = `
+    <span class="comm-rule-num">${container.children.length + 1}.</span>
+    <div class="comm-rule-fields">
+      <input type="text" class="comm-rule-title-input" placeholder="Tiêu đề nội quy (VD: Trích dẫn nguồn rõ ràng)" value="${escapeHTML(title)}" maxlength="120" />
+      <input type="text" class="comm-rule-desc-input" placeholder="Mô tả chi tiết (không bắt buộc)" value="${escapeHTML(detail)}" maxlength="280" />
+    </div>
+    <button type="button" class="comm-rule-remove-btn" title="Xóa mục này" aria-label="Xóa">✕</button>
+  `;
+  row.querySelector(".comm-rule-remove-btn").onclick = () => {
+    row.remove();
+    [...container.querySelectorAll(".comm-rule-num")].forEach((n, i) => { n.textContent = `${i + 1}.`; });
+  };
+  container.appendChild(row);
+}
+
+function serializeCommRulesBuilder(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return "";
+  const items = [];
+  container.querySelectorAll(".comm-rule-builder-row").forEach((row) => {
+    const t = row.querySelector(".comm-rule-title-input")?.value.trim() || "";
+    const d = row.querySelector(".comm-rule-desc-input")?.value.trim() || "";
+    if (!t) return;
+    items.push(`${items.length + 1}. ${d ? `${t}: ${d}` : t}`);
+  });
+  return items.join("\n");
+}
+window.addCommRuleRow = addCommRuleRow;
+
 function openCommunityRulesModal() {
   if (!currentForumCommunitySlug) return;
   const comm = forumCommunitiesList.find((c) => c.slug === currentForumCommunitySlug);
@@ -32168,6 +32220,7 @@ function openCommunityRulesModal() {
   if ($("#commRulesEditTextarea")) {
     $("#commRulesEditTextarea").value = rules;
   }
+  renderCommRulesBuilder("commRulesBuilderList", rules);
 
   if ($("#btnToggleEditRules")) {
     $("#btnToggleEditRules").style.display = comm.isManager ? "inline-flex" : "none";
@@ -32200,7 +32253,8 @@ async function saveCommRules() {
   const comm = forumCommunitiesList.find((c) => c.slug === currentForumCommunitySlug);
   if (!comm) return;
 
-  const newRules = ($("#commRulesEditTextarea")?.value || "").trim();
+  const builtRules = serializeCommRulesBuilder("commRulesBuilderList");
+  const newRules = builtRules || ($("#commRulesEditTextarea")?.value || "").trim();
   try {
     const res = await requestAPI(`/api/communities/${comm.id}/edit`, {
       method: "POST",
@@ -32265,108 +32319,135 @@ async function toggleCommunityNotifications() {
 }
 
 
-function hslToHex(h, s, l) {
-  s /= 100; l /= 100;
-  const k = n => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  const toHex = x => Math.round(x * 255).toString(16).padStart(2, "0");
-  return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;
-}
-
-function hexToHs(hex) {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
-  if (!m) return { h: 152, s: 55 };
-  let r = parseInt(m[1], 16) / 255, g = parseInt(m[2], 16) / 255, b = parseInt(m[3], 16) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  let h = 0;
-  if (d) {
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
-    else if (max === g) h = ((b - r) / d + 2) * 60;
-    else h = ((r - g) / d + 4) * 60;
+function updateCommAppearanceLivePreview() {
+  const key = $("#commKeyColorInput")?.value || "#2f7a5b";
+  const base = $("#commBaseColorInput")?.value || "#eef5f1";
+  const pinned = $("#commPinnedColorInput")?.value || "#d97706";
+  const coverVal = $("#commAppCoverValue")?.value || "default";
+  const preview = $("#commAppLivePreview");
+  const coverEl = $("#commAppLiveCover");
+  const btnEl = $("#commAppLiveBtn");
+  const pinEl = $("#commAppLivePin");
+  if (preview) preview.style.background = base;
+  if (coverEl) applyCommunityCover(coverEl, { coverImage: coverVal });
+  if (btnEl) btnEl.style.background = key;
+  if (pinEl) {
+    pinEl.style.borderLeftColor = pinned;
+    pinEl.style.color = pinned;
   }
-  const l = (max + min) / 2;
-  const s = d ? (d / (1 - Math.abs(2 * l - 1))) * 100 : 0;
-  return { h: Math.round(h), s: Math.round(s) };
 }
 
-function syncCommColorStudio(prefix, hexValue, lightness) {
-  const hexEl = $(`#comm${prefix}Hex`), hueEl = $(`#comm${prefix}Hue`), satEl = $(`#comm${prefix}Sat`), prevEl = $(`#comm${prefix}Preview`);
-  if (!hexEl || !hueEl || !satEl || !prevEl) return;
-  const cleanHex = /^#[0-9a-f]{6}$/i.test(hexValue) ? hexValue : hslToHex(Number(hueEl.value), Number(satEl.value), lightness);
-  const { h, s } = hexToHs(cleanHex);
-  hueEl.value = h; satEl.value = s; hexEl.value = cleanHex; prevEl.style.background = cleanHex;
-}
-
-function bindCommColorStudio(prefix, lightness) {
-  const hexEl = $(`#comm${prefix}Hex`), hueEl = $(`#comm${prefix}Hue`), satEl = $(`#comm${prefix}Sat`), prevEl = $(`#comm${prefix}Preview`);
-  if (!hexEl || hexEl.dataset.bound) return;
-  hexEl.dataset.bound = "1";
-  const updateFromSliders = () => {
-    const hex = hslToHex(Number(hueEl.value), Number(satEl.value), lightness);
-    hexEl.value = hex; prevEl.style.background = hex;
-  };
-  hueEl.oninput = updateFromSliders;
-  satEl.oninput = updateFromSliders;
-  hexEl.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(hexEl.value.trim())) syncCommColorStudio(prefix, hexEl.value.trim(), lightness); };
+function setCommColorValue(target, hex) {
+  const clean = /^#[0-9a-f]{6}$/i.test(hex || "") ? hex.toLowerCase() : "#2f7a5b";
+  const inputEl = $(`#comm${target}ColorInput`);
+  const hexEl = $(`#comm${target}Hex`);
+  if (inputEl) inputEl.value = clean;
+  if (hexEl) hexEl.textContent = clean;
+  document.querySelectorAll(`.comm-swatches[data-target="${target}"] button`).forEach((b) => {
+    b.classList.toggle("is-active", (b.dataset.hex || "").toLowerCase() === clean);
+  });
+  updateCommAppearanceLivePreview();
 }
 
 function openCommunityAppearanceModal() {
   const comm = forumCommunitiesList.find(c => c.slug === currentForumCommunitySlug);
   if (!comm) return;
-  bindCommColorStudio("Key", 38); bindCommColorStudio("Base", 94); bindCommColorStudio("Pinned", 46);
-  syncCommColorStudio("Key", comm.keyColor || comm.accent || "#2f7a5b", 38);
-  syncCommColorStudio("Base", comm.baseColor || "#eef5f1", 94);
-  syncCommColorStudio("Pinned", comm.pinnedColor || "#d97706", 46);
+  for (const target of ["Key", "Base", "Pinned"]) {
+    const inputEl = $(`#comm${target}ColorInput`);
+    if (inputEl && !inputEl.dataset.bound) {
+      inputEl.dataset.bound = "1";
+      inputEl.oninput = () => setCommColorValue(target, inputEl.value);
+    }
+    const swatches = document.querySelector(`.comm-swatches[data-target="${target}"]`);
+    if (swatches && !swatches.dataset.bound) {
+      swatches.dataset.bound = "1";
+      swatches.onclick = (e) => {
+        const btn = e.target.closest("button[data-hex]");
+        if (btn) setCommColorValue(target, btn.dataset.hex);
+      };
+    }
+  }
+  setCommColorValue("Key", comm.keyColor || comm.accent || "#2f7a5b");
+  setCommColorValue("Base", comm.baseColor || "#eef5f1");
+  setCommColorValue("Pinned", comm.pinnedColor || "#d97706");
+
   const coverVal = comm.coverImage || "default";
   $("#commAppCoverValue").value = coverVal;
-  const customInput = $("#commAppCoverCustom");
+  const fileInput = $("#commAppCoverFile");
+  const uploadBtn = $("#btnCommUploadCover");
   const levelBadge = $("#commCoverLevelBadge");
   const userLevel = Number(session?.level || window.rsJourney?.level || 1);
   const canCustomCover = session?.role === "admin" || session?.role === "ta" || userLevel >= 60;
-  if (customInput) {
-    customInput.value = (coverVal !== "default" && !coverVal.startsWith("linear-gradient(")) ? coverVal : "";
-    customInput.disabled = !canCustomCover;
+  if (uploadBtn) uploadBtn.disabled = !canCustomCover;
+  if (fileInput && !fileInput.dataset.bound) {
+    fileInput.dataset.bound = "1";
+    fileInput.onchange = async function () {
+      const file = this.files?.[0];
+      this.value = "";
+      if (!file) return;
+      try {
+        if (!file.type.startsWith("image/")) throw new Error("Vui lòng chọn tệp ảnh hợp lệ.");
+        if (file.size > 10 * 1024 * 1024) throw new Error("Vui lòng chọn ảnh dung lượng tối đa 10 MB.");
+        let dataUrl = await readNamecardCoverFile(file);
+        if (file.type !== "image/gif") {
+          const img = new Image();
+          img.src = dataUrl;
+          await img.decode();
+          dataUrl = encodeScaledImageWithinBudget(img, [1200, 960, 760], [0.84, 0.76, 0.66, 0.56], 220000);
+          if (!dataUrl) throw new Error("Không thể nén ảnh bìa xuống mức cho phép.");
+        } else if (file.size > 180_000) {
+          throw new Error("Ảnh GIF bìa cộng đồng tối đa 180 KB.");
+        }
+        $("#commAppCoverValue").value = dataUrl;
+        $$("#commAppCoverPresets .cover-chip").forEach(b => b.classList.remove("active"));
+        updateCommAppearanceLivePreview();
+        toast("Đã nạp ảnh bìa cộng đồng, bấm Lưu giao diện để áp dụng.");
+      } catch (err) {
+        toast(err?.message || "Không thể đọc ảnh bìa.");
+      }
+    };
   }
   if (levelBadge) {
-    levelBadge.textContent = canCustomCover ? "Đã mở khóa ảnh bìa tùy chỉnh (Cấp 60+)" : `Cần Cấp 60 để dùng ảnh bìa tùy chỉnh (Hiện tại: Cấp ${userLevel})`;
+    levelBadge.textContent = canCustomCover ? "Đã mở khóa tải ảnh bìa từ thiết bị (Cấp 60+)" : `Cần Cấp 60 để tải ảnh bìa từ thiết bị (Hiện tại: Cấp ${userLevel})`;
     levelBadge.classList.toggle("is-unlocked", canCustomCover);
   }
   $$("#commAppCoverPresets .cover-chip").forEach(btn => btn.classList.toggle("active", btn.dataset.cover === coverVal));
+  updateCommAppearanceLivePreview();
   $("#communityAppearanceModal")?.showModal();
 }
 
 function selectCommAppearanceCover(btn) {
+  if (!btn) return;
   $$("#commAppCoverPresets .cover-chip").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
   $("#commAppCoverValue").value = btn.dataset.cover || "default";
-  if ($("#commAppCoverCustom")) $("#commAppCoverCustom").value = "";
+  updateCommAppearanceLivePreview();
 }
 
 function resetCommunityAppearanceDefaults() {
-  syncCommColorStudio("Key", "#2f7a5b", 38);
-  syncCommColorStudio("Base", "#eef5f1", 94);
-  syncCommColorStudio("Pinned", "#d97706", 46);
+  setCommColorValue("Key", "#2f7a5b");
+  setCommColorValue("Base", "#eef5f1");
+  setCommColorValue("Pinned", "#d97706");
   $("#commAppCoverValue").value = "default";
-  if ($("#commAppCoverCustom")) $("#commAppCoverCustom").value = "";
   $$("#commAppCoverPresets .cover-chip").forEach((b, i) => b.classList.toggle("active", i === 0));
+  updateCommAppearanceLivePreview();
 }
 
 async function handleCommunityAppearanceSubmit() {
   const comm = forumCommunitiesList.find(c => c.slug === currentForumCommunitySlug);
   if (!comm) return;
-  const customCover = $("#commAppCoverCustom")?.value?.trim();
   const payload = {
-    keyColor: $("#commKeyHex").value.trim(),
-    baseColor: $("#commBaseHex").value.trim(),
-    pinnedColor: $("#commPinnedHex").value.trim(),
-    coverImage: customCover || $("#commAppCoverValue").value || "default",
+    keyColor: $("#commKeyColorInput")?.value || "#2f7a5b",
+    baseColor: $("#commBaseColorInput")?.value || "#eef5f1",
+    pinnedColor: $("#commPinnedColorInput")?.value || "#d97706",
+    coverImage: $("#commAppCoverValue")?.value || "default",
   };
   try {
     const res = await requestAPI(`/api/communities/${comm.id}/appearance`, { method: "POST", body: JSON.stringify(payload) });
     Object.assign(comm, res.appearance);
     comm.accent = res.appearance.keyColor;
     updateCommunityHeroBanner();
+    renderCommunityDirectory();
     $("#communityAppearanceModal")?.close();
     toast("Đã lưu giao diện cộng đồng!");
   } catch (err) {

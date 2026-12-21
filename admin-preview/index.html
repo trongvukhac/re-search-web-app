@@ -130,7 +130,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="/api/admin/preview/styles.css?v=5.3.4-preview3" />
+  <link rel="stylesheet" href="/api/admin/preview/styles.css?v=5.3.4-preview4" />
   <link rel="stylesheet" href="handbook.css?v=5.3.3-chest4" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="/public/assets/christmas-welcome.css?v=2" />
@@ -5265,8 +5265,12 @@
         <!-- Nội dung quy tắc hiển thị ở đây -->
       </div>
       <div id="commRulesEditBox" style="display: none; margin-top: 14px;">
-        <label style="font-weight: 600; display: block; margin-bottom: 6px;">Chỉnh sửa nội quy cộng đồng:</label>
-        <textarea id="commRulesEditTextarea" rows="6" style="width: 100%; box-sizing: border-box;"></textarea>
+        <div class="comm-rules-builder-head">
+          <label style="font-weight: 600;">Thiết lập từng mục nội quy:</label>
+          <button type="button" class="button button-outline button-sm" onclick="addCommRuleRow('commRulesBuilderList')">+ Thêm nội quy</button>
+        </div>
+        <div id="commRulesBuilderList" class="comm-rules-builder-list"></div>
+        <textarea id="commRulesEditTextarea" rows="4" hidden></textarea>
       </div>
     </div>
 
@@ -5294,50 +5298,76 @@
         <button class="close-modal" type="button" onclick="this.closest('dialog').close()" aria-label="Đóng">×</button>
       </div>
 
+      <div class="comm-app-live-preview" id="commAppLivePreview">
+        <div class="comm-app-live-cover" id="commAppLiveCover"></div>
+        <div class="comm-app-live-bar">
+          <span class="comm-app-live-badge" id="commAppLiveBtn">+ Tạo bài đăng</span>
+          <span class="comm-app-live-pin" id="commAppLivePin">📌 Bài viết được ghim mẫu</span>
+        </div>
+      </div>
+
       <div class="comm-app-section">
         <div class="comm-app-field">
           <div class="comm-app-field-head">
-            <strong>Key color (Màu nhấn chính)</strong>
+            <strong>Màu nhấn chính (Key color)</strong>
             <span class="comm-app-hint">Nút bấm, huy hiệu, tab đang chọn</span>
           </div>
-          <div class="comm-color-studio" data-color-target="key">
-            <div class="comm-color-preview" id="commKeyPreview"></div>
-            <label>Hue <input type="range" min="0" max="360" value="152" id="commKeyHue" /></label>
-            <label>Saturation <input type="range" min="0" max="100" value="55" id="commKeySat" /></label>
-            <label>Mã Hex <input type="text" maxlength="7" id="commKeyHex" placeholder="#2f7a5b" /></label>
+          <div class="comm-color-picker-row">
+            <input type="color" id="commKeyColorInput" value="#2f7a5b" class="comm-native-color" />
+            <div class="comm-swatches" data-target="Key">
+              <button type="button" data-hex="#2f7a5b" style="background:#2f7a5b"></button>
+              <button type="button" data-hex="#2563eb" style="background:#2563eb"></button>
+              <button type="button" data-hex="#7c3aed" style="background:#7c3aed"></button>
+              <button type="button" data-hex="#db2777" style="background:#db2777"></button>
+              <button type="button" data-hex="#ea580c" style="background:#ea580c"></button>
+              <button type="button" data-hex="#0f766e" style="background:#0f766e"></button>
+            </div>
+            <code class="comm-hex-readout" id="commKeyHex">#2f7a5b</code>
           </div>
         </div>
 
         <div class="comm-app-field">
           <div class="comm-app-field-head">
-            <strong>Base color (Màu nền &amp; viền UI)</strong>
+            <strong>Màu nền UI (Base color)</strong>
             <span class="comm-app-hint">Phủ sắc nhẹ lên thẻ và viền cộng đồng</span>
           </div>
-          <div class="comm-color-studio" data-color-target="base">
-            <div class="comm-color-preview" id="commBasePreview"></div>
-            <label>Hue <input type="range" min="0" max="360" value="150" id="commBaseHue" /></label>
-            <label>Saturation <input type="range" min="0" max="100" value="25" id="commBaseSat" /></label>
-            <label>Mã Hex <input type="text" maxlength="7" id="commBaseHex" placeholder="#eef5f1" /></label>
+          <div class="comm-color-picker-row">
+            <input type="color" id="commBaseColorInput" value="#eef5f1" class="comm-native-color" />
+            <div class="comm-swatches" data-target="Base">
+              <button type="button" data-hex="#eef5f1" style="background:#eef5f1"></button>
+              <button type="button" data-hex="#eff6ff" style="background:#eff6ff"></button>
+              <button type="button" data-hex="#f5f3ff" style="background:#f5f3ff"></button>
+              <button type="button" data-hex="#fdf2f8" style="background:#fdf2f8"></button>
+              <button type="button" data-hex="#fff7ed" style="background:#fff7ed"></button>
+              <button type="button" data-hex="#f8fafc" style="background:#f8fafc"></button>
+            </div>
+            <code class="comm-hex-readout" id="commBaseHex">#eef5f1</code>
           </div>
         </div>
 
         <div class="comm-app-field">
           <div class="comm-app-field-head">
-            <strong>Pinned post color (Màu bài viết ghim)</strong>
+            <strong>Màu bài viết ghim (Pinned post)</strong>
             <span class="comm-app-hint">Làm nổi bật bài được Ban điều hành ghim</span>
           </div>
-          <div class="comm-color-studio" data-color-target="pinned">
-            <div class="comm-color-preview" id="commPinnedPreview"></div>
-            <label>Hue <input type="range" min="0" max="360" value="42" id="commPinnedHue" /></label>
-            <label>Saturation <input type="range" min="0" max="100" value="85" id="commPinnedSat" /></label>
-            <label>Mã Hex <input type="text" maxlength="7" id="commPinnedHex" placeholder="#d97706" /></label>
+          <div class="comm-color-picker-row">
+            <input type="color" id="commPinnedColorInput" value="#d97706" class="comm-native-color" />
+            <div class="comm-swatches" data-target="Pinned">
+              <button type="button" data-hex="#d97706" style="background:#d97706"></button>
+              <button type="button" data-hex="#16a34a" style="background:#16a34a"></button>
+              <button type="button" data-hex="#2563eb" style="background:#2563eb"></button>
+              <button type="button" data-hex="#dc2626" style="background:#dc2626"></button>
+              <button type="button" data-hex="#9333ea" style="background:#9333ea"></button>
+              <button type="button" data-hex="#0d9488" style="background:#0d9488"></button>
+            </div>
+            <code class="comm-hex-readout" id="commPinnedHex">#d97706</code>
           </div>
         </div>
 
         <div class="comm-app-field">
           <div class="comm-app-field-head">
             <strong>Ảnh bìa cộng đồng</strong>
-            <span class="comm-app-level-badge" id="commCoverLevelBadge">Yêu cầu Cấp 60 cho ảnh bìa tùy chỉnh</span>
+            <span class="comm-app-level-badge" id="commCoverLevelBadge">Mở khóa tải ảnh riêng ở Cấp 60</span>
           </div>
           <div class="cover-presets-row" id="commAppCoverPresets">
             <button type="button" class="cover-chip" data-cover="default" style="background: url('/covers/khu-rung-tri-thuc.webp') center/cover;" onclick="selectCommAppearanceCover(this)" title="Mặc định"></button>
@@ -5346,8 +5376,10 @@
             <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #7c2d12 0%, #ea580c 50%, #facc15 100%)" style="background: linear-gradient(135deg, #ea580c, #facc15);" onclick="selectCommAppearanceCover(this)"></button>
             <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #312e81 0%, #6366f1 50%, #a855f7 100%)" style="background: linear-gradient(135deg, #6366f1, #a855f7);" onclick="selectCommAppearanceCover(this)"></button>
           </div>
-          <div class="comm-app-custom-cover">
-            <input type="text" id="commAppCoverCustom" placeholder="Đường dẫn ảnh bìa (/covers/...) — Mở khóa ở Cấp 60" />
+          <div class="comm-app-upload-row">
+            <input type="file" id="commAppCoverFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            <button type="button" class="button button-outline button-sm" id="btnCommUploadCover" onclick="document.getElementById('commAppCoverFile')?.click()">Tải ảnh bìa từ thiết bị</button>
+            <button type="button" class="button button-quiet button-sm" id="btnCommResetCover" onclick="selectCommAppearanceCover(document.querySelector('#commAppCoverPresets .cover-chip'))">Dùng mặc định</button>
             <input type="hidden" id="commAppCoverValue" value="default" />
           </div>
         </div>
@@ -10407,7 +10439,7 @@
   <script defer src="/public/assets/three.min.js"></script>
   <script defer src="/public/assets/globe3d.js?v=4"></script>
   <script src="/public/assets/snowglobe.js?v=5" defer></script>
-  <script src="/api/admin/preview/app.js?v=5.3.4-preview3" defer></script>
+  <script src="/api/admin/preview/app.js?v=5.3.4-preview4" defer></script>
   <script src="/public/assets/christmas-welcome.js?v=2" defer></script>
   <script src="handbook_ui.js?v=5.3.3-chest4" defer></script>
   <dialog id="christmasWelcome" aria-labelledby="christmasWelcomeTitle" aria-describedby="christmasWelcomeTime">

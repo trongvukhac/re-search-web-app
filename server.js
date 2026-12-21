@@ -6202,7 +6202,14 @@ async function api(request, response, url) {
       if (!isPresetGradient && !isPrivileged && userLevel < 60) {
         return error(response, 403, "Ảnh bìa cộng đồng tùy chỉnh yêu cầu đạt cấp 60 trở lên.");
       }
-      nextCover = trimmedCover.slice(0, 500);
+      if (trimmedCover.startsWith("data:image/")) {
+        if (trimmedCover.length > 420000) {
+          return error(response, 400, "Ảnh bìa quá lớn (tối đa ~300 KB sau nén).");
+        }
+        nextCover = trimmedCover;
+      } else {
+        nextCover = trimmedCover.slice(0, 500);
+      }
     }
     db.prepare(`
       UPDATE communities SET accent_color = ?, base_color = ?, pinned_color = ?, cover_image = ?, updated_at = CURRENT_TIMESTAMP
