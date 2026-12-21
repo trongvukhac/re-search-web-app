@@ -147,6 +147,8 @@ let anonymous = false;
 let homeLeaderboardPeriod = "week";
 let homeLeaderboardCategory = "contributions";
 let homeLeaderboardCycle = "current";
+let feedMiniLbTimer = null;
+let feedMiniLbBoardIndex = 0;
 let cachedHomeLeaderboardData = null;
 
 var HOME_LB_CATEGORIES = {
@@ -826,7 +828,23 @@ function initEditor(containerId, placeholder = "") {
     }
   });
 }
-async function requestAPI(url, options = {}) {
+// Only share identical reads that overlap. Never cache results or cross a write/session boundary.
+const pendingReads = new Map();
+const sharedReads = new Set(["/api/leaderboard", "/api/communities", "/api/documents",
+  "/api/topics", "/api/me/feed-activity", "/api/me/achievements", "/api/site-reviews",
+  "/api/christmas-tree", "/api/me/contributions", "/api/admin/overview"]);
+function requestAPI(url, options = {}) {
+  if ((options.method || "GET").toUpperCase() !== "GET") pendingReads.clear();
+  if (!sharedReads.has(url) || Object.keys(options).length) return sendAPIRequest(url, options);
+  if (pendingReads.has(url)) return pendingReads.get(url);
+  const read = sendAPIRequest(url, options).finally(() => {
+    if (pendingReads.get(url) === read) pendingReads.delete(url);
+  });
+  pendingReads.set(url, read);
+  return read;
+}
+
+async function sendAPIRequest(url, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   if (!csrfToken && method !== "GET" && url !== "/api/session" && url !== "/api/auth/login" && url !== "/api/auth/register" && url !== "/api/auth/google") {
     try {
@@ -2289,6 +2307,11 @@ function isStudentProfileCompleted(u) {
 window.isStudentProfileCompleted = isStudentProfileCompleted;
 
 function applySession(user) {
+  if (session?.id !== user?.id) {
+    pendingReads.clear();
+    accountRevision++;
+    for (const id of ["savedPostsContainer", "savedDocsContainer"]) document.getElementById(id)?.replaceChildren();
+  }
   session = user || null;
   if (typeof window !== "undefined") {
     window.session = session;
@@ -2485,7 +2508,7 @@ function applySession(user) {
   if (typeof updateStudyStreakPerks === "function") {
     updateStudyStreakPerks();
   }
-  if (typeof fetchStudyLounge === "function") {
+  if (currentActiveRoute === "study" && typeof fetchStudyLounge === "function") {
     fetchStudyLounge();
   }
   if (currentActiveRoute === "arena") {
@@ -2842,35 +2865,213 @@ function updateCommunityStats(serverStats) {
   if (elRatio) elRatio.textContent = ratio + "%";
 }
 
+// Saved items and admin counts are used only on the account page.
+async function loadAccountExtras(user) {
+  if (!user?.id || !serverMode) return;
+  const revision = ++accountRevision;
+  const stale = () => revision !== accountRevision || user.id !== session?.id;
+  async function savedPosts() {
+    if ($("#savedPostsContainer")) {
+      try {
+        const savedData = await requestAPI(`/api/users/${user.id}/saved-posts`).catch(() => ({ posts: [] }));
+        if (stale()) return;
+        const hasPosts = savedData && savedData.posts && savedData.posts.length > 0;
+
+        if (!hasPosts) {
+          $("#savedPostsContainer").innerHTML = `
+               <div class="activity-empty-state">
+                 <div class="empty-state-icon">
+                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                 </div>
+                 <p class="empty-state-title">Chưa có bài thảo luận nào được lưu</p>
+                 <p class="empty-state-desc">Khi đọc các bài thảo luận trên diễn đàn, nhấn <b>★ Lưu</b> để đánh dấu và xem lại thuận tiện tại đây.</p>
+                 <button type="button" class="button button-outline button-sm" onclick="go('home')">Xem Bảng tin</button>
+               </div>`;
+        } else {
+          const normalizedSaved = savedData.posts.map(normalizePost);
+          $("#savedPostsContainer").innerHTML = normalizedSaved.map(postCard).join("");
+          $$("#savedPostsContainer .post-card").forEach(el =>
+            el.addEventListener("click", () => openDetail(Number(el.dataset.postId)))
+          );
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  }
+  async function savedDocs() {
+    if ($("#savedDocsContainer")) {
+      try {
+        const savedDocsData = await requestAPI(`/api/users/${user.id}/saved-documents`).catch(() => ({ documents: [] }));
+        if (stale()) return;
+        const hasDocs = savedDocsData && savedDocsData.documents && savedDocsData.documents.length > 0;
+
+        if (!hasDocs) {
+          $("#savedDocsContainer").innerHTML = `
+               <div class="activity-empty-state">
+                 <div class="empty-state-icon">
+                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                 </div>
+                 <p class="empty-state-title">Chưa có tài liệu nào được lưu</p>
+                 <p class="empty-state-desc">Bạn có thể lưu các tài liệu quan trọng trong kho tài liệu để truy cập nhanh chóng bất cứ lúc nào.</p>
+                 <button type="button" class="button button-outline button-sm" onclick="go('documents')">Khám phá Kho tài liệu →</button>
+               </div>`;
+        } else {
+          $("#savedDocsContainer").innerHTML = `
+               <div class="document-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;">
+                 ${savedDocsData.documents.map(d => `
+                   <article class="document-card" data-doc="${d.id}" style="cursor: pointer; position: relative;">
+                     <div class="document-header-badges">
+                       <div class="document-type" data-format="${d.format}">${d.format}</div>
+                       <span class="document-id-badge" title="Mã tài liệu: #TL-${d.id}">#TL-${d.id}</span>
+                     </div>
+                     <p class="eyebrow">${d.category === "course" ? "TÀI LIỆU MÔN HỌC" : "TÀI LIỆU THAM KHẢO"}</p>
+                     <h2>${escapeHTML(d.title)}</h2>
+                     ${d.subtitle ? `<div class="document-subtitle"><span class="doc-sub-icon">📖</span> ${escapeHTML(d.subtitle)}</div>` : ''}
+                     <div class="document-desc ql-editor">${DOMPurify.sanitize(d.description)}</div>
+                     <div class="document-footer">
+                       <div class="document-footer-author">
+                         <span>${escapeHTML(d.submittedBy)}</span>
+                       </div>
+                       <div class="document-footer-actions">
+                         <button type="button" class="doc-card-action-btn" onclick="event.stopPropagation(); copyDocumentLink(${d.id})" title="Sao chép link">📋 Chia sẻ</button>
+                         <button type="button" class="doc-card-action-btn is-saved" onclick="event.stopPropagation(); toggleSaveDocument(${d.id})" title="Bỏ lưu">★ Đã lưu</button>
+                       </div>
+                     </div>
+                   </article>
+                 `).join("")}
+               </div>`;
+          $$("#savedDocsContainer .document-card").forEach(el =>
+            el.addEventListener("click", () => viewDocumentById(Number(el.dataset.doc)))
+          );
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  }
+  async function overview() {
+    if (user?.role === "admin" || user?.role === "ta") {
+      try {
+        const adminData = await requestAPI("/api/admin/overview");
+        if (stale()) return;
+        if (adminData) {
+          if ($("#adminTotalUsers"))
+            $("#adminTotalUsers").textContent = adminData.members || 0;
+          if ($("#adminPendingDocs"))
+            $("#adminPendingDocs").textContent =
+              adminData.pendingDocuments || 0;
+        }
+      } catch (e) { }
+    }
+  }
+  await Promise.all([savedPosts(), savedDocs(), overview()]);
+}
+
+let hydrationRevision = 0;
+let accountRevision = 0;
 async function hydrateServer(force = false) {
   if (!serverMode) return;
   if (!force && typeof isUserBusyWithCriticalTask === "function" && isUserBusyWithCriticalTask()) {
     return;
   }
   try {
-    const isHomeOrForum = !currentActiveRoute || currentActiveRoute === "home" || currentActiveRoute === "forum";
-    const shouldFetchForumLb = isHomeOrForum;
-
-    const sessionPromise = requestAPI("/api/session", { headers: {} }).catch(() => ({ authenticated: false, user: null }));
-    const hasHintedSession = Boolean(
-      (typeof session !== "undefined" && session) ||
-      (typeof getCachedUser === "function" && getCachedUser())
-    );
-    const contribsPromise = hasHintedSession ? requestAPI("/api/me/contributions").catch(() => null) : null;
-    const homeRequest = !currentActiveRoute || currentActiveRoute==="home";
+    const revision = ++hydrationRevision;
+    const sessionPromise = requestAPI("/api/session");
+    const homeRequest = !currentActiveRoute || currentActiveRoute === "home";
     const group = currentForumCommunitySlug;
     const postsPromise = homeRequest
-      ? loadFeed(true).then(() => ({posts:null}))
-      : requestAPI(group ? "/api/posts?community=" + encodeURIComponent(group) : "/api/posts").catch(() => ({posts:[] }));
-    const docsPromise = requestAPI("/api/documents").catch(() => ({ documents: [] }));
-    const leaderboardPromise = requestAPI("/api/leaderboard").catch(() => null);
-    const topicsPromise = requestAPI("/api/topics").catch(() => ({ topics: [] }));
-    const commsPromise = requestAPI("/api/communities").catch(() => ({ communities: [] }));
+      ? loadFeed(true).then(() => null)
+      : requestAPI(group ? "/api/posts?community=" + encodeURIComponent(group) : "/api/posts");
+    const docsPromise = requestAPI("/api/documents");
+    const topicsPromise = requestAPI("/api/topics");
+    const commsPromise = requestAPI("/api/communities");
+    const leaderboardPromise = requestAPI("/api/leaderboard");
+    void loadSiteReviews();
 
+    // Each section renders as soon as its response is ready. Keep existing content on failure.
+    const publish = (promise, render) => promise.then(data => {
+      if (revision === hydrationRevision && data) render(data);
+    }).catch(error => console.warn("Không tải được một phần dữ liệu", error.message));
+    const commsReady = publish(commsPromise, commsData => {
+      if (commsData && Array.isArray(commsData.communities)) {
+        forumCommunitiesList = commsData.communities;
+        if (typeof renderForumCommunitiesSidebar === "function") renderForumCommunitiesSidebar();
+        if (typeof updateForumCommunitySelectors === "function") updateForumCommunitySelectors();
+
+        const path = window.location.pathname;
+        const reMatch = path.match(/^\/re\/([a-z0-9\-]+)/i);
+        const commParam = new URLSearchParams(window.location.search).get("community");
+        const targetSlug = (reMatch && reMatch[1]) || commParam;
+
+        if (targetSlug && currentForumCommunitySlug !== targetSlug && typeof selectForumCommunity === "function") {
+          selectForumCommunity(targetSlug, false);
+        } else if (typeof updateCommunityHeroBanner === "function" && currentForumCommunitySlug) {
+          updateCommunityHeroBanner();
+        }
+      }
+    });
+    const topicsReady = publish(topicsPromise, topicsData => {
+      if (topicsData.topics) {
+        allTopics = topicsData.topics;
+        topics = allTopics.filter(t => t.status === "approved").map(t => t.name);
+        renderTopicsDropdown();
+        if (currentActiveRoute === "home") renderHome();
+      }
+    });
+    const postsReady = publish(postsPromise, postsData => {
+      if (postsData.posts && group === currentForumCommunitySlug && currentActiveRoute !== "home") {
+        posts = postsData.posts.map(normalizePost);
+        window.allGlobalPosts = posts;
+        lastForumFeedRefreshAt = Date.now();
+        if (currentActiveRoute === "forum") renderPosts();
+        updateCommunityStats(postsData.stats);
+      }
+    });
+    const leaderboardReady = publish(leaderboardPromise, leaderboardData => {
+      if (leaderboardData) {
+        cachedLeaderboardData = leaderboardData;
+        cachedHomeLeaderboardData = leaderboardData;
+        renderLeaderboard();
+        updateResponsiveAsidePlacement();
+        if (typeof renderCurrentHomeLeaderboard === "function") {
+          renderCurrentHomeLeaderboard();
+        } else if (typeof renderHomeLeaderboardData === "function" && leaderboardData.periods?.[homeLeaderboardPeriod]) {
+          renderHomeLeaderboardData(leaderboardData.periods[homeLeaderboardPeriod]);
+        }
+      }
+    });
+    const docsReady = publish(docsPromise, docsData => {
+      if (docsData.documents) {
+        documents.length = 0;
+        docsData.documents.forEach((d) => {
+          documents.push({
+            id: d.id,
+            type: d.category || d.type,
+            format: d.format || "LINK",
+            title: d.title,
+            subtitle: d.subtitle || "",
+            desc: d.desc || d.description,
+            author: d.submittedBy || d.author,
+            authorId: d.submittedById || d.submitted_by || null,
+            authorRole: d.submittedByRole || "member",
+            initials: d.submittedByAvatar || getAvatarEmoji(d.submittedBy || d.author || "TL"),
+            streakTier: Number(d.submittedByStreakTier || d.streakTier || 0),
+            createdAt: d.createdAt,
+            date: formatTime(d.createdAt || d.date),
+            url: d.url || d.sourceUrl,
+            isSaved: Boolean(d.isSaved),
+          });
+        });
+        renderDocuments();
+      }
+    });
+    const sectionsReady = Promise.all([postsReady, docsReady, topicsReady, commsReady, leaderboardReady]);
     const current = await sessionPromise;
+    if (revision !== hydrationRevision) return;
     csrfToken = current.csrfToken;
     applySession(current.user);
-    if (homeRequest) refreshFeedActivity();
+    if (homeRequest && currentActiveRoute === "home") refreshFeedActivity();
     if (current.user?.limitedItems?.studyBackgrounds) {
       window.handbookUnlockedStudyBackgrounds = current.user.limitedItems.studyBackgrounds;
     }
@@ -2884,84 +3085,6 @@ async function hydrateServer(force = false) {
         toast(STUDY_MAINTENANCE_MSG);
       }
     }
-
-    const [postsData, docsData, leaderboardData, topicsData, commsData] = await Promise.all([
-      postsPromise,
-      docsPromise,
-      leaderboardPromise,
-      topicsPromise,
-      commsPromise,
-    ]);
-
-    if (commsData && Array.isArray(commsData.communities)) {
-      forumCommunitiesList = commsData.communities;
-      if (typeof renderForumCommunitiesSidebar === "function") renderForumCommunitiesSidebar();
-      if (typeof updateForumCommunitySelectors === "function") updateForumCommunitySelectors();
-
-      const path = window.location.pathname;
-      const reMatch = path.match(/^\/re\/([a-z0-9\-]+)/i);
-      const commParam = new URLSearchParams(window.location.search).get("community");
-      const targetSlug = (reMatch && reMatch[1]) || commParam;
-
-      if (targetSlug && currentForumCommunitySlug !== targetSlug && typeof selectForumCommunity === "function") {
-        selectForumCommunity(targetSlug, false);
-      } else if (typeof updateCommunityHeroBanner === "function" && currentForumCommunitySlug) {
-        updateCommunityHeroBanner();
-      }
-    }
-
-    if (topicsData.topics) {
-      allTopics = topicsData.topics;
-      topics = allTopics.filter(t => t.status === "approved").map(t => t.name);
-      renderTopicsDropdown();
-    }
-
-    if (postsData.posts && group === currentForumCommunitySlug && currentActiveRoute !== "home") {
-      posts = postsData.posts.map(normalizePost);
-      window.allGlobalPosts = posts;
-      lastForumFeedRefreshAt = Date.now();
-      if (!currentActiveRoute || currentActiveRoute === "home") renderHome();
-      if (currentActiveRoute === "forum") renderPosts();
-
-      updateCommunityStats(postsData.stats);
-    }
-
-    if (leaderboardData) {
-      cachedLeaderboardData = leaderboardData;
-      cachedHomeLeaderboardData = leaderboardData;
-      renderLeaderboard();
-      updateResponsiveAsidePlacement();
-      if (typeof renderCurrentHomeLeaderboard === "function") {
-        renderCurrentHomeLeaderboard();
-      } else if (typeof renderHomeLeaderboardData === "function" && leaderboardData.periods?.[homeLeaderboardPeriod]) {
-        renderHomeLeaderboardData(leaderboardData.periods[homeLeaderboardPeriod]);
-      }
-    }
-    if (docsData.documents) {
-      documents.length = 0;
-      docsData.documents.forEach((d) => {
-        documents.push({
-          id: d.id,
-          type: d.category || d.type,
-          format: d.format || "LINK",
-          title: d.title,
-          subtitle: d.subtitle || "",
-          desc: d.desc || d.description,
-          author: d.submittedBy || d.author,
-          authorId: d.submittedById || d.submitted_by || null,
-          authorRole: d.submittedByRole || "member",
-          initials: d.submittedByAvatar || getAvatarEmoji(d.submittedBy || d.author || "TL"),
-          streakTier: Number(d.submittedByStreakTier || d.streakTier || 0),
-          createdAt: d.createdAt,
-          date: formatTime(d.createdAt || d.date),
-          url: d.url || d.sourceUrl,
-          isSaved: Boolean(d.isSaved),
-        });
-      });
-      renderDocuments();
-    }
-
-    if (homeRequest && currentActiveRoute === "home") renderHome();
 
     if (current.authenticated) {
       const user = current.user;
@@ -2978,7 +3101,8 @@ async function hydrateServer(force = false) {
         }
       };
       setAuthBtn("#accountGrid", true);
-      window.rsTitles.account(user.id);
+      setAuthBtn("#adminPanel", ["admin","ta"].includes(user.role));
+      if (currentActiveRoute === "account") void loadAccountExtras(user);
       setAuthBtn("#viewMyNamecardBtn", true);
       setAuthBtn("#editNamecardBtn", true);
       setAuthBtn("#editProfile", true);
@@ -2990,7 +3114,8 @@ async function hydrateServer(force = false) {
       setAuthBtn("#accountLoginBtn", false);
 
       try {
-        const profileData = await (contribsPromise || requestAPI("/api/me/contributions").catch(() => null));
+        const profileData = await requestAPI("/api/me/contributions").catch(() => null);
+        if (revision !== hydrationRevision || session?.id !== user.id) return;
         if (profileData) {
           setCachedContribs(profileData);
           renderProfileStats(profileData);
@@ -3003,6 +3128,8 @@ async function hydrateServer(force = false) {
                 .join("")
               : `<p class="empty-state">Chưa có hoạt động nào gần đây.</p>`;
           }
+          await postsReady;
+          if (revision !== hydrationRevision || session?.id !== user.id) return;
           if ($("#myPostsContainer")) {
             const myPosts = posts.filter(p => p.isAuthor);
             if (myPosts.length > 0) {
@@ -3014,101 +3141,14 @@ async function hydrateServer(force = false) {
               $("#myPostsContainer").innerHTML = `<p class="empty-state">Bạn chưa đăng bài đăng nào.</p>`;
             }
           }
-          if ($("#savedPostsContainer")) {
-            try {
-              const savedData = await requestAPI(`/api/users/${current.user.id}/saved-posts`).catch(() => ({ posts: [] }));
-              const hasPosts = savedData && savedData.posts && savedData.posts.length > 0;
 
-              if (!hasPosts) {
-                $("#savedPostsContainer").innerHTML = `
-                     <div class="activity-empty-state">
-                       <div class="empty-state-icon">
-                         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-                       </div>
-                       <p class="empty-state-title">Chưa có bài thảo luận nào được lưu</p>
-                       <p class="empty-state-desc">Khi đọc các bài thảo luận trên diễn đàn, nhấn <b>★ Lưu</b> để đánh dấu và xem lại thuận tiện tại đây.</p>
-                       <button type="button" class="button button-outline button-sm" onclick="go('home')">Xem Bảng tin</button>
-                     </div>`;
-              } else {
-                const normalizedSaved = savedData.posts.map(normalizePost);
-                $("#savedPostsContainer").innerHTML = normalizedSaved.map(postCard).join("");
-                $$("#savedPostsContainer .post-card").forEach(el =>
-                  el.addEventListener("click", () => openDetail(Number(el.dataset.postId)))
-                );
-              }
-            } catch (e) {
-              console.error(e);
-            }
-          }
-          if ($("#savedDocsContainer")) {
-            try {
-              const savedDocsData = await requestAPI(`/api/users/${current.user.id}/saved-documents`).catch(() => ({ documents: [] }));
-              const hasDocs = savedDocsData && savedDocsData.documents && savedDocsData.documents.length > 0;
-
-              if (!hasDocs) {
-                $("#savedDocsContainer").innerHTML = `
-                     <div class="activity-empty-state">
-                       <div class="empty-state-icon">
-                         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                       </div>
-                       <p class="empty-state-title">Chưa có tài liệu nào được lưu</p>
-                       <p class="empty-state-desc">Bạn có thể lưu các tài liệu quan trọng trong kho tài liệu để truy cập nhanh chóng bất cứ lúc nào.</p>
-                       <button type="button" class="button button-outline button-sm" onclick="go('documents')">Khám phá Kho tài liệu →</button>
-                     </div>`;
-              } else {
-                $("#savedDocsContainer").innerHTML = `
-                     <div class="document-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;">
-                       ${savedDocsData.documents.map(d => `
-                         <article class="document-card" data-doc="${d.id}" style="cursor: pointer; position: relative;">
-                           <div class="document-header-badges">
-                             <div class="document-type" data-format="${d.format}">${d.format}</div>
-                             <span class="document-id-badge" title="Mã tài liệu: #TL-${d.id}">#TL-${d.id}</span>
-                           </div>
-                           <p class="eyebrow">${d.category === "course" ? "TÀI LIỆU MÔN HỌC" : "TÀI LIỆU THAM KHẢO"}</p>
-                           <h2>${escapeHTML(d.title)}</h2>
-                           ${d.subtitle ? `<div class="document-subtitle"><span class="doc-sub-icon">📖</span> ${escapeHTML(d.subtitle)}</div>` : ''}
-                           <div class="document-desc ql-editor">${DOMPurify.sanitize(d.description)}</div>
-                           <div class="document-footer">
-                             <div class="document-footer-author">
-                               <span>${escapeHTML(d.submittedBy)}</span>
-                             </div>
-                             <div class="document-footer-actions">
-                               <button type="button" class="doc-card-action-btn" onclick="event.stopPropagation(); copyDocumentLink(${d.id})" title="Sao chép link">📋 Chia sẻ</button>
-                               <button type="button" class="doc-card-action-btn is-saved" onclick="event.stopPropagation(); toggleSaveDocument(${d.id})" title="Bỏ lưu">★ Đã lưu</button>
-                             </div>
-                           </div>
-                         </article>
-                       `).join("")}
-                     </div>`;
-                $$("#savedDocsContainer .document-card").forEach(el =>
-                  el.addEventListener("click", () => viewDocumentById(Number(el.dataset.doc)))
-                );
-              }
-            } catch (e) {
-              console.error(e);
-            }
-          }
         }
       } catch (e) {
         if (e.message && e.message.includes("bị khóa")) {
           toast(e.message);
         }
       }
-      if (current.user?.role === "admin" || current.user?.role === "ta") {
-        if ($("#adminPanel")) $("#adminPanel").style.display = "";
-        try {
-          const adminData = await requestAPI("/api/admin/overview");
-          if (adminData) {
-            if ($("#adminTotalUsers"))
-              $("#adminTotalUsers").textContent = adminData.members || 0;
-            if ($("#adminPendingDocs"))
-              $("#adminPendingDocs").textContent =
-                adminData.pendingDocuments || 0;
-          }
-        } catch (e) { }
-      } else {
-        if ($("#adminPanel")) $("#adminPanel").style.display = "none";
-      }
+
     } else {
       setCachedUser(null);
       setCachedContribs(null);
@@ -3125,7 +3165,6 @@ async function hydrateServer(force = false) {
         }
       };
       setAuthBtn("#accountGrid", false);
-      window.rsTitles.account(null);
       setAuthBtn("#viewMyNamecardBtn", false);
       setAuthBtn("#editNamecardBtn", false);
       setAuthBtn("#editProfile", false);
@@ -3138,7 +3177,7 @@ async function hydrateServer(force = false) {
     }
 
     loadWeeklyCompetitionStatus();
-    loadSiteReviews();
+    await sectionsReady;
   } catch {
     toast("Không thể tải dữ liệu máy chủ.");
   }
@@ -4271,6 +4310,7 @@ function go(rawRoute, scrollToTop = true) {
     document.body.classList.remove("page-login");
   }
 
+  const firstRoute = currentActiveRoute === null;
   const isSameRoute = (currentActiveRoute === baseRoute);
   currentActiveRoute = baseRoute;
   window.syncStackRoute?.();
@@ -4316,7 +4356,8 @@ function go(rawRoute, scrollToTop = true) {
 
   if (baseRoute === "communities") loadForumCommunities();
   if (baseRoute === "rankings") loadAndRenderHomeLeaderboard();
-  if (baseRoute === "home") {
+  if (baseRoute === "account" && !firstRoute && !isSameRoute) void loadAccountExtras(session);
+  if (baseRoute === "home" && !firstRoute) {
     if (scrollToTop || !feedRows.length) loadFeed(true);
     refreshFeedActivity();
     renderHome();
@@ -24905,7 +24946,6 @@ if (initialCachedUser) {
 renderHome();
 renderPosts();
 renderDocuments();
-loadSiteReviews();
 let initialRequestedRoute = (location.hash.slice(1) || "home");
 const initialPath = window.location.pathname;
 const initialReMatch = initialPath.match(/^\/re\/([a-z0-9\-]+)/i);
@@ -28979,7 +29019,7 @@ async function fetchChristmasTreeData(syncForms = true) {
   christmasTreeEventState._fetchToken = token;
   christmasTreeEventState.loading = true;
   try {
-    const data = await requestAPI("/api/christmas-tree", { method: "GET" });
+    const data = await requestAPI("/api/christmas-tree");
     if (token !== christmasTreeEventState._fetchToken) return;
     applyChristmasTreeServerPayload(data, syncForms);
   } catch (err) {
@@ -31013,8 +31053,6 @@ function switchHomeLeaderboardPeriod(period) {
   renderCurrentHomeLeaderboard();
 }
 
-let feedMiniLbTimer = null;
-let feedMiniLbBoardIndex = 0;
 
 function extractFeedMiniBoardTop3(data, cat) {
   if (!data) return [];
