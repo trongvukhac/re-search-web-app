@@ -49670,15 +49670,15 @@ body:not(.stack-compact) #stackHead {justify-content:flex-start;padding-inline:8
 
 /* === Admin Preview 5.3.4 Additions (scoped, preserves 5.3.3 stack nav & namecard frames) === */
 #feedMeters:has(.journal-meter){display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.journal-meter{display:grid;justify-items:center;gap:6px;text-align:center}
-.journal-meter .meter-dial{position:relative;width:72px;height:72px;display:grid;place-items:center}
-.journal-meter .meter-dial svg{width:72px;height:72px;overflow:visible}
-.journal-meter .meter-track{fill:none;stroke:var(--journal-line);stroke-width:5;stroke-linecap:round}
-.journal-meter .meter-fill{fill:none;stroke-width:5;stroke-linecap:round;transition:stroke .25s ease}
-.journal-meter .meter-core{position:absolute;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
-.journal-meter .meter-core svg{width:21px;height:21px}
-.journal-meter .meter-pill{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);width:auto !important;height:auto !important;min-width:0 !important;display:inline-flex;align-items:center;justify-content:center;padding:2px 8px;border-radius:999px !important;font:700 10px/1.3 var(--unbounded);color:#fff;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.18);background-image:none !important}
-.journal-meter small{font-size:11px;font-weight:600;color:var(--journal-muted);margin-top:3px;line-height:1.25}
+.journal-meter{display:grid;justify-items:center;gap:5px;text-align:center}
+.journal-meter .meter-dial{position:relative;width:62px;height:62px;display:grid;place-items:center}
+.journal-meter .meter-dial svg{width:62px;height:62px;overflow:visible}
+.journal-meter .meter-track{fill:none;stroke:var(--journal-line);stroke-width:4.5;stroke-linecap:round}
+.journal-meter .meter-fill{fill:none;stroke-width:4.5;stroke-linecap:round;transition:stroke .25s ease}
+.journal-meter .meter-core{position:absolute;width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
+.journal-meter .meter-core svg{width:18px;height:18px}
+.journal-meter .meter-pill{position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);width:auto !important;height:auto !important;min-width:0 !important;display:inline-flex;align-items:center;justify-content:center;padding:1.5px 6px;border-radius:6px !important;font:700 9.5px/1.25 var(--sans) !important;font-variant-numeric:tabular-nums;letter-spacing:-0.01em;color:#fff;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.18);background-image:none !important}
+.journal-meter small{font-size:10.5px;font-weight:600;color:var(--journal-muted);margin-top:3px;line-height:1.2}
 .journal-meter.meter-energy .meter-fill{stroke:#ea580c}
 .journal-meter.meter-energy .meter-core{background:#ffedd5;color:#ea580c}
 .journal-meter.meter-energy .meter-pill{background:#c2410c}

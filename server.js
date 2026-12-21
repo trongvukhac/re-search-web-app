@@ -6513,12 +6513,20 @@ async function api(request, response, url) {
     const admin = requireUser(request,response);
     if (!admin) return;
     if (admin.role !== "admin") return error(response,403,"Chỉ dành cho Admin.");
-    response.setHeader("Cache-Control","private, no-store");
     if (previewFile && method==="GET") {
       const [file,mime] = previewFile;
-      response.setHeader("Content-Type",mime+"; charset=utf-8");
-      return response.end(fs.readFileSync(path.join(ROOT,"admin-preview",file)));
+      const isVersionedAsset = file !== "index.html" && url.searchParams.has("v");
+      response.setHeader("Cache-Control", isVersionedAsset ? "private, max-age=3600" : "private, no-store");
+      response.setHeader("Content-Type", mime + "; charset=utf-8");
+      const raw = fs.readFileSync(path.join(ROOT,"admin-preview",file));
+      if (String(request.headers["accept-encoding"] || "").includes("gzip")) {
+        response.setHeader("Content-Encoding", "gzip");
+        response.setHeader("Vary", "Accept-Encoding");
+        return response.end(zlib.gzipSync(raw, { level: 6 }));
+      }
+      return response.end(raw);
     }
+    response.setHeader("Cache-Control","private, no-store");
   }
   if (method === "GET" && pathName === "/api/feed") {
     let before = null;
