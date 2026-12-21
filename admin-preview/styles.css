@@ -49820,3 +49820,23 @@ body:not(.stack-compact) #stackHead {justify-content:flex-start;padding-inline:8
 .detail-comm-head strong { display: block; font-size: 14.5px; }
 .detail-comm-head small { display: block; font-size: 12px; color: var(--muted); }
 .detail-comm-meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+/* Unified content width across all feature pages */
+:is(#home, #communities, #forum, #documents, #arena, #handbook, #account, #rankings, #postDetail, #christmasTreePage:not(.is-stage-fullscreen)).page.active-page,
+body:not(.study-zen-fullscreen) #study.page.active-page {
+  width: 100%;
+  max-width: 1240px !important;
+  margin-inline: auto !important;
+  padding-inline: clamp(16px, 2.5vw, 32px) !important;
+  box-sizing: border-box;
+}
+#postDetail .post-detail-container {
+  max-width: 100% !important;
+  width: 100%;
+}
+#handbook .hb-page-container,
+#handbook .hb-shell,
+#arena .arena-hero-banner,
+#arena .comp-main-grid {
+  max-width: 100% !important;
+}
