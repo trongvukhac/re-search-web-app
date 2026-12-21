@@ -2106,7 +2106,18 @@ setInterval(cleanupInactiveAccounts, 24 * 60 * 60 * 1000);
 const defaultTopics = [
   "Đề tài", "Lý thuyết", "Phương pháp",
   "Dữ liệu & phân tích", "Viết nghiên cứu",
-  "Tài liệu", "Thảo luận chung"
+  "Tài liệu", "Thảo luận chung",
+  "Giải đáp lớp học",
+  "Công nghệ & Lập trình",
+  "Kinh tế & Tài chính",
+  "Khoa học tự nhiên",
+  "Khoa học xã hội & Nhân văn",
+  "Ngoại ngữ & Học thuật",
+  "Kỹ năng & Nghề nghiệp",
+  "Đọc sách & Viết lách",
+  "Y sinh & Sức khỏe",
+  "Nghệ thuật & Thiết kế",
+  "Đời sống sinh viên"
 ];
 for (const t of defaultTopics) {
   db.prepare(`INSERT OR IGNORE INTO topics (name, status) VALUES (?, 'approved')`).run(t);
@@ -6012,20 +6023,22 @@ async function api(request, response, url) {
       return error(response, 403, progress.enabled ? "Tạo cộng đồng mở ở cấp 20." : `Quyền tạo mới cộng đồng chỉ dành cho thành viên đạt chuỗi 50 ngày trở lên (Học giả uyên bác) hoặc Quản trị viên. Chuỗi hiện tại của bạn: ${userStreak} ngày.`);
     }
 
-    const { name, description, coverImage, avatar, privacy, rules, subject, accent } = await readJSON(request);
+    const { name, slug: rawSlug, description, coverImage, avatar, privacy, rules, subject, accent } = await readJSON(request);
     if (!name || typeof name !== "string" || name.trim().length < 3 || name.trim().length > 50) {
       return error(response, 400, "Tên cộng đồng phải từ 3 đến 50 ký tự.");
     }
     const cleanPrivacy = ["public", "restricted", "private"].includes(privacy) ? privacy : "public";
     const trimmedName = name.trim();
 
-    let slug = trimmedName
+    const slugSource = (typeof rawSlug === "string" && rawSlug.trim()) ? rawSlug.trim() : trimmedName;
+    let slug = slugSource
       .toLowerCase()
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
       .replace(/[đĐ]/g, "d")
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-    if (!slug) slug = `community-${Date.now()}`;
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 50);
+    if (!slug || slug.length < 3) slug = `community-${Date.now()}`;
 
     const existing = db.prepare("SELECT id FROM communities WHERE LOWER(name) = LOWER(?) OR slug = ?").get(trimmedName, slug);
     if (existing) {
@@ -6045,8 +6058,8 @@ async function api(request, response, url) {
       typeof avatar === "string" && avatar.trim() ? avatar.trim() : "📚",
       cleanPrivacy,
       user.id,
-      defaultRules, user.role==="admin" ? String(subject || "").trim().slice(0,80) : "",
-      user.role==="admin" && /^#[0-9a-f]{6}$/i.test(accent) ? accent : null
+      defaultRules, String(subject || "").trim().slice(0, 80),
+      /^#[0-9a-f]{6}$/i.test(accent) ? accent : null
     );
 
     const newCommId = result.lastInsertRowid;

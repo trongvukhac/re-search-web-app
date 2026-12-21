@@ -31955,16 +31955,115 @@ function openCreateCommunityModal() {
 
   const modal = $("#createCommunityModal");
   if (!modal) return;
-  $("#newCommName").value = "";
-  $("#newCommSlug").value = "";
-  $("#newCommAvatar").value = "📚";
-  $("#newCommDesc").value = "";
-  if ($("#newCommRules")) $("#newCommRules").value = "";
-  $("#newCommCover").value = "linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)";
+  window._createCommSlugEdited = false;
+  window._createdCommunityWizardRecord = null;
+  if ($("#newCommSubject")) $("#newCommSubject").value = "";
+  if ($("#newCommName")) $("#newCommName").value = "";
+  if ($("#newCommSlug")) $("#newCommSlug").value = "";
+  if ($("#newCommAvatar")) $("#newCommAvatar").value = "📚";
+  if ($("#newCommDesc")) $("#newCommDesc").value = "";
+  if ($("#newCommCover")) $("#newCommCover").value = "default";
+  if ($("#newCommAccent")) $("#newCommAccent").value = "#2f7a5b";
+  if ($("#newCommBaseColor")) $("#newCommBaseColor").value = "#eef5f1";
+  if ($("#createCommTopicSearch")) $("#createCommTopicSearch").value = "";
+  if ($("#newCommNameCount")) $("#newCommNameCount").textContent = "0/50";
+  if ($("#newCommDescCount")) $("#newCommDescCount").textContent = "0/500";
   const publicRadio = document.querySelector('input[name="newCommPrivacy"][value="public"]');
   if (publicRadio) publicRadio.checked = true;
+  renderCreateCommTopics();
   updateCreateCommPreview();
+  goCreateCommStep(1);
   modal.showModal();
+}
+
+const COMM_TOPIC_ICONS = {
+  "Giải đáp lớp học": "🎓",
+  "Công nghệ & Lập trình": "💻",
+  "Kinh tế & Tài chính": "💹",
+  "Khoa học tự nhiên": "🔬",
+  "Khoa học xã hội & Nhân văn": "🏛️",
+  "Ngoại ngữ & Học thuật": "🗣️",
+  "Kỹ năng & Nghề nghiệp": "🚀",
+  "Đọc sách & Viết lách": "📖",
+  "Y sinh & Sức khỏe": "🧬",
+  "Nghệ thuật & Thiết kế": "🎨",
+  "Đời sống sinh viên": "🌱",
+  "Đề tài": "🎯",
+  "Lý thuyết": "📐",
+  "Phương pháp": "🧭",
+  "Dữ liệu & phân tích": "📊",
+  "Viết nghiên cứu": "✍️",
+  "Tài liệu": "📚",
+  "Thảo luận chung": "💬",
+};
+
+function goCreateCommStep(step) {
+  for (let i = 1; i <= 4; i++) {
+    const el = $(`#createCommStep${i}`);
+    if (el) el.hidden = (i !== step);
+  }
+}
+
+function renderCreateCommTopics() {
+  const grid = $("#createCommTopicGrid");
+  const nextBtn = $("#btnCreateCommNext1");
+  if (!grid) return;
+  const selected = $("#newCommSubject")?.value || "";
+  if (nextBtn) nextBtn.disabled = !selected;
+
+  const q = ($("#createCommTopicSearch")?.value || "").trim().toLowerCase();
+  const baseTopics = Array.isArray(topics) && topics.length ? topics : Object.keys(COMM_TOPIC_ICONS);
+  const filtered = baseTopics.filter((t) => !q || t.toLowerCase().includes(q));
+  if (!filtered.length) {
+    grid.innerHTML = `<p class="empty-state" style="width:100%;">Không tìm thấy chủ đề phù hợp. Bạn có thể đề xuất chủ đề mới!</p>`;
+    return;
+  }
+  grid.innerHTML = filtered.map((t) => {
+    const icon = COMM_TOPIC_ICONS[t] || "🏷️";
+    const isSelected = t === selected;
+    return `<button type="button" class="rcw-topic-chip ${isSelected ? "is-selected" : ""}" data-topic="${escapeHTML(t)}">
+      <span>${icon}</span>
+      <span>${escapeHTML(t)}</span>
+    </button>`;
+  }).join("");
+  grid.querySelectorAll(".rcw-topic-chip").forEach((btn) => {
+    btn.addEventListener("click", () => selectCreateCommTopic(btn.dataset.topic || ""));
+  });
+}
+
+function selectCreateCommTopic(topicName) {
+  const input = $("#newCommSubject");
+  if (!input) return;
+  input.value = input.value === topicName ? "" : topicName;
+  renderCreateCommTopics();
+}
+
+function openProposeTopicFromCommWizard() {
+  $("#proposeTopicModal")?.showModal();
+}
+
+function handleCreateCommNameInput() {
+  const nameInput = $("#newCommName");
+  const slugInput = $("#newCommSlug");
+  const countEl = $("#newCommNameCount");
+  const val = nameInput?.value || "";
+  if (countEl) countEl.textContent = `${val.length}/50`;
+  if (slugInput && !window._createCommSlugEdited) {
+    const autoSlug = val
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[đĐ]/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    slugInput.value = autoSlug;
+  }
+  updateCreateCommPreview();
+}
+
+function handleCreateCommSlugInput() {
+  window._createCommSlugEdited = Boolean(($("#newCommSlug")?.value || "").trim());
+  updateCreateCommPreview();
 }
 
 function updateCreateCommPreview() {
@@ -31975,21 +32074,29 @@ function updateCreateCommPreview() {
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/g, "d")
-      .replace(/[^a-z0-9]/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-|-$/g, "");
-    if ($("#newCommSlug")) $("#newCommSlug").placeholder = slug || "khoa-hoc-du-lieu";
+      .replace(/[đĐ]/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
   }
+  const descRaw = ($("#newCommDesc")?.value || "");
+  if ($("#newCommDescCount")) $("#newCommDescCount").textContent = `${descRaw.length}/500`;
   const avatar = ($("#newCommAvatar")?.value || "").trim() || "📚";
-  const cover = $("#newCommCover")?.value || "linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)";
-  const privacy = document.querySelector('input[name="newCommPrivacy"]:checked')?.value || "public";
-  const privacyLabel = privacy === "private" ? "Riêng tư" : privacy === "restricted" ? "Hạn chế" : "Công khai";
+  const cover = $("#newCommCover")?.value || "default";
 
   if ($("#commPreviewName")) $("#commPreviewName").textContent = name;
-  if ($("#commPreviewSlug")) $("#commPreviewSlug").textContent = `re/${slug || "ten-cong-dong"} • ${privacyLabel}`;
+  if ($("#commPreviewSlug")) $("#commPreviewSlug").textContent = `re/${slug || "ten-cong-dong"}`;
   if ($("#commPreviewAvatar")) $("#commPreviewAvatar").textContent = avatar;
-  if ($("#commPreviewCover")) $("#commPreviewCover").style.background = cover;
+  if ($("#commPreviewDesc")) $("#commPreviewDesc").textContent = descRaw.trim() || "Mô tả cộng đồng của bạn sẽ hiển thị tại đây.";
+  if ($("#commPreviewCover")) {
+    const coverEl = $("#commPreviewCover");
+    if (!cover || cover === "default") {
+      coverEl.style.background = "linear-gradient(135deg, #d7e4dc, #eef5f1)";
+    } else if (cover.startsWith("data:") || cover.startsWith("/") || cover.startsWith("http")) {
+      coverEl.style.background = `url('${cover}') center/cover no-repeat`;
+    } else {
+      coverEl.style.background = cover;
+    }
+  }
 }
 
 function selectCommEmoji(emoji) {
@@ -32015,17 +32122,22 @@ async function handleCreateCommunitySubmit() {
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/g, "d")
-      .replace(/[^a-z0-9]/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-|-$/g, "");
+      .replace(/[đĐ]/g, "d")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
   }
   const description = ($("#newCommDesc")?.value || "").trim();
-  const rules = ($("#newCommRules")?.value || "").trim();
   const avatar = ($("#newCommAvatar")?.value || "").trim() || "📚";
-  const coverImage = $("#newCommCover")?.value || "linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)";
+  const coverImage = $("#newCommCover")?.value || "default";
   const privacy = document.querySelector('input[name="newCommPrivacy"]:checked')?.value || "public";
+  const subject = ($("#newCommSubject")?.value || "").trim();
+  const accent = $("#newCommAccent")?.value || "#2f7a5b";
 
+  if (!subject) {
+    toast("Vui lòng chọn 1 chủ đề cho cộng đồng ở Bước 1.");
+    goCreateCommStep(1);
+    return;
+  }
   if (!name || name.length < 3) {
     toast("Tên cộng đồng tối thiểu 3 ký tự.");
     return;
@@ -32034,26 +32146,69 @@ async function handleCreateCommunitySubmit() {
     toast("Định danh URL tối thiểu 3 ký tự.");
     return;
   }
+  if (!description || description.length < 5) {
+    toast("Vui lòng nhập mô tả ngắn cho cộng đồng.");
+    return;
+  }
 
   const btn = $("#btnSubmitCreateComm");
-  if (btn) btn.disabled = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Đang tạo...";
+  }
 
   try {
     const res = await requestAPI("/api/communities", {
       method: "POST",
-      body: JSON.stringify({ name, slug, description, avatar, coverImage, privacy, rules,subject:$("#newCommSubject").value,accent:$("#newCommAccent").value }),
+      body: JSON.stringify({ name, slug, description, avatar, coverImage, privacy, subject, accent }),
     });
     if (res && res.community) {
-      toast("Đã khởi tạo cộng đồng thành công! (+15 điểm đóng góp)");
-      const modal = $("#createCommunityModal");
-      if (modal && modal.open) modal.close();
-      await loadForumCommunities();
-      selectForumCommunity(res.community.slug);
+      window._createdCommunityWizardRecord = res.community;
+      await loadForumCommunities().catch(() => { });
+      syncWizardStep4Card();
+      goCreateCommStep(4);
+      toast("Cộng đồng đã được thành lập!");
     }
   } catch (err) {
     toast(err.message || "Không thể tạo cộng đồng. Vui lòng kiểm tra lại thông tin.");
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Tạo cộng đồng";
+    }
+  }
+}
+
+function syncWizardStep4Card() {
+  const c = window._createdCommunityWizardRecord;
+  if (!c) return;
+  if ($("#commStep4Slug")) $("#commStep4Slug").textContent = `re/${c.slug}`;
+  if ($("#commStep4Desc")) $("#commStep4Desc").textContent = c.description || "";
+  if ($("#commStep4Avatar")) $("#commStep4Avatar").textContent = c.avatar || "📚";
+  const baseHex = c.baseColor || $("#newCommBaseColor")?.value || "#eef5f1";
+  if ($("#commStep4ColorDot")) $("#commStep4ColorDot").style.background = baseHex;
+  if ($("#commStep4TintWrap")) {
+    $("#commStep4TintWrap").style.background = `color-mix(in srgb, ${baseHex} 38%, var(--surface-hover))`;
+  }
+  const coverEl = $("#commStep4Cover");
+  if (coverEl) {
+    const cov = c.coverImage || "default";
+    if (!cov || cov === "default") {
+      coverEl.style.background = `linear-gradient(135deg, ${c.keyColor || c.accent || "#2f7a5b"}, ${baseHex})`;
+    } else if (cov.startsWith("data:") || cov.startsWith("/") || cov.startsWith("http")) {
+      coverEl.style.background = `url('${cov}') center/cover no-repeat`;
+    } else {
+      coverEl.style.background = cov;
+    }
+  }
+}
+
+function goToCreatedCommunity() {
+  const modal = $("#createCommunityModal");
+  if (modal && modal.open) modal.close();
+  const c = window._createdCommunityWizardRecord;
+  if (c && c.slug) {
+    selectForumCommunity(c.slug);
   }
 }
 
@@ -32498,8 +32653,10 @@ function setCommColorValue(target, hex) {
   const clean = /^#[0-9a-f]{6}$/i.test(hex || "") ? hex.toLowerCase() : "#2f7a5b";
   const inputEl = $(`#comm${target}ColorInput`);
   const hexEl = $(`#comm${target}Hex`);
+  const dotEl = $(`#comm${target}Dot`);
   if (inputEl) inputEl.value = clean;
   if (hexEl) hexEl.textContent = clean;
+  if (dotEl) dotEl.style.background = clean;
   document.querySelectorAll(`.comm-swatches[data-target="${target}"] button`).forEach((b) => {
     b.classList.toggle("is-active", (b.dataset.hex || "").toLowerCase() === clean);
   });
@@ -32806,7 +32963,359 @@ function getAvatarEmoji(name) {
   return clean.slice(0, 2).toUpperCase();
 }
 
-/* ===== HOME COMPOSE BAR (TIME-OF-DAY PROMPT & EVENT ACTION) ===== */
+window.goCreateCommStep = goCreateCommStep;
+window.renderCreateCommTopics = renderCreateCommTopics;
+window.selectCreateCommTopic = selectCreateCommTopic;
+window.openProposeTopicFromCommWizard = openProposeTopicFromCommWizard;
+window.handleCreateCommNameInput = handleCreateCommNameInput;
+window.handleCreateCommSlugInput = handleCreateCommSlugInput;
+window.goToCreatedCommunity = goToCreatedCommunity;
+
+/* ===== REDDIT-STYLE COLOR, BANNER & ICON EDITORS FOR COMMUNITIES ===== */
+let _rcwColorCtx = { mode: "appearance", field: "base", hex: "#2f7a5b" };
+let _rcwBannerCtx = { mode: "appearance", cover: "default" };
+let _rcwIconCtx = { mode: "wizard", icon: "📚" };
+
+function hexToHsl(hex) {
+  let c = String(hex || "#2f7a5b").replace("#", "");
+  if (c.length !== 6) c = "2f7a5b";
+  const r = parseInt(c.slice(0, 2), 16) / 255;
+  const g = parseInt(c.slice(2, 4), 16) / 255;
+  const b = parseInt(c.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    else if (max === g) h = ((b - r) / d + 2) / 6;
+    else h = ((r - g) / d + 4) / 6;
+  }
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+function hslToHex(h, s, l = 52) {
+  const s1 = Math.max(0, Math.min(100, s)) / 100;
+  const l1 = Math.max(0, Math.min(100, l)) / 100;
+  const a = s1 * Math.min(l1, 1 - l1);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    const color = l1 - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color).toString(16).padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+}
+
+function openCommColorEditor(mode, field) {
+  const modal = $("#commColorEditorModal");
+  if (!modal) return;
+  let initHex = "#2f7a5b";
+  if (mode === "wizard") {
+    initHex = $("#newCommBaseColor")?.value || window._createdCommunityWizardRecord?.baseColor || "#FFC107";
+  } else {
+    const cap = field === "key" ? "Key" : field === "pinned" ? "Pinned" : "Base";
+    initHex = $(`#comm${cap}ColorInput`)?.value || "#2f7a5b";
+  }
+  _rcwColorCtx = { mode, field, hex: initHex };
+
+  const titles = {
+    key: ["Màu nhấn chính (Key color)", "Tạo sắc thái cho nút bấm, huy hiệu và đường viền chính."],
+    base: ["Màu nền (Base color)", "Phủ sắc thái lên nút, đường viền và nền thẻ cộng đồng."],
+    pinned: ["Màu bài ghim (Pinned post)", "Làm nổi bật các bài viết được Ban điều hành ghim."],
+  };
+  const [title, hint] = titles[field] || titles.base;
+  if ($("#rcwColorFieldTitle")) $("#rcwColorFieldTitle").textContent = title;
+  if ($("#rcwColorFieldHint")) $("#rcwColorFieldHint").textContent = hint;
+
+  const hsl = hexToHsl(initHex);
+  if ($("#rcwHueRange")) $("#rcwHueRange").value = String(hsl.h);
+  if ($("#rcwSatRange")) $("#rcwSatRange").value = String(hsl.s);
+  if ($("#rcwHueVal")) $("#rcwHueVal").textContent = String(hsl.h);
+  if ($("#rcwSatVal")) $("#rcwSatVal").textContent = String(hsl.s);
+  if ($("#rcwHexInput")) $("#rcwHexInput").value = initHex.toUpperCase();
+  renderCommColorModalPreview();
+  if (!modal.open) modal.showModal();
+}
+
+function syncCommColorFromSliders() {
+  const h = Number($("#rcwHueRange")?.value || 0);
+  const s = Number($("#rcwSatRange")?.value || 100);
+  if ($("#rcwHueVal")) $("#rcwHueVal").textContent = String(h);
+  if ($("#rcwSatVal")) $("#rcwSatVal").textContent = String(s);
+  const light = _rcwColorCtx.field === "base" ? 90 : 50;
+  const hex = hslToHex(h, s, light);
+  _rcwColorCtx.hex = hex;
+  if ($("#rcwHexInput")) $("#rcwHexInput").value = hex;
+  renderCommColorModalPreview();
+}
+
+function syncCommColorFromHexInput() {
+  const raw = ($("#rcwHexInput")?.value || "").trim();
+  if (!/^#[0-9a-f]{6}$/i.test(raw)) return;
+  _rcwColorCtx.hex = raw.toUpperCase();
+  const hsl = hexToHsl(raw);
+  if ($("#rcwHueRange")) $("#rcwHueRange").value = String(hsl.h);
+  if ($("#rcwSatRange")) $("#rcwSatRange").value = String(hsl.s);
+  if ($("#rcwHueVal")) $("#rcwHueVal").textContent = String(hsl.h);
+  if ($("#rcwSatVal")) $("#rcwSatVal").textContent = String(hsl.s);
+  renderCommColorModalPreview();
+}
+
+function renderCommColorModalPreview() {
+  const hex = _rcwColorCtx.hex || "#2f7a5b";
+  const bar = $("#rcwColorSwatchBar");
+  const card = $("#rcwColorPreviewCard");
+  const banner = $("#rcwColorPreviewBanner");
+  const isDark = Boolean($("#rcwColorDarkPreview")?.checked);
+  if (bar) bar.style.background = hex;
+  if (card) {
+    card.classList.toggle("is-dark-preview", isDark);
+    card.style.background = isDark
+      ? `color-mix(in srgb, ${hex} 18%, #111827)`
+      : `color-mix(in srgb, ${hex} 24%, #ffffff)`;
+  }
+  if (banner) {
+    banner.style.background = `linear-gradient(135deg, ${hex}, color-mix(in srgb, ${hex} 45%, #ffffff))`;
+  }
+  const comm = _rcwColorCtx.mode === "wizard"
+    ? window._createdCommunityWizardRecord
+    : forumCommunitiesList.find((c) => c.slug === currentForumCommunitySlug);
+  if (comm) {
+    if ($("#rcwColorPreviewIcon")) $("#rcwColorPreviewIcon").textContent = comm.avatar || "📚";
+    if ($("#rcwColorPreviewSlug")) $("#rcwColorPreviewSlug").textContent = `re/${comm.slug}`;
+    if ($("#rcwColorPreviewDesc")) $("#rcwColorPreviewDesc").textContent = comm.description || "Mô tả cộng đồng.";
+  }
+}
+
+function resetCommColorEditorToDefault() {
+  const defaults = { key: "#2F7A5B", base: "#EEF5F1", pinned: "#D97706" };
+  _rcwColorCtx.hex = defaults[_rcwColorCtx.field] || "#2F7A5B";
+  if ($("#rcwHexInput")) $("#rcwHexInput").value = _rcwColorCtx.hex;
+  syncCommColorFromHexInput();
+}
+
+function removeCommColorInEditor() {
+  resetCommColorEditorToDefault();
+}
+
+async function saveCommColorEditor() {
+  const hex = _rcwColorCtx.hex || "#2f7a5b";
+  if (_rcwColorCtx.mode === "wizard") {
+    const comm = window._createdCommunityWizardRecord;
+    if ($("#newCommBaseColor")) $("#newCommBaseColor").value = hex;
+    if (comm) {
+      try {
+        const res = await requestAPI(`/api/communities/${comm.id}/appearance`, {
+          method: "POST",
+          body: JSON.stringify({
+            keyColor: comm.keyColor || comm.accent || "#2f7a5b",
+            baseColor: hex,
+            pinnedColor: comm.pinnedColor || "#d97706",
+            coverImage: comm.coverImage || "default",
+          }),
+        });
+        Object.assign(comm, res.appearance);
+        syncWizardStep4Card();
+        toast("Đã cập nhật màu cộng đồng!");
+      } catch (e) {
+        toast(e.message || "Không thể lưu màu.");
+      }
+    }
+  } else {
+    const cap = _rcwColorCtx.field === "key" ? "Key" : _rcwColorCtx.field === "pinned" ? "Pinned" : "Base";
+    setCommColorValue(cap, hex);
+  }
+  $("#commColorEditorModal")?.close();
+}
+
+const COMM_BANNER_GALLERY_ITEMS = [
+  { id: "orange_lines", label: "Cam năng động", value: "linear-gradient(135deg, #ea580c 0%, #fb923c 55%, #fed7aa 100%)" },
+  { id: "orange_dots", label: "Cam hình học", value: "radial-gradient(circle at 20% 30%, #f97316 0 26%, transparent 27%), radial-gradient(circle at 75% 70%, #ea580c 0 32%, #fdba74 33%)" },
+  { id: "silver_lines", label: "Xám tối giản", value: "linear-gradient(135deg, #cbd5e1 0%, #e2e8f0 50%, #f8fafc 100%)" },
+  { id: "ink_dark", label: "Đen học thuật", value: "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #334155 100%)" },
+  { id: "pink_pop", label: "Hồng rực rỡ", value: "linear-gradient(135deg, #ec4899 0%, #f472b6 50%, #fbcfe8 100%)" },
+  { id: "lime_fresh", label: "Xanh chanh", value: "linear-gradient(135deg, #65a30d 0%, #a3e635 55%, #ecfccb 100%)" },
+  { id: "emerald_sage", label: "Xanh RE:SEARCH", value: "linear-gradient(135deg, #064e3b 0%, #059669 50%, #6ee7b7 100%)" },
+  { id: "royal_violet", label: "Tím hoàng gia", value: "linear-gradient(135deg, #312e81 0%, #6366f1 50%, #c084fc 100%)" },
+  { id: "sky_ocean", label: "Xanh đại dương", value: "linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)" },
+  { id: "amber_gold", label: "Vàng hổ phách", value: "linear-gradient(135deg, #b45309 0%, #f59e0b 55%, #fde68a 100%)" },
+  { id: "aurora_night", label: "Cực quang", value: "linear-gradient(135deg, #090d16 0%, #1e1b4b 45%, #00f59b 100%)" },
+  { id: "default", label: "Khu rừng tri thức", value: "default", preview: "url('/covers/khu-rung-tri-thuc.webp') center/cover" },
+];
+
+function openCommBannerEditor(mode) {
+  const modal = $("#commBannerEditorModal");
+  if (!modal) return;
+  const currentCover = mode === "wizard"
+    ? (window._createdCommunityWizardRecord?.coverImage || "default")
+    : ($("#commAppCoverValue")?.value || "default");
+  _rcwBannerCtx = { mode, cover: currentCover };
+
+  const grid = $("#rcwBannerGalleryGrid");
+  if (grid) {
+    grid.innerHTML = COMM_BANNER_GALLERY_ITEMS.map((item) => {
+      const bg = item.preview || item.value;
+      const isSelected = currentCover === item.value;
+      return `<button type="button" class="rcw-banner-tile ${isSelected ? "is-selected" : ""}" data-cover="${escapeHTML(item.value)}" style="background:${bg};" title="${escapeHTML(item.label)}"></button>`;
+    }).join("");
+    grid.querySelectorAll(".rcw-banner-tile").forEach((tile) => {
+      tile.addEventListener("click", () => {
+        grid.querySelectorAll(".rcw-banner-tile").forEach((t) => t.classList.remove("is-selected"));
+        tile.classList.add("is-selected");
+        _rcwBannerCtx.cover = tile.dataset.cover || "default";
+      });
+    });
+  }
+
+  const userLevel = Number(session?.level || window.rsJourney?.level || 1);
+  const canCustom = session?.role === "admin" || session?.role === "ta" || userLevel >= 60;
+  const noteEl = $("#rcwBannerUploadLevelNote");
+  if (noteEl) {
+    noteEl.textContent = canCustom
+      ? "Đã mở khóa tải ảnh riêng từ thiết bị (Cấp 60+)"
+      : `Cần Cấp 60 để tải ảnh bìa từ thiết bị (Hiện tại: Cấp ${userLevel})`;
+  }
+  const prev = $("#rcwBannerUploadPreview");
+  if (prev) {
+    prev.hidden = true;
+    prev.innerHTML = "";
+  }
+  switchCommBannerTab("gallery");
+  if (!modal.open) modal.showModal();
+}
+
+function switchCommBannerTab(tab) {
+  $("#rcwBannerTabGallery")?.classList.toggle("active", tab === "gallery");
+  $("#rcwBannerTabUpload")?.classList.toggle("active", tab === "upload");
+  if ($("#rcwBannerGalleryPane")) $("#rcwBannerGalleryPane").hidden = tab !== "gallery";
+  if ($("#rcwBannerUploadPane")) $("#rcwBannerUploadPane").hidden = tab !== "upload";
+}
+
+async function handleCommBannerFileUpload(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  input.value = "";
+  const userLevel = Number(session?.level || window.rsJourney?.level || 1);
+  const canCustom = session?.role === "admin" || session?.role === "ta" || userLevel >= 60;
+  if (!canCustom) {
+    toast(`Bạn cần đạt Cấp 60 để tải ảnh bìa từ thiết bị (hiện tại: Cấp ${userLevel}).`);
+    return;
+  }
+  try {
+    if (!file.type.startsWith("image/")) throw new Error("Vui lòng chọn tệp ảnh hợp lệ.");
+    if (file.size > 10 * 1024 * 1024) throw new Error("Ảnh tối đa 10 MB.");
+    let dataUrl = await readNamecardCoverFile(file);
+    if (file.type !== "image/gif") {
+      const img = new Image();
+      img.src = dataUrl;
+      await img.decode();
+      dataUrl = encodeScaledImageWithinBudget(img, [1200, 960, 760], [0.84, 0.76, 0.66, 0.56], 220000);
+      if (!dataUrl) throw new Error("Không thể nén ảnh bìa.");
+    }
+    _rcwBannerCtx.cover = dataUrl;
+    const prev = $("#rcwBannerUploadPreview");
+    if (prev) {
+      prev.hidden = false;
+      prev.innerHTML = `<img src="${dataUrl}" alt="Xem trước ảnh bìa" />`;
+    }
+    toast("Đã nạp ảnh bìa, bấm Lưu để áp dụng.");
+  } catch (err) {
+    toast(err?.message || "Không thể đọc ảnh bìa.");
+  }
+}
+
+async function saveCommBannerEditor() {
+  const cover = _rcwBannerCtx.cover || "default";
+  if (_rcwBannerCtx.mode === "wizard") {
+    const comm = window._createdCommunityWizardRecord;
+    if ($("#newCommCover")) $("#newCommCover").value = cover;
+    if (comm) {
+      try {
+        const res = await requestAPI(`/api/communities/${comm.id}/appearance`, {
+          method: "POST",
+          body: JSON.stringify({
+            keyColor: comm.keyColor || comm.accent || "#2f7a5b",
+            baseColor: comm.baseColor || "#eef5f1",
+            pinnedColor: comm.pinnedColor || "#d97706",
+            coverImage: cover,
+          }),
+        });
+        Object.assign(comm, res.appearance);
+        syncWizardStep4Card();
+        toast("Đã cập nhật ảnh bìa!");
+      } catch (e) {
+        toast(e.message || "Không thể lưu ảnh bìa.");
+      }
+    }
+  } else {
+    if ($("#commAppCoverValue")) $("#commAppCoverValue").value = cover;
+    updateCommAppearanceLivePreview();
+  }
+  $("#commBannerEditorModal")?.close();
+}
+
+const COMM_ICON_PRESETS = ["📚", "🎓", "🔬", "💻", "📊", "🧠", "✍️", "💡", "🏛️", "🗣️", "🚀", "🎨", "🌱", "🧬", "📖", "💬"];
+
+function openCommIconPicker(mode) {
+  const modal = $("#commIconPickerModal");
+  if (!modal) return;
+  const current = mode === "wizard"
+    ? (window._createdCommunityWizardRecord?.avatar || $("#newCommAvatar")?.value || "📚")
+    : "📚";
+  _rcwIconCtx = { mode, icon: current };
+  if ($("#rcwCustomIconInput")) $("#rcwCustomIconInput").value = current;
+  const grid = $("#rcwIconGrid");
+  if (grid) {
+    grid.innerHTML = COMM_ICON_PRESETS.map((ic) =>
+      `<button type="button" class="rcw-icon-choice ${ic === current ? "is-selected" : ""}" data-icon="${ic}">${ic}</button>`
+    ).join("");
+    grid.querySelectorAll(".rcw-icon-choice").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        grid.querySelectorAll(".rcw-icon-choice").forEach((b) => b.classList.remove("is-selected"));
+        btn.classList.add("is-selected");
+        _rcwIconCtx.icon = btn.dataset.icon || "📚";
+        if ($("#rcwCustomIconInput")) $("#rcwCustomIconInput").value = _rcwIconCtx.icon;
+      });
+    });
+  }
+  if (!modal.open) modal.showModal();
+}
+
+async function saveCommIconPicker() {
+  const icon = ($("#rcwCustomIconInput")?.value || _rcwIconCtx.icon || "📚").trim() || "📚";
+  if (_rcwIconCtx.mode === "wizard") {
+    const comm = window._createdCommunityWizardRecord;
+    if ($("#newCommAvatar")) $("#newCommAvatar").value = icon;
+    if (comm) {
+      try {
+        await requestAPI(`/api/communities/${comm.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ avatar: icon }),
+        });
+        comm.avatar = icon;
+        syncWizardStep4Card();
+        toast("Đã cập nhật biểu tượng cộng đồng!");
+      } catch (e) {
+        toast(e.message || "Không thể cập nhật biểu tượng.");
+      }
+    }
+  }
+  $("#commIconPickerModal")?.close();
+}
+
+window.openCommColorEditor = openCommColorEditor;
+window.syncCommColorFromSliders = syncCommColorFromSliders;
+window.syncCommColorFromHexInput = syncCommColorFromHexInput;
+window.renderCommColorModalPreview = renderCommColorModalPreview;
+window.resetCommColorEditorToDefault = resetCommColorEditorToDefault;
+window.removeCommColorInEditor = removeCommColorInEditor;
+window.saveCommColorEditor = saveCommColorEditor;
+window.openCommBannerEditor = openCommBannerEditor;
+window.switchCommBannerTab = switchCommBannerTab;
+window.handleCommBannerFileUpload = handleCommBannerFileUpload;
+window.saveCommBannerEditor = saveCommBannerEditor;
+window.openCommIconPicker = openCommIconPicker;
+window.saveCommIconPicker = saveCommIconPicker;
 function getHomeComposePrompts() {
   return {
   morning: {
