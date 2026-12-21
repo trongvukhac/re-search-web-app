@@ -4307,6 +4307,8 @@ window.addEventListener("resize", updateResponsiveAsidePlacement);
 
 let currentActiveRoute = null;
 let savedForumScrollY = 0;
+let savedHomeScrollY = 0;
+let savedHomeScrollEl = null;
 
 function go(rawRoute, scrollToTop = true) {
   let route = (rawRoute || "home").trim();
@@ -4508,11 +4510,14 @@ function go(rawRoute, scrollToTop = true) {
   if (baseRoute === "rankings") loadAndRenderHomeLeaderboard();
   if (baseRoute === "account" && !firstRoute && !isSameRoute) void loadAccountExtras(session);
   if (baseRoute === "home" && !firstRoute) {
-    if (scrollToTop || !feedRows.length) loadFeed(true);
-    refreshFeedActivity();
-    renderHome();
-    if (typeof window.loadHandbookState === "function" && session) {
-      window.loadHandbookState(true);
+    const returningFromDetail = !scrollToTop && feedRows.length > 0;
+    if (scrollToTop || !feedRows.length) {
+      loadFeed(true);
+      refreshFeedActivity();
+      renderHome();
+      if (typeof window.loadHandbookState === "function" && session) {
+        window.loadHandbookState(true);
+      }
     }
     if (!cachedLeaderboardData?.leaderboard?.length && !cachedLeaderboardData?.arenaLeaderboard?.length && !cachedLeaderboardData?.likesLeaderboard?.length) {
       requestAPI("/api/leaderboard").then(data => {
@@ -4520,23 +4525,43 @@ function go(rawRoute, scrollToTop = true) {
           cachedLeaderboardData = data;
           renderLeaderboard();
           updateResponsiveAsidePlacement();
-  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
+          if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
         }
       }).catch(() => { });
-    } else {
+    } else if (!returningFromDetail) {
       renderLeaderboard();
+    }
+    if (returningFromDetail && savedHomeScrollY > 0) {
+      const targetY = savedHomeScrollY;
+      const targetEl = savedHomeScrollEl;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: targetY, behavior: "instant" });
+        if (targetEl && typeof targetEl.scrollTo === "function") {
+          targetEl.scrollTo({ top: targetY, behavior: "instant" });
+        }
+        savedHomeScrollY = 0;
+        savedHomeScrollEl = null;
+        if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
+      });
+    } else {
+      savedHomeScrollY = 0;
+      savedHomeScrollEl = null;
     }
   }
   if (baseRoute === "forum") {
-    if (!currentForumCommunitySlug) refreshForumFeed(true);
-    renderPosts();
-    renderLeaderboard();
+    const returningFromDetail = !scrollToTop && posts.length > 0;
+    if (!returningFromDetail) {
+      if (!currentForumCommunitySlug) refreshForumFeed(true);
+      renderPosts();
+      renderLeaderboard();
+    }
     if (!scrollToTop && savedForumScrollY > 0) {
       const scrollTarget = savedForumScrollY;
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         window.scrollTo({ top: scrollTarget, behavior: "instant" });
         savedForumScrollY = 0;
-      }, 50);
+        if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
+      });
     } else {
       savedForumScrollY = 0;
     }
@@ -6074,7 +6099,10 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
   $("#detailAside").replaceChildren();
 
   if (currentActiveRoute === "forum" || currentActiveRoute === null) {
-    savedForumScrollY = window.scrollY || 0;
+    savedForumScrollY = typeof getActiveScrollTop === "function" ? getActiveScrollTop() : (window.scrollY || 0);
+  } else if (currentActiveRoute === "home") {
+    savedHomeScrollY = typeof getActiveScrollTop === "function" ? getActiveScrollTop() : (window.scrollY || 0);
+    savedHomeScrollEl = typeof _lastActiveScrollEl !== "undefined" ? _lastActiveScrollEl : null;
   }
 
   if (updateHash) {
@@ -9525,9 +9553,11 @@ window.addEventListener("keydown", (e) => {
     }
   }
 });
-window.addEventListener("hashchange", () =>
-  go(location.hash.slice(1) || "home"),
-);
+window.addEventListener("hashchange", () => {
+  const nextRoute = location.hash.slice(1) || "home";
+  const isReturningToList = currentActiveRoute === "post-detail" && (nextRoute === "home" || nextRoute === "forum");
+  go(nextRoute, !isReturningToList);
+});
 window.deleteResponse = async (id) => {
   if (!confirm("Bạn có chắc chắn muốn xoá bình luận này?")) return;
   try {

@@ -51681,6 +51681,45 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
 }
 
 /* ===== BACK TO TOP ON HOME FEED (BATCH 2+) ===== */
+.mobile-feed-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.mobile-feed-actions .button {
+  padding: 6px 12px;
+  font-size: 12.5px;
+  min-height: 34px;
+}
+@media (max-width: 800px) {
+  #home .journal-stream,
+  #home #homePostList,
+  #home .journal-entry {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  #home .journal-entry header,
+  #home .journal-entry footer {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #home .journal-source {
+    max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  #home .journal-entry h3,
+  #home .journal-excerpt,
+  #home .journal-byline-name-row {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
 .home-back-to-top {
   position: fixed;
   right: 24px;
@@ -51708,7 +51747,46 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
   color: var(--primary);
 }
 @media (max-width: 800px) {
-  .home-back-to-top {
+  .mobile-feed-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.mobile-feed-actions .button {
+  padding: 6px 12px;
+  font-size: 12.5px;
+  min-height: 34px;
+}
+@media (max-width: 800px) {
+  #home .journal-stream,
+  #home #homePostList,
+  #home .journal-entry {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  #home .journal-entry header,
+  #home .journal-entry footer {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #home .journal-source {
+    max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  #home .journal-entry h3,
+  #home .journal-excerpt,
+  #home .journal-byline-name-row {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
+.home-back-to-top {
     right: 16px;
     bottom: 84px;
     padding: 9px 14px;

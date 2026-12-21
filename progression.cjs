@@ -357,7 +357,7 @@ function hasActiveDoubleCard(db, uid, kind) {
 function weekEarned(db, uid, kind, today = day()) {
   const offset = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
   return db.prepare(`SELECT coalesce(sum(${kind}),0) n FROM reward_log
-    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND ${kind}>0 AND source NOT IN ('admin:level90','curve:v2') AND source NOT GLOB 'intro:*' AND source NOT GLOB 'achievement:*' AND source NOT GLOB 'level:*' AND source NOT GLOB 'welcome:*'`)
+    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND source NOT IN ('admin:level90','curve:v2') AND source NOT GLOB 'intro:*' AND source NOT GLOB 'achievement:*' AND source NOT GLOB 'level:*' AND source NOT GLOB 'welcome:*'`)
     .get(uid, today, "-" + offset + " days", today).n;
 }
 function xpAvailable(db, uid, today = day()) {

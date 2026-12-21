@@ -1021,7 +1021,10 @@
               <div>
                 <h2>Bảng tin</h2><button type="button" id="resetFeedTopic" hidden></button>
               </div>
-              <button class="button button-outline mobile-feed-tools" aria-expanded="false" aria-controls="feedRail" id="showFeedRail">Tổng quan</button>
+              <div class="mobile-feed-actions mobile-feed-tools">
+                <button type="button" class="button button-outline" id="showFeedTopics" onclick="document.getElementById('feedTopicsModal')?.showModal()">Chủ đề</button>
+                <button type="button" class="button button-outline" aria-expanded="false" aria-controls="feedRail" id="showFeedRail">Tổng quan</button>
+              </div>
             </div>
             <div class="post-list" id="homePostList"></div><button hidden id="feedMore" class="text-link">Xem thêm bài đăng</button>
           </section>
