@@ -50192,8 +50192,9 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
   line-height: 1.5;
 }
 .deco-collections-modal {
-  max-width: 960px;
-  width: min(960px, 95vw);
+  max-width: 960px !important;
+  width: min(960px, 95vw) !important;
+  padding: 22px 24px !important;
 }
 .deco-modal-sub {
   margin: 0 0 16px;
@@ -50410,6 +50411,8 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  position: relative;
+  z-index: 2;
 }
 .submit-add-topic-btn {
   display: inline-flex;

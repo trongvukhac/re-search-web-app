@@ -2317,6 +2317,8 @@ function applySession(user) {
   if (typeof window !== "undefined") {
     window.session = session;
     if (typeof syncHomeComposeBar === "function") syncHomeComposeBar();
+    const decoPanel = $("#decoCollectionsPanel");
+    if (decoPanel) decoPanel.style.display = session?.role === "admin" ? "" : "none";
     if (!session) window.rsJourney?.update({authenticated:false});
     if (session && typeof window.loadHandbookState === "function") {
       setTimeout(() => window.loadHandbookState(true), 120);
@@ -34148,6 +34150,7 @@ const DECO_COLLECTION_SETS = [
 ];
 
 window.openDecoCollectionsModal = function () {
+  if (session?.role !== "admin") return;
   const modal = $("#decoCollectionsModal");
   const grid = $("#decoCollectionsGrid");
   if (!modal || !grid) return;
@@ -34267,6 +34270,26 @@ function initSubmitPage() {
   }
   if (titleCounter && titleInput) {
     titleCounter.textContent = `${titleInput.value.length}/140`;
+  }
+
+  if (!window._submitButtonsBound) {
+    window._submitButtonsBound = true;
+    const topicBtn = $("#submitAddTopicBtn");
+    if (topicBtn) {
+      topicBtn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openSubmitTopicModal();
+      };
+    }
+    const commBtn = $("#submitCommunityPickerBtn");
+    if (commBtn) {
+      commBtn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openChooseCommunityModal();
+      };
+    }
   }
 
   if (!window._submitIdentityBound) {
