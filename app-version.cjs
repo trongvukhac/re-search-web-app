@@ -1,6 +1,13 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
+  ["5.3.4", [
+    "Cập nhật 3 ô Năng động hôm nay theo dạng đồng hồ checkpoint (hiển thị Tự học theo số phiên).",
+    "Bảng xếp hạng mini hiển thị Top 3 và tự động luân phiên qua các bảng mỗi 15 giây.",
+    "Tối ưu modal Hoạt động gần đây, đồng bộ màu/khung/cấp độ tác giả trên Bảng tin và Cộng đồng.",
+    "Nâng cấp giao diện Cộng đồng (lưới 3 cột, sidebar Giới thiệu/Nội quy/Ban điều hành, tùy chỉnh bộ màu riêng và ảnh bìa Cấp 60).",
+    "Cập nhật cột bên chi tiết bài đăng cho cả bài trong cộng đồng và trên Bảng tin."
+  ].join("\n")],
   ["5.3.3", "Mở Thành tựu trên trang cá nhân để xem tiến độ và chọn danh hiệu cho Namecard. Mỗi mốc nhận một viên đá và 25–500 XP tùy phẩm chất. Các mốc đã mở được cộng bù một lần."],
   ["5.3.2", "Rương may mắn có diện mạo mới và hiệu ứng mở toàn màn hình. Khi mở ×10, bạn có thể chạm để xem từng món hoặc chọn Bỏ qua để xem tất cả."],
   ["5.3.1", "Ra mắt bảng xếp hạng Nhà khai phá và hiệu ứng đá cấp độ mới. Khi đứt chuỗi, bạn có thể chọn khiên để khôi phục ngay từ thông báo. Khiên Bền Bỉ thuộc độ hiếm Cực phẩm. Sửa lỗi ghi nhận đáp án khi hết giờ với Áo choàng tiên tri. Cải thiện hiển thị điểm thi, cài đặt Phòng tự học, đổi thưởng giới hạn và nhiệm vụ đặc biệt."],

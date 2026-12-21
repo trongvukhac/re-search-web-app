@@ -12,6 +12,7 @@ for (const file of [
   "achievements.cjs","achievements.json",
   "app-version.cjs",
   "auth-secrets.cjs",
+  "upload-storage.cjs",
   "scripts/app-build.cjs",
   "handbook_system.js",
   "progression.cjs",

@@ -9,10 +9,11 @@ const NamecardGrid = require("./namecard-grid");
 const { APP_VERSION, FIND_CHANGELOG, changelogParameters, changelogText } = require("./app-version.cjs");
 const { computeAppBuildId } = require("./scripts/app-build.cjs");
 const { sha, randomToken, hashPassword, verifyPassword } = require("./auth-secrets.cjs");
-
-const ROOT = __dirname;
+const { COVER_PATH, TREE_PHOTO_PATH, mediaInfo, makeUploadStorage } = require("./upload-storage.cjs");
 const progress = require("./progression.cjs");
-if (!progress.trial && fs.existsSync(path.join(ROOT, ".env"))) {
+const ROOT = __dirname;
+const uploadStorage = makeUploadStorage(process.env.RESEARCH_UPLOAD_ORIGIN, process.env.RESEARCH_UPLOAD_TOKEN);
+if (fs.existsSync(path.join(ROOT, ".env"))) {
   try {
     process.loadEnvFile(path.join(ROOT, ".env"));
   } catch (err) {
@@ -882,7 +883,7 @@ try {
   }
 } catch (e) { }
 
-for (const [column,type] of [["academic_subject","TEXT"],["accent_color","TEXT"]]) {
+for (const [column,type] of [["academic_subject","TEXT"],["accent_color","TEXT"],["base_color","TEXT"],["pinned_color","TEXT"]]) {
   if (!db.prepare("PRAGMA table_info(communities)").all().some(row=>row.name===column)) db.exec(`ALTER TABLE communities ADD COLUMN ${column} ${type}`);
 }
 try { db.exec("ALTER TABLE communities ADD COLUMN rules TEXT DEFAULT NULL;"); } catch (e) { }
@@ -1995,7 +1996,7 @@ function checkInactivityWarning(user) {
 
 function deleteUserPermanently(userId) {
   if (!userId) return false;
-  const target = db.prepare("SELECT id, role, email FROM users WHERE id = ?").get(userId);
+  const target = db.prepare("SELECT id, role, email, cover_image FROM users WHERE id = ?").get(userId);
   if (!target || target.role === 'admin') return false;
 
   db.exec("PRAGMA foreign_keys = OFF;");
@@ -2052,6 +2053,7 @@ function deleteUserPermanently(userId) {
       WHERE id = ?
     `).run(anonymizedEmail, scrambledPassword, userId);
 
+    void discardStoredCover(target.cover_image);
     console.log(`[CLEANUP] Anonymized inactive user: ID ${userId} (was ${target.email}) -> 'Vô danh' 🥷`);
     return true;
   } finally {
@@ -3219,13 +3221,15 @@ function serializePost(row, viewer, preloadedDocs) {
     isAnonymous: Boolean(row.is_anonymous),
     author:
       row.is_anonymous && !isAdmin(viewer)
-        ? { displayName: "Sinh viên ẩn danh", initials: "?", streakTier: 0 }
+        ? { displayName: "Sinh viên ẩn danh", initials: "?", streakTier: 0, namecardFrame: "default", level: null }
         : {
           id: row.author_id,
           displayName: row.display_name,
           initials: row.avatar || getAvatarEmoji(row.display_name),
           role: row.role,
           streakTier: getAuthorStreakTier(row.author_id),
+          namecardFrame: row.namecard_frame || "default",
+          level: progress.enabled ? (() => { try { return progress.totals(db, row.author_id).level; } catch { return null; } })() : null,
         },
     createdAt: row.created_at.replace(' ', 'T') + 'Z',
     updatedAt: row.updated_at.replace(' ', 'T') + 'Z',
@@ -3284,7 +3288,7 @@ function listPosts(viewer, search = "", communityFilter = null, page = null) {
   const rows = db
     .prepare(
       `SELECT p.*,
-              u.display_name, u.avatar, u.role,
+              u.display_name, u.avatar, u.role, u.namecard_frame,
               doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
               comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
               (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
@@ -3692,6 +3696,7 @@ function checkAndRevertExpiredUserDecorations(userId) {
   if (updated) {
     db.prepare("UPDATE users SET namecard_frame=?, cover_image=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
       .run(newFrame, newCover, userId);
+    if (newCover !== userRow.cover_image) void discardStoredCover(userRow.cover_image);
   }
 }
 
@@ -5018,7 +5023,6 @@ function awardCompetitionSundayRewards(competitionId) {
 }
 
 const MAX_ANIMATED_COVER_BYTES = 150_000;
-const ANIMATED_COVER_ROUTE = /^\/api\/namecard-cover\/(\d+)\/([a-f0-9]{64})\.(gif|mp4)$/;
 
 function readMp4Boxes(bytes, start = 0, end = bytes.length) {
   const boxes = [];
@@ -5083,12 +5087,17 @@ function decodeAnimatedNamecardCover(value) {
     ? { bytes, extension: "gif" } : null;
 }
 
-function serveNamecardCover(request, response, url, extension) {
-  const asset = db.prepare("SELECT bytes FROM namecard_cover_media WHERE url = ?").get(url);
-  if (!asset) return error(response, 404, "Không tìm thấy bìa động.");
-  const size = asset.bytes.length;
+async function serveNamecardCover(request, response, url, match) {
+  const [, userId, , , thumbnail] = match;
+  const coverUrl = thumbnail ? url.slice(0, -6) : url;
+  const active = uploadStorage && db.prepare("SELECT 1 FROM users WHERE id=? AND cover_image=?").get(Number(userId), coverUrl);
+  const stored = active && await uploadStorage.read(url);
+  const legacy = stored ? null : db.prepare("SELECT bytes, thumbnail FROM namecard_cover_media WHERE url = ?").get(coverUrl);
+  const data = stored || (thumbnail ? legacy?.thumbnail : legacy?.bytes);
+  if (!data) return error(response, 404, thumbnail ? "Chưa có ảnh thu nhỏ. Vui lòng tải lại bìa." : "Không tìm thấy ảnh bìa.");
+  const size = data.length;
   const headers = {
-    "Content-Type": extension === "gif" ? "image/gif" : "video/mp4",
+    "Content-Type": mediaInfo(url).contentType,
     "Cache-Control": "public, max-age=86400, immutable",
     "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
@@ -5111,7 +5120,20 @@ function serveNamecardCover(request, response, url, extension) {
   }
   headers["Content-Length"] = end - start + 1;
   response.writeHead(headers["Content-Range"] ? 206 : 200, headers);
-  return response.end(request.method === "HEAD" ? undefined : asset.bytes.subarray(start, end + 1));
+  return response.end(request.method === "HEAD" ? undefined : data.subarray(start, end + 1));
+}
+
+async function discardStoredUploads(paths) {
+  const results = await Promise.allSettled(paths.map(file => uploadStorage.remove(file)));
+  for (const result of results) {
+    if (result.status === "rejected") console.warn("Could not remove an unreferenced R2 upload:", result.reason.message);
+  }
+}
+
+async function discardStoredCover(url) {
+  if (uploadStorage && COVER_PATH.test(url || "")) {
+    await discardStoredUploads([url, `${url}/thumb`]);
+  }
 }
 
 async function api(request, response, url) {
@@ -5151,9 +5173,23 @@ async function api(request, response, url) {
     response.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400", "Content-Length": asset.thumbnail.length });
     return response.end(asset.thumbnail);
   }
-  const namecardCoverMedia = ANIMATED_COVER_ROUTE.exec(pathName);
+  if (progress.enabled && method==="POST" && pathName==="/api/trial/level-seen") {
+    const user = requireUser(request,response);
+    if (!user || !requireCsrf(request,response,user)) return;
+    const {level} = await readJSON(request);
+    db.prepare("UPDATE trial_level_awards SET seen=1 WHERE user_id=? AND level=?").run(user.id,Number(level));
+    return json(response,200,{ok:true});
+  }
+  if (progress.enabled && method==="POST" && pathName==="/api/trial/start") {
+    if (request.headers["x-research-trial"]!=="start" || sessionFrom(request)) return error(response,403,"Không thể mở phiên thử nghiệm.");
+    const id = db.prepare("INSERT INTO users(email,password_hash,display_name,role,last_active_at) VALUES(?,?,?,?,?)")
+      .run(crypto.randomUUID()+"@trial.research.invalid",hashPassword(crypto.randomUUID()),"Nhà khám phá","student",Date.now()).lastInsertRowid;
+    createSession(response,id,request,true);
+    return json(response,201,{ok:true});
+  }
+  const namecardCoverMedia = COVER_PATH.exec(pathName);
   if ((method === "GET" || method === "HEAD") && namecardCoverMedia) {
-    return serveNamecardCover(request, response, pathName, namecardCoverMedia[3]);
+    return serveNamecardCover(request, response, pathName, namecardCoverMedia);
   }
   const protectedPreviewMatch = pathName.match(/^\/api\/protected-media\/([a-z0-9][a-z0-9_-]{2,63})\/preview$/i);
   if (method === "GET" && protectedPreviewMatch) {
@@ -5792,6 +5828,31 @@ async function api(request, response, url) {
       return { creator: null, recent: [], total: 0 };
     }
   }
+  function getCommunityModerators(commId, creatorId) {
+    try {
+      return db.prepare(`
+        SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.namecard_frame as namecardFrame,
+               COALESCE(cm.role, CASE WHEN u.id = ? THEN 'admin' ELSE 'member' END) as commRole
+        FROM users u
+        LEFT JOIN community_members cm ON cm.user_id = u.id AND cm.community_id = ?
+        WHERE u.id = ? OR (cm.community_id = ? AND cm.role IN ('admin', 'moderator') AND (cm.status IS NULL OR cm.status = 'active'))
+        GROUP BY u.id
+        ORDER BY CASE WHEN u.id = ? THEN 0 WHEN cm.role = 'admin' THEN 1 ELSE 2 END, cm.created_at ASC
+        LIMIT 8
+      `).all(creatorId, commId, creatorId, commId, creatorId).map(m => ({
+        id: m.id,
+        displayName: m.displayName,
+        initials: m.avatar || getAvatarEmoji(m.displayName),
+        role: m.role,
+        commRole: m.id === creatorId ? "admin" : m.commRole,
+        isCreator: m.id === creatorId,
+        streakTier: getAuthorStreakTier(m.id),
+        namecardFrame: m.namecardFrame || "default",
+      }));
+    } catch {
+      return [];
+    }
+  }
 
   if (method === "GET" && pathName === "/api/communities") {
     const viewer = sessionFrom(request);
@@ -5800,7 +5861,7 @@ async function api(request, response, url) {
 
     const rows = db.prepare(`
       SELECT 
-        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent,c.cover_image as coverImage, c.avatar, c.privacy,
+        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent, c.base_color AS baseColor, c.pinned_color AS pinnedColor, c.cover_image as coverImage, c.avatar, c.privacy,
         c.rules, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
@@ -5829,7 +5890,9 @@ async function api(request, response, url) {
         slug: r.slug,
         description: r.description || "",
         subject:r.subject || "", accent:r.accent || "",
+        keyColor: r.accent || "", baseColor: r.baseColor || "", pinnedColor: r.pinnedColor || "",
         coverImage: r.coverImage || "default",
+        createdAt: r.createdAt || null,
         avatar: r.avatar || "📚",
         privacy: r.privacy,
         rules: r.rules || "",
@@ -5851,7 +5914,8 @@ async function api(request, response, url) {
         canComment: isManager || (isMember && r.userCanComment !== 0),
         isMuted: Boolean(r.isMuted),
         canView: r.privacy !== "private" || isMember || isManager,
-        membersPreview: getCommunityMembersPreview(r.id, r.creatorId)
+        membersPreview: getCommunityMembersPreview(r.id, r.creatorId),
+        moderators: getCommunityModerators(r.id, r.creatorId)
       };
     });
 
@@ -5868,7 +5932,7 @@ async function api(request, response, url) {
 
     const comm = db.prepare(`
       SELECT 
-        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent,c.cover_image as coverImage, c.avatar, c.privacy,
+        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent, c.base_color AS baseColor, c.pinned_color AS pinnedColor, c.cover_image as coverImage, c.avatar, c.privacy,
         c.rules, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
@@ -5899,7 +5963,13 @@ async function api(request, response, url) {
         name: comm.name,
         slug: comm.slug,
         description: comm.description || "",
+        subject: comm.subject || "",
+        accent: comm.accent || "",
+        keyColor: comm.accent || "",
+        baseColor: comm.baseColor || "",
+        pinnedColor: comm.pinnedColor || "",
         coverImage: comm.coverImage || "default",
+        createdAt: comm.createdAt || null,
         avatar: comm.avatar || "📚",
         privacy: comm.privacy,
         rules: comm.rules || "",
@@ -5921,7 +5991,8 @@ async function api(request, response, url) {
         canComment: isManager || (isMember && comm.userCanComment !== 0),
         isMuted: Boolean(comm.isMuted),
         canView,
-        membersPreview: getCommunityMembersPreview(comm.id, comm.creatorId)
+        membersPreview: getCommunityMembersPreview(comm.id, comm.creatorId),
+        moderators: getCommunityModerators(comm.id, comm.creatorId)
       }
     });
   }
@@ -6106,6 +6177,49 @@ async function api(request, response, url) {
     });
   }
 
+  const appearanceMatch = pathName.match(/^\/api\/communities\/(\d+)\/appearance$/);
+  if (method === "POST" && appearanceMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(appearanceMatch[1]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    const isCreatorOrAdmin = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id;
+    if (!isCreatorOrAdmin) {
+      return error(response, 403, "Chỉ Người sáng lập hoặc Quản trị viên mới có quyền tùy chỉnh giao diện cộng đồng.");
+    }
+    const { keyColor, baseColor, pinnedColor, coverImage } = await readJSON(request);
+    const hexOrNull = (val) => (typeof val === "string" && /^#[0-9a-f]{6}$/i.test(val.trim())) ? val.trim() : null;
+    const nextKey = keyColor === "" ? null : (hexOrNull(keyColor) ?? comm.accent_color);
+    const nextBase = baseColor === "" ? null : (hexOrNull(baseColor) ?? comm.base_color);
+    const nextPinned = pinnedColor === "" ? null : (hexOrNull(pinnedColor) ?? comm.pinned_color);
+    let nextCover = comm.cover_image || "default";
+    if (typeof coverImage === "string" && coverImage.trim()) {
+      const trimmedCover = coverImage.trim();
+      const userLevel = progress.enabled ? (() => { try { return progress.totals(db, user.id).level; } catch { return 1; } })() : 60;
+      const isPrivileged = user.role === "admin" || user.role === "ta";
+      const isPresetGradient = trimmedCover === "default" || trimmedCover.startsWith("linear-gradient(");
+      if (!isPresetGradient && !isPrivileged && userLevel < 60) {
+        return error(response, 403, "Ảnh bìa cộng đồng tùy chỉnh yêu cầu đạt cấp 60 trở lên.");
+      }
+      nextCover = trimmedCover.slice(0, 500);
+    }
+    db.prepare(`
+      UPDATE communities SET accent_color = ?, base_color = ?, pinned_color = ?, cover_image = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(nextKey, nextBase, nextPinned, nextCover, commId);
+    return json(response, 200, {
+      ok: true,
+      message: "Đã cập nhật giao diện cộng đồng!",
+      appearance: {
+        keyColor: nextKey || "",
+        baseColor: nextBase || "",
+        pinnedColor: nextPinned || "",
+        coverImage: nextCover,
+      }
+    });
+  }
+
   const editCommMatch = pathName.match(/^\/api\/communities\/(\d+)\/edit$/);
   if (method === "POST" && editCommMatch) {
     const user = requireUser(request, response);
@@ -6223,7 +6337,9 @@ async function api(request, response, url) {
         displayName: r.displayName,
         avatar: r.avatar || getAvatarEmoji(r.displayName),
         subject:r.subject || "", accent:r.accent || "",
+        keyColor: r.accent || "", baseColor: r.baseColor || "", pinnedColor: r.pinnedColor || "",
         coverImage: r.coverImage || "default",
+        createdAt: r.createdAt || null,
         userRole: r.userRole,
         commRole: r.commRole,
         isCreator: r.userId === comm.creator_id,
@@ -6425,9 +6541,10 @@ async function api(request, response, url) {
     const start=monday.toISOString().slice(0,10);
     const days=db.prepare("SELECT activity_date AS day FROM activity_days WHERE user_id=? AND activity_date BETWEEN ? AND ? UNION SELECT restored_date FROM streak_restores WHERE user_id=? AND restored_date BETWEEN ? AND ?").all(user.id,start,today,user.id,start,today);
     const minutes=db.prepare("SELECT coalesce(sum(duration_minutes),0) AS n FROM study_logs WHERE user_id=? AND date(completed_at,'+7 hours')=?").get(user.id,today).n;
+    const sessions=db.prepare("SELECT count(*) AS n FROM study_logs WHERE user_id=? AND date(completed_at,'+7 hours')=?").get(user.id,today).n;
     const energy=db.prepare("SELECT total_energy FROM daily_energy_logs WHERE user_id=? AND date_key=?").get(user.id,today)?.total_energy || 0;
     const {streak, streakTier, maxShields, shields} = calculateUserStreak(user.id);
-    return json(response,200,{start,today,streak,streakTier,maxShields,shields,days:days.map(row=>row.day),minutes,energy,ap:progress.todayAP(db,user.id)});
+    return json(response,200,{start,today,streak,streakTier,maxShields,shields,days:days.map(row=>row.day),minutes,sessions,energy,ap:progress.todayAP(db,user.id)});
   }
   if (method === "GET" && pathName === "/api/posts") {
     const viewer = sessionFrom(request);
@@ -6585,7 +6702,7 @@ async function api(request, response, url) {
     const post = db
       .prepare(
         `SELECT p.*,
-                u.display_name,u.avatar,u.role,
+                u.display_name,u.avatar,u.role,u.namecard_frame,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
                 comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
                 0 helpful_count,0 response_count
@@ -6605,7 +6722,7 @@ async function api(request, response, url) {
     const row = db
       .prepare(
         `SELECT p.*,
-                u.display_name,u.avatar,u.role,
+                u.display_name,u.avatar,u.role,u.namecard_frame,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
                 comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
                 (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
@@ -6660,9 +6777,10 @@ async function api(request, response, url) {
           },
         anonymous: Boolean(r.is_anonymous),
       }));
-    if (viewer?.role !== "admin") return json(response,200,{post:serializePost(row,viewer),responses});
     const authorStats = row.is_anonymous ? null : {
       level:progress.enabled ? progress.totals(db,row.author_id).level : null,
+      streakTier: getAuthorStreakTier(row.author_id),
+      namecardFrame: row.namecard_frame || "default",
       title:getStreakTitle(calculateUserStreak(row.author_id).streak),
       ap:db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(row.author_id).n,
       posts:db.prepare("SELECT count(*) n FROM posts WHERE author_id=? AND status='visible'").get(row.author_id).n,
@@ -8453,6 +8571,7 @@ async function api(request, response, url) {
 
     let newCoverImage = currentUser.cover_image || "default";
     let animatedCover;
+    let storedCover;
     let customCoverLastChanged = Number(currentUser.custom_cover_last_changed || 0);
     let customCoverCooldownDays = Number(currentUser.custom_cover_cooldown_days || 0);
     if (typeof coverImage === "string") {
@@ -8481,10 +8600,18 @@ async function api(request, response, url) {
           if (!animatedCover) {
             return error(response, 400, "Bìa động cần là GIF hoặc MP4 hợp lệ, tối đa 150 KB và 960 px mỗi cạnh. Video tối đa 5 giây.");
           }
-          const hash = crypto.createHash("sha256").update(animatedCover.bytes).digest("hex");
+          const hash = uploadStorage
+            ? sha(crypto.randomBytes(32))
+            : sha(animatedCover.bytes);
           newCoverImage = `/api/namecard-cover/${user.id}/${hash}.${animatedCover.extension}`;
+          if (uploadStorage) storedCover = animatedCover.bytes;
         } else if (trimmedCover.length > 250000) {
           return error(response, 400, "Dung lượng ảnh bìa quá lớn (tối đa ~150KB). Vui lòng nén hoặc chọn ảnh nhỏ hơn.");
+        } else if (uploadStorage && trimmedCover !== currentUser.cover_image) {
+          const photo = decodeTreeImageDataUrl(trimmedCover, 187_500);
+          if (!photo) return error(response, 400, "Ảnh bìa cần là PNG, JPG hoặc WebP hợp lệ.");
+          newCoverImage = `/api/namecard-cover/${user.id}/${sha(crypto.randomBytes(32))}.${photo.ext}`;
+          storedCover = photo.buf;
         } else {
           newCoverImage = trimmedCover;
         }
@@ -8593,8 +8720,27 @@ async function api(request, response, url) {
     }
 
     let savingCover = false;
+    let appliedCover = false;
+    const uploadedCoverPaths = [];
     try {
-      if (animatedCover && newCoverImage !== currentUser.cover_image) {
+      if (storedCover) {
+        uploadedCoverPaths.push(newCoverImage);
+        await uploadStorage.write(newCoverImage, storedCover);
+        const thumbnail = typeof coverThumbnail === "string" && coverThumbnail.length < 50_000
+          ? decodeTreeImageDataUrl(coverThumbnail, 37_500)
+          : null;
+        if (animatedCover && thumbnail?.ext === "webp") {
+          const thumbnailPath = `${newCoverImage}/thumb`;
+          uploadedCoverPaths.push(thumbnailPath);
+          await uploadStorage.write(thumbnailPath, thumbnail.buf);
+        }
+        const latest = db.prepare("SELECT cover_image FROM users WHERE id=?").get(user.id);
+        if (!latest || latest.cover_image !== currentUser.cover_image) {
+          await discardStoredUploads(uploadedCoverPaths);
+          return error(response, 409, "Ảnh bìa đã được cập nhật ở phiên khác. Vui lòng thử lại.");
+        }
+      }
+      if (!storedCover && animatedCover && newCoverImage !== currentUser.cover_image) {
         db.exec("BEGIN");
         savingCover = true;
       }
@@ -8628,12 +8774,15 @@ async function api(request, response, url) {
         db.exec("COMMIT");
         savingCover = false;
       }
+      appliedCover = true;
+      if (newCoverImage !== currentUser.cover_image) await discardStoredCover(currentUser.cover_image);
       if ((newCoverImage !== (currentUser.cover_image || "default") || newFrame !== (currentUser.namecard_frame || "default")) && handbook?.recordSpecialQuestProgress) {
         try { handbook.recordSpecialQuestProgress(db, user.id, "profile", 1, `profile:${Date.now()}`); } catch (_) { }
       }
       recordUserActivity(user.id);
     } catch (e) {
       if (savingCover) db.exec("ROLLBACK");
+      if (!appliedCover && uploadedCoverPaths.length) await discardStoredUploads(uploadedCoverPaths);
       if (e.message && (e.message.includes("UNIQUE") || e.message.includes("student_id"))) {
         return error(response, 400, "Mã số sinh viên đã có người sử dụng");
       }
@@ -9311,15 +9460,21 @@ async function api(request, response, url) {
     return { ext, buf };
   }
 
-  function writeTreePhotoFile(userId, suffix, ext, buf) {
-    fs.mkdirSync(TREE_PHOTO_DIR, { recursive: true });
+  async function writeTreePhotoFile(userId, suffix, ext, buf, pending) {
     const token = crypto.randomBytes(12).toString("hex");
     const filename = `u${Number(userId)}_${token}_${suffix}.${ext}`;
-    fs.writeFileSync(path.join(TREE_PHOTO_DIR, filename), buf);
-    return `${TREE_PHOTO_URL_PREFIX}${filename}`;
+    const url = `${TREE_PHOTO_URL_PREFIX}${filename}`;
+    if (uploadStorage) {
+      pending.push(url);
+      await uploadStorage.write(url, buf);
+    } else {
+      fs.mkdirSync(TREE_PHOTO_DIR, { recursive: true });
+      fs.writeFileSync(path.join(TREE_PHOTO_DIR, filename), buf);
+    }
+    return url;
   }
 
-  function cleanupOrphanedTreePhotoUrls(urls) {
+  async function cleanupOrphanedTreePhotoUrls(urls) {
     if (!Array.isArray(urls)) return;
     const seen = new Set();
     for (const url of urls) {
@@ -9329,6 +9484,7 @@ async function api(request, response, url) {
       if (!/^[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$/.test(basename)) continue;
       const inUse = db.prepare("SELECT 1 FROM christmas_tree_ornaments WHERE photo_data = ? OR photo_full_data = ? LIMIT 1").get(url, url);
       if (inUse) continue;
+      if (uploadStorage) await discardStoredUploads([url]);
       try {
         const target = path.join(TREE_PHOTO_DIR, basename);
         if (fs.existsSync(target)) fs.unlinkSync(target);
@@ -9336,19 +9492,17 @@ async function api(request, response, url) {
     }
   }
 
-  const treePhotoServeMatch = pathName.match(/^\/api\/christmas-tree\/photos\/([a-zA-Z0-9_-]+\.(webp|png|jpe?g))$/);
+  const treePhotoServeMatch = TREE_PHOTO_PATH.exec(pathName);
   if (method === "GET" && treePhotoServeMatch) {
     const filename = treePhotoServeMatch[1];
-    const ext = treePhotoServeMatch[2].toLowerCase();
     const filePath = path.join(TREE_PHOTO_DIR, filename);
-    if (!fs.existsSync(filePath)) {
-      return error(response, 404, "Không tìm thấy ảnh Polaroid.");
-    }
     try {
-      const data = fs.readFileSync(filePath);
-      const mime = ext === "webp" ? "image/webp" : (ext === "png" ? "image/png" : "image/jpeg");
+      const referenced = uploadStorage && db.prepare("SELECT 1 FROM christmas_tree_ornaments WHERE photo_data = ? OR photo_full_data = ? LIMIT 1").get(pathName, pathName);
+      const stored = referenced && await uploadStorage.read(pathName);
+      const data = stored || (fs.existsSync(filePath) && fs.readFileSync(filePath));
+      if (!data) return error(response, 404, "Không tìm thấy ảnh Polaroid.");
       response.writeHead(200, {
-        "Content-Type": mime,
+        "Content-Type": mediaInfo(pathName).contentType,
         "Content-Length": data.length,
         "Cache-Control": "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff"
@@ -9377,6 +9531,8 @@ async function api(request, response, url) {
       return error(response, 403, "Sự kiện trang trí cây thông Giáng sinh 2026 đã kết thúc.");
     }
 
+    const pendingPhotos = [];
+    let savedPhotos = false;
     try {
       const body = await readJSON(request);
       if (decorationsClosed()) return error(response, 403, "Đã hết thời gian trang trí cây thông.");
@@ -9456,10 +9612,10 @@ async function api(request, response, url) {
               if (!decodedFull) {
                 return error(response, 400, "Ảnh Polaroid độ phân giải cao không hợp lệ hoặc vượt quá ~180KB.");
               }
-              photoData = writeTreePhotoFile(user.id, "t", decodedThumb.ext, decodedThumb.buf);
-              photoFullData = writeTreePhotoFile(user.id, "hd", decodedFull.ext, decodedFull.buf);
+              photoData = await writeTreePhotoFile(user.id, "t", decodedThumb.ext, decodedThumb.buf, pendingPhotos);
+              photoFullData = await writeTreePhotoFile(user.id, "hd", decodedFull.ext, decodedFull.buf, pendingPhotos);
             } else {
-              const url = writeTreePhotoFile(user.id, "hd", decodedThumb.ext, decodedThumb.buf);
+              const url = await writeTreePhotoFile(user.id, "hd", decodedThumb.ext, decodedThumb.buf, pendingPhotos);
               photoData = url;
               photoFullData = url;
             }
@@ -9531,6 +9687,14 @@ async function api(request, response, url) {
         spot = pickChristmasTreeSpot(slotKind, rawStyle, others);
       }
 
+      if (pendingPhotos.length) {
+        const latest = db.prepare("SELECT id, photo_data, photo_full_data FROM christmas_tree_ornaments WHERE user_id=? AND slot_kind=?").get(user.id, slotKind);
+        if (latest?.id !== existing?.id || latest?.photo_data !== existing?.photo_data || latest?.photo_full_data !== existing?.photo_full_data) {
+          await discardStoredUploads(pendingPhotos);
+          return error(response, 409, "Ảnh đã được cập nhật ở phiên khác. Vui lòng thử lại.");
+        }
+      }
+
       db.prepare(`
         INSERT INTO christmas_tree_ornaments (
           user_id, slot_kind, item_style, item_finish, message, photo_data, photo_full_data, card_name, card_year,
@@ -9568,6 +9732,7 @@ async function api(request, response, url) {
         isSealed
       );
 
+      savedPhotos = true;
       const todayVNTree = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
       if (!existing && todayVNTree <= "2026-12-24") {
         const oneTime = db.prepare("INSERT OR IGNORE INTO special_quest_events(user_id,event_key,reference_key) VALUES(?,?,?)")
@@ -9582,7 +9747,7 @@ async function api(request, response, url) {
         const replaced = [];
         if (existing.photo_data && existing.photo_data !== photoData) replaced.push(existing.photo_data);
         if (existing.photo_full_data && existing.photo_full_data !== photoFullData) replaced.push(existing.photo_full_data);
-        cleanupOrphanedTreePhotoUrls(replaced);
+        await cleanupOrphanedTreePhotoUrls(replaced);
       }
 
       return json(response, 200, {
@@ -9591,6 +9756,7 @@ async function api(request, response, url) {
         ...buildChristmasTreePayload(user)
       });
     } catch (e) {
+      if (!savedPhotos && pendingPhotos.length) await discardStoredUploads(pendingPhotos);
       if (e && e.message === "PAYLOAD_TOO_LARGE") {
         return error(response, 413, "Dữ liệu tải lên quá lớn.");
       }
@@ -9677,7 +9843,7 @@ async function api(request, response, url) {
     }
 
     db.prepare("DELETE FROM christmas_tree_ornaments WHERE id = ?").run(itemId);
-    cleanupOrphanedTreePhotoUrls([existing.photo_data, existing.photo_full_data]);
+    await cleanupOrphanedTreePhotoUrls([existing.photo_data, existing.photo_full_data]);
     return json(response, 200, {
       ok: true,
       message: "Đã gỡ khỏi cây thông Giáng sinh.",
@@ -14302,6 +14468,12 @@ function serveStatic(request, response, url) {
     headers["Vary"] = "Accept";
   }
 
+  if (progress.enabled && relative === "/index.html") {
+    const html = fs.readFileSync(file,"utf8").replace("</head>",'<link rel="stylesheet" href="/public/assets/points/journey.css?v='+APP_BUILD_ID+'"><script src="/public/assets/points/journey.js?v='+APP_BUILD_ID+'" defer></script></head>');
+    response.writeHead(200,headers);
+    response.end(request.method==="HEAD" ? undefined : html);
+    return;
+  }
   if (headers["ETag"] && request.headers["if-none-match"] === etag) {
     response.writeHead(304, headers);
     response.end();
