@@ -2028,7 +2028,7 @@ function recordUserActivity(userId) {
 }
 
 function checkInactivityWarning(user) {
-  if (!user || !user.id || user.role === "admin") return null;
+  if (!user || !user.id || ["admin", "lecturer", "ta"].includes(user.role)) return null;
   const now = Date.now();
   const lastActive = Number(user.last_active_at) || (user.created_at ? Date.parse(user.created_at) : now) || now;
   const inactiveDays = Math.floor((now - lastActive) / (24 * 60 * 60 * 1000));
@@ -2047,7 +2047,7 @@ function checkInactivityWarning(user) {
 function deleteUserPermanently(userId) {
   if (!userId) return false;
   const target = db.prepare("SELECT id, role, email, cover_image FROM users WHERE id = ?").get(userId);
-  if (!target || target.role === 'admin') return false;
+  if (!target || ["admin", "lecturer", "ta"].includes(target.role)) return false;
 
   db.exec("PRAGMA foreign_keys = OFF;");
   try {
@@ -2135,7 +2135,7 @@ function cleanupInactiveAccounts() {
     const inactiveUsers = db.prepare(`
       SELECT id, email, role 
       FROM users 
-      WHERE role NOT IN ('admin')
+      WHERE role NOT IN ('admin', 'lecturer', 'ta')
         AND display_name != 'Vô danh'
         AND email NOT LIKE '%@deleted.%'
         AND last_active_at IS NOT NULL 
@@ -5676,7 +5676,7 @@ async function api(request, response, url) {
     const now = Date.now();
     const lastActive = Number(user.last_active_at) || (user.created_at ? Date.parse(user.created_at) : now) || now;
     const inactiveDays = Math.floor((now - lastActive) / (24 * 60 * 60 * 1000));
-    if (inactiveDays >= 90 && user.role !== "admin") {
+    if (inactiveDays >= 90 && !["admin", "lecturer", "ta"].includes(user.role)) {
       deleteUserPermanently(user.id);
       return error(response, 403, "Tài khoản của bạn đã bị xoá vĩnh viễn do không hoạt động trong 90 ngày.");
     }
