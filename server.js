@@ -314,6 +314,13 @@ db.exec(`
     created_by INTEGER REFERENCES users(id),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+  CREATE TABLE IF NOT EXISTS community_topics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT UNIQUE NOT NULL,
+    status TEXT NOT NULL DEFAULT 'approved',
+    created_by INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
   CREATE TABLE IF NOT EXISTS saved_posts (
     user_id INTEGER REFERENCES users(id),
     post_id INTEGER REFERENCES posts(id),
@@ -2106,22 +2113,35 @@ setInterval(cleanupInactiveAccounts, 24 * 60 * 60 * 1000);
 const defaultTopics = [
   "Đề tài", "Lý thuyết", "Phương pháp",
   "Dữ liệu & phân tích", "Viết nghiên cứu",
-  "Tài liệu", "Thảo luận chung",
-  "Giải đáp lớp học",
-  "Công nghệ & Lập trình",
-  "Kinh tế & Tài chính",
-  "Khoa học tự nhiên",
-  "Khoa học xã hội & Nhân văn",
-  "Ngoại ngữ & Học thuật",
-  "Kỹ năng & Nghề nghiệp",
-  "Đọc sách & Viết lách",
-  "Y sinh & Sức khỏe",
-  "Nghệ thuật & Thiết kế",
-  "Đời sống sinh viên"
+  "Tài liệu", "Thảo luận chung"
 ];
 for (const t of defaultTopics) {
   db.prepare(`INSERT OR IGNORE INTO topics (name, status) VALUES (?, 'approved')`).run(t);
 }
+
+const defaultCommunityTopics = [
+  "Giải đáp lớp học",
+  "Công nghệ thông tin",
+  "Kinh tế học",
+  "Tài chính",
+  "Khoa học tự nhiên",
+  "Khoa học xã hội",
+  "Ngoại ngữ",
+  "Kỹ năng học tập",
+  "Đọc sách",
+  "Y sinh",
+  "Nghệ thuật",
+  "Đời sống sinh viên"
+];
+for (const ct of defaultCommunityTopics) {
+  db.prepare(`INSERT OR IGNORE INTO community_topics (name, status) VALUES (?, 'approved')`).run(ct);
+}
+// Keep post topics and community topics strictly separated
+try {
+  const placeholders = defaultCommunityTopics.map(() => "?").join(",");
+  db.prepare(`DELETE FROM topics WHERE created_by IS NULL AND name IN (${placeholders})`).run(...defaultCommunityTopics);
+  db.prepare(`DELETE FROM topics WHERE created_by IS NULL AND name IN ('Công nghệ & Lập trình','Kinh tế & Tài chính','Khoa học xã hội & Nhân văn','Ngoại ngữ & Học thuật','Kỹ năng & Nghề nghiệp','Đọc sách & Viết lách','Y sinh & Sức khỏe','Nghệ thuật & Thiết kế')`).run();
+} catch { }
 
 const attempts = new Map();
 function getClientIp(request) {
@@ -8960,6 +8980,66 @@ async function api(request, response, url) {
     });
   }
 
+  if (method === "GET" && pathName === "/api/community-topics") {
+    const viewer = sessionFrom(request);
+    const rows = db
+      .prepare(
+        isAdmin(viewer)
+          ? `SELECT t.*, u.display_name FROM community_topics t LEFT JOIN users u ON u.id=t.created_by ORDER BY t.status DESC, t.created_at ASC`
+          : `SELECT t.* FROM community_topics t WHERE t.status='approved' ORDER BY t.created_at ASC`
+      )
+      .all();
+    return json(response, 200, {
+      topics: rows.map(t => ({
+        id: t.id,
+        name: t.name,
+        status: t.status,
+        createdBy: t.display_name,
+        createdAt: t.created_at.replace(" ", "T") + "Z",
+      }))
+    }, { ETag: "auto", "Cache-Control": "private, no-cache" });
+  }
+  if (method === "POST" && pathName === "/api/community-topics") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    if (!rateLimit(`commtopic:${user.id}`, 5, 60 * 60 * 1000))
+      return error(response, 429, "Bạn đề xuất chủ đề cộng đồng quá nhiều, thử lại sau.");
+    const { name } = await readJSON(request);
+    try {
+      const trimmed = typeof name === "string" ? name.trim() : "";
+      if (trimmed.length < 3 || trimmed.length > 50) {
+        return error(response, 400, "Tên chủ đề cộng đồng phải từ 3 đến 50 ký tự.");
+      }
+      if (trimmed.includes("&")) {
+        return error(response, 400, "Mỗi chủ đề cộng đồng chỉ đại diện 1 khía cạnh, không ghép bằng dấu '&'.");
+      }
+      const existing = db.prepare("SELECT * FROM community_topics WHERE name COLLATE NOCASE = ?").get(trimmed);
+      if (existing) {
+        return error(response, 400, "Chủ đề cộng đồng này đã tồn tại.");
+      }
+      const isTaOrAdmin = isAdmin(user);
+      db.prepare("INSERT INTO community_topics (name, status, created_by) VALUES (?, ?, ?)")
+        .run(trimmed, isTaOrAdmin ? "approved" : "pending", user.id);
+      return json(response, 200, { ok: true, status: isTaOrAdmin ? "approved" : "pending" });
+    } catch (e) {
+      return error(response, 500, "Lỗi khi thêm chủ đề cộng đồng: " + e.message);
+    }
+  }
+  const adminCommTopicMatch = pathName.match(/^\/api\/admin\/community-topics\/(\d+)\/review$/);
+  if (method === "POST" && adminCommTopicMatch) {
+    const admin = requireAdmin(request, response);
+    if (!admin || !requireCsrf(request, response, admin)) return;
+    const id = Number(adminCommTopicMatch[1]);
+    const { action } = await readJSON(request);
+    const found = db.prepare("SELECT id FROM community_topics WHERE id=?").get(id);
+    if (!found) return error(response, 404, "Không tìm thấy chủ đề cộng đồng.");
+    if (action === "approve") {
+      db.prepare("UPDATE community_topics SET status='approved' WHERE id=?").run(id);
+    } else {
+      db.prepare("DELETE FROM community_topics WHERE id=?").run(id);
+    }
+    return json(response, 200, { ok: true });
+  }
   if (method === "GET" && pathName === "/api/topics") {
     const viewer = sessionFrom(request);
     const rows = db

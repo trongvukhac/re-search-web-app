@@ -31971,30 +31971,36 @@ function openCreateCommunityModal() {
   const publicRadio = document.querySelector('input[name="newCommPrivacy"][value="public"]');
   if (publicRadio) publicRadio.checked = true;
   renderCreateCommTopics();
+  void loadCommunityTopics();
   updateCreateCommPreview();
   goCreateCommStep(1);
   modal.showModal();
 }
 
+let communityTopicsList = [];
+async function loadCommunityTopics() {
+  try {
+    const data = await requestAPI("/api/community-topics");
+    if (data && Array.isArray(data.topics)) {
+      communityTopicsList = data.topics.filter(t => t.status === "approved").map(t => t.name);
+      renderCreateCommTopics();
+    }
+  } catch { }
+}
+
 const COMM_TOPIC_ICONS = {
   "Giải đáp lớp học": "🎓",
-  "Công nghệ & Lập trình": "💻",
-  "Kinh tế & Tài chính": "💹",
+  "Công nghệ thông tin": "💻",
+  "Kinh tế học": "📈",
+  "Tài chính": "💹",
   "Khoa học tự nhiên": "🔬",
-  "Khoa học xã hội & Nhân văn": "🏛️",
-  "Ngoại ngữ & Học thuật": "🗣️",
-  "Kỹ năng & Nghề nghiệp": "🚀",
-  "Đọc sách & Viết lách": "📖",
-  "Y sinh & Sức khỏe": "🧬",
-  "Nghệ thuật & Thiết kế": "🎨",
+  "Khoa học xã hội": "🏛️",
+  "Ngoại ngữ": "🗣️",
+  "Kỹ năng học tập": "🚀",
+  "Đọc sách": "📖",
+  "Y sinh": "🧬",
+  "Nghệ thuật": "🎨",
   "Đời sống sinh viên": "🌱",
-  "Đề tài": "🎯",
-  "Lý thuyết": "📐",
-  "Phương pháp": "🧭",
-  "Dữ liệu & phân tích": "📊",
-  "Viết nghiên cứu": "✍️",
-  "Tài liệu": "📚",
-  "Thảo luận chung": "💬",
 };
 
 function goCreateCommStep(step) {
@@ -32012,7 +32018,7 @@ function renderCreateCommTopics() {
   if (nextBtn) nextBtn.disabled = !selected;
 
   const q = ($("#createCommTopicSearch")?.value || "").trim().toLowerCase();
-  const baseTopics = Array.isArray(topics) && topics.length ? topics : Object.keys(COMM_TOPIC_ICONS);
+  const baseTopics = communityTopicsList.length ? communityTopicsList : Object.keys(COMM_TOPIC_ICONS);
   const filtered = baseTopics.filter((t) => !q || t.toLowerCase().includes(q));
   if (!filtered.length) {
     grid.innerHTML = `<p class="empty-state" style="width:100%;">Không tìm thấy chủ đề phù hợp. Bạn có thể đề xuất chủ đề mới!</p>`;
@@ -32039,8 +32045,39 @@ function selectCreateCommTopic(topicName) {
 }
 
 function openProposeTopicFromCommWizard() {
-  $("#proposeTopicModal")?.showModal();
+  if ($("#proposeCommTopicName")) $("#proposeCommTopicName").value = "";
+  $("#proposeCommTopicModal")?.showModal();
 }
+
+async function submitProposeCommTopic() {
+  const input = $("#proposeCommTopicName");
+  const name = (input?.value || "").trim();
+  if (name.length < 3) {
+    toast("Tên chủ đề cộng đồng tối thiểu 3 ký tự.");
+    return;
+  }
+  if (name.includes("&")) {
+    toast("Mỗi chủ đề chỉ đại diện 1 khía cạnh, không ghép bằng dấu '&'.");
+    return;
+  }
+  try {
+    const res = await requestAPI("/api/community-topics", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+    $("#proposeCommTopicModal")?.close();
+    if (res.status === "approved") {
+      toast("Đã thêm chủ đề cộng đồng mới!");
+      await loadCommunityTopics();
+      selectCreateCommTopic(name);
+    } else {
+      toast("Đã gửi đề xuất chủ đề cộng đồng! Chờ Quản trị viên duyệt.");
+    }
+  } catch (err) {
+    toast(err.message || "Không thể gửi đề xuất chủ đề.");
+  }
+}
+window.submitProposeCommTopic = submitProposeCommTopic;
 
 function handleCreateCommNameInput() {
   const nameInput = $("#newCommName");
@@ -33033,6 +33070,19 @@ function openCommColorEditor(mode, field) {
   if ($("#rcwHueVal")) $("#rcwHueVal").textContent = String(hsl.h);
   if ($("#rcwSatVal")) $("#rcwSatVal").textContent = String(hsl.s);
   if ($("#rcwHexInput")) $("#rcwHexInput").value = initHex.toUpperCase();
+  const quickWrap = $("#rcwQuickSwatches");
+  if (quickWrap) {
+    const quickColors = ["#2F7A5B", "#2563EB", "#7C3AED", "#DB2777", "#EA580C", "#0F766E", "#D97706", "#DC2626", "#EEF5F1", "#1E293B"];
+    quickWrap.innerHTML = quickColors.map((c) =>
+      `<button type="button" class="rcw-quick-swatch ${c.toUpperCase() === initHex.toUpperCase() ? "is-active" : ""}" data-hex="${c}" style="background:${c};" title="${c}"></button>`
+    ).join("");
+    quickWrap.querySelectorAll("button[data-hex]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if ($("#rcwHexInput")) $("#rcwHexInput").value = btn.dataset.hex;
+        syncCommColorFromHexInput();
+      });
+    });
+  }
   renderCommColorModalPreview();
   if (!modal.open) modal.showModal();
 }
@@ -33063,6 +33113,14 @@ function syncCommColorFromHexInput() {
 
 function renderCommColorModalPreview() {
   const hex = _rcwColorCtx.hex || "#2f7a5b";
+  const h = Number($("#rcwHueRange")?.value || 0);
+  const satEl = $("#rcwSatRange");
+  if (satEl) {
+    satEl.style.background = `linear-gradient(90deg, #94a3b8, hsl(${h}, 100%, 50%))`;
+  }
+  document.querySelectorAll("#rcwQuickSwatches button[data-hex]").forEach((b) => {
+    b.classList.toggle("is-active", (b.dataset.hex || "").toUpperCase() === hex.toUpperCase());
+  });
   const bar = $("#rcwColorSwatchBar");
   const card = $("#rcwColorPreviewCard");
   const banner = $("#rcwColorPreviewBanner");
