@@ -2088,6 +2088,7 @@ window.openStreakShieldModal = async function () {
 
     const b1 = document.getElementById("streakShieldsCount");
     const b2 = document.getElementById("journeyShieldsCount");
+    $("#feedShieldCount").textContent = `${count}/${max}`;
     if (b1) b1.textContent = `${count}/${max}`;
     if (b2) b2.textContent = `${count}/${max}`;
 
@@ -2245,6 +2246,8 @@ function normalizePost(p) {
     author: p.isAuthor ? ("Bạn" + (p.isAnonymous || p.anonymous ? " (Ẩn danh)" : "")) : (authorObj.displayName || p.author),
     authorRole: authorObj.role || p.authorRole,
     streakTier: Number(authorObj.streakTier || p.streakTier || 0),
+    namecardFrame: authorObj.namecardFrame || p.namecardFrame || "default",
+    authorLevel: authorObj.level ?? p.authorLevel ?? null,
     initials: authorObj.initials || p.initials,
     time: formatTime(p.createdAt),
     createdAt: p.createdAt,
@@ -2854,7 +2857,11 @@ async function hydrateServer(force = false) {
       (typeof getCachedUser === "function" && getCachedUser())
     );
     const contribsPromise = hasHintedSession ? requestAPI("/api/me/contributions").catch(() => null) : null;
-    const postsPromise = requestAPI("/api/posts").catch(() => ({ posts: [] }));
+    const homeRequest = !currentActiveRoute || currentActiveRoute==="home";
+    const group = currentForumCommunitySlug;
+    const postsPromise = homeRequest
+      ? loadFeed(true).then(() => ({posts:null}))
+      : requestAPI(group ? "/api/posts?community=" + encodeURIComponent(group) : "/api/posts").catch(() => ({posts:[] }));
     const docsPromise = requestAPI("/api/documents").catch(() => ({ documents: [] }));
     const leaderboardPromise = requestAPI("/api/leaderboard").catch(() => null);
     const topicsPromise = requestAPI("/api/topics").catch(() => ({ topics: [] }));
@@ -2862,11 +2869,12 @@ async function hydrateServer(force = false) {
 
     const current = await sessionPromise;
     csrfToken = current.csrfToken;
-    if (current.user?.role==="admin") {
-      location.replace("/api/admin/preview"+location.search+location.hash);
+    if (current.user?.role!=="admin") {
+      location.replace("/"+location.hash);
       return;
     }
     applySession(current.user);
+    if (homeRequest) refreshFeedActivity();
     if (current.user?.limitedItems?.studyBackgrounds) {
       window.handbookUnlockedStudyBackgrounds = current.user.limitedItems.studyBackgrounds;
     }
@@ -2899,7 +2907,7 @@ async function hydrateServer(force = false) {
       const commParam = new URLSearchParams(window.location.search).get("community");
       const targetSlug = (reMatch && reMatch[1]) || commParam;
 
-      if (targetSlug && typeof selectForumCommunity === "function") {
+      if (targetSlug && currentForumCommunitySlug !== targetSlug && typeof selectForumCommunity === "function") {
         selectForumCommunity(targetSlug, false);
       } else if (typeof updateCommunityHeroBanner === "function" && currentForumCommunitySlug) {
         updateCommunityHeroBanner();
@@ -2912,7 +2920,7 @@ async function hydrateServer(force = false) {
       renderTopicsDropdown();
     }
 
-    if (postsData.posts) {
+    if (postsData.posts && group === currentForumCommunitySlug && currentActiveRoute !== "home") {
       posts = postsData.posts.map(normalizePost);
       window.allGlobalPosts = posts;
       lastForumFeedRefreshAt = Date.now();
@@ -2956,6 +2964,8 @@ async function hydrateServer(force = false) {
       });
       if (!currentActiveRoute || currentActiveRoute === "documents") renderDocuments();
     }
+
+    if (homeRequest && currentActiveRoute === "home") renderHome();
 
     if (current.authenticated) {
       const user = current.user;
@@ -3021,7 +3031,7 @@ async function hydrateServer(force = false) {
                        </div>
                        <p class="empty-state-title">Chưa có bài thảo luận nào được lưu</p>
                        <p class="empty-state-desc">Khi đọc các bài thảo luận trên diễn đàn, nhấn <b>★ Lưu</b> để đánh dấu và xem lại thuận tiện tại đây.</p>
-                       <button type="button" class="button button-outline button-sm" onclick="go('forum')">Khám phá Diễn đàn thảo luận →</button>
+                       <button type="button" class="button button-outline button-sm" onclick="go('home')">Xem Bảng tin</button>
                      </div>`;
               } else {
                 const normalizedSaved = savedData.posts.map(normalizePost);
@@ -3404,6 +3414,24 @@ function getEditedIndicator(editedAt) {
   </span>`;
 }
 
+function renderAuthorLevelBadge(level) {
+  if (level == null || level === "") return "";
+  if (window.rsJourney && typeof window.rsJourney.badge === "function") {
+    return window.rsJourney.badge(level);
+  }
+  return `<span class="rs-author-lv-badge">Lv.${Number(level)}</span>`;
+}
+
+function renderAvatarWithFrame(initials, streakTier, anonymous, role, frameId, ncAttr = "", sizeClass = "avatar-sm") {
+  const safeInitials = escapeHTML(initials || "?");
+  const avatarCls = `avatar ${sizeClass} ${getAvatarClass(streakTier, anonymous, role)}`;
+  const activeFrame = (!anonymous && frameId && frameId !== "default" && frameId !== "none") ? frameId : "";
+  if (!activeFrame) {
+    return `<span class="${avatarCls}" ${ncAttr}>${safeInitials}</span>`;
+  }
+  return `<span class="author-avatar-ring" data-frame-ring="${escapeHTML(activeFrame)}" ${ncAttr}><span class="${avatarCls}">${safeInitials}</span></span>`;
+}
+
 function postCard(post) {
   const adminBtns =
     session?.role === "admin"
@@ -3413,9 +3441,6 @@ function postCard(post) {
         </div>`
       : "";
   const editBtn = post.isAuthor ? renderEditBtn(post.id, post.createdAt, 'posts') : "";
-  const pinnedIcon = post.isPinned
-    ? `<span title="Đã ghim" style="color:var(--primary); display: inline-flex; align-items: center; margin-right: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg></span>`
-    : "";
   const authorUserId = (!post.anonymous && post.authorId) ? post.authorId : "";
   const ncAttr = authorUserId ? `data-namecard-user-id="${authorUserId}" style="cursor: pointer;" title="Xem thẻ tên"` : "";
   const linkedDocs = post.linkedDocuments || (post.linkedDocument ? [post.linkedDocument] : []);
@@ -3435,39 +3460,25 @@ function postCard(post) {
         ${post.community.privacy === 'private' ? '<span class="comm-tag-lock" title="Cộng đồng riêng tư"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>' : ''}
       </span>`
     : "";
-  const isQuoteSharePost = String(post.title || "").startsWith("Trích dẫn từ ") || String(post.content || "").includes("Nguồn:") && String(post.content || "").includes("<blockquote");
-  return `<article class="post-card ${post.authorRole === "admin" ? "admin-post" : ""}" data-post-id="${post.id}" style="position: relative;">
-    ${adminBtns}${editBtn}
-    <span class="avatar avatar-xs ${getAvatarClass(post.streakTier, post.anonymous, post.authorRole)}" ${ncAttr}>${post.initials}</span>
-    <div>
-      <div class="post-meta" style="${post.lecturerRecommended ? 'margin: 0 0 2px 0;' : 'margin: 4px 0 2px 0;'}">
-        <div style="line-height: 1.2;">${pinnedIcon}<b class="${getNameClass(post.streakTier)}" ${ncAttr}>${escapeHTML(post.author)}</b>${post.authorRole === "lecturer" ? ' <span style="color: var(--primary); font-weight: 700; margin-left: 4px; font-size: 11px;">[Giảng viên]</span>' : ""}${post.anonymous ? " · Ẩn danh" : ""}${isQuoteSharePost ? ' <span style="color: var(--orange, #c58536); font-weight: 600;">đã chia sẻ một trích dẫn</span>' : ""} · ${post.time}${getEditedIndicator(post.editedAt)}</div>
-        ${commBadge ? `<div class="post-author-comm-row">${commBadge}</div>` : ""}
-        ${post.lecturerRecommended ? '<div style="font-size: 11px; color: var(--primary); font-weight: 600; margin-top: 3px; display: flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg> Giảng viên đề xuất</div>' : ''}
-      </div>
-      <h3 style="margin-top: 0;">${escapeHTML(post.title)}</h3>
-      <div class="post-copy-preview">${escapeHTML(post.excerpt)}</div>
-    </div>
-    <div class="post-stats">
-      <div class="post-stats-tags">
-        <span class="post-tag">${post.topic}</span>
-        ${docBadge}
-      </div>
-      <div class="post-stats-metrics">
-        <span class="post-stat-item stat-views" title="${post.readCount || 0} lượt đọc">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>${post.readCount || 0}</span>
-        </span>
-        <span class="post-stat-item stat-comments" title="${post.responses || 0} phản hồi">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>${post.responses || 0}</span>
-        </span>
-        <span class="post-stat-item stat-votes" title="${post.upvotes || 0} lượt vote">
-          <svg class="icon-upvote-svg" width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 4 3 20 21 20"/></svg>
-          <span>${post.upvotes || 0}</span>
-        </span>
+
+  return `<article class="post-card journal-entry ${post.isPinned ? "is-pinned-entry" : ""}" data-post-id="${post.id}">
+    <header><span class="journal-source">${commBadge || "RE:SEARCH"} <span> / </span> ${escapeHTML(post.topic || "Thảo luận")}</span>${post.isPinned ? '<span class="journal-pin">📌 Ghim bởi Ban điều hành</span>' : ""}</header>
+    <div class="journal-byline">
+      ${renderAvatarWithFrame(post.initials, post.streakTier, post.anonymous, post.authorRole, post.namecardFrame, ncAttr, "avatar-sm")}
+      <div class="journal-byline-meta">
+        <div class="journal-byline-name-row">
+          <b class="${post.anonymous ? "" : getNameClass(post.streakTier)}" ${ncAttr}>${escapeHTML(post.author)}</b>
+          ${!post.anonymous ? renderAuthorLevelBadge(post.authorLevel) : ""}
+          ${!post.anonymous && post.authorRole === "admin" ? '<span class="author-role-pill is-admin">Admin</span>' : ""}
+          ${!post.anonymous && post.authorRole === "lecturer" ? '<span class="author-role-pill is-lecturer">Giảng viên</span>' : ""}
+        </div>
+        <time>${escapeHTML(post.time)}</time>
       </div>
     </div>
+    <h3><a href="#post-${post.id}">${escapeHTML(post.title)}</a></h3>
+    <p class="journal-excerpt">${escapeHTML(post.excerpt)}</p>
+    ${docBadge}${post.lecturerRecommended?'<small>Giảng viên đề xuất</small>':""}
+    <footer><span>△ ${post.upvotes || 0} Hữu ích</span><span>${post.responses || 0} phản hồi</span><span>${post.readCount || 0} lượt đọc</span></footer>${adminBtns}${editBtn}
   </article>`;
 }
 
@@ -3677,71 +3688,168 @@ function renderPosts() {
 
   renderForumPagination(result.length, totalPages, forumCurrentPage);
 }
+for (const trigger of document.querySelectorAll("[data-feed-dialog]")) {
+  trigger.onclick = () => document.getElementById(trigger.dataset.feedDialog).showModal();
+}
+function toggleFeedRail(open) {
+  $("#feedRail").classList.toggle("mobile-expanded",open);
+  $("#showFeedRail").setAttribute("aria-expanded",String(open));
+  if (open) $("#hideFeedRail").focus(); else $("#showFeedRail").focus();
+}
+$("#showFeedRail").onclick=()=>toggleFeedRail(true);
+$("#hideFeedRail").onclick=()=>toggleFeedRail(false);
+let feedTopic = "";
+function selectFeedTopic(topic) {
+  feedTopic = topic;
+  const reset = $("#resetFeedTopic");
+  reset.hidden = !topic;
+  reset.textContent = topic + " ×";
+  $(".home-grid .main-column").scrollTop = 0;
+  loadFeed(true);
+}
+$("#resetFeedTopic").onclick = () => selectFeedTopic("");
+let feedCursor = null;
+let feedVersion = 0;
+let feedBusy = false;
+let feedRows = [];
+async function loadFeed(reset = false) {
+  if (!serverMode || (!reset && (feedBusy || !feedCursor))) return;
+  if (reset) feedVersion++;
+  const version = feedVersion;
+  feedBusy = true;
+  const more = $("#feedMore");
+  try {
+    const params = new URLSearchParams();
+    if (feedTopic) params.set("topic", feedTopic);
+    if (!reset && feedCursor) params.set("before", JSON.stringify(feedCursor));
+    const data = await requestAPI("/api/feed?" + params);
+    if (version !== feedVersion) return;
+    const rows = data.posts.map(normalizePost);
+    feedRows = reset ? rows : [...new Map([...feedRows,...rows].map(row=>[row.id,row])).values()];
+    feedCursor = data.next;
+    $("#homePostList").innerHTML = feedRows.map(postCard).join("") || '<p>Chưa có bài đăng.</p>';
+    more.hidden = !feedCursor;
+    more.textContent = "Xem thêm bài đăng";
+    if (currentActiveRoute === "home") {posts=feedRows;window.allGlobalPosts=posts;renderHome();}
+  } catch (err) {
+    console.error("Feed:",err.stack);
+    if (version === feedVersion) {more.hidden=false;more.textContent="Thử tải lại";}
+  } finally {if (version === feedVersion) feedBusy=false;}
+}
+$("#homePostList").addEventListener("click",e=>{
+  const card=e.target.closest("[data-post-id]");
+  if (card && !e.target.closest("button,a,.post-tag,[data-namecard-user-id]")) openDetail(Number(card.dataset.postId));
+});
+$("#feedMore").onclick=()=>loadFeed(!feedCursor);
+new IntersectionObserver(entries=>{
+  if (currentActiveRoute==="home" && entries.some(entry=>entry.isIntersecting)) loadFeed();
+}).observe($("#feedMore"));
+async function refreshFeedActivity() {
+  const uid=session?.id;
+  const week=$("#feedWeek"), meters=$("#feedMeters");
+  $("#homeContributionCard").querySelector(".streak-hero").hidden = !uid;
+  $("#btnStreakJourney").hidden = !uid || Boolean(window.rsJourney?.locked("handbook"));
+  if (!uid) {week.textContent="Đăng nhập để xem chuỗi tuần này.";meters.textContent="Đăng nhập để xem tiến độ hôm nay.";return;}
+  try {
+    const data=await requestAPI("/api/me/feed-activity");
+    if(session?.id!==uid) return;
+    const tier = data.streakTier ?? session.streakTier ?? 0;
+    const streak = data.streak ?? session.streak ?? 0;
+    $("#homeContributionCard").dataset.streakTier = tier;
+    $("#streakFlameHero").innerHTML = getFlameSVG(tier, 42);
+    $("#activityStreak").innerHTML = `${streak} <span>ngày</span>`;
+    $("#streakTierLabel").textContent = getStreakTitle(streak, tier);
+    $("#feedShieldCount").textContent = (data.shields ?? session.shields ?? 0) + "/" + (data.maxShields ?? 3);
+    week.innerHTML = Array.from({length: 7}, (_, i) => {
+      const date = new Date(Date.parse(data.start) + i * 86400000).toISOString().slice(0,10);
+      const active = data.days.includes(date);
+      const dayClass = "day" + (active ? " done" : "") + (date === data.today ? " today" : "");
+      return `<span class="${dayClass}" aria-label="${date}: ${active ? "đã ghi nhận" : "chưa ghi nhận"}"><i>${active ? "✓" : date.slice(-2)}</i>${["T2","T3","T4","T5","T6","T7","CN"][i]}</span>`;
+    }).join("");
+    const sessionGoal = Math.max(1, Number(studySettings.dailyGoalPomodoros) || 4);
+    const sessionsDone = Number(data.sessions ?? Math.floor((data.minutes || 0) / (studySettings.focusMinutes || 25)));
+    const sessionMarks = Array.from({ length: sessionGoal }, (_, i) => i + 1);
+    const meterItems = [
+      {
+        label: "Năng lượng",
+        value: Math.min(data.energy || 0, 100),
+        max: 100,
+        milestones: [25, 50, 100],
+        tone: "energy",
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+      },
+      {
+        label: "Tự học · phiên",
+        value: Math.min(sessionsDone, sessionGoal),
+        rawValue: sessionsDone,
+        max: sessionGoal,
+        milestones: sessionMarks,
+        tone: "study",
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+      },
+      {
+        label: "Điểm hoạt động",
+        value: Math.min(data.ap || 0, 15),
+        max: 15,
+        milestones: [5, 10, 15],
+        tone: "ap",
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 8.3l6-.8Z"/></svg>',
+      },
+    ];
+    const r = 28, cx = 36, cy = 36, startDeg = 215, sweepDeg = 290, gapDeg = 9;
+    const arcPath = (a0, a1) => {
+      if (a1 <= a0 + 0.2) return "";
+      const rad = (d) => (d - 90) * Math.PI / 180;
+      const x0 = cx + r * Math.cos(rad(a0)), y0 = cy + r * Math.sin(rad(a0));
+      const x1 = cx + r * Math.cos(rad(a1)), y1 = cy + r * Math.sin(rad(a1));
+      const large = (a1 - a0) > 180 ? 1 : 0;
+      return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+    };
+    meters.innerHTML = meterItems.map((m) => {
+      const displayVal = m.rawValue ?? m.value;
+      let prev = 0;
+      const segs = m.milestones.map((mark, idx) => {
+        const a0 = startDeg + (prev / m.max) * sweepDeg + (idx === 0 ? 0 : gapDeg / 2);
+        const a1 = startDeg + (mark / m.max) * sweepDeg - (idx === m.milestones.length - 1 ? 0 : gapDeg / 2);
+        const frac = Math.max(0, Math.min(1, (m.value - prev) / Math.max(0.0001, mark - prev)));
+        const fillEnd = a0 + (a1 - a0) * frac;
+        const doneCls = m.value >= mark ? "is-done" : "";
+        prev = mark;
+        return `<path class="meter-track" d="${arcPath(a0, a1)}"/>${frac > 0 ? `<path class="meter-fill ${doneCls}" d="${arcPath(a0, fillEnd)}"/>` : ""}`;
+      }).join("");
+      const tip = `${m.label}: ${displayVal}/${m.max} (Mốc: ${m.milestones.join(" · ")})`;
+      return `<div class="journal-meter meter-${m.tone}" title="${tip}">
+        <div class="meter-dial">
+          <svg viewBox="0 0 72 72" aria-hidden="true">${segs}</svg>
+          <span class="meter-core">${m.icon}</span>
+          <strong class="meter-pill">${displayVal}/${m.max}</strong>
+        </div>
+        <small>${m.label}</small>
+      </div>`;
+    }).join("");
+  } catch {if(session?.id===uid){week.textContent="Chưa tải được chuỗi.";meters.textContent="Chưa tải được tiến độ.";}}
+}
 function renderHome() {
   updateCommunityStats();
   if (typeof initHomeBannerStack === "function") initHomeBannerStack();
   if (typeof renderCurrentHomeLeaderboard === "function") renderCurrentHomeLeaderboard();
   else if (typeof loadAndRenderHomeLeaderboard === "function") loadAndRenderHomeLeaderboard();
-  const pool = (Array.isArray(window.allGlobalPosts) && window.allGlobalPosts.length > 0)
-    ? window.allGlobalPosts
-    : posts;
-  const visiblePosts = pool.filter((p) => p.status === "visible");
-  const unpinned = visiblePosts.filter((p) => !p.isPinned);
-  const homePosts = (unpinned.length > 0 ? unpinned : visiblePosts)
-    .sort((a, b) => (new Date(b.createdAt || 0) - new Date(a.createdAt || 0)) || (b.id - a.id))
-    .slice(0, 3);
-  const homeListEl = $("#homePostList");
-  if (homeListEl) {
-    if (homePosts.length === 0) {
-      homeListEl.innerHTML = `<div class="empty-state" style="padding: 24px; text-align: center; color: var(--muted, #64748b);">Chưa có thảo luận nào gần đây. Hãy là người đầu tiên đặt câu hỏi!</div>`;
-    } else {
-      homeListEl.innerHTML = homePosts.map(postCard).join("");
-      $$("#homePostList .post-card").forEach((el) =>
-        el.addEventListener("click", (e) => {
-          if (e.target.closest("[data-namecard-user-id]") || e.target.closest(".post-tag")) return;
-          openDetail(Number(el.dataset.postId));
-        }),
-      );
-    }
-  }
+  if (!serverMode) $("#homePostList").innerHTML = posts.slice(0,5).map(postCard).join("");
   const topicsHtml = topics
-    .map((t) => `<button class="topic" data-topic="${t}">${t}</button>`)
+    .map((t) => `<button class="topic" data-topic="${escapeHTML(t)}">${escapeHTML(t)}</button>`)
     .join("");
   $("#topicCloud").innerHTML = topicsHtml;
+  $("#dialogTopicCloud").innerHTML = topicsHtml;
 
   const mobileTopicCloud = $("#mobileTopicCloud");
   if (mobileTopicCloud) mobileTopicCloud.innerHTML = topicsHtml;
   $$(".topic").forEach((el) =>
     el.addEventListener("click", () => {
-      go("forum");
-      $("#topicFilter").value = el.dataset.topic;
-      renderPosts();
+      $("#feedTopicsModal")?.close();
+      if ($("#feedRail").classList.contains("mobile-expanded")) toggleFeedRail(false);
+      selectFeedTopic(el.dataset.topic);
     }),
   );
-
-  const pinnedPosts = posts.filter((p) => p.isPinned).slice(0, 3);
-  const pinnedContainer = $("#pinnedNotificationContainer");
-  if (pinnedContainer) {
-    if (pinnedPosts.length > 0) {
-      pinnedContainer.innerHTML = pinnedPosts
-        .map(
-          (p) => `
-        <section class="announcement" style="cursor: pointer; margin-bottom: 12px;" onclick="openDetail(${p.id})">
-          <div class="announcement-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"></line><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.89A2 2 0 0 1 15 10.77V6h1a1 1 0 0 0 0-2H8a1 1 0 0 0 0 2h1v4.77a2 2 0 0 1-1.11 1.79l-1.78.89A2 2 0 0 0 5 15.24Z"></path></svg></div>
-          <div style="flex: 1; min-width: 0;">
-            <p class="eyebrow">THÔNG BÁO ĐƯỢC GHIM</p>
-            <h2 style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHTML(p.title)}</h2>
-            <div class="post-copy-preview">${escapeHTML(p.excerpt)}</div>
-          </div>
-          <button class="arrow-circle" aria-label="Xem thông báo">→</button>
-        </section>
-      `
-        )
-        .join("");
-    } else {
-      pinnedContainer.innerHTML = "";
-    }
-  }
 
   const allContributions = [
     ...posts.map((p) => ({
@@ -3779,14 +3887,12 @@ function renderHome() {
 
   const globalRecent = $("#globalRecentContributions");
   if (globalRecent) {
-    globalRecent.innerHTML = topRecent
-      .map(
-        (c) => {
+    const contributionRow = (c) => {
           const authorUserId = (!c.anonymous && c.authorId) ? c.authorId : "";
           const ncAttr = authorUserId ? `data-namecard-user-id="${authorUserId}" style="cursor: pointer;" title="Xem thẻ tên"` : "";
           const clickFn = c.type === "post" ? `openDetail(${c.id})` : `viewDocumentById(${c.id})`;
           return `
-      <li style="cursor: pointer;" onclick="if (!event.target.closest('[data-namecard-user-id]')) ${clickFn}">
+      <li style="cursor: pointer;" onclick="if (!event.target.closest('[data-namecard-user-id]')) {document.querySelector('#feedRecentModal').close(); ${clickFn}}">
         <span class="avatar avatar-xs ${getAvatarClass(c.streakTier, c.anonymous, c.authorRole)}" ${ncAttr}>${c.initials}</span>
         <p class="global-contrib-text">
           <strong class="${getNameClass(c.streakTier)}" ${ncAttr}>${escapeHTML(c.author)}</strong>
@@ -3796,9 +3902,31 @@ function renderHome() {
         </p>
       </li>
     `;
-        }
-      )
-      .join("");
+    };
+    const dialogContributionRow = (c) => {
+      const authorUserId = (!c.anonymous && c.authorId) ? c.authorId : "";
+      const ncAttr = authorUserId ? `data-namecard-user-id="${authorUserId}" style="cursor: pointer;" title="Xem thẻ tên"` : "";
+      const clickFn = c.type === "post" ? `openDetail(${c.id})` : `viewDocumentById(${c.id})`;
+      const isAdminAuthor = !c.anonymous && c.authorRole === "admin";
+      const typeLabel = c.type === "post" ? "Bài viết" : "Tài liệu";
+      return `
+      <li class="feed-recent-modal-row ${isAdminAuthor ? "is-admin-highlight" : ""}" onclick="if (!event.target.closest('[data-namecard-user-id]')) {document.querySelector('#feedRecentModal').close(); ${clickFn}}">
+        <span class="avatar avatar-sm ${getAvatarClass(c.streakTier, c.anonymous, c.authorRole)}" ${ncAttr}>${escapeHTML(c.initials || "?")}</span>
+        <div class="feed-recent-modal-body">
+          <div class="feed-recent-modal-meta">
+            <strong class="${getNameClass(c.streakTier)}" ${ncAttr}>${escapeHTML(c.author)}</strong>
+            ${isAdminAuthor ? '<span class="author-role-pill is-admin">Admin</span>' : ""}
+            <span class="feed-recent-modal-action">${c.actionText}</span>
+            <small>${escapeHTML(c.time)}</small>
+          </div>
+          <div class="feed-recent-modal-title">${escapeHTML(c.title || "Không có tiêu đề")}</div>
+        </div>
+        <span class="feed-recent-type-chip is-${c.type}">${typeLabel}</span>
+      </li>`;
+    };
+    const empty = "<li>Chưa có đóng góp gần đây.</li>";
+    globalRecent.innerHTML = topRecent.map(contributionRow).join("") || empty;
+    $("#dialogRecentContributions").innerHTML = allContributions.map(dialogContributionRow).join("") || empty;
   }
 }
 function renderDocuments() {
@@ -4014,7 +4142,14 @@ let currentActiveRoute = null;
 let savedForumScrollY = 0;
 
 function go(rawRoute, scrollToTop = true) {
-  const route = (rawRoute || "home").trim();
+  let route = (rawRoute || "home").trim();
+  if (/^forum(?:[?&]|$)/.test(route) && !currentForumCommunitySlug) route = "home";
+  if (route !== "forum" && !route.startsWith("post-") && !route.startsWith("post/") && currentForumCommunitySlug) {
+    currentForumCommunitySlug = null;
+    history.replaceState(null, "", "/#" + route);
+    updateForumCommunitySelectors();
+    updateCommunityHeroBanner();
+  }
   const baseRoute = route.split("?")[0].split("&")[0] || "home";
 
   if(window.rsJourney?.locked(baseRoute.split("/")[0])) {
@@ -4142,6 +4277,7 @@ function go(rawRoute, scrollToTop = true) {
 
   const isSameRoute = (currentActiveRoute === baseRoute);
   currentActiveRoute = baseRoute;
+  window.syncStackRoute?.();
   if (["home","account"].includes(baseRoute)) window.rsJourney?.refresh();
 
   if (!isSameRoute) {
@@ -4154,7 +4290,7 @@ function go(rawRoute, scrollToTop = true) {
     p.classList.toggle("active-page", p.dataset.page === baseRoute),
   );
   $$("[data-route]").forEach((a) => {
-    const isMatch = a.dataset.route === baseRoute;
+    const isMatch = a.dataset.route === (baseRoute === "forum" ? "communities" : baseRoute);
     a.classList.toggle("active", isMatch);
     if (isMatch) {
       a.setAttribute("aria-current", "page");
@@ -4182,7 +4318,11 @@ function go(rawRoute, scrollToTop = true) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  if (baseRoute === "communities") loadForumCommunities();
+  if (baseRoute === "rankings") loadAndRenderHomeLeaderboard();
   if (baseRoute === "home") {
+    if (scrollToTop || !feedRows.length) loadFeed(true);
+    refreshFeedActivity();
     renderHome();
     if (typeof window.loadHandbookState === "function" && session) {
       window.loadHandbookState(true);
@@ -4200,6 +4340,7 @@ function go(rawRoute, scrollToTop = true) {
     }
   }
   if (baseRoute === "forum") {
+    if (!currentForumCommunitySlug) refreshForumFeed(true);
     renderPosts();
     renderLeaderboard();
     if (!scrollToTop && savedForumScrollY > 0) {
@@ -5701,7 +5842,9 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
     });
   }
 
+  if (currentActiveRoute !== "post-detail") window.feedDetailOrigin = currentActiveRoute;
   window.currentDetailPostId = id;
+  $("#detailAside").replaceChildren();
 
   if (currentActiveRoute === "forum" || currentActiveRoute === null) {
     savedForumScrollY = window.scrollY || 0;
@@ -5718,7 +5861,7 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
     p.classList.toggle("active-page", p.dataset.page === "post-detail"),
   );
   $$("[data-route]").forEach((a) => {
-    const isMatch = a.dataset.route === "forum";
+    const isMatch = a.dataset.route === (currentForumCommunitySlug ? "communities" : "home");
     a.classList.toggle("active", isMatch);
     if (isMatch) {
       a.setAttribute("aria-current", "page");
@@ -5727,7 +5870,7 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
     }
   });
   if (typeof window.syncCompactNavActiveIcon === "function") {
-    window.syncCompactNavActiveIcon("forum");
+    window.syncCompactNavActiveIcon(currentForumCommunitySlug ? "communities" : "home");
   }
   if (typeof window.syncNavActiveGlider === "function") {
     window.syncNavActiveGlider(false);
@@ -5780,7 +5923,7 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
         return;
       }
       if (typeof showMobileNav === "function") showMobileNav();
-      go("forum", false);
+      go(window.feedDetailOrigin==="home" ? "home" : "forum", false);
     };
   }
 
@@ -5858,6 +6001,56 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
   try {
     const data = await requestAPI(`/api/posts/${id}`);
     const post = data.post;
+    if (window.currentDetailPostId !== id) return;
+    const stats=data.authorStats;
+    const author=post.isAnonymous?"Sinh viên ẩn danh":post.author.displayName;
+    const authorTier = post.isAnonymous ? 0 : (stats?.streakTier ?? post.author?.streakTier ?? 0);
+    const authorFrame = post.isAnonymous ? "default" : (stats?.namecardFrame || post.author?.namecardFrame || "default");
+    const authorLevel = post.isAnonymous ? null : (stats?.level ?? post.author?.level ?? null);
+    const ncDetailAttr = (!post.isAnonymous && post.author?.id) ? `data-namecard-user-id="${post.author.id}" style="cursor: pointer;" title="Xem thẻ tên"` : "";
+    const community=forumCommunitiesList.find(c=>c.id===post.community?.id);
+    const commBlock = post.community ? `
+      <section class="detail-comm-section">
+        <h2>Thông tin cộng đồng</h2>
+        <div class="detail-comm-head">
+          <span class="detail-comm-avatar">${escapeHTML(post.community.avatar || "📚")}</span>
+          <div>
+            <strong>${escapeHTML(post.community.name)}</strong>
+            <small>re/${escapeHTML(post.community.slug)}${community?.subject ? ` · ${escapeHTML(community.subject)}` : ""}</small>
+          </div>
+        </div>
+        <p>${escapeHTML(community?.description || "Không gian trao đổi và chia sẻ học thuật.")}</p>
+        ${community ? `<div class="detail-comm-meta"><span>${community.membersCount || 0} thành viên</span> · <span>${community.postsCount || 0} bài đăng</span></div>` : ""}
+        <button type="button" class="button button-outline button-sm" style="margin-top:8px;width:100%;justify-content:center;" onclick="selectForumCommunity('${escapeHTML(post.community.slug)}')">Vào cộng đồng →</button>
+      </section>` : "";
+    const authorBlock = `
+      <section class="detail-author-section">
+        <h2>Thông tin tác giả</h2>
+        <div class="detail-author" ${ncDetailAttr}>
+          ${renderAvatarWithFrame(post.isAnonymous ? "?" : post.author.initials, authorTier, post.isAnonymous, post.author?.role, authorFrame, "", "avatar-sm")}
+          <strong class="${post.isAnonymous ? "" : getNameClass(authorTier)}">${escapeHTML(author)}</strong>
+          ${!post.isAnonymous ? renderAuthorLevelBadge(authorLevel) : ""}
+        </div>
+        ${stats ? `${stats.badge ? `<div class="detail-author-title-badge has-ach" id="detailAuthorTitleBadge"></div>` : `<p class="detail-author-title">${escapeHTML(stats.title)}</p>`}
+        <dl>
+          <div><dt>Điểm hoạt động</dt><dd>${Number(stats.ap || 0).toLocaleString("vi-VN")}</dd></div>
+          <div><dt>Số bài đăng</dt><dd>${Number(stats.posts || 0).toLocaleString("vi-VN")}</dd></div>
+          <div><dt>Lượt hữu ích</dt><dd>${Number(stats.helpful || 0).toLocaleString("vi-VN")}</dd></div>
+        </dl>` : `<p class="detail-author-title">Tác giả đang ẩn danh ở bài viết này.</p>`}
+      </section>`;
+    const relatedBlock = `
+      <section>
+        <h2>Cùng chủ đề</h2>
+        ${(data.related||[]).map(p=>`<a href="#post-${p.id}" onclick="event.preventDefault();openDetail(${p.id})">${escapeHTML(p.title)}</a>`).join("") || "<p>Chưa có bài viết cùng chủ đề.</p>"}
+      </section>`;
+    const replyNoteBlock = post.community
+      ? `<section><h2>Lưu ý khi Phản hồi</h2><p>Góp ý đúng trọng tâm, tôn trọng người viết, trích dẫn rõ nguồn nếu phản biện và giữ tinh thần trao đổi văn minh trong cộng đồng.</p></section>`
+      : `<section><h2>Lưu ý khi Phản hồi</h2><p>Cứ trao đổi thoải mái nhưng nhớ giữ thái độ tôn trọng và ngôn từ lịch sự nha. Nếu chưa rõ ý bạn viết, cứ hỏi lại nhẹ nhàng thay vì vội phán xét.</p></section>`;
+    $("#detailAside").innerHTML = `${commBlock}${authorBlock}${relatedBlock}${replyNoteBlock}`;
+    if (stats?.badge && typeof window.rsTitles?.paint === "function") {
+      const badgeEl = $("#detailAuthorTitleBadge");
+      if (badgeEl) window.rsTitles.paint(badgeEl, stats.badge);
+    }
     const replies = data.responses;
 
     const commTagEl = $("#postDetailCommunityTag");
@@ -6037,11 +6230,15 @@ async function openDetail(id, updateHash = true, isBack = false, targetScrollY =
         ${editBtn ? `<div style="position:relative; width:24px; height:24px; margin-top: 4px;">${editBtn}</div>` : ""}
         <button id="closeDetail" style="display:none;" aria-hidden="true"></button>
       </div>
-      <div style="display: flex; gap: 12px; margin-top: 0; margin-bottom: 16px; align-items: center;">
-        <span class="avatar avatar-sm ${getAvatarClass(post.author?.streakTier || post.streakTier, post.anonymous, post.author?.role)}" ${!post.anonymous && post.author?.id ? `data-namecard-user-id="${post.author.id}" style="cursor: pointer;" title="Xem thẻ tên"` : ''}>${post.author.initials || post.initials || "?"}</span>
+      <div class="detail-author-header" style="display: flex; gap: 12px; margin-top: 0; margin-bottom: 16px; align-items: center;">
+        ${renderAvatarWithFrame(post.author.initials || post.initials || "?", authorTier, post.isAnonymous, post.author?.role, authorFrame, ncDetailAttr, "avatar-sm")}
         <div class="detail-meta" style="flex: 1; margin: 0;">
-          <div style="line-height: 1.3;">
-            <b class="${getNameClass(post.author?.streakTier || post.streakTier)}" ${!post.anonymous && post.author?.id ? `data-namecard-user-id="${post.author.id}" style="cursor: pointer;" title="Xem thẻ tên"` : ''}>${post.author.displayName || post.author}</b>${post.author?.role === "lecturer" ? ' <span style="color: var(--primary); font-weight: 700; margin-left: 4px; font-size: 11px;">[Giảng viên]</span>' : ""} <span style="font-size: 11px; color: #888; margin-left: 6px;">${formatTime(post.createdAt)}</span>${getEditedIndicator(post.editedAt)}
+          <div style="line-height: 1.3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
+            <b class="${post.isAnonymous ? "" : getNameClass(authorTier)}" ${ncDetailAttr} style="font-size: 16px;">${escapeHTML(post.isAnonymous ? "Sinh viên ẩn danh" : (post.author.displayName || post.author))}</b>
+            ${!post.isAnonymous ? renderAuthorLevelBadge(authorLevel) : ""}
+            ${post.author?.role === "lecturer" ? ' <span class="author-role-pill is-lecturer">Giảng viên</span>' : ""}
+            ${post.author?.role === "admin" ? ' <span class="author-role-pill is-admin">Admin</span>' : ""}
+            <span style="font-size: 12px; color: var(--muted);">${formatTime(post.createdAt)}</span>${getEditedIndicator(post.editedAt)}
           </div>
           ${post.lecturerRecommended ? '<div style="font-size: 11px; color: var(--primary); font-weight: 600; margin-top: 4px; display: flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg> Giảng viên đề xuất</div>' : ''}
         </div>
@@ -6382,9 +6579,8 @@ function refreshThemeCustomizerActiveStates() {
     if (badge) badge.textContent = isMatch ? "Đang dùng" : "Chọn";
   });
 
-  const isClassic = document.body.classList.contains("nav-style-classic") || document.documentElement.classList.contains("nav-style-classic");
   document.querySelectorAll('#themeNavOptionsGrid .theme-nav-card').forEach(c => {
-    const isMatch = isClassic ? c.dataset.navVal === "classic" : c.dataset.navVal === "glass";
+    const isMatch = c.dataset.navVal === selectedNavStyle();
     c.classList.toggle("active", isMatch);
     const badge = c.querySelector(".theme-card-status-badge");
     if (badge) badge.textContent = isMatch ? "Đang dùng" : "Chọn";
@@ -6417,8 +6613,7 @@ function requestThemeSwitch(type, val, label, minStreak = 0) {
     const curMode = isXmasActive ? "christmas" : "default";
     isCurrentlyActive = (curMode === val);
   } else if (type === "nav") {
-    const isClassic = document.body.classList.contains("nav-style-classic") || document.documentElement.classList.contains("nav-style-classic");
-    const curNav = isClassic ? "classic" : "glass";
+    const curNav = selectedNavStyle();
     isCurrentlyActive = (curNav === val);
   }
 
@@ -6495,7 +6690,11 @@ function initThemeCustomizerHandlers() {
       const isClassic = pending.val === "classic";
       document.body.classList.toggle("nav-style-classic", isClassic);
       document.documentElement.classList.toggle("nav-style-classic", isClassic);
-      try { localStorage.setItem("re_search_nav_style", pending.val); } catch (e) { }
+      try {
+        if (!["left","right"].includes(pending.val)) localStorage.setItem("re_search_nav_style", pending.val);
+        localStorage.setItem("research.navPosition", ["left","right"].includes(pending.val) ? pending.val : "top");
+      } catch (e) { }
+      updateNavigationPosition();
       const siteHeader = document.getElementById("siteHeader");
       if (isClassic) {
         siteHeader?.classList.remove("is-compact", "is-scrolled", "is-nav-peek");
@@ -6536,7 +6735,7 @@ function initThemeCustomizerHandlers() {
       }
     }
 
-    const savedNav = localStorage.getItem("re_search_nav_style");
+    const savedNav = selectedNavStyle();
     if (savedNav === "classic") {
       document.body.classList.add("nav-style-classic");
       document.documentElement.classList.add("nav-style-classic");
@@ -6577,6 +6776,7 @@ function updateQuickMenuUser(user = session) {
     }
   }
 
+  window.syncStackProfile?.();
   updateDarkModeUI(isDarkModeActive());
 }
 window.updateQuickMenuUser = updateQuickMenuUser;
@@ -7282,7 +7482,6 @@ window.selectOmniDoc = function (docId) {
 
 window.selectOmniCommunity = function (slug) {
   closeOmniSearch();
-  go("forum");
   selectForumCommunity(slug);
 };
 
@@ -7898,7 +8097,8 @@ $("#questionForm").addEventListener("submit", async (e) => {
     $("#questionModal").close();
     renderPosts();
     renderHome();
-    go("forum");
+    if (newPost.community?.slug) selectForumCommunity(newPost.community.slug);
+    else go("home");
     toast("Bài thảo luận đã được đăng.");
     hydrateServer();
   } catch (err) {
@@ -11815,6 +12015,11 @@ async function refreshForumFeed(force = false) {
 
   forumFeedRefreshInFlight = true;
   try {
+    if (currentActiveRoute === "home") {
+      if (force || feedRows.length <= 5) await loadFeed(true);
+      lastForumFeedRefreshAt = Date.now();
+      return;
+    }
     const data = await requestAPI("/api/posts");
     if (!Array.isArray(data?.posts)) return;
     posts = data.posts.map(normalizePost);
@@ -18452,6 +18657,7 @@ window.openStudySettingsModal = function (initialTab = 'timer', showCustom = fal
 
   if (aBreaks) aBreaks.checked = studySettings.autoStartBreaks ?? true;
   if (aPoms) aPoms.checked = studySettings.autoStartPomodoros ?? false;
+  $("#studyMinuteGoal").value = studySettings.dailyGoalMinutes || 25;
   if (dGoal) dGoal.value = studySettings.dailyGoalPomodoros || 8;
   if (pSounds) pSounds.checked = studySettings.pauseSoundsDuringBreaks ?? true;
   if (hFocus) hFocus.checked = studySettings.hideEverythingWhileFocusing ?? false;
@@ -18518,6 +18724,7 @@ window.saveStudySettings = function (closeModal = true) {
 
     if (aBreaks) studySettings.autoStartBreaks = aBreaks.checked;
     if (aPoms) studySettings.autoStartPomodoros = aPoms.checked;
+    studySettings.dailyGoalMinutes = Math.min(1440,Math.max(1,Number($("#studyMinuteGoal").value) || 25));
     if (dGoal) studySettings.dailyGoalPomodoros = Math.max(1, Math.min(30, Number(dGoal.value) || 8));
     if (pSounds) studySettings.pauseSoundsDuringBreaks = pSounds.checked;
     if (hFocus) studySettings.hideEverythingWhileFocusing = hFocus.checked;
@@ -19283,8 +19490,8 @@ function initAdaptiveGlassHeader() {
   }
 
   const NAV_ROUTE_META = {
-    home: { label: "Trang chủ" },
-    forum: { label: "Diễn đàn" },
+    home: { label: "Bảng tin" },
+    communities: { label: "Cộng đồng" },
     documents: { label: "Tài liệu" },
     study: { label: "Phòng tự học" },
     arena: { label: "Đấu trường" },
@@ -19303,7 +19510,7 @@ function initAdaptiveGlassHeader() {
     const raw = String(rawRoute || "").trim().toLowerCase();
     const base = raw.split("?")[0].split("&")[0] || "";
     if (!base || base === "home") return "home";
-    if (base === "forum" || base === "post-detail" || base.startsWith("post-") || base.startsWith("post/")) return "forum";
+    if (base === "forum" || base === "communities") return "communities";
     if (base === "documents" || base.startsWith("doc-") || base.startsWith("doc/")) return "documents";
     if (base === "study") return "study";
     if (base === "arena") return "arena";
@@ -19419,6 +19626,10 @@ function initAdaptiveGlassHeader() {
     const postDetailPage = document.getElementById("postDetail");
     const topNav = document.getElementById("postDetailTopNav");
     if (!topNav) return;
+    if (document.body.classList.contains("has-stack")) {
+      topNav.classList.remove("is-header-docked", "is-peek-suppressed", "top-nav-hidden");
+      return;
+    }
     const isDetailActive = Boolean(postDetailPage && postDetailPage.classList.contains("active-page"));
     const isClassic = document.body.classList.contains("nav-style-classic") || document.documentElement.classList.contains("nav-style-classic");
     const y = window.scrollY || window.pageYOffset || 0;
@@ -19776,13 +19987,12 @@ const HOME_BANNERS_CONFIG = [
   },
   {
     id: "community-forum",
-    title: "Cộng đồng cùng bạn khám phá và chia sẻ — Khám phá ngay Diễn đàn RE:SEARCH!",
+    title: "Khám phá Cộng đồng RE:SEARCH",
     image: "public/assets/banner-community-forum.webp?v=20261121_1",
     startsAt: new Date("2026-11-20T00:00:00+07:00").getTime(),
     expiresAt: new Date("2026-12-16T23:59:59+07:00").getTime(),
     action: () => {
-      if (typeof go === "function") go("forum");
-      else toast("Khám phá ngay Diễn đàn Cộng đồng RE:SEARCH!");
+      go("communities");
     }
   },
   {
@@ -30807,6 +31017,110 @@ function switchHomeLeaderboardPeriod(period) {
   renderCurrentHomeLeaderboard();
 }
 
+let feedMiniLbTimer = null;
+let feedMiniLbBoardIndex = 0;
+
+function extractFeedMiniBoardTop3(data, cat) {
+  if (!data) return [];
+  const period = "week";
+  const periodsStore = data.periods;
+  let rows = [];
+  if (cat === "contributions") {
+    rows = periodsStore?.contributions?.[period]?.top10 || periodsStore?.[period]?.top10 || data.top10 || [];
+  } else if (cat === "competition") {
+    rows = periodsStore?.competition?.[period]?.top10 || (data.arenaLeaderboard || []).map((u, i) => ({
+      ...u, rank: u.rank || (i + 1), score: u.score != null ? u.score : (u.totalScore || 0), unit: "điểm",
+    }));
+  } else if (cat === "study") {
+    rows = periodsStore?.study?.[period]?.top10 || (data.studyLeaderboard || []).map((u, i) => {
+      const m = u.totalMinutes != null ? u.totalMinutes : (u.hours != null ? Number(String(u.hours).replace(/h$/i, "")) * 60 : (u.score || 0));
+      return { ...u, rank: u.rank || (i + 1), totalMinutes: m, score: m, unit: "giờ tự học" };
+    });
+  } else if (cat === "levels") {
+    rows = data.levelLeaderboard || [];
+  } else if (cat === "streak") {
+    rows = (data.streakLeaderboard || []).map((u, i) => ({ ...u, rank: u.rank || (i + 1), score: u.streak, unit: "ngày" }));
+  } else if (cat === "likes") {
+    rows = (data.likesLeaderboard || []).map((u, i) => ({ ...u, rank: u.rank || (i + 1), score: u.likesCount || 0, unit: "yêu thích" }));
+  }
+  return rows.slice(0, 3);
+}
+
+function renderFeedMiniLeaderboard(data) {
+  const card = $("#feedRankingCard");
+  const titleEl = $("#feedRankingBoardTitle");
+  const listEl = $("#feedRankingList");
+  const dotsEl = $("#feedRankingDots");
+  const hintEl = $("#feedRankingName");
+  if (!card || !titleEl || !listEl) return;
+
+  const boards = [
+    { key: "contributions", label: "Đại sứ tri thức · Tuần", unit: "điểm" },
+    { key: "competition", label: "Tinh thông thần tốc · Tuần", unit: "điểm" },
+    { key: "study", label: "Ong chăm chỉ · Tuần", unit: "phút" },
+    { key: "streak", label: "Người giữ lửa", unit: "ngày" },
+    { key: "levels", label: "Nhà khai phá", unit: "cấp" },
+    { key: "likes", label: "Vạn người mê", unit: "tim" },
+  ];
+
+  const draw = () => {
+    const active = boards[feedMiniLbBoardIndex % boards.length];
+    const top3 = extractFeedMiniBoardTop3(data, active.key);
+    titleEl.textContent = active.label;
+    card.dataset.activeCategory = active.key;
+    if (dotsEl) {
+      dotsEl.innerHTML = boards.map((b, idx) =>
+        `<button type="button" class="feed-lb-dot ${idx === (feedMiniLbBoardIndex % boards.length) ? "is-active" : ""}" data-lb-idx="${idx}" aria-label="${escapeHTML(b.label)}"></button>`
+      ).join("");
+    }
+    if (!top3.length) {
+      listEl.innerHTML = `<p class="feed-ranking-empty">Chưa có dữ liệu cho bảng này.</p>`;
+    } else {
+      listEl.innerHTML = top3.map((u, idx) => {
+        const rank = u.rank || (idx + 1);
+        const uid = u.userId || u.id;
+        const rawScore = active.key === "levels"
+          ? `Cấp ${u.level || u.score || 1}`
+          : active.key === "study" && u.totalMinutes != null
+            ? `${Math.round((Number(u.totalMinutes) / 60) * 10) / 10}h`
+            : `${Number(u.score || 0).toLocaleString("vi-VN")} ${u.unit || active.unit}`;
+        const ncAttr = uid ? `data-namecard-user-id="${uid}"` : "";
+        return `<div class="feed-ranking-row rank-${rank}">
+          <span class="feed-rank-medal">${rank}</span>
+          <span class="avatar avatar-xs ${getAvatarClass(u.streakTier, false, u.role)}" ${ncAttr}>${escapeHTML(u.initials || getAvatarEmoji(u.displayName))}</span>
+          <span class="feed-rank-name ${getNameClass(u.streakTier)}" ${ncAttr}>${escapeHTML(u.displayName || "Thành viên")}</span>
+          <strong class="feed-rank-score">${escapeHTML(rawScore)}</strong>
+        </div>`;
+      }).join("");
+    }
+    if (hintEl) hintEl.textContent = `${(feedMiniLbBoardIndex % boards.length) + 1}/${boards.length} · Đổi mỗi 15s`;
+  };
+
+  if (!card.dataset.boundMiniLb) {
+    card.dataset.boundMiniLb = "1";
+    card.addEventListener("click", (e) => {
+      const dot = e.target.closest(".feed-lb-dot");
+      if (dot) {
+        e.stopPropagation();
+        feedMiniLbBoardIndex = Number(dot.dataset.lbIdx) || 0;
+        draw();
+        return;
+      }
+      if (e.target.closest("[data-namecard-user-id]")) return;
+      const activeKey = card.dataset.activeCategory || "contributions";
+      if (typeof go === "function") go("rankings");
+      if (typeof switchHomeLeaderboardCategory === "function") switchHomeLeaderboardCategory(activeKey);
+    });
+  }
+
+  draw();
+  clearInterval(feedMiniLbTimer);
+  feedMiniLbTimer = setInterval(() => {
+    feedMiniLbBoardIndex = (feedMiniLbBoardIndex + 1) % boards.length;
+    draw();
+  }, 15000);
+}
+
 function renderHomeLeaderboardData(periodData, category = "contributions") {
   const podiumWrap = $("#homeLbPodiumWrap");
   const lbList = $("#homeLbList");
@@ -30814,6 +31128,9 @@ function renderHomeLeaderboardData(periodData, category = "contributions") {
   if (!podiumWrap || !lbList) return;
 
   const top10 = Array.isArray(periodData?.top10) ? periodData.top10 : [];
+  if (typeof renderFeedMiniLeaderboard === "function") {
+    renderFeedMiniLeaderboard(cachedHomeLeaderboardData || cachedLeaderboardData);
+  }
   const currentUserEntry = periodData?.currentUserEntry || null;
 
   if (top10.length === 0) {
@@ -30896,7 +31213,7 @@ function updateForumCommunitySelectors() {
 
   const postSelect = $("#questionCommunitySelect");
   if (postSelect) {
-    let opts = `<option value="">🌐 Diễn đàn chung (Mặc định)</option>`;
+    let opts = `<option value="">🌐 Bảng tin (Mặc định)</option>`;
     forumCommunitiesList.forEach((c) => {
       if (c.privacy === "public" || c.isMember || (session && (session.role === "admin" || session.role === "ta"))) {
         const lockIcon = c.privacy === "private" ? "🔒 " : "";
@@ -30946,7 +31263,129 @@ function switchMobileForumTab(tab) {
 }
 window.switchMobileForumTab = switchMobileForumTab;
 
+function renderCommunityDirectory() {
+  const filter=$("#directorySubject"), selected=filter.value;
+  const subjects=[...new Set(forumCommunitiesList.map(c=>c.subject).filter(Boolean))].sort();
+  filter.replaceChildren(new Option("Tất cả chủ đề",""),...subjects.map(s=>new Option(s,s)));
+  filter.value=subjects.includes(selected)?selected:"";
+  const groups=forumCommunitiesList.filter(c=>!filter.value || c.subject===filter.value);
+  $("#directoryList").innerHTML=groups.map(c=>{
+    const color=/^#[0-9a-f]{6}$/i.test(c.accent)?c.accent:"#477653";
+    return `<article class="directory-card journal-group" data-community="${escapeHTML(c.slug)}" style="--group-color:${color}">
+      <div class="directory-cover" aria-hidden="true"></div>
+      <div class="directory-body">
+        <div class="directory-identity"><span class="group-monogram">${escapeHTML(c.avatar || "📚")}</span>
+          <div><h2>${escapeHTML(c.name)}</h2><small>re/${escapeHTML(c.slug)}</small></div>
+        </div>
+        ${c.description ? `<p>${escapeHTML(c.description)}</p>` : ""}
+        ${c.subject ? `<span class="directory-subject">${escapeHTML(c.subject)}</span>` : ""}
+      </div>
+      <footer><span>${c.membersCount} thành viên · ${c.postsCount} bài đăng</span>
+        <button type="button" data-community="${escapeHTML(c.slug)}" aria-label="Vào cộng đồng ${escapeHTML(c.name)}">Vào nhóm</button>
+      </footer></article>`;
+  }).join("") || "<p>Chưa có cộng đồng.</p>";
+  $("#directoryList").querySelectorAll(".directory-cover").forEach((cover, index) => {
+    applyCommunityCover(cover, groups[index]);
+  });
+  $("#verticalGroups").innerHTML = forumCommunitiesList.filter(c => c.isMember).map(c =>
+    `<button data-community="${escapeHTML(c.slug)}" title="${escapeHTML(c.name)}" aria-label="${escapeHTML(c.name)}">
+      <span class="stack-community">${escapeHTML(c.avatar || "📚")}</span><span class="stack-label">${escapeHTML(c.name)}</span>
+    </button>`).join("") || '<small class="stack-label">Chưa tham gia cộng đồng</small>';
+  window.syncStackRoute?.();
+}
+$("#directorySubject").onchange=renderCommunityDirectory;
+for (const id of ["directoryList","verticalGroups"]) $("#"+id).onclick=e=>{
+  const btn=e.target.closest("[data-community]");
+  if(btn){window.closeQuickUserMenu?.();selectForumCommunity(btn.dataset.community);}
+};
+function selectedNavStyle() {
+  const side = localStorage.getItem("research.navPosition");
+  return ["left","right"].includes(side) ? side : localStorage.getItem("re_search_nav_style") === "classic" ? "classic" : "glass";
+}
+const desktopSideNav = matchMedia("(min-width: 801px)");
+const rail = $("#sideNavigation");
+$("#stackHead").prepend($("#siteHeader .brand").cloneNode(true));
+$("#stackUser").onclick = () => $("#navProfileChip").click();
+window.syncStackProfile = () => {
+  const avatar = $("#quickMenuAvatar").cloneNode(true);
+  avatar.removeAttribute("id");
+  $("#stackAvatar").replaceChildren(avatar);
+  $("#stackName").textContent = $("#quickMenuName").textContent;
+  const level = window.rsJourney?.level;
+  $("#stackMeta").textContent = (level ? "Cấp " + level + " · " : "") + $("#quickMenuRole").textContent;
+  $("#stackUser").title = $("#stackName").textContent + " · " + $("#stackMeta").textContent;
+};
+if ($("#journeyAccount")) new MutationObserver(window.syncStackProfile).observe($("#journeyAccount"), {childList:true,subtree:true,characterData:true});
+window.syncStackProfile();
+const verticalLinks = Array.from(document.querySelectorAll("#desktopNavLinks a[data-route]"), link => {
+  const item = document.createElement("button");
+  item.dataset.stackRoute = link.dataset.route;
+  const label = link.querySelector(".nav-link-text").cloneNode(true);
+  label.className = "stack-label";
+  item.title = label.textContent.trim();
+  item.setAttribute("aria-label", item.title);
+  item.append(link.querySelector(".nav-link-icon").cloneNode(true), label);
+  item.onclick = () => link.click();
+  return item;
+});
+$("#verticalRoutes").replaceChildren(...verticalLinks);
+window.syncStackRoute = () => {
+  const route = currentForumCommunitySlug ? "communities" : currentActiveRoute === "postDetail" ? "home" : currentActiveRoute;
+  for (const button of verticalLinks) button.classList.toggle("active", button.dataset.stackRoute === route);
+  for (const button of rail.querySelectorAll("[data-community]")) button.classList.toggle("active", button.dataset.community === currentForumCommunitySlug);
+};
+function stackAction(container, target, title, path) {
+  const button = document.createElement("button");
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  button.onclick = () => { showStackActions(false); $(target).click(); };
+  $(container).append(button);
+}
+stackAction("#stackTools","#openSearch","Tìm kiếm","M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6");
+stackAction("#stackTools","#quickMenuThemeCustomizerBtn","Tuỳ biến giao diện","M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0");
+stackAction("#stackActions","#mobileFabItemPost","Tạo bài đăng","M13 4H4v16h16v-9M9 15l1-4 9-9 3 3-9 9z");
+stackAction("#stackActions","#mobileFabItemDoc","Đề xuất tài liệu","M5 3h10l4 4v14H5zM14 3v5h5M9 14h6m-3-3v6");
+stackAction("#stackActions","#mobileFabXmasTreeBtn","Sự kiện Giáng sinh","M3 6h18v15H3zM3 10h18M7 3v5m10-5v5M9 15l2 2 4-4");
+stackAction("#stackActions","#mobileFabItemFeedback","Email phản hồi","M2 5h20v14H2zM2 6l10 8L22 6");
+function showStackActions(open) {
+  $("#stackAdd").setAttribute("aria-expanded", String(open));
+}
+$("#stackAdd").onclick = () => showStackActions($("#stackAdd").getAttribute("aria-expanded") !== "true");
+document.addEventListener("click", e => { if (!e.target.closest("#stackAdd")) showStackActions(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") showStackActions(false); });
+function setStackCompact(compact) {
+  document.body.classList.toggle("stack-compact",compact);
+  const toggle = $("#stackToggle");
+  $("#stackHead .brand").inert = compact;
+  toggle.title = compact ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
+  toggle.setAttribute("aria-label", toggle.title);
+  toggle.setAttribute("aria-expanded",String(!compact));
+  showStackActions(false);
+}
+$("#stackToggle").onclick = () => {
+  const compact = !document.body.classList.contains("stack-compact");
+  setStackCompact(compact);
+  localStorage.setItem("research.stackCompact", String(compact));
+};
+const stackControls = [$("#notificationTriggerWrap"), $("#quickUserMenuWrap")];
+const controlsHome = stackControls[0].parentElement;
+function updateNavigationPosition() {
+  const style = selectedNavStyle();
+  const stacked = desktopSideNav.matches && ["left","right"].includes(style);
+  window.closeQuickUserMenu();
+  document.body.dataset.navPosition = stacked ? style : "top";
+  document.body.classList.toggle("has-stack", stacked);
+  setStackCompact(stacked && localStorage.getItem("research.stackCompact") === "true");
+  const destination = stacked ? $("#stackTools") : controlsHome;
+  if (stackControls[0].parentElement !== destination) destination.append(...stackControls);
+  window.syncStackRoute();
+  window.syncPostDetailTopNavState?.();
+}
+desktopSideNav.addEventListener("change", updateNavigationPosition);
+updateNavigationPosition();
 function renderForumCommunitiesSidebar() {
+  renderCommunityDirectory();
   const container = $("#forumCommunityList");
   if (!container) return;
 
@@ -31020,6 +31459,8 @@ function switchCommunityTab(tab) {
 
 function selectForumCommunity(slug, pushState = true) {
   currentForumCommunitySlug = slug;
+  $("#forumSearch").value = "";
+  $("#topicFilter").value = "all";
   go("forum");
   if (typeof switchMobileForumTab === "function") {
     switchMobileForumTab("feed");
@@ -31036,19 +31477,86 @@ function selectForumCommunity(slug, pushState = true) {
   hydrateServer();
 }
 
-function clearCommunityFilter(pushState = true) {
-  currentForumCommunitySlug = null;
-  const hero = $("#communityDetailHero");
-  if (hero) hero.style.display = "none";
-  if (pushState && window.history && window.history.pushState) {
-    try {
-      window.history.pushState(null, "", "/#forum");
-    } catch (e) { }
+function clearCommunityFilter() {
+  go("communities");
+}
+
+function applyCommunityCover(element, community) {
+  const cover = community.coverImage;
+  const fallback = "/covers/khu-rung-tri-thuc.webp";
+  element.style.backgroundImage = cover?.startsWith("linear-gradient(")
+    ? cover
+    : `url(${JSON.stringify(cover && cover !== "default" ? cover : fallback)})`;
+}
+
+function applyCommunityAppearanceTokens(comm) {
+  const forumPage = $("#forum");
+  if (!forumPage) return;
+  const keyColor = comm?.keyColor || comm?.accent || "";
+  const baseColor = comm?.baseColor || "";
+  const pinnedColor = comm?.pinnedColor || "";
+  forumPage.classList.toggle("has-comm-theme", Boolean(comm));
+  forumPage.classList.toggle("has-comm-base", Boolean(baseColor));
+  forumPage.style.setProperty("--comm-key", /^#[0-9a-f]{6}$/i.test(keyColor) ? keyColor : "var(--primary)");
+  if (/^#[0-9a-f]{6}$/i.test(baseColor)) forumPage.style.setProperty("--comm-base", baseColor);
+  else forumPage.style.removeProperty("--comm-base");
+  forumPage.style.setProperty("--comm-pinned", /^#[0-9a-f]{6}$/i.test(pinnedColor) ? pinnedColor : "#d97706");
+}
+
+function renderCommunityDetailSidebar(comm) {
+  const hasComm = Boolean(comm);
+  const forumEl = $("#forum");
+  if (forumEl) forumEl.classList.toggle("is-inside-community", hasComm);
+  for (const [id, disp] of [["commTopBreadcrumb","flex"],["commAboutCard","grid"],["commRulesCard","grid"],["commModsCard","grid"]]) {
+    const el = $("#" + id);
+    if (el) el.style.display = hasComm ? disp : "none";
   }
-  updateForumCommunitySelectors();
-  renderForumCommunitiesSidebar();
-  forumCurrentPage = 1;
-  hydrateServer();
+  const commListCard = $("#forumCommunitiesCard");
+  if (commListCard) commListCard.style.display = hasComm ? "none" : "block";
+  if (!comm) return;
+
+  if ($("#commTopSubject")) $("#commTopSubject").textContent = comm.subject ? `Chủ đề: ${comm.subject}` : "Không gian học thuật";
+  if ($("#commAboutPrivacy")) $("#commAboutPrivacy").textContent = comm.privacy === "private" ? "Riêng tư" : comm.privacy === "restricted" ? "Hạn chế" : "Công khai";
+  if ($("#commAboutDesc")) $("#commAboutDesc").textContent = comm.description || "Không gian giao lưu, chia sẻ tài liệu và thảo luận học thuật chuyên sâu.";
+  if ($("#commAboutCreated")) {
+    const dt = comm.createdAt ? new Date(comm.createdAt).toLocaleDateString("vi-VN", { month: "long", year: "numeric" }) : "";
+    $("#commAboutCreated").textContent = dt ? `Thành lập ${dt}` : "";
+  }
+  if ($("#commAboutMembers")) $("#commAboutMembers").textContent = (comm.membersCount || 0).toLocaleString("vi-VN");
+  if ($("#commAboutPosts")) $("#commAboutPosts").textContent = (comm.postsCount || 0).toLocaleString("vi-VN");
+
+  const rulesEl = $("#commRulesAccordion");
+  if (rulesEl) {
+    const lines = String(comm.rules || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
+    rulesEl.innerHTML = lines.length
+      ? lines.map((line, i) => {
+          const clean = line.replace(/^\d+[\.\)]\s*/, "");
+          const parts = clean.split(/:\s+/);
+          const title = parts[0];
+          const detail = parts.slice(1).join(": ");
+          return `<details class="comm-rule-item" ${i === 0 ? "open" : ""}>
+            <summary><span>${i + 1}. ${escapeHTML(title)}</span></summary>
+            <p>${escapeHTML(detail || clean)}</p>
+          </details>`;
+        }).join("")
+      : `<p class="comm-sidebar-empty">Chưa có nội quy riêng.</p>`;
+  }
+
+  const modsEl = $("#commModsList");
+  if (modsEl) {
+    const mods = Array.isArray(comm.moderators) ? comm.moderators : [];
+    modsEl.innerHTML = mods.length
+      ? mods.map(m => `
+        <div class="comm-mod-row" data-namecard-user-id="${m.id}">
+          ${renderAvatarWithFrame(m.initials, m.streakTier, false, m.role, m.namecardFrame, "", "avatar-xs")}
+          <div class="comm-mod-info">
+            <strong class="${getNameClass(m.streakTier)}">${escapeHTML(m.displayName)}</strong>
+            <small>${m.isCreator ? "Trưởng nhóm · Sáng lập" : "Kiểm duyệt viên"}</small>
+          </div>
+          <span class="comm-mod-badge">MOD</span>
+        </div>`).join("")
+      : `<p class="comm-sidebar-empty">Chưa có thông tin ban điều hành.</p>`;
+  }
 }
 
 function updateCommunityHeroBanner() {
@@ -31056,36 +31564,35 @@ function updateCommunityHeroBanner() {
   if (!hero) return;
   if (!currentForumCommunitySlug) {
     hero.style.display = "none";
+    applyCommunityAppearanceTokens(null);
+    renderCommunityDetailSidebar(null);
     return;
   }
   const comm = forumCommunitiesList.find((c) => c.slug === currentForumCommunitySlug);
   if (!comm) {
     hero.style.display = "none";
+    applyCommunityAppearanceTokens(null);
+    renderCommunityDetailSidebar(null);
     return;
   }
+  applyCommunityAppearanceTokens(comm);
+  renderCommunityDetailSidebar(comm);
+  const appBtn = $("#btnCommAppearanceHero");
+  if (appBtn) appBtn.style.display = (session && (session.id === comm.creatorId || comm.userRole === "admin" || session.role === "admin" || session.role === "ta")) ? "inline-flex" : "none";
 
   hero.style.display = "block";
   const coverEl = $("#commHeroCover");
-  if (coverEl) {
-    if (comm.coverImage && comm.coverImage.startsWith("linear-gradient")) {
-      coverEl.style.background = comm.coverImage;
-    } else if (comm.coverImage && comm.coverImage !== "default") {
-      coverEl.style.backgroundImage = `url(${comm.coverImage})`;
-      coverEl.style.backgroundSize = "cover";
-      coverEl.style.backgroundPosition = "center";
-    } else {
-      coverEl.style.background = "linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)";
-    }
-  }
+  if (coverEl) applyCommunityCover(coverEl, comm);
 
   const avatarEl = $("#commHeroAvatar");
   if (avatarEl) avatarEl.textContent = comm.avatar || "📚";
 
+  hero.style.borderBottom = comm.accent ? "4px solid "+comm.accent : "";
   const titleEl = $("#commHeroTitle");
   if (titleEl) titleEl.textContent = comm.name;
 
   const slugEl = $("#commHeroSlug");
-  if (slugEl) slugEl.textContent = `re/${comm.slug}`;
+  if (slugEl) slugEl.textContent = [`re/${comm.slug}`,comm.subject].filter(Boolean).join(" · ");
 
   const privacyEl = $("#commHeroPrivacy");
   if (privacyEl) {
@@ -31377,7 +31884,7 @@ async function handleCreateCommunitySubmit() {
   try {
     const res = await requestAPI("/api/communities", {
       method: "POST",
-      body: JSON.stringify({ name, slug, description, avatar, coverImage, privacy, rules }),
+      body: JSON.stringify({ name, slug, description, avatar, coverImage, privacy, rules,subject:$("#newCommSubject").value,accent:$("#newCommAccent").value }),
     });
     if (res && res.community) {
       toast("Đã khởi tạo cộng đồng thành công! (+15 điểm đóng góp)");
@@ -31636,6 +32143,58 @@ async function rejectCommMember(commId, userId) {
 }
 
 
+function renderCommRulesBuilder(containerId, rulesText) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const lines = String(rulesText || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
+  container.innerHTML = "";
+  if (!lines.length) {
+    addCommRuleRow(containerId);
+    return;
+  }
+  lines.forEach((line) => {
+    const clean = line.replace(/^\d+[\.\)]\s*/, "");
+    const idx = clean.indexOf(": ");
+    const title = idx > -1 ? clean.slice(0, idx) : clean;
+    const detail = idx > -1 ? clean.slice(idx + 2) : "";
+    addCommRuleRow(containerId, title, detail);
+  });
+}
+
+function addCommRuleRow(containerId, title = "", detail = "") {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const row = document.createElement("div");
+  row.className = "comm-rule-builder-row";
+  row.innerHTML = `
+    <span class="comm-rule-num">${container.children.length + 1}.</span>
+    <div class="comm-rule-fields">
+      <input type="text" class="comm-rule-title-input" placeholder="Tiêu đề nội quy (VD: Trích dẫn nguồn rõ ràng)" value="${escapeHTML(title)}" maxlength="120" />
+      <input type="text" class="comm-rule-desc-input" placeholder="Mô tả chi tiết (không bắt buộc)" value="${escapeHTML(detail)}" maxlength="280" />
+    </div>
+    <button type="button" class="comm-rule-remove-btn" title="Xóa mục này" aria-label="Xóa">✕</button>
+  `;
+  row.querySelector(".comm-rule-remove-btn").onclick = () => {
+    row.remove();
+    [...container.querySelectorAll(".comm-rule-num")].forEach((n, i) => { n.textContent = `${i + 1}.`; });
+  };
+  container.appendChild(row);
+}
+
+function serializeCommRulesBuilder(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return "";
+  const items = [];
+  container.querySelectorAll(".comm-rule-builder-row").forEach((row) => {
+    const t = row.querySelector(".comm-rule-title-input")?.value.trim() || "";
+    const d = row.querySelector(".comm-rule-desc-input")?.value.trim() || "";
+    if (!t) return;
+    items.push(`${items.length + 1}. ${d ? `${t}: ${d}` : t}`);
+  });
+  return items.join("\n");
+}
+window.addCommRuleRow = addCommRuleRow;
+
 function openCommunityRulesModal() {
   if (!currentForumCommunitySlug) return;
   const comm = forumCommunitiesList.find((c) => c.slug === currentForumCommunitySlug);
@@ -31661,6 +32220,7 @@ function openCommunityRulesModal() {
   if ($("#commRulesEditTextarea")) {
     $("#commRulesEditTextarea").value = rules;
   }
+  renderCommRulesBuilder("commRulesBuilderList", rules);
 
   if ($("#btnToggleEditRules")) {
     $("#btnToggleEditRules").style.display = comm.isManager ? "inline-flex" : "none";
@@ -31693,7 +32253,8 @@ async function saveCommRules() {
   const comm = forumCommunitiesList.find((c) => c.slug === currentForumCommunitySlug);
   if (!comm) return;
 
-  const newRules = ($("#commRulesEditTextarea")?.value || "").trim();
+  const builtRules = serializeCommRulesBuilder("commRulesBuilderList");
+  const newRules = builtRules || ($("#commRulesEditTextarea")?.value || "").trim();
   try {
     const res = await requestAPI(`/api/communities/${comm.id}/edit`, {
       method: "POST",
@@ -31758,6 +32319,147 @@ async function toggleCommunityNotifications() {
 }
 
 
+function updateCommAppearanceLivePreview() {
+  const key = $("#commKeyColorInput")?.value || "#2f7a5b";
+  const base = $("#commBaseColorInput")?.value || "#eef5f1";
+  const pinned = $("#commPinnedColorInput")?.value || "#d97706";
+  const coverVal = $("#commAppCoverValue")?.value || "default";
+  const preview = $("#commAppLivePreview");
+  const coverEl = $("#commAppLiveCover");
+  const btnEl = $("#commAppLiveBtn");
+  const pinEl = $("#commAppLivePin");
+  if (preview) preview.style.background = base;
+  if (coverEl) applyCommunityCover(coverEl, { coverImage: coverVal });
+  if (btnEl) btnEl.style.background = key;
+  if (pinEl) {
+    pinEl.style.borderLeftColor = pinned;
+    pinEl.style.color = pinned;
+  }
+}
+
+function setCommColorValue(target, hex) {
+  const clean = /^#[0-9a-f]{6}$/i.test(hex || "") ? hex.toLowerCase() : "#2f7a5b";
+  const inputEl = $(`#comm${target}ColorInput`);
+  const hexEl = $(`#comm${target}Hex`);
+  if (inputEl) inputEl.value = clean;
+  if (hexEl) hexEl.textContent = clean;
+  document.querySelectorAll(`.comm-swatches[data-target="${target}"] button`).forEach((b) => {
+    b.classList.toggle("is-active", (b.dataset.hex || "").toLowerCase() === clean);
+  });
+  updateCommAppearanceLivePreview();
+}
+
+function openCommunityAppearanceModal() {
+  const comm = forumCommunitiesList.find(c => c.slug === currentForumCommunitySlug);
+  if (!comm) return;
+  for (const target of ["Key", "Base", "Pinned"]) {
+    const inputEl = $(`#comm${target}ColorInput`);
+    if (inputEl && !inputEl.dataset.bound) {
+      inputEl.dataset.bound = "1";
+      inputEl.oninput = () => setCommColorValue(target, inputEl.value);
+    }
+    const swatches = document.querySelector(`.comm-swatches[data-target="${target}"]`);
+    if (swatches && !swatches.dataset.bound) {
+      swatches.dataset.bound = "1";
+      swatches.onclick = (e) => {
+        const btn = e.target.closest("button[data-hex]");
+        if (btn) setCommColorValue(target, btn.dataset.hex);
+      };
+    }
+  }
+  setCommColorValue("Key", comm.keyColor || comm.accent || "#2f7a5b");
+  setCommColorValue("Base", comm.baseColor || "#eef5f1");
+  setCommColorValue("Pinned", comm.pinnedColor || "#d97706");
+
+  const coverVal = comm.coverImage || "default";
+  $("#commAppCoverValue").value = coverVal;
+  const fileInput = $("#commAppCoverFile");
+  const uploadBtn = $("#btnCommUploadCover");
+  const levelBadge = $("#commCoverLevelBadge");
+  const userLevel = Number(session?.level || window.rsJourney?.level || 1);
+  const canCustomCover = session?.role === "admin" || session?.role === "ta" || userLevel >= 60;
+  if (uploadBtn) uploadBtn.disabled = !canCustomCover;
+  if (fileInput && !fileInput.dataset.bound) {
+    fileInput.dataset.bound = "1";
+    fileInput.onchange = async function () {
+      const file = this.files?.[0];
+      this.value = "";
+      if (!file) return;
+      try {
+        if (!file.type.startsWith("image/")) throw new Error("Vui lòng chọn tệp ảnh hợp lệ.");
+        if (file.size > 10 * 1024 * 1024) throw new Error("Vui lòng chọn ảnh dung lượng tối đa 10 MB.");
+        let dataUrl = await readNamecardCoverFile(file);
+        if (file.type !== "image/gif") {
+          const img = new Image();
+          img.src = dataUrl;
+          await img.decode();
+          dataUrl = encodeScaledImageWithinBudget(img, [1200, 960, 760], [0.84, 0.76, 0.66, 0.56], 220000);
+          if (!dataUrl) throw new Error("Không thể nén ảnh bìa xuống mức cho phép.");
+        } else if (file.size > 180_000) {
+          throw new Error("Ảnh GIF bìa cộng đồng tối đa 180 KB.");
+        }
+        $("#commAppCoverValue").value = dataUrl;
+        $$("#commAppCoverPresets .cover-chip").forEach(b => b.classList.remove("active"));
+        updateCommAppearanceLivePreview();
+        toast("Đã nạp ảnh bìa cộng đồng, bấm Lưu giao diện để áp dụng.");
+      } catch (err) {
+        toast(err?.message || "Không thể đọc ảnh bìa.");
+      }
+    };
+  }
+  if (levelBadge) {
+    levelBadge.textContent = canCustomCover ? "Đã mở khóa tải ảnh bìa từ thiết bị (Cấp 60+)" : `Cần Cấp 60 để tải ảnh bìa từ thiết bị (Hiện tại: Cấp ${userLevel})`;
+    levelBadge.classList.toggle("is-unlocked", canCustomCover);
+  }
+  $$("#commAppCoverPresets .cover-chip").forEach(btn => btn.classList.toggle("active", btn.dataset.cover === coverVal));
+  updateCommAppearanceLivePreview();
+  $("#communityAppearanceModal")?.showModal();
+}
+
+function selectCommAppearanceCover(btn) {
+  if (!btn) return;
+  $$("#commAppCoverPresets .cover-chip").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  $("#commAppCoverValue").value = btn.dataset.cover || "default";
+  updateCommAppearanceLivePreview();
+}
+
+function resetCommunityAppearanceDefaults() {
+  setCommColorValue("Key", "#2f7a5b");
+  setCommColorValue("Base", "#eef5f1");
+  setCommColorValue("Pinned", "#d97706");
+  $("#commAppCoverValue").value = "default";
+  $$("#commAppCoverPresets .cover-chip").forEach((b, i) => b.classList.toggle("active", i === 0));
+  updateCommAppearanceLivePreview();
+}
+
+async function handleCommunityAppearanceSubmit() {
+  const comm = forumCommunitiesList.find(c => c.slug === currentForumCommunitySlug);
+  if (!comm) return;
+  const payload = {
+    keyColor: $("#commKeyColorInput")?.value || "#2f7a5b",
+    baseColor: $("#commBaseColorInput")?.value || "#eef5f1",
+    pinnedColor: $("#commPinnedColorInput")?.value || "#d97706",
+    coverImage: $("#commAppCoverValue")?.value || "default",
+  };
+  try {
+    const res = await requestAPI(`/api/communities/${comm.id}/appearance`, { method: "POST", body: JSON.stringify(payload) });
+    Object.assign(comm, res.appearance);
+    comm.accent = res.appearance.keyColor;
+    updateCommunityHeroBanner();
+    renderCommunityDirectory();
+    $("#communityAppearanceModal")?.close();
+    toast("Đã lưu giao diện cộng đồng!");
+  } catch (err) {
+    toast(err.message || "Không thể cập nhật giao diện cộng đồng.");
+  }
+}
+
+window.openCommunityAppearanceModal = openCommunityAppearanceModal;
+window.selectCommAppearanceCover = selectCommAppearanceCover;
+window.resetCommunityAppearanceDefaults = resetCommunityAppearanceDefaults;
+window.handleCommunityAppearanceSubmit = handleCommunityAppearanceSubmit;
+
 function openEditCommunityModal() {
   if (!session) {
     askLogin("Vui lòng đăng nhập.");
@@ -31785,6 +32487,8 @@ function openEditCommunityModal() {
   const modal = $("#editCommunityModal");
   if (!modal) return;
 
+  $("#editCommSubject").value=comm.subject || "";
+  $("#editCommAccent").value=comm.accent || "#367862";
   $("#editCommName").value = comm.name || "";
   $("#editCommAvatar").value = comm.avatar || "📚";
   $("#editCommCover").value = comm.coverImage || "default";
@@ -31832,7 +32536,7 @@ async function handleEditCommunitySubmit() {
   try {
     const res = await requestAPI(`/api/communities/${comm.id}/edit`, {
       method: "POST",
-      body: JSON.stringify({ name, description, avatar, coverImage, privacy, rules }),
+      body: JSON.stringify({ name, description, avatar, coverImage, privacy, rules,subject:$("#editCommSubject").value,accent:$("#editCommAccent").value }),
     });
     if (res && res.ok) {
       toast("Đã cập nhật thông tin cộng đồng thành công!");
@@ -31926,8 +32630,8 @@ window.addEventListener("popstate", () => {
   const reMatch = path.match(/^\/re\/([a-z0-9\-]+)/i);
   if (reMatch && reMatch[1]) {
     selectForumCommunity(reMatch[1], false);
-  } else if (currentForumCommunitySlug) {
-    clearCommunityFilter(false);
+  } else if (currentForumCommunitySlug && !location.hash.startsWith("#post-")) {
+    clearCommunityFilter();
   }
 });
 

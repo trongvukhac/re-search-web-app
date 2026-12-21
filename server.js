@@ -6516,11 +6516,11 @@ async function api(request, response, url) {
     "/api/admin/preview/styles.css": ["styles.css","text/css"]
   };
   const previewFile = previewFiles[pathName];
-  if (previewFile || ["/api/feed","/api/me/feed-activity"].includes(pathName)) {
+  if (previewFile) {
     const admin = requireUser(request,response);
     if (!admin) return;
     if (admin.role !== "admin") return error(response,403,"Chỉ dành cho Admin.");
-    if (previewFile && method==="GET") {
+    if (method==="GET") {
       const [file,mime] = previewFile;
       const isVersionedAsset = file !== "index.html" && url.searchParams.has("v");
       response.setHeader("Cache-Control", isVersionedAsset ? "private, max-age=3600" : "private, no-store");
@@ -6533,7 +6533,6 @@ async function api(request, response, url) {
       }
       return response.end(raw);
     }
-    response.setHeader("Cache-Control","private, no-store");
   }
   if (method === "GET" && pathName === "/api/feed") {
     let before = null;
@@ -6792,7 +6791,6 @@ async function api(request, response, url) {
           },
         anonymous: Boolean(r.is_anonymous),
       }));
-    if (viewer?.role !== "admin") return json(response,200,{post:serializePost(row,viewer),responses});
     const authorStats = row.is_anonymous ? null : (() => {
       const st = calculateUserStreak(row.author_id);
       const streakTitle = getStreakTitle(st.streak);

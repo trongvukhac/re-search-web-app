@@ -1,7 +1,11 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
-  ["5.3.4", "Cập nhật bản xem trước giao diện mới dành riêng cho Admin tại /api/admin/preview. Giao diện công khai giữ nguyên trải nghiệm ổn định của 5.3.3."],
+  ["5.3.4", [
+    "Ra mắt giao diện mới cho toàn bộ người dùng: Bảng tin 2 cột, Năng động hôm nay dạng đồng hồ checkpoint (25/50/100 và số phiên tự học), BXH mini Top 3 luân phiên mỗi 15 giây.",
+    "Cộng đồng nâng cấp theo cấu trúc Reddit: lưới 3 cột, Giới thiệu/Nội quy/Ban điều hành, tùy chỉnh bộ màu trực quan và tải ảnh bìa từ thiết bị (mở khóa ở Cấp 60).",
+    "Hiển thị thẻ Danh hiệu, khung và cấp độ tác giả đồng bộ từ Namecard sang danh sách và chi tiết bài đăng."
+  ].join("\n")],
   ["5.3.3", "Mở Thành tựu trên trang cá nhân để xem tiến độ và chọn danh hiệu cho Namecard. Mỗi mốc nhận một viên đá và 25–500 XP tùy phẩm chất. Các mốc đã mở được cộng bù một lần."],
   ["5.3.2", "Rương may mắn có diện mạo mới và hiệu ứng mở toàn màn hình. Khi mở ×10, bạn có thể chạm để xem từng món hoặc chọn Bỏ qua để xem tất cả."],
   ["5.3.1", "Ra mắt bảng xếp hạng Nhà khai phá và hiệu ứng đá cấp độ mới. Khi đứt chuỗi, bạn có thể chọn khiên để khôi phục ngay từ thông báo. Khiên Bền Bỉ thuộc độ hiếm Cực phẩm. Sửa lỗi ghi nhận đáp án khi hết giờ với Áo choàng tiên tri. Cải thiện hiển thị điểm thi, cài đặt Phòng tự học, đổi thưởng giới hạn và nhiệm vụ đặc biệt."],

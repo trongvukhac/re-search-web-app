@@ -556,7 +556,9 @@ async function main() {
   try {
     db.prepare("UPDATE users SET email='recap@vanlanguni.vn',role='student' WHERE id=?").run(uid);
     const recap=()=>api("/api/competition/as1-recap");
-    for (const route of ["/api/admin/preview","/api/admin/preview/app.js","/api/admin/preview/styles.css","/api/feed","/api/me/feed-activity"]) await api(route,null,403);
+    for (const route of ["/api/admin/preview","/api/admin/preview/app.js","/api/admin/preview/styles.css"]) await api(route,null,403);
+    assert.ok(Array.isArray((await api("/api/feed")).posts));
+    await api("/api/me/feed-activity");
     db.prepare("UPDATE users SET role='admin' WHERE id=?").run(uid);
     assert.ok(Array.isArray((await api("/api/feed")).posts));
     await api("/api/me/feed-activity");

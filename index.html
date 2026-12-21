@@ -23,7 +23,7 @@
         }
 
         var savedNav = localStorage.getItem("re_search_nav_style");
-        if (savedNav === "classic") {
+        if (savedNav === "classic" && !["left","right"].includes(localStorage.getItem("research.navPosition"))) {
           document.documentElement.classList.add("nav-style-classic");
         }
 
@@ -130,7 +130,7 @@
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
   <link rel="stylesheet" href="styles.css?v=5.3.4" />
-  <link rel="stylesheet" href="handbook.css?v=5.3.4" />
+  <link rel="stylesheet" href="handbook.css?v=5.3.3-chest4" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="/public/assets/christmas-welcome.css?v=2" />
 </head>
@@ -447,6 +447,8 @@
       </div>
     </div>
   </dialog>
+  <dialog class="modal feed-dialog" id="feedTopicsModal"><form method="dialog"><h2>Khám phá theo chủ đề</h2><button aria-label="Đóng">×</button></form><div id="dialogTopicCloud" class="topic-cloud"></div></dialog>
+  <dialog class="modal feed-dialog" id="feedRecentModal"><form method="dialog"><h2>Hoạt động gần đây</h2><button aria-label="Đóng">×</button></form><ul id="dialogRecentContributions"></ul></dialog>
   <dialog id="assignmentBanner" class="banner-modal"
     style="padding:0; border:none; border-radius:12px; max-width:700px; width:90%; box-shadow:0 10px 30px rgba(0,0,0,0.2); overflow:hidden;">
     <div style="position:relative; background:#f0f4f1;">
@@ -540,13 +542,13 @@
         <div class="desktop-nav-shell" id="desktopNavShell">
           <div class="desktop-nav-links" id="desktopNavLinks">
             <span class="nav-active-glider" id="desktopNavGlider" aria-hidden="true"></span>
-            <a href="#home" data-route="home" class="nav-link active" aria-current="page" title="Trang chủ">
+            <a href="#home" data-route="home" class="nav-link active" aria-current="page" title="Bảng tin">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
                   <polyline points="9 22 9 12 15 12 15 22" />
                 </svg></span>
-              <span class="nav-link-text">Trang chủ</span>
+              <span class="nav-link-text">Bảng tin</span>
             </a>
             <a href="#handbook" data-route="handbook" class="nav-link" id="navHandbookDesktop" title="Sổ tay khám phá">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -556,12 +558,12 @@
                 </svg></span>
               <span class="nav-link-text">Khám phá</span>
             </a>
-            <a href="#forum" data-route="forum" class="nav-link" title="Diễn đàn">
+            <a href="#communities" data-route="communities" class="nav-link" title="Cộng đồng">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg></span>
-              <span class="nav-link-text">Diễn đàn</span>
+              <span class="nav-link-text">Cộng đồng</span>
             </a>
             <a href="#documents" data-route="documents" class="nav-link" title="Tài liệu">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -766,7 +768,8 @@
           </button>
 
           <div class="quick-menu-dropdown" id="quickMenuDropdown" role="menu" aria-label="Menu thao tác nhanh">
-            <!-- Vùng dành riêng cho khách (chưa đăng nhập) -->
+
+
             <div class="quick-menu-guest-section" id="quickMenuGuestContent" style="display: none;">
               <div class="quick-menu-guest-card">
                 <div class="quick-menu-guest-icon" aria-hidden="true">
@@ -961,19 +964,54 @@
     </div>
   </header>
 
+  <aside id="sideNavigation" aria-label="Điều hướng dọc">
+    <header id="stackHead">
+      <button id="stackToggle" aria-controls="sideNavigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+    </header>
+    <button id="stackUser"><span id="stackAvatar"></span><span class="stack-label"><strong id="stackName"></strong><small id="stackMeta"></small></span></button>
+    <div class="stack-scroll">
+      <nav aria-label="Điều hướng chức năng" id="verticalRoutes"></nav>
+      <section><h3 class="stack-label">Cộng đồng của bạn</h3><div id="verticalGroups"></div></section>
+    </div>
+    <div id="stackTools"></div>
+    <button id="stackAdd" aria-label="Thao tác nhanh" aria-expanded="false" aria-controls="stackActions">+</button>
+    <div id="stackActions"></div>
+  </aside>
   <main>
     <section id="home" class="page active-page" data-page="home">
-      <div class="home-hero home-hero-2col" id="homeShowcaseRow">
-        <div class="hero-copy">
-          <h1>Khám phá và <span>kiến tạo tri thức.</span></h1>
-          <div class="hero-intro">
-            <p>RE:SEARCH là nền tảng kết nối và chia sẻ tri thức dành cho sinh viên, nơi người học có cơ hội cùng trao
-              đổi, chia sẻ góc nhìn, khám phá kiến thức và phát triển những ý tưởng mới.</p>
-            <p>Không chỉ là nơi tìm kiếm lời giải đáp. RE:SEARCH mang đến không gian nơi mỗi cá nhân được tự do học hỏi,
-              đóng góp và cùng nhau tạo nên một cộng đồng tri thức năng động.</p>
-          </div>
+      <div class="home-grid">
+        <div class="main-column">
+          <header class="journal-hero" id="homeShowcaseRow">
+            <h1>Khám phá và <em>kiến tạo tri thức.</em></h1>
+            <p>RE:SEARCH là nền tảng kết nối và chia sẻ tri thức dành cho sinh viên, nơi người học có cơ hội cùng trao đổi, chia sẻ góc nhìn, khám phá kiến thức và phát triển những ý tưởng mới.</p>
+          </header>
+          <section class="journal-compose" aria-label="Đăng lên Bảng tin">
+            <button id="askFromHome"><span aria-hidden="true">＋</span> Tạo bài đăng</button>
+            <button onclick="openDocumentModal()">Đề xuất tài liệu</button>
+            <input type="search" id="homeSearch" aria-label="Tìm kiếm bài viết" placeholder="Tìm kiếm bài viết…">
+          </section>
+          <div id="pinnedNotificationContainer"></div>
+          <section class="section-block mobile-topics">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">KHÁM PHÁ THEO CHỦ ĐỀ</p>
+              </div>
+            </div>
+            <div id="mobileTopicCloud" class="topic-cloud"></div>
+          </section>
+          <section class="journal-stream">
+            <div class="journal-stream-head">
+              <div>
+                <h2>Bảng tin</h2><button type="button" id="resetFeedTopic" hidden></button>
+              </div>
+              <button class="button button-outline mobile-feed-tools" aria-expanded="false" aria-controls="feedRail" id="showFeedRail">Tổng quan</button>
+            </div>
+            <div class="post-list" id="homePostList"></div><button hidden id="feedMore" class="text-link">Xem thêm bài đăng</button>
+          </section>
         </div>
-
+        <aside class="side-column home-rail" id="feedRail"><button class="text-link mobile-feed-tools" id="hideFeedRail">Đóng tổng quan</button>
         <div id="bannerStackCard" class="banner-stack-card" aria-label="Ngăn xếp banner thông báo"
           title="Kéo ngang để xem các banner khác">
           <div class="banner-viewport" id="bannerViewport">
@@ -1006,87 +1044,119 @@
             <div class="banner-dots" id="bannerDotsContainer"></div>
           </div>
         </div>
-      </div>
-
-      <div class="home-search-actions-row" aria-label="Tìm kiếm và lối tắt trang chủ">
-        <div class="hero-actions hero-actions-mobile">
-          <button class="button button-primary" id="askFromHome">
-            <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg> Tạo bài đăng
-          </button>
-          <button class="button button-quiet" data-route="forum">
-            Khám phá diễn đàn <svg class="ui-btn-icon" style="margin-left:6px; margin-right:0;" width="15" height="15"
-              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-              stroke-linejoin="round">
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-              <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-          </button>
-          <button type="button" class="button button-quiet xmas-hero-tree-btn xmas-seasonal-control"
-            id="heroChristmasTreeBtn" onclick="openChristmasTreeModal(event)">
-            <span aria-hidden="true">🎄</span>
-            <span>Trang trí cây thông</span>
-          </button>
-        </div>
-        <div class="hero-actions hero-actions-desktop">
-          <button class="button button-primary" type="button" onclick="openQuestion()">＋ Tạo bài đăng</button>
-          <button class="button button-outline" type="button" data-route="forum">Khám phá diễn đàn →</button>
-          <button type="button" class="button button-quiet xmas-hero-tree-btn xmas-seasonal-control"
-            id="heroChristmasTreeBtnDesktop" onclick="openChristmasTreeModal(event)">
-            <span aria-hidden="true">🎄</span><span>Trang trí cây thông</span>
-          </button>
-        </div>
-        <div class="search-panel">
-          <span class="search-glyph">⌕</span>
-          <input id="homeSearch" type="search" placeholder="Bạn đang muốn tìm gì? Ví dụ: research gap"
-            autocomplete="off" />
-          <kbd>⌘ K</kbd>
-        </div>
-      </div>
-
-      <div class="home-grid">
-        <div class="main-column">
-          <div id="pinnedNotificationContainer"></div>
-          <section class="section-block mobile-topics">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">KHÁM PHÁ THEO CHỦ ĐỀ</p>
+          <aside class="contribution-card" id="homeContributionCard" data-streak-tier="0">
+            <div class="card-topline">
+              <div class="topline-left">
+                <span>THÀNH TÍCH NĂNG ĐỘNG</span>
+              </div>
+              <div class="topline-actions">
+                <button type="button" class="streak-journey-btn" id="btnStreakJourney" onclick="go('handbook')"
+                  title="Mở Sổ tay khám phá">
+                  <svg class="ui-btn-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                  </svg> Khám phá
+                </button>
               </div>
             </div>
-            <div id="mobileTopicCloud" class="topic-cloud"></div>
-          </section>
-          <section class="section-block">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">HOẠT ĐỘNG GẦN ĐÂY</p>
-                <h2>Thảo luận mới nhất</h2>
+
+            <div class="streak-hero">
+              <div class="streak-flame-wrap" id="streakFlameHero" role="button" tabindex="0"
+                onclick="openStreakJourneyModal()"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStreakJourneyModal();}"
+                style="cursor:pointer;" title="Bấm để xem Đặc quyền &amp; Hành trình giữ chuỗi"></div>
+              <div class="streak-val-wrap">
+                <div class="streak-number" id="activityStreak">
+                  0 <span>ngày</span>
+                </div>
+                <div class="streak-tier-label" id="streakTierLabel">Tân binh</div>
               </div>
-              <button class="text-link" data-route="forum">
-                Xem tất cả →
-              </button>
+              <div class="streak-shield-wrap">
+                <button type="button" class="streak-shield-badge" id="streakShieldsBadge"
+                  onclick="openStreakShieldModal()" title="Bấm để xem chi tiết &amp; lịch sử khiên bảo vệ chuỗi"><span
+                    class="shield-icon"><svg class="ui-icon shield-icon-svg" width="14" height="14" viewBox="0 0 24 24"
+                      fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg></span> <b id="feedShieldCount">0/3</b> khiên</button>
+              </div>
             </div>
-            <div class="post-list" id="homePostList"></div>
+
+            <div id="feedWeek" class="week-strip"></div>
+          </aside>
+          <section class="mini-card"><h2>Năng động hôm nay</h2><div id="feedMeters"></div></section>
+          <section class="mini-card active-card feed-discovery">
+            <header><h2>Hoạt động gần đây</h2><button data-feed-dialog="feedRecentModal" aria-label="Mở rộng hoạt động gần đây">Xem thêm</button></header>
+            <ul id="globalRecentContributions"></ul>
           </section>
-        </div>
-        <aside class="side-column">
-          <section class="mini-card topics-card">
-            <p class="eyebrow">KHÁM PHÁ THEO CHỦ ĐỀ</p>
+          <section class="mini-card topics-card feed-discovery">
+            <header><h2>Khám phá theo chủ đề</h2><button data-feed-dialog="feedTopicsModal" aria-label="Mở rộng khám phá theo chủ đề">Xem thêm</button></header>
             <div id="topicCloud" class="topic-cloud"></div>
           </section>
-          <section class="mini-card active-card">
-            <div class="active-card-title">
-              <p class="eyebrow">ĐÓNG GÓP GẦN ĐÂY</p>
-              <span>↗</span>
+          <section class="mini-card feed-ranking-card" id="feedRankingCard" aria-label="Bảng xếp hạng mini">
+            <header class="feed-ranking-head">
+              <div>
+                <span class="feed-ranking-eyebrow">BẢNG XẾP HẠNG</span>
+                <h2 id="feedRankingBoardTitle">Đại sứ tri thức</h2>
+              </div>
+              <button type="button" class="feed-ranking-all-btn" data-route="rankings">Xem tất cả →</button>
+            </header>
+            <div id="feedRankingList" class="feed-ranking-list">
+              <p class="feed-ranking-empty">Đang tải bảng xếp hạng...</p>
             </div>
-            <ul id="globalRecentContributions"></ul>
+            <footer class="feed-ranking-foot">
+              <div id="feedRankingDots" class="feed-ranking-dots" aria-hidden="true"></div>
+              <span id="feedRankingName" class="feed-ranking-hint">Luân phiên mỗi 15 giây</span>
+            </footer>
           </section>
         </aside>
       </div>
 
-      <!-- BẢNG XẾP HẠNG TRANG CHỦ -->
+      <section class="site-reviews-strip" id="siteReviewsStrip" aria-label="Đánh giá từ cộng đồng">
+        <div class="reviews-strip-inner">
+
+          <div class="reviews-strip-summary">
+            <div class="reviews-summary-badge">
+              <span class="reviews-summary-icon">✦</span>
+              <span class="reviews-summary-label">ĐÁNH GIÁ NỀN TẢNG</span>
+            </div>
+            <div class="reviews-score-cluster">
+              <div class="reviews-score-big" id="stripAverageScore">—</div>
+              <div class="reviews-stars-wrap">
+                <div class="reviews-stars-visual" id="stripAverageStars" aria-label="Đánh giá website">
+                  ☆☆☆☆☆
+                </div>
+                <div class="reviews-count-meta" id="stripTotalReviews">
+                  Chưa có đánh giá nào
+                </div>
+              </div>
+            </div>
+            <div class="reviews-summary-actions">
+              <button type="button" class="button button-sm button-primary reviews-write-cta" id="stripWriteReviewBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+                <span id="stripWriteReviewBtnText">Viết đánh giá</span>
+              </button>
+              <button type="button" class="text-link reviews-see-all-cta" id="stripSeeAllReviewsBtn">
+                Xem tất cả →
+              </button>
+            </div>
+          </div>
+
+          <div class="reviews-strip-carousel-container" id="stripCarouselContainer">
+            <div class="reviews-strip-track" id="stripReviewsTrack" role="region"
+              aria-label="Dải đánh giá tự động chạy ngang">
+
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section id="rankings" class="page" data-page="rankings"><button class="text-link" data-route="home">← Bảng tin</button>
       <section class="home-leaderboard-section" id="homeLeaderboardSection" aria-label="Bảng xếp hạng">
         <div class="home-lb-container">
           <div class="home-lb-header">
@@ -1117,7 +1187,6 @@
             </button>
           </div>
 
-          <!-- Bộ lọc chu kỳ xếp hạng: Tuần / Tháng / Mùa (nằm dưới khu vực chuyển đổi bảng xếp hạng) -->
           <div class="home-lb-period-row" id="homeLbPeriodRow">
             <div class="home-lb-period-tabs" id="homeLbPeriodTabs" role="tablist" aria-label="Chu kỳ xếp hạng">
               <button type="button" class="home-lb-tab-btn active" data-period="week"
@@ -1150,12 +1219,11 @@
           </div>
 
           <div class="home-lb-body-grid" id="homeLbBodyGrid">
-            <!-- Bục vinh danh Top 1, Top 2, Top 3 (Thẻ tên mini) -->
+
             <div class="home-lb-podium-wrap" id="homeLbPodiumWrap">
               <div class="home-lb-loading">Đang tải bảng xếp hạng...</div>
             </div>
 
-            <!-- Danh sách Top 4 - 10 (Ảnh bìa mini capsule) -->
             <div class="home-lb-list-wrap" id="homeLbListWrap">
               <div class="home-lb-list comp-lb-list" id="homeLbList"></div>
             </div>
@@ -1172,58 +1240,164 @@
         </div>
       </section>
 
-      <!-- ĐÁNH GIÁ & TRẢI NGHIỆM CỘNG ĐỒNG (Site Reviews Strip) -->
-      <section class="site-reviews-strip" id="siteReviewsStrip" aria-label="Đánh giá từ cộng đồng">
-        <div class="reviews-strip-inner">
-          <!-- Cột tổng quan đánh giá (Score & Action) -->
-          <div class="reviews-strip-summary">
-            <div class="reviews-summary-badge">
-              <span class="reviews-summary-icon">✦</span>
-              <span class="reviews-summary-label">ĐÁNH GIÁ NỀN TẢNG</span>
-            </div>
-            <div class="reviews-score-cluster">
-              <div class="reviews-score-big" id="stripAverageScore">—</div>
-              <div class="reviews-stars-wrap">
-                <div class="reviews-stars-visual" id="stripAverageStars" aria-label="Đánh giá website">
-                  ☆☆☆☆☆
+</section>
+    <section id="communities" class="page" data-page="communities">
+      <header class="forum-heading"><h1>Khám phá <em>Cộng đồng học thuật</em></h1><button class="button button-primary" onclick="openCreateCommunityModal()">Tạo cộng đồng</button></header>
+      <label class="directory-filter">Chủ đề học thuật <select id="directorySubject"><option value="">Tất cả chủ đề</option></select></label>
+      <div id="directoryList"></div>
+    </section>
+    <section id="forum" class="page" data-page="forum">
+          <div class="comm-top-breadcrumb" id="commTopBreadcrumb" style="display: none;">
+            <button type="button" class="comm-back-directory-btn" onclick="clearCommunityFilter()">← Quay lại Danh sách Cộng đồng</button>
+            <span class="comm-top-subject" id="commTopSubject"></span>
+          </div>
+          <div class="community-detail-hero" id="communityDetailHero" style="display: none;">
+            <div class="community-hero-cover" id="commHeroCover"></div>
+            <div class="community-hero-content">
+              <div class="community-hero-avatar-box">
+                <span class="community-hero-avatar" id="commHeroAvatar">📚</span>
+              </div>
+              <div class="community-hero-meta">
+                <div class="community-hero-title-row">
+                  <h2 class="community-hero-title" id="commHeroTitle">Phương pháp Nghiên cứu</h2>
+                  <span class="community-privacy-pill" id="commHeroPrivacy">
+                    <svg class="privacy-pill-icon" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="2" y1="12" x2="22" y2="12"></line>
+                      <path
+                        d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+                      </path>
+                    </svg>
+                    <span>Công khai</span>
+                  </span>
                 </div>
-                <div class="reviews-count-meta" id="stripTotalReviews">
-                  Chưa có đánh giá nào
+                <div class="community-hero-slug" id="commHeroSlug">re/phuong-phap-nghien-cuu</div>
+                <p class="community-hero-desc" id="commHeroDesc">Mô tả cộng đồng...</p>
+                <div class="community-hero-stats">
+                  <div class="comm-stats-members-group">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="9" cy="7" r="4"></circle>
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span id="commHeroMembersCount"><strong>0</strong> thành viên</span>
+
+                    <div class="comm-hero-avatar-stack" id="commHeroAvatarStack"></div>
+                  </div>
+                  <span class="stat-dot">•</span>
+                  <div class="comm-stats-posts-group">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span id="commHeroPostsCount"><strong>0</strong> bài thảo luận</span>
+                  </div>
+                </div>
+              </div>
+              <div class="community-hero-actions">
+                <div class="comm-hero-left-actions">
+
+                  <button type="button" class="button button-outline button-sm btn-comm-action"
+                    onclick="clearCommunityFilter()" title="Danh sách cộng đồng">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <line x1="19" y1="12" x2="5" y2="12"></line>
+                      <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                    <span>Cộng đồng</span>
+                  </button>
+
+                  <button type="button" class="button button-primary button-sm btn-comm-action btn-join-comm-hero"
+                    id="btnCommJoinHero" onclick="toggleJoinCurrentCommunity()">
+                    <span>Tham gia</span>
+                  </button>
+
+                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommMembersHero"
+                    onclick="openCommunityMembersModal()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="9" cy="7" r="4"></circle>
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span id="commMembersBtnText">Thành viên</span>
+                  </button>
+
+                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommRulesHero"
+                    onclick="openCommunityRulesModal()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <line x1="16" y1="13" x2="8" y2="13"></line>
+                      <line x1="16" y1="17" x2="8" y2="17"></line>
+                      <polyline points="10 9 9 9 8 9"></polyline>
+                    </svg>
+                    <span>Nội quy</span>
+                  </button>
+                </div>
+
+                <div class="comm-hero-right-actions">
+
+                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
+                    id="btnCommShareHero" onclick="shareCommunityLink()" title="Chia sẻ liên kết cộng đồng"
+                    aria-label="Chia sẻ">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="18" cy="5" r="3"></circle>
+                      <circle cx="6" cy="12" r="3"></circle>
+                      <circle cx="18" cy="19" r="3"></circle>
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                  </button>
+
+                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
+                    id="btnCommAppearanceHero" onclick="openCommunityAppearanceModal()" style="display: none;"
+                    title="Tùy chỉnh bộ màu &amp; giao diện cộng đồng" aria-label="Giao diện cộng đồng">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+                      <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+                      <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+                      <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+                      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+                    </svg>
+                  </button>
+
+                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
+                    id="btnCommEditHero" onclick="openEditCommunityModal()" style="display: none;"
+                    title="Chỉnh sửa thông tin cộng đồng" aria-label="Chỉnh sửa">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
+
+                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
+                    id="btnCommNotifyHero" onclick="toggleCommunityNotifications()" title="Cài đặt thông báo cộng đồng"
+                    aria-label="Thông báo">
+                    <svg class="comm-notify-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                  </button>
+
+                  <button type="button" class="button button-sm btn-comm-action btn-leave-comm" id="btnCommLeaveHero"
+                    onclick="toggleJoinCurrentCommunity()" style="display: none;">
+                    <span>Rời cộng đồng</span>
+                  </button>
+                  <div class="comm-admin-tag-hero" id="tagCommAdminHero" style="display: none;">
+                    <span>Quản trị</span>
+                  </div>
+
+                  <span id="commDissolvedNotice" class="comm-status-pill is-dissolved" style="display: none;">
+                    ⚠️ Cộng đồng đã giải tán
+                  </span>
                 </div>
               </div>
             </div>
-            <div class="reviews-summary-actions">
-              <button type="button" class="button button-sm button-primary reviews-write-cta" id="stripWriteReviewBtn">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                </svg>
-                <span id="stripWriteReviewBtnText">Viết đánh giá</span>
-              </button>
-              <button type="button" class="text-link reviews-see-all-cta" id="stripSeeAllReviewsBtn">
-                Xem tất cả →
-              </button>
-            </div>
           </div>
-
-          <!-- Vùng chạy ngang thẻ đánh giá luân hồi không ngừng (Infinite Marquee) -->
-          <div class="reviews-strip-carousel-container" id="stripCarouselContainer">
-            <div class="reviews-strip-track" id="stripReviewsTrack" role="region"
-              aria-label="Dải đánh giá tự động chạy ngang">
-              <!-- Nội dung card chạy luân hồi sẽ được nạp qua app.js -->
-            </div>
-          </div>
-        </div>
-      </section>
-    </section>
-
-    <section id="forum" class="page" data-page="forum">
-      <div class="forum-heading">
-        <div>
-          <p class="eyebrow">DIỄN ĐÀN</p>
-          <h1>Hỏi, trao đổi,<br /><em>cùng hiểu sâu hơn.</em></h1>
-        </div>
+      <div class="forum-tools">
         <button class="button button-primary" id="askFromForum">
           <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1231,31 +1405,6 @@
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg> Tạo bài đăng
         </button>
-      </div>
-
-      <!-- Phân tab rõ ràng trên Mobile: Diễn đàn chung vs Cộng đồng -->
-      <div class="mobile-forum-subnav" id="mobileForumSubnav" role="tablist" aria-label="Phân loại diễn đàn">
-        <button type="button" class="mobile-subnav-btn active" data-forum-tab="feed"
-          onclick="switchMobileForumTab('feed')" role="tab" aria-selected="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
-          <span>Diễn đàn chung</span>
-        </button>
-        <button type="button" class="mobile-subnav-btn" data-forum-tab="communities"
-          onclick="switchMobileForumTab('communities')" role="tab" aria-selected="false">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-            <circle cx="9" cy="7" r="4"></circle>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-          </svg>
-          <span>Cộng đồng</span>
-        </button>
-      </div>
-      <div class="forum-tools">
         <div class="search-inline">
           <span class="search-inline-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1292,152 +1441,10 @@
       </div>
       <div class="forum-layout">
         <div class="forum-feed-col">
-          <!-- Banner chi tiết Cộng đồng (Hiển thị khi lọc theo 1 cộng đồng cụ thể) -->
-          <div class="community-detail-hero" id="communityDetailHero" style="display: none;">
-            <div class="community-hero-cover" id="commHeroCover"></div>
-            <div class="community-hero-content">
-              <div class="community-hero-avatar-box">
-                <span class="community-hero-avatar" id="commHeroAvatar">📚</span>
-              </div>
-              <div class="community-hero-meta">
-                <div class="community-hero-title-row">
-                  <h2 class="community-hero-title" id="commHeroTitle">Phương pháp Nghiên cứu</h2>
-                  <span class="community-privacy-pill" id="commHeroPrivacy">
-                    <svg class="privacy-pill-icon" width="12" height="12" viewBox="0 0 24 24" fill="none"
-                      stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="2" y1="12" x2="22" y2="12"></line>
-                      <path
-                        d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                      </path>
-                    </svg>
-                    <span>Công khai</span>
-                  </span>
-                </div>
-                <div class="community-hero-slug" id="commHeroSlug">re/phuong-phap-nghien-cuu</div>
-                <p class="community-hero-desc" id="commHeroDesc">Mô tả cộng đồng...</p>
-                <div class="community-hero-stats">
-                  <div class="comm-stats-members-group">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                      <circle cx="9" cy="7" r="4"></circle>
-                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                    </svg>
-                    <span id="commHeroMembersCount"><strong>0</strong> thành viên</span>
-                    <!-- Avatar stack: 1 chủ cộng đồng + 8 thành viên mới nhất + icon +x -->
-                    <div class="comm-hero-avatar-stack" id="commHeroAvatarStack"></div>
-                  </div>
-                  <span class="stat-dot">•</span>
-                  <div class="comm-stats-posts-group">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                    </svg>
-                    <span id="commHeroPostsCount"><strong>0</strong> bài thảo luận</span>
-                  </div>
-                </div>
-              </div>
-              <div class="community-hero-actions">
-                <div class="comm-hero-left-actions">
-                  <!-- 1. Diễn đàn chung -->
-                  <button type="button" class="button button-outline button-sm btn-comm-action"
-                    onclick="clearCommunityFilter()" title="Quay lại tất cả bài đăng trên diễn đàn">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      stroke-width="2.2">
-                      <line x1="19" y1="12" x2="5" y2="12"></line>
-                      <polyline points="12 19 5 12 12 5"></polyline>
-                    </svg>
-                    <span>Diễn đàn chung</span>
-                  </button>
 
-                  <!-- 2. Tham gia (chỉ hiện khi chưa tham gia) -->
-                  <button type="button" class="button button-primary button-sm btn-comm-action btn-join-comm-hero"
-                    id="btnCommJoinHero" onclick="toggleJoinCurrentCommunity()">
-                    <span>Tham gia</span>
-                  </button>
-
-                  <!-- 3. Thành viên -->
-                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommMembersHero"
-                    onclick="openCommunityMembersModal()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                      <circle cx="9" cy="7" r="4"></circle>
-                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                    </svg>
-                    <span id="commMembersBtnText">Thành viên</span>
-                  </button>
-
-                  <!-- 4. Nội quy -->
-                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommRulesHero"
-                    onclick="openCommunityRulesModal()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                      <polyline points="14 2 14 8 20 8"></polyline>
-                      <line x1="16" y1="13" x2="8" y2="13"></line>
-                      <line x1="16" y1="17" x2="8" y2="17"></line>
-                      <polyline points="10 9 9 9 8 9"></polyline>
-                    </svg>
-                    <span>Nội quy</span>
-                  </button>
-                </div>
-
-                <div class="comm-hero-right-actions">
-                  <!-- 5. Chia sẻ (Chỉ hiện icon, không hiện text) -->
-                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommShareHero" onclick="shareCommunityLink()" title="Chia sẻ liên kết cộng đồng"
-                    aria-label="Chia sẻ">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="18" cy="5" r="3"></circle>
-                      <circle cx="6" cy="12" r="3"></circle>
-                      <circle cx="18" cy="19" r="3"></circle>
-                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                    </svg>
-                  </button>
-
-                  <!-- 6. Chỉnh sửa (Chỉ hiện icon, không hiện text, chỉ quản trị viên) -->
-                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommEditHero" onclick="openEditCommunityModal()" style="display: none;"
-                    title="Chỉnh sửa thông tin cộng đồng" aria-label="Chỉnh sửa">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                    </svg>
-                  </button>
-
-                  <!-- 7. Thông báo (Chỉ hiện icon, không hiện text) -->
-                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommNotifyHero" onclick="toggleCommunityNotifications()" title="Cài đặt thông báo cộng đồng"
-                    aria-label="Thông báo">
-                    <svg class="comm-notify-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
-                      stroke="currentColor" stroke-width="2">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg>
-                  </button>
-
-                  <!-- 8. Nút dời xuống cuối hàng: Rời cộng đồng (Màu đỏ) HOẶC Quản trị (Màu vàng, không tương tác) -->
-                  <button type="button" class="button button-sm btn-comm-action btn-leave-comm" id="btnCommLeaveHero"
-                    onclick="toggleJoinCurrentCommunity()" style="display: none;">
-                    <span>Rời cộng đồng</span>
-                  </button>
-                  <div class="comm-admin-tag-hero" id="tagCommAdminHero" style="display: none;">
-                    <span>Quản trị</span>
-                  </div>
-
-                  <!-- Thông báo giải tán nếu có -->
-                  <span id="commDissolvedNotice" class="comm-status-pill is-dissolved" style="display: none;">
-                    ⚠️ Cộng đồng đã giải tán
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
           <div class="forum-feed" id="forumFeed"></div>
           <div class="pag-container" id="forumPaginationContainer"></div>
 
-          <!-- MỘT LƯU Ý NHỎ (Cuối diễn đàn sau phân trang) -->
           <section class="mini-card forum-guide-notice-card" id="forumGuideNotice">
             <div class="guide-notice-icon-box">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -1458,7 +1465,35 @@
           </section>
         </div>
         <aside class="forum-aside">
-          <!-- CỘNG ĐỒNG HỌC THUẬT (Reddit & Group style) -->
+          <section class="mini-card comm-sidebar-card" id="commAboutCard" style="display: none;">
+            <header class="comm-sidebar-head">
+              <h2>Giới thiệu cộng đồng</h2>
+              <span class="comm-about-privacy" id="commAboutPrivacy">Công khai</span>
+            </header>
+            <p class="comm-about-desc" id="commAboutDesc"></p>
+            <div class="comm-about-created" id="commAboutCreated"></div>
+            <div class="comm-about-stats">
+              <div><strong id="commAboutMembers">0</strong><span>Thành viên</span></div>
+              <div><strong id="commAboutPosts">0</strong><span>Đóng góp</span></div>
+            </div>
+            <button type="button" class="button button-outline button-sm comm-sidebar-full-btn" onclick="openCommunityRulesModal()">Hướng dẫn cộng đồng</button>
+          </section>
+
+          <section class="mini-card comm-sidebar-card" id="commRulesCard" style="display: none;">
+            <header class="comm-sidebar-head">
+              <h2>Nội quy cộng đồng</h2>
+            </header>
+            <div class="comm-rules-accordion" id="commRulesAccordion"></div>
+          </section>
+
+          <section class="mini-card comm-sidebar-card" id="commModsCard" style="display: none;">
+            <header class="comm-sidebar-head">
+              <h2>Ban điều hành</h2>
+            </header>
+            <div class="comm-mods-list" id="commModsList"></div>
+            <button type="button" class="button button-outline button-sm comm-sidebar-full-btn" onclick="openCommunityMembersModal()">Xem danh sách thành viên</button>
+          </section>
+
           <section class="mini-card forum-communities-card" id="forumCommunitiesCard">
             <div class="communities-card-header">
               <p class="eyebrow">CỘNG ĐỒNG</p>
@@ -1472,7 +1507,6 @@
               </button>
             </div>
 
-            <!-- Tabs: Khám phá / Của tôi -->
             <div class="community-tabs" role="tablist">
               <button type="button" class="comm-tab active" data-comm-tab="explore"
                 onclick="switchCommunityTab('explore')">Khám phá</button>
@@ -1480,21 +1514,12 @@
                 tôi</button>
             </div>
 
-            <!-- Danh sách cộng đồng -->
             <div class="community-list" id="forumCommunityList">
               <p style="color: var(--sage); font-size: 13px">Đang tải cộng đồng...</p>
             </div>
 
             <div class="community-card-footer">
-              <button type="button" class="btn-all-forum-link" onclick="clearCommunityFilter()" id="btnAllForumFeed">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="2" y1="12" x2="22" y2="12"></line>
-                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                  </path>
-                </svg>
-                Xem diễn đàn chung
-              </button>
+
             </div>
           </section>
         </aside>
@@ -1522,7 +1547,6 @@
       </div>
       <div class="document-grid" id="documentGrid"></div>
 
-      <!-- Personal Local PDF Library (Shelf) -->
       <div id="personalShelfView" class="personal-shelf-view" style="display: none;">
         <div class="shelf-privacy-card">
           <div class="shelf-privacy-copy">
@@ -1560,10 +1584,10 @@
     </section>
 
     <section id="study" class="page" data-page="study">
-      <!-- Background Wallpaper Layer (Local / Custom) -->
+
       <div id="studyBackgroundLayer" class="study-bg-layer" aria-hidden="true"></div>
       <div id="studyBackgroundOverlay" class="study-bg-overlay" aria-hidden="true"></div>
-      <!-- Locked maintenance banner (kept hidden as fallback) -->
+
       <div id="studyLockedNotice" class="study-card study-maintenance-card"
         style="display: none; text-align: center; max-width: 620px; margin: 48px auto; padding: 48px 24px; border-radius: 20px;">
         <div style="font-size: 52px; margin-bottom: 16px;">🚧</div>
@@ -1576,7 +1600,7 @@
         </p>
         <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
           <button type="button" class="button button-primary" onclick="go('home')">Về Trang chủ</button>
-          <button type="button" class="button button-outline" onclick="go('forum')">Diễn đàn NCKH</button>
+          <button type="button" class="button button-outline" onclick="go('home')">Bảng tin</button>
         </div>
       </div>
 
@@ -3557,7 +3581,7 @@
               <span class="detail-btn-label">Quay lại</span>
             </button>
             <div class="post-detail-breadcrumb" id="postDetailBreadcrumb">
-              <span class="bc-prefix"><span>Diễn đàn</span> <span class="bc-sep">/</span></span>
+              <span class="bc-prefix"><span>Bảng tin</span> <span class="bc-sep">/</span></span>
               <span id="postDetailBreadcrumbTopic">Thảo luận</span>
             </div>
             <div class="post-detail-top-actions">
@@ -3587,6 +3611,7 @@
         <div class="post-detail-card" id="detailContent">
           <!-- Nội dung bài viết và phản hồi do app.js render -->
         </div>
+        <aside id="detailAside" class="detail-aside"></aside>
         <div id="pinnedReplyContainer" class="pinned-reply post-detail-pinned-reply"></div>
       </div>
     </section>
@@ -4185,7 +4210,7 @@
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span>Trang chủ</span>
+          <span>Bảng tin</span>
         </button>
 
         <!-- Kính mờ bao lấy cụm logo RE:SEARCH -->
@@ -4665,19 +4690,19 @@
           Hỗ trợ: <a href="mailto:support@research.id.vn" class="site-footer-link">support@research.id.vn</a>
         </span>
         <span class="site-footer-version" id="siteFooterVersion" onclick="handleFooterVersionClick()"><em>Phiên bản
-            5.3.4</em></span>
+            5.3.3</em></span>
       </div>
     </div>
   </footer>
 
   <nav class="mobile-nav" aria-label="Điều hướng chính">
-    <a href="#home" data-route="home" class="mobile-link active" title="Trang chủ">
+    <a href="#home" data-route="home" class="mobile-link active" title="Bảng tin">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round">
         <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
         <polyline points="9 22 9 12 15 12 15 22" />
       </svg>
-      <span class="mobile-nav-label">Trang chủ</span>
+      <span class="mobile-nav-label">Bảng tin</span>
     </a>
     <a href="#handbook" data-route="handbook" class="mobile-link" id="navHandbookMobile" title="Sổ tay khám phá">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -4687,12 +4712,12 @@
       </svg>
       <span class="mobile-nav-label">Khám phá</span>
     </a>
-    <a href="#forum" data-route="forum" class="mobile-link" title="Diễn đàn">
+    <a href="#communities" data-route="communities" class="mobile-link" title="Cộng đồng">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       </svg>
-      <span class="mobile-nav-label">Diễn đàn</span>
+      <span class="mobile-nav-label">Cộng đồng</span>
     </a>
     <a href="#documents" data-route="documents" class="mobile-link" title="Tài liệu">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -4932,7 +4957,7 @@
       <small style="display:block; margin-top:4px;">Ít nhất 25 ký tự để mọi người có đủ ngữ cảnh trả lời.</small>
       <label style="margin-top: 12px; display: block; font-weight: 600;">Không gian đăng bài (Cộng đồng)</label>
       <select id="questionCommunitySelect" style="margin-top: 4px; min-height: 42px; width: 100%;">
-        <option value="">🌐 Diễn đàn chung (Mặc định)</option>
+        <option value="">🌐 Bảng tin (Mặc định)</option>
       </select>
       <label style="margin-top: 12px; display: block; font-weight: 600;">Chủ đề</label>
       <div style="margin-top: 4px; display: flex; align-items: stretch; gap: 8px;">
@@ -5089,7 +5114,8 @@
         <input id="newCommCover" type="hidden" value="linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)" />
       </label>
 
-      <label>
+      <label>Chủ đề học thuật<input id="newCommSubject" maxlength="80"></label><label>Màu nhấn<input type="color" id="newCommAccent" value="#367862"></label>
+<label>
         Mô tả cộng đồng
         <textarea id="newCommDesc" rows="2" maxlength="280"
           placeholder="Mục đích thành lập cộng đồng, định hướng học tập hoặc đối tượng tham gia..."></textarea>
@@ -5238,8 +5264,12 @@
         <!-- Nội dung quy tắc hiển thị ở đây -->
       </div>
       <div id="commRulesEditBox" style="display: none; margin-top: 14px;">
-        <label style="font-weight: 600; display: block; margin-bottom: 6px;">Chỉnh sửa nội quy cộng đồng:</label>
-        <textarea id="commRulesEditTextarea" rows="6" style="width: 100%; box-sizing: border-box;"></textarea>
+        <div class="comm-rules-builder-head">
+          <label style="font-weight: 600;">Thiết lập từng mục nội quy:</label>
+          <button type="button" class="button button-outline button-sm" onclick="addCommRuleRow('commRulesBuilderList')">+ Thêm nội quy</button>
+        </div>
+        <div id="commRulesBuilderList" class="comm-rules-builder-list"></div>
+        <textarea id="commRulesEditTextarea" rows="4" hidden></textarea>
       </div>
     </div>
 
@@ -5257,6 +5287,112 @@
   </dialog>
 
   <!-- MODAL: CHỈNH SỬA THÔNG TIN CỘNG ĐỒNG (14 ngày sửa 1 lần, hoặc giải tán) -->
+  <dialog id="communityAppearanceModal" class="modal comm-appearance-modal">
+    <form method="dialog" id="communityAppearanceForm" onsubmit="event.preventDefault(); handleCommunityAppearanceSubmit();">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">TÙY CHỈNH CỘNG ĐỒNG</p>
+          <h2>Giao diện &amp; Bộ màu riêng</h2>
+        </div>
+        <button class="close-modal" type="button" onclick="this.closest('dialog').close()" aria-label="Đóng">×</button>
+      </div>
+
+      <div class="comm-app-live-preview" id="commAppLivePreview">
+        <div class="comm-app-live-cover" id="commAppLiveCover"></div>
+        <div class="comm-app-live-bar">
+          <span class="comm-app-live-badge" id="commAppLiveBtn">+ Tạo bài đăng</span>
+          <span class="comm-app-live-pin" id="commAppLivePin">📌 Bài viết được ghim mẫu</span>
+        </div>
+      </div>
+
+      <div class="comm-app-section">
+        <div class="comm-app-field">
+          <div class="comm-app-field-head">
+            <strong>Màu nhấn chính (Key color)</strong>
+            <span class="comm-app-hint">Nút bấm, huy hiệu, tab đang chọn</span>
+          </div>
+          <div class="comm-color-picker-row">
+            <input type="color" id="commKeyColorInput" value="#2f7a5b" class="comm-native-color" />
+            <div class="comm-swatches" data-target="Key">
+              <button type="button" data-hex="#2f7a5b" style="background:#2f7a5b"></button>
+              <button type="button" data-hex="#2563eb" style="background:#2563eb"></button>
+              <button type="button" data-hex="#7c3aed" style="background:#7c3aed"></button>
+              <button type="button" data-hex="#db2777" style="background:#db2777"></button>
+              <button type="button" data-hex="#ea580c" style="background:#ea580c"></button>
+              <button type="button" data-hex="#0f766e" style="background:#0f766e"></button>
+            </div>
+            <code class="comm-hex-readout" id="commKeyHex">#2f7a5b</code>
+          </div>
+        </div>
+
+        <div class="comm-app-field">
+          <div class="comm-app-field-head">
+            <strong>Màu nền UI (Base color)</strong>
+            <span class="comm-app-hint">Phủ sắc nhẹ lên thẻ và viền cộng đồng</span>
+          </div>
+          <div class="comm-color-picker-row">
+            <input type="color" id="commBaseColorInput" value="#eef5f1" class="comm-native-color" />
+            <div class="comm-swatches" data-target="Base">
+              <button type="button" data-hex="#eef5f1" style="background:#eef5f1"></button>
+              <button type="button" data-hex="#eff6ff" style="background:#eff6ff"></button>
+              <button type="button" data-hex="#f5f3ff" style="background:#f5f3ff"></button>
+              <button type="button" data-hex="#fdf2f8" style="background:#fdf2f8"></button>
+              <button type="button" data-hex="#fff7ed" style="background:#fff7ed"></button>
+              <button type="button" data-hex="#f8fafc" style="background:#f8fafc"></button>
+            </div>
+            <code class="comm-hex-readout" id="commBaseHex">#eef5f1</code>
+          </div>
+        </div>
+
+        <div class="comm-app-field">
+          <div class="comm-app-field-head">
+            <strong>Màu bài viết ghim (Pinned post)</strong>
+            <span class="comm-app-hint">Làm nổi bật bài được Ban điều hành ghim</span>
+          </div>
+          <div class="comm-color-picker-row">
+            <input type="color" id="commPinnedColorInput" value="#d97706" class="comm-native-color" />
+            <div class="comm-swatches" data-target="Pinned">
+              <button type="button" data-hex="#d97706" style="background:#d97706"></button>
+              <button type="button" data-hex="#16a34a" style="background:#16a34a"></button>
+              <button type="button" data-hex="#2563eb" style="background:#2563eb"></button>
+              <button type="button" data-hex="#dc2626" style="background:#dc2626"></button>
+              <button type="button" data-hex="#9333ea" style="background:#9333ea"></button>
+              <button type="button" data-hex="#0d9488" style="background:#0d9488"></button>
+            </div>
+            <code class="comm-hex-readout" id="commPinnedHex">#d97706</code>
+          </div>
+        </div>
+
+        <div class="comm-app-field">
+          <div class="comm-app-field-head">
+            <strong>Ảnh bìa cộng đồng</strong>
+            <span class="comm-app-level-badge" id="commCoverLevelBadge">Mở khóa tải ảnh riêng ở Cấp 60</span>
+          </div>
+          <div class="cover-presets-row" id="commAppCoverPresets">
+            <button type="button" class="cover-chip" data-cover="default" style="background: url('/covers/khu-rung-tri-thuc.webp') center/cover;" onclick="selectCommAppearanceCover(this)" title="Mặc định"></button>
+            <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)" style="background: linear-gradient(135deg, #1e3a8a, #3b82f6);" onclick="selectCommAppearanceCover(this)"></button>
+            <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #064e3b 0%, #059669 50%, #34d399 100%)" style="background: linear-gradient(135deg, #059669, #34d399);" onclick="selectCommAppearanceCover(this)"></button>
+            <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #7c2d12 0%, #ea580c 50%, #facc15 100%)" style="background: linear-gradient(135deg, #ea580c, #facc15);" onclick="selectCommAppearanceCover(this)"></button>
+            <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #312e81 0%, #6366f1 50%, #a855f7 100%)" style="background: linear-gradient(135deg, #6366f1, #a855f7);" onclick="selectCommAppearanceCover(this)"></button>
+          </div>
+          <div class="comm-app-upload-row">
+            <input type="file" id="commAppCoverFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            <button type="button" class="button button-outline button-sm" id="btnCommUploadCover" onclick="document.getElementById('commAppCoverFile')?.click()">Tải ảnh bìa từ thiết bị</button>
+            <button type="button" class="button button-quiet button-sm" id="btnCommResetCover" onclick="selectCommAppearanceCover(document.querySelector('#commAppCoverPresets .cover-chip'))">Dùng mặc định</button>
+            <input type="hidden" id="commAppCoverValue" value="default" />
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="button button-outline" onclick="resetCommunityAppearanceDefaults()">Khôi phục mặc định</button>
+        <div style="flex:1"></div>
+        <button type="button" class="button button-quiet" onclick="this.closest('dialog').close()">Hủy</button>
+        <button type="submit" class="button button-primary" id="btnSaveCommAppearance">Lưu giao diện</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="editCommunityModal" class="modal edit-community-modal">
     <form method="dialog" id="editCommunityForm" onsubmit="event.preventDefault(); handleEditCommunitySubmit();">
       <div class="modal-head">
@@ -5316,7 +5452,8 @@
         <input id="editCommCover" type="hidden" />
       </label>
 
-      <label>
+      <label>Chủ đề học thuật<input id="editCommSubject" maxlength="80"></label><label>Màu nhấn<input type="color" id="editCommAccent" value="#367862"></label>
+<label>
         Mô tả cộng đồng
         <textarea id="editCommDesc" rows="3" maxlength="280"></textarea>
       </label>
@@ -5904,7 +6041,7 @@
       </header>
 
       <div class="theme-customizer-body">
-        <!-- PHẦN 1: TÔNG MÀU -->
+
         <section class="theme-section">
           <div class="theme-section-head">
             <h3 class="theme-section-title">🎨 Tông màu</h3>
@@ -6084,6 +6221,16 @@
               </div>
               <span class="theme-card-status-badge">Đang dùng</span>
             </div>
+            <button class="theme-nav-card" data-nav-val="left" onclick="requestThemeSwitch('nav', 'left', 'Ngăn xếp (trái)')">
+              <div class="theme-demo-preview stack-demo" aria-hidden="true"></div>
+              <div class="theme-card-info"><strong class="theme-card-name">Ngăn xếp (trái)</strong></div>
+              <span class="theme-card-status-badge">Đang dùng</span>
+            </button>
+            <button class="theme-nav-card" data-nav-val="right" onclick="requestThemeSwitch('nav', 'right', 'Ngăn xếp (phải)')">
+              <div class="theme-demo-preview stack-demo" aria-hidden="true"></div>
+              <div class="theme-card-info"><strong class="theme-card-name">Ngăn xếp (phải)</strong></div>
+              <span class="theme-card-status-badge">Đang dùng</span>
+            </button>
           </div>
         </section>
       </div>
@@ -6933,7 +7080,7 @@
             <span>Nhật ký phiên bản (Changelog)</span>
           </h4>
           <span style="font-size: 12px; color: var(--muted, #64748b);">Phiên bản hiện tại: <strong
-              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.3.4</strong></span>
+              id="adminCurrentVersionBadge" style="color: var(--primary, #1e5d46);">v5.3.3</strong></span>
         </div>
         <p style="margin: 0 0 10px 0; font-size: 12.5px; color: var(--muted, #64748b); line-height: 1.45;">
           Nhập nội dung cập nhật cho phiên bản. Mặc định là <em>"Nâng cao trải nghiệm người dùng"</em>. Nhật ký chỉ tự
@@ -6945,8 +7092,7 @@
               style="font-size: 12.5px; font-weight: 600; white-space: nowrap;">Chọn phiên bản chỉnh sửa:</label>
             <select id="adminChangelogVersionSelect" class="select" onchange="onAdminChangelogVersionChange(this.value)"
               style="padding: 4px 10px; font-size: 13px; border-radius: 6px; font-weight: 600;">
-              <option value="5.3.4" selected>Phiên bản 5.3.4 (Hiện tại)</option>
-              <option value="5.3.3">Phiên bản 5.3.3</option>
+              <option value="5.3.3" selected>Phiên bản 5.3.3 (Hiện tại)</option>
               <option value="5.3.2">Phiên bản 5.3.2</option>
               <option value="5.3.1">Phiên bản 5.3.1</option>
               <option value="5.3.0">Phiên bản 5.3.0</option>
@@ -7984,6 +8130,7 @@
               <input type="checkbox" id="settingAutoStartPomodoros" class="toggle-switch" />
             </label>
 
+            <label class="setting-toggle-row"><strong>Mục tiêu tự học (phút/ngày)</strong><input type="number" id="studyMinuteGoal" min="1" max="1440"></label>
             <div class="setting-toggle-row setting-inline-row">
               <div>
                 <strong>Mục tiêu hàng ngày</strong>
@@ -9709,7 +9856,7 @@
           <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px;">Liên kết đính kèm (nút
             Xem ngay / Truy cập ngay)</label>
           <input type="text" id="adminBroadcastInputLink" class="input"
-            placeholder="Ví dụ: #changelog, #forum, #documents, #study, #arena"
+            placeholder="Ví dụ: #changelog, #home, #documents, #study, #arena"
             style="width: 100%; border-radius: 10px;" />
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -9728,7 +9875,7 @@
         <h3 id="versionChangelogTitle"
           style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
           <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.3.4</span>
+          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.3.3</span>
         </h3>
         <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -10293,7 +10440,7 @@
   <script src="/public/assets/snowglobe.js?v=5" defer></script>
   <script src="app.js?v=5.3.4" defer></script>
   <script src="/public/assets/christmas-welcome.js?v=2" defer></script>
-  <script src="handbook_ui.js?v=5.3.4" defer></script>
+  <script src="handbook_ui.js?v=5.3.3-chest4" defer></script>
   <dialog id="christmasWelcome" aria-labelledby="christmasWelcomeTitle" aria-describedby="christmasWelcomeTime">
     <canvas aria-hidden="true"></canvas>
     <header>
