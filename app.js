@@ -2666,6 +2666,7 @@ function renderLeaderboard() {
         cachedLeaderboardData = data;
         renderLeaderboard();
         updateResponsiveAsidePlacement();
+  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
       }
     }).catch(() => { });
   }
@@ -3070,6 +3071,7 @@ async function hydrateServer(force = false) {
         cachedHomeLeaderboardData = leaderboardData;
         renderLeaderboard();
         updateResponsiveAsidePlacement();
+  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
         if (typeof renderCurrentHomeLeaderboard === "function") {
           renderCurrentHomeLeaderboard();
         } else if (typeof renderHomeLeaderboardData === "function" && leaderboardData.periods?.[homeLeaderboardPeriod]) {
@@ -3835,9 +3837,20 @@ let feedCursor = null;
 let feedVersion = 0;
 let feedBusy = false;
 let feedRows = [];
+let feedBatchCount = 0;
+function syncHomeBackToTopBtn() {
+  const btn = $("#homeBackToTopBtn");
+  if (!btn) return;
+  const shouldShow = currentActiveRoute === "home" && (feedBatchCount >= 2 || feedRows.length > 5) && window.scrollY > 420;
+  btn.hidden = !shouldShow;
+  btn.classList.toggle("is-visible", shouldShow);
+}
 async function loadFeed(reset = false) {
   if (!serverMode || (!reset && (feedBusy || !feedCursor))) return;
-  if (reset) feedVersion++;
+  if (reset) {
+    feedVersion++;
+    feedBatchCount = 0;
+  }
   const version = feedVersion;
   feedBusy = true;
   const more = $("#feedMore");
@@ -3848,12 +3861,14 @@ async function loadFeed(reset = false) {
     const data = await requestAPI("/api/feed?" + params);
     if (version !== feedVersion) return;
     const rows = data.posts.map(normalizePost);
+    feedBatchCount = reset ? 1 : (rows.length > 0 ? feedBatchCount + 1 : feedBatchCount);
     feedRows = reset ? rows : [...new Map([...feedRows,...rows].map(row=>[row.id,row])).values()];
     feedCursor = data.next;
     $("#homePostList").innerHTML = feedRows.map(postCard).join("") || '<p>Chưa có bài đăng.</p>';
     more.hidden = !feedCursor;
     more.textContent = "Xem thêm bài đăng";
     if (currentActiveRoute === "home") {posts=feedRows;window.allGlobalPosts=posts;renderHome();}
+    syncHomeBackToTopBtn();
   } catch (err) {
     console.error("Feed:",err.stack);
     if (version === feedVersion) {more.hidden=false;more.textContent="Thử tải lại";}
@@ -3867,6 +3882,14 @@ $("#feedMore").onclick=()=>loadFeed(!feedCursor);
 new IntersectionObserver(entries=>{
   if (currentActiveRoute==="home" && entries.some(entry=>entry.isIntersecting)) loadFeed();
 }).observe($("#feedMore"));
+if ($("#homeBackToTopBtn")) {
+  $("#homeBackToTopBtn").addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+}
+window.addEventListener("scroll", () => {
+  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
+}, { passive: true });
 async function refreshFeedActivity() {
   const uid=session?.id;
   const week=$("#feedWeek"), meters=$("#feedMeters");
@@ -4312,6 +4335,7 @@ function go(rawRoute, scrollToTop = true) {
       a.classList.toggle("active", a.dataset.route === fallback),
     );
     updateResponsiveAsidePlacement();
+  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
     return;
   }
 
@@ -4329,6 +4353,7 @@ function go(rawRoute, scrollToTop = true) {
       a.classList.toggle("active", a.dataset.route === fallback),
     );
     updateResponsiveAsidePlacement();
+  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
     return;
   }
 
@@ -4475,6 +4500,7 @@ function go(rawRoute, scrollToTop = true) {
           cachedLeaderboardData = data;
           renderLeaderboard();
           updateResponsiveAsidePlacement();
+  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
         }
       }).catch(() => { });
     } else {
@@ -4537,6 +4563,7 @@ function go(rawRoute, scrollToTop = true) {
   if (baseRoute === "christmas-tree") onEnterChristmasTree();
   else onLeaveChristmasTree();
   updateResponsiveAsidePlacement();
+  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
   showMobileNav();
   if (typeof syncCardSnowCaps === "function") {
     requestAnimationFrame(syncCardSnowCaps);
