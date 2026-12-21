@@ -347,22 +347,39 @@ function bonus(db, uid, kind, amount) {
   return extra;
 }
 const maxLevelXP = Array.from({length:99}, (_, i) => levelCost(i+1)).reduce((total,cost) => total+cost,0);
+function hasActiveDoubleCard(db, uid, kind) {
+  return Boolean(
+    db.prepare(
+      "SELECT 1 FROM user_inventory WHERE user_id=? AND item_key GLOB ? AND activated_at IS NOT NULL AND remaining_bonus>0 AND (expires_at IS NULL OR datetime(expires_at)>CURRENT_TIMESTAMP) LIMIT 1",
+    ).get(uid, "double_" + kind + "_[123]"),
+  );
+}
+function weekEarned(db, uid, kind, today = day()) {
+  const offset = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
+  return db.prepare(`SELECT coalesce(sum(${kind}),0) n FROM reward_log
+    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND ${kind}>0 AND source NOT IN ('admin:level90','curve:v2') AND source NOT GLOB 'intro:*' AND source NOT GLOB 'achievement:*' AND source NOT GLOB 'level:*' AND source NOT GLOB 'welcome:*'`)
+    .get(uid, today, "-" + offset + " days", today).n;
+}
 function xpAvailable(db, uid, today = day()) {
   if (db.prepare("SELECT sum(xp) AS total FROM reward_log WHERE user_id=?").get(uid).total >= maxLevelXP) return Infinity;
-  const offset = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
-  const used = db.prepare(`SELECT coalesce(sum(xp),0) n FROM reward_log
-    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND xp>0 AND source NOT IN ('admin:level90','curve:v2') AND source NOT GLOB 'intro:*' AND source NOT GLOB 'achievement:*'`)
-    .get(uid, today, "-" + offset + " days", today).n;
-  return Math.max(0, 1000 - used);
+  const capLimit = hasActiveDoubleCard(db, uid, "xp") ? 1500 : 1000;
+  return Math.max(0, capLimit - weekEarned(db, uid, "xp", today));
+}
+function rpAvailable(db, uid, today = day()) {
+  const capLimit = hasActiveDoubleCard(db, uid, "rp") ? 1000 : 850;
+  return Math.max(0, capLimit - weekEarned(db, uid, "rp", today));
 }
 function credit(db, uid, source, label, xp, rp, double = false) {
   if (![xp, rp].every(Number.isSafeInteger) || xp < 0 || rp < 0) throw Error("Giá trị thưởng không hợp lệ");
   return atomic(db, () => {
     if (has(db, uid, source)) return false;
-    const available = xp && !source.startsWith("intro:") && !source.startsWith("achievement:") ? xpAvailable(db, uid) : xp * 2;
+    const isExempt = source.startsWith("intro:") || source.startsWith("achievement:") || source.startsWith("level:");
+    const available = xp && !isExempt ? xpAvailable(db, uid) : xp * 2;
+    const availRP = rp && !isExempt ? rpAvailable(db, uid) : rp * 2;
     xp = Math.min(xp, available);
+    rp = Math.min(rp, availRP);
     const bx = double ? bonus(db, uid, "xp", Math.min(xp, available - xp)) : 0;
-    const br = double ? bonus(db, uid, "rp", rp) : 0;
+    const br = double ? bonus(db, uid, "rp", Math.min(rp, availRP - rp)) : 0;
     db.prepare(
       "INSERT INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp) VALUES(?,?,?,?,?,?,?,?)",
     ).run(uid, source, label, day(), xp + bx, rp + br, bx, br);
@@ -616,6 +633,10 @@ function snapshot(db, uid) {
     ap: db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(uid).n,
     today: todayAP(db, uid),
     todayXP: db.prepare("SELECT coalesce(sum(xp),0) n FROM reward_log WHERE user_id=? AND day=? AND xp>0 AND source NOT IN ('admin:level90','curve:v2')").get(uid,day()).n,
+    weekXP: weekEarned(db, uid, "xp"),
+    weekXPCap: hasActiveDoubleCard(db, uid, "xp") ? 1500 : 1000,
+    weekRP: weekEarned(db, uid, "rp"),
+    weekRPCap: hasActiveDoubleCard(db, uid, "rp") ? 1000 : 850,
     cap,
     rate,
     graduated: ids.has("graduate"),

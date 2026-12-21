@@ -1928,6 +1928,49 @@ try {
   } catch (e) { console.error("[Migration shield_compensation_mail_2026_12_02]", e); }
 
   try {
+    const maintCompKey = "maintenance_compensation_mail_2026_12_21";
+    const alreadySentMaint = db.prepare("SELECT 1 FROM kv_store WHERE key = ?").get(maintCompKey);
+    if (!alreadySentMaint) {
+      const adminRow = db.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1").get();
+      const actorId = adminRow ? adminRow.id : null;
+      const allUsers = db.prepare("SELECT id FROM users").all();
+      const mailBody = "RE:SEARCH cảm ơn bạn đã kiên nhẫn chờ đợi trong thời gian bảo trì nâng cấp phiên bản 5.4.0. Hãy nhận quà đền bù bên dưới!";
+      const giftSpecs = [
+        { rewardKind: "item", itemKey: "double_xp_2", level: 2, quantity: 1, title: "Quà đền bù bảo trì · 1 Thẻ x2 XP (Cấp II)" },
+        { rewardKind: "item", itemKey: "double_rp_2", level: 2, quantity: 1, title: "Quà đền bù bảo trì · 1 Thẻ x2 RP (Cấp II)" },
+        { rewardKind: "keys", itemKey: "keys", level: 1, quantity: 6, title: "Quà đền bù bảo trì · 6 Chìa khóa Rương" },
+      ];
+
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        for (const u of allUsers) {
+          for (const g of giftSpecs) {
+            const claim = handbook.createHandbookGiftClaim(db, {
+              targetUserId: u.id,
+              actorId,
+              rewardKind: g.rewardKind,
+              itemKey: g.itemKey,
+              level: g.level,
+              quantity: g.quantity,
+            });
+            const giftLink = `#gift-claim/${claim.id}?cta=${encodeURIComponent(claim.ctaLabel)}`;
+            createNotification(u.id, "activity", "handbook", g.title, mailBody, giftLink, actorId);
+          }
+        }
+        db.prepare("INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?)").run(
+          maintCompKey,
+          JSON.stringify({ at: new Date().toISOString(), totalUsers: allUsers.length })
+        );
+        db.exec("COMMIT");
+        console.log(`[Compensation] ${maintCompKey}: sent 1 double_xp_2, 1 double_rp_2, 6 keys to ${allUsers.length} users`);
+      } catch (innerErr) {
+        try { db.exec("ROLLBACK"); } catch (_) { }
+        throw innerErr;
+      }
+    }
+  } catch (e) { console.error("[Migration maintenance_compensation_mail_2026_12_21]", e); }
+
+  try {
     const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
     if (todayVN <= "2026-12-24") {
       const decoratedUsers = db.prepare("SELECT DISTINCT user_id FROM christmas_tree_ornaments WHERE created_at <= '2026-12-24 23:59:59'").all();
@@ -14934,8 +14977,9 @@ function checkAndSendScheduledNotifications() {
       db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, '1')").run(handbookKey);
     }
 
+    const ARENA_NOTIFS_PAUSED_UNTIL_AS2 = true;
     const comp = getOrCreateCurrentCompetition(vnNow);
-    if (comp && !comp.is_paused) {
+    if (!ARENA_NOTIFS_PAUSED_UNTIL_AS2 && comp && !comp.is_paused) {
       const timeState = getCompetitionTimeState(vnNow, comp, "main");
       const day = vnNow.getDay();
       const h = vnNow.getHours();

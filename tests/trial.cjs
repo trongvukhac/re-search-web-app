@@ -479,8 +479,8 @@ async function main() {
   }
   assert.equal((await state()).specialQuest,null);
   db.exec("SAVEPOINT daily_limits");
-  assert.equal(progress.xpAvailable(db,uid),995);
-  progress.credit(db,uid,"test:near","Gần trần",977,0);
+  assert.equal(progress.xpAvailable(db,uid),1495);
+  progress.credit(db,uid,"test:near","Gần trần",1477,0);
   const remaining = () => db.prepare("SELECT remaining_bonus n FROM user_inventory WHERE user_id=? AND item_key='double_xp_3' AND activated_at IS NOT NULL").get(uid).n;
   const runTask = (key, ref) => handbook.recordDailyTaskProgress(db,uid,key,ref);
   db.exec("SAVEPOINT energy_milestones");
