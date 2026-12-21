@@ -6777,6 +6777,7 @@ async function api(request, response, url) {
           },
         anonymous: Boolean(r.is_anonymous),
       }));
+    if (viewer?.role !== "admin") return json(response,200,{post:serializePost(row,viewer),responses});
     const authorStats = row.is_anonymous ? null : {
       level:progress.enabled ? progress.totals(db,row.author_id).level : null,
       streakTier: getAuthorStreakTier(row.author_id),

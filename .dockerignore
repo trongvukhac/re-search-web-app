@@ -7,7 +7,12 @@ scratch/
 .DS_Store
 .env
 .env.*
+.vercel/
 impeccable-main/
 taste-skill-main/
 .taste-skill/
 
+
+.wrangler/
+outputs/
+*.zip

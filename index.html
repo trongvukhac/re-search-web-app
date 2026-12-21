@@ -43,6 +43,7 @@
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="https://research.id.vn/" />
 
+  <!-- Open Graph / Facebook / Zalo -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://research.id.vn/" />
   <meta property="og:title" content="RE:SEARCH - Cộng đồng học thuật" />
@@ -52,6 +53,7 @@
   <meta property="og:site_name" content="RE:SEARCH" />
   <meta property="og:locale" content="vi_VN" />
 
+  <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://research.id.vn/" />
   <meta name="twitter:title" content="RE:SEARCH - Cộng đồng học thuật" />
@@ -61,6 +63,7 @@
 
   <link rel="manifest" href="/manifest.json" />
 
+  <!-- Structured Data (JSON-LD) for Google Search & Logo -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -106,6 +109,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Unbounded:wght@400;500;600;700;800;900&display=swap&subset=vietnamese"
     rel="stylesheet" />
 
+  <!-- Google Search Favicon Standards (Multi-size & 48px multiples) -->
   <link rel="icon" type="image/png" sizes="192x192" href="https://research.id.vn/public/assets/app-ios-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="https://research.id.vn/public/assets/app-ios-512.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="https://research.id.vn/public/assets/favicon-48.png" />
@@ -116,7 +120,7 @@
   <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-
+  <!-- iOS PWA Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="RE:SEARCH" />
@@ -217,6 +221,7 @@
           </div>
         </div>
 
+        <!-- Document Discussion Panel (Separate side panel, never covers document) -->
         <div id="docDiscussionPanel" class="doc-discussion-panel" style="display: none;">
           <div class="doc-discussion-header">
             <div class="doc-discussion-title-wrap">
@@ -230,7 +235,7 @@
             <p class="doc-discussion-hint">Hỏi đáp &amp; trao đổi trực tiếp về tài liệu (hỗ trợ Rich Text)</p>
           </div>
           <div class="doc-discussion-body" id="docDiscussionList">
-
+            <!-- Rendered dynamically -->
           </div>
           <div class="doc-discussion-footer">
             <form id="docDiscussionForm" onsubmit="handleSendDocComment(event)" class="reply-bar collapsed doc-reply-bar">
@@ -269,6 +274,7 @@
           </div>
         </div>
 
+        <!-- Floating Discussion Button: Toggles Discussion & Transforms to '✕' -->
         <button type="button" id="docDiscussionToggleBtn" class="doc-discussion-toggle-btn"
           onclick="toggleDocDiscussion()" title="Thảo luận tài liệu" aria-label="Thảo luận tài liệu">
           <span class="doc-btn-icon-chat" id="docBtnIconChat">
@@ -362,6 +368,7 @@
     </div>
   </dialog>
 
+  <!-- SMART DOCUMENT PICKER MODAL -->
   <dialog id="documentPickerModal" class="modal doc-picker-dialog" style="
         position: fixed;
         inset: 0;
@@ -440,8 +447,6 @@
       </div>
     </div>
   </dialog>
-  <dialog class="modal feed-dialog" id="feedTopicsModal"><form method="dialog"><h2>Khám phá theo chủ đề</h2><button aria-label="Đóng">×</button></form><div id="dialogTopicCloud" class="topic-cloud"></div></dialog>
-  <dialog class="modal feed-dialog" id="feedRecentModal"><form method="dialog"><h2>Hoạt động gần đây</h2><button aria-label="Đóng">×</button></form><ul id="dialogRecentContributions"></ul></dialog>
   <dialog id="assignmentBanner" class="banner-modal"
     style="padding:0; border:none; border-radius:12px; max-width:700px; width:90%; box-shadow:0 10px 30px rgba(0,0,0,0.2); overflow:hidden;">
     <div style="position:relative; background:#f0f4f1;">
@@ -458,7 +463,7 @@
       </div>
     </div>
   </dialog>
-
+  <!-- HỘP TÌM KIẾM ĐA NĂNG TOÀN DIỆN (BÀI ĐĂNG & TÀI LIỆU) -->
   <dialog id="omniSearchModal" class="modal omni-search-modal" aria-label="Tìm kiếm đa năng RE:SEARCH">
     <div class="omni-search-container">
       <div class="omni-search-header">
@@ -535,13 +540,13 @@
         <div class="desktop-nav-shell" id="desktopNavShell">
           <div class="desktop-nav-links" id="desktopNavLinks">
             <span class="nav-active-glider" id="desktopNavGlider" aria-hidden="true"></span>
-            <a href="#home" data-route="home" class="nav-link active" aria-current="page" title="Bảng tin">
+            <a href="#home" data-route="home" class="nav-link active" aria-current="page" title="Trang chủ">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
                   <polyline points="9 22 9 12 15 12 15 22" />
                 </svg></span>
-              <span class="nav-link-text">Bảng tin</span>
+              <span class="nav-link-text">Trang chủ</span>
             </a>
             <a href="#handbook" data-route="handbook" class="nav-link" id="navHandbookDesktop" title="Sổ tay khám phá">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -551,12 +556,12 @@
                 </svg></span>
               <span class="nav-link-text">Khám phá</span>
             </a>
-            <a href="#communities" data-route="communities" class="nav-link" title="Cộng đồng">
+            <a href="#forum" data-route="forum" class="nav-link" title="Diễn đàn">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg></span>
-              <span class="nav-link-text">Cộng đồng</span>
+              <span class="nav-link-text">Diễn đàn</span>
             </a>
             <a href="#documents" data-route="documents" class="nav-link" title="Tài liệu">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -616,6 +621,7 @@
           </svg>
         </button>
 
+        <!-- Notification Trigger & Popover -->
         <div class="notification-trigger-wrap" id="notificationTriggerWrap">
           <button type="button" class="icon-button nav-notification-btn" id="navNotificationBtn" aria-label="Thông báo"
             title="Thông báo" onclick="toggleNotificationPopover(event)">
@@ -627,9 +633,10 @@
             <span class="notification-badge" id="navNotificationBadge" style="display: none;">0</span>
           </button>
 
+          <!-- Floating Non-Modal Notification Popover -->
           <div class="notification-popover" id="notificationPopover" role="dialog" aria-label="Bảng thông báo"
             onclick="event.stopPropagation()">
-
+            <!-- Header with Segmented Tabs -->
             <div class="notif-header">
               <div class="notif-segmented-control" role="tablist">
                 <button type="button" class="notif-seg-btn active" id="notifTabActivity"
@@ -672,6 +679,7 @@
               </div>
             </div>
 
+            <!-- Filter Bar (For Activity stream) -->
             <div class="notif-filter-bar" id="notifFilterBar">
               <button type="button" class="notif-filter-chip active" data-filter="all"
                 onclick="filterNotifCategory('all')">Tất cả</button>
@@ -691,6 +699,7 @@
                 onclick="filterNotifCategory('arena')">Đấu trường</button>
             </div>
 
+            <!-- Admin Announcement Banner & Trigger (Only when stream is announcement and user is admin) -->
             <div class="notif-admin-bar" id="notifAdminBar" style="display: none;">
               <button type="button" class="notif-admin-create-btn" onclick="openAdminBroadcastModal()">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -702,6 +711,7 @@
               </button>
             </div>
 
+            <!-- Batch Action Bar (Visible when select mode is active) -->
             <div class="notif-batch-bar" id="notifBatchBar" style="display: none;">
               <label class="notif-batch-select-all">
                 <input type="checkbox" id="notifSelectAllCheckbox" onchange="toggleNotifSelectAll(this.checked)" />
@@ -730,14 +740,16 @@
               </div>
             </div>
 
+            <!-- Notification Items List (Max 10 per view) -->
             <div class="notif-list" id="notifList" role="region" aria-label="Danh sách thông báo">
-
+              <!-- Dynamically rendered -->
             </div>
 
+            <!-- Footer with Limit info / Pagination -->
             <div class="notif-footer" id="notifFooter">
               <span class="notif-footer-info" id="notifFooterInfo">Hiển thị tối đa 10 thông báo</span>
               <div class="notif-pagination-pills" id="notifPaginationPills">
-
+                <!-- Dynamically rendered -->
               </div>
             </div>
           </div>
@@ -754,8 +766,7 @@
           </button>
 
           <div class="quick-menu-dropdown" id="quickMenuDropdown" role="menu" aria-label="Menu thao tác nhanh">
-
-            <div id="verticalNavSections"><nav aria-label="Điều hướng chức năng" id="verticalRoutes"></nav><section><h3>Cộng đồng của bạn</h3><div id="verticalGroups"></div></section></div>
+            <!-- Vùng dành riêng cho khách (chưa đăng nhập) -->
             <div class="quick-menu-guest-section" id="quickMenuGuestContent" style="display: none;">
               <div class="quick-menu-guest-card">
                 <div class="quick-menu-guest-icon" aria-hidden="true">
@@ -782,6 +793,7 @@
                 </button>
               </div>
 
+              <!-- Mobile Tools cho Khách (Dưới thông tin chào khách) -->
               <div class="quick-menu-mobile-tools" id="quickMenuGuestMobileTools">
                 <button type="button" class="quick-menu-item" onclick="handleQuickMenuAction('search', event)"
                   role="menuitem">
@@ -809,6 +821,7 @@
               </div>
             </div>
 
+            <!-- Vùng dành riêng cho thành viên đã đăng nhập -->
             <div class="quick-menu-auth-section" id="quickMenuAuthContent">
               <div class="quick-menu-header" id="quickMenuUserHeader">
                 <div class="quick-menu-user-info">
@@ -820,6 +833,7 @@
                 </div>
               </div>
 
+              <!-- Nhóm Công cụ Tìm kiếm Đa năng & Thông báo trên Mobile (Nằm trực tiếp dưới Avatar) -->
               <div class="quick-menu-mobile-tools" id="quickMenuMobileTools">
                 <button type="button" class="quick-menu-item" onclick="handleQuickMenuAction('search', event)"
                   role="menuitem">
@@ -889,6 +903,7 @@
               </div>
             </div>
 
+            <!-- Tùy chọn Chế độ tối: Dễ dàng chuyển đổi trực quan -->
             <div class="quick-menu-divider"></div>
             <div class="quick-menu-theme-row" id="quickMenuThemeRow" onclick="toggleDarkMode(event)" role="menuitem"
               tabindex="0">
@@ -924,6 +939,7 @@
               <span class="quick-menu-label">Tuỳ biến giao diện</span>
             </button>
 
+            <!-- Vùng đăng xuất dành cho thành viên -->
             <div class="quick-menu-footer" id="quickMenuAuthFooter">
               <div class="quick-menu-divider"></div>
               <button type="button" class="quick-menu-item quick-menu-danger" id="quickMenuLogoutBtn"
@@ -945,40 +961,19 @@
     </div>
   </header>
 
-  <aside id="sideNavigation" aria-label="Điều hướng dọc"></aside>
   <main>
     <section id="home" class="page active-page" data-page="home">
-      <div class="home-grid">
-        <div class="main-column">
-          <header class="journal-hero" id="homeShowcaseRow">
-            <h1>Khám phá và <em>kiến tạo tri thức.</em></h1>
-            <p>RE:SEARCH là nền tảng kết nối và chia sẻ tri thức dành cho sinh viên, nơi người học có cơ hội cùng trao đổi, chia sẻ góc nhìn, khám phá kiến thức và phát triển những ý tưởng mới.</p>
-          </header>
-          <section class="journal-compose" aria-label="Đăng lên Bảng tin">
-            <button id="askFromHome"><span aria-hidden="true">＋</span> Tạo bài đăng</button>
-            <button onclick="openDocumentModal()">Đề xuất tài liệu</button>
-            <input type="search" id="homeSearch" aria-label="Tìm kiếm bài viết" placeholder="Tìm kiếm bài viết…">
-          </section>
-          <div id="pinnedNotificationContainer"></div>
-          <section class="section-block mobile-topics">
-            <div class="section-heading">
-              <div>
-                <p class="eyebrow">KHÁM PHÁ THEO CHỦ ĐỀ</p>
-              </div>
-            </div>
-            <div id="mobileTopicCloud" class="topic-cloud"></div>
-          </section>
-          <section class="journal-stream">
-            <div class="journal-stream-head">
-              <div>
-                <h2>Bảng tin</h2><button type="button" id="resetFeedTopic" hidden></button>
-              </div>
-              <button class="button button-outline mobile-feed-tools" aria-expanded="false" aria-controls="feedRail" id="showFeedRail">Tổng quan</button>
-            </div>
-            <div class="post-list" id="homePostList"></div><button hidden id="feedMore" class="text-link">Xem thêm bài đăng</button>
-          </section>
+      <div class="home-hero home-hero-2col" id="homeShowcaseRow">
+        <div class="hero-copy">
+          <h1>Khám phá và <span>kiến tạo tri thức.</span></h1>
+          <div class="hero-intro">
+            <p>RE:SEARCH là nền tảng kết nối và chia sẻ tri thức dành cho sinh viên, nơi người học có cơ hội cùng trao
+              đổi, chia sẻ góc nhìn, khám phá kiến thức và phát triển những ý tưởng mới.</p>
+            <p>Không chỉ là nơi tìm kiếm lời giải đáp. RE:SEARCH mang đến không gian nơi mỗi cá nhân được tự do học hỏi,
+              đóng góp và cùng nhau tạo nên một cộng đồng tri thức năng động.</p>
+          </div>
         </div>
-        <aside class="side-column home-rail" id="feedRail"><button class="text-link mobile-feed-tools" id="hideFeedRail">Đóng tổng quan</button>
+
         <div id="bannerStackCard" class="banner-stack-card" aria-label="Ngăn xếp banner thông báo"
           title="Kéo ngang để xem các banner khác">
           <div class="banner-viewport" id="bannerViewport">
@@ -1011,119 +1006,87 @@
             <div class="banner-dots" id="bannerDotsContainer"></div>
           </div>
         </div>
-          <aside class="contribution-card" id="homeContributionCard" data-streak-tier="0">
-            <div class="card-topline">
-              <div class="topline-left">
-                <span>THÀNH TÍCH NĂNG ĐỘNG</span>
-              </div>
-              <div class="topline-actions">
-                <button type="button" class="streak-journey-btn" id="btnStreakJourney" onclick="go('handbook')"
-                  title="Mở Sổ tay khám phá">
-                  <svg class="ui-btn-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-                  </svg> Khám phá
-                </button>
+      </div>
+
+      <div class="home-search-actions-row" aria-label="Tìm kiếm và lối tắt trang chủ">
+        <div class="hero-actions hero-actions-mobile">
+          <button class="button button-primary" id="askFromHome">
+            <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg> Tạo bài đăng
+          </button>
+          <button class="button button-quiet" data-route="forum">
+            Khám phá diễn đàn <svg class="ui-btn-icon" style="margin-left:6px; margin-right:0;" width="15" height="15"
+              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+          <button type="button" class="button button-quiet xmas-hero-tree-btn xmas-seasonal-control"
+            id="heroChristmasTreeBtn" onclick="openChristmasTreeModal(event)">
+            <span aria-hidden="true">🎄</span>
+            <span>Trang trí cây thông</span>
+          </button>
+        </div>
+        <div class="hero-actions hero-actions-desktop">
+          <button class="button button-primary" type="button" onclick="openQuestion()">＋ Tạo bài đăng</button>
+          <button class="button button-outline" type="button" data-route="forum">Khám phá diễn đàn →</button>
+          <button type="button" class="button button-quiet xmas-hero-tree-btn xmas-seasonal-control"
+            id="heroChristmasTreeBtnDesktop" onclick="openChristmasTreeModal(event)">
+            <span aria-hidden="true">🎄</span><span>Trang trí cây thông</span>
+          </button>
+        </div>
+        <div class="search-panel">
+          <span class="search-glyph">⌕</span>
+          <input id="homeSearch" type="search" placeholder="Bạn đang muốn tìm gì? Ví dụ: research gap"
+            autocomplete="off" />
+          <kbd>⌘ K</kbd>
+        </div>
+      </div>
+
+      <div class="home-grid">
+        <div class="main-column">
+          <div id="pinnedNotificationContainer"></div>
+          <section class="section-block mobile-topics">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">KHÁM PHÁ THEO CHỦ ĐỀ</p>
               </div>
             </div>
-
-            <div class="streak-hero">
-              <div class="streak-flame-wrap" id="streakFlameHero" role="button" tabindex="0"
-                onclick="openStreakJourneyModal()"
-                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStreakJourneyModal();}"
-                style="cursor:pointer;" title="Bấm để xem Đặc quyền &amp; Hành trình giữ chuỗi"></div>
-              <div class="streak-val-wrap">
-                <div class="streak-number" id="activityStreak">
-                  0 <span>ngày</span>
-                </div>
-                <div class="streak-tier-label" id="streakTierLabel">Tân binh</div>
-              </div>
-              <div class="streak-shield-wrap">
-                <button type="button" class="streak-shield-badge" id="streakShieldsBadge"
-                  onclick="openStreakShieldModal()" title="Bấm để xem chi tiết &amp; lịch sử khiên bảo vệ chuỗi"><span
-                    class="shield-icon"><svg class="ui-icon shield-icon-svg" width="14" height="14" viewBox="0 0 24 24"
-                      fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                    </svg></span> <b id="feedShieldCount">0/3</b> khiên</button>
-              </div>
-            </div>
-
-            <div id="feedWeek" class="week-strip"></div>
-          </aside>
-          <section class="mini-card"><h2>Năng động hôm nay</h2><div id="feedMeters"></div></section>
-          <section class="mini-card active-card feed-discovery">
-            <header><h2>Hoạt động gần đây</h2><button data-feed-dialog="feedRecentModal" aria-label="Mở rộng hoạt động gần đây">Xem thêm</button></header>
-            <ul id="globalRecentContributions"></ul>
+            <div id="mobileTopicCloud" class="topic-cloud"></div>
           </section>
-          <section class="mini-card topics-card feed-discovery">
-            <header><h2>Khám phá theo chủ đề</h2><button data-feed-dialog="feedTopicsModal" aria-label="Mở rộng khám phá theo chủ đề">Xem thêm</button></header>
+          <section class="section-block">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">HOẠT ĐỘNG GẦN ĐÂY</p>
+                <h2>Thảo luận mới nhất</h2>
+              </div>
+              <button class="text-link" data-route="forum">
+                Xem tất cả →
+              </button>
+            </div>
+            <div class="post-list" id="homePostList"></div>
+          </section>
+        </div>
+        <aside class="side-column">
+          <section class="mini-card topics-card">
+            <p class="eyebrow">KHÁM PHÁ THEO CHỦ ĐỀ</p>
             <div id="topicCloud" class="topic-cloud"></div>
           </section>
-          <section class="mini-card feed-ranking-card" id="feedRankingCard" aria-label="Bảng xếp hạng mini">
-            <header class="feed-ranking-head">
-              <div>
-                <span class="feed-ranking-eyebrow">BẢNG XẾP HẠNG</span>
-                <h2 id="feedRankingBoardTitle">Đại sứ tri thức</h2>
-              </div>
-              <button type="button" class="feed-ranking-all-btn" data-route="rankings">Xem tất cả →</button>
-            </header>
-            <div id="feedRankingList" class="feed-ranking-list">
-              <p class="feed-ranking-empty">Đang tải bảng xếp hạng...</p>
+          <section class="mini-card active-card">
+            <div class="active-card-title">
+              <p class="eyebrow">ĐÓNG GÓP GẦN ĐÂY</p>
+              <span>↗</span>
             </div>
-            <footer class="feed-ranking-foot">
-              <div id="feedRankingDots" class="feed-ranking-dots" aria-hidden="true"></div>
-              <span id="feedRankingName" class="feed-ranking-hint">Luân phiên mỗi 15 giây</span>
-            </footer>
+            <ul id="globalRecentContributions"></ul>
           </section>
         </aside>
       </div>
 
-      <section class="site-reviews-strip" id="siteReviewsStrip" aria-label="Đánh giá từ cộng đồng">
-        <div class="reviews-strip-inner">
-
-          <div class="reviews-strip-summary">
-            <div class="reviews-summary-badge">
-              <span class="reviews-summary-icon">✦</span>
-              <span class="reviews-summary-label">ĐÁNH GIÁ NỀN TẢNG</span>
-            </div>
-            <div class="reviews-score-cluster">
-              <div class="reviews-score-big" id="stripAverageScore">—</div>
-              <div class="reviews-stars-wrap">
-                <div class="reviews-stars-visual" id="stripAverageStars" aria-label="Đánh giá website">
-                  ☆☆☆☆☆
-                </div>
-                <div class="reviews-count-meta" id="stripTotalReviews">
-                  Chưa có đánh giá nào
-                </div>
-              </div>
-            </div>
-            <div class="reviews-summary-actions">
-              <button type="button" class="button button-sm button-primary reviews-write-cta" id="stripWriteReviewBtn">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                </svg>
-                <span id="stripWriteReviewBtnText">Viết đánh giá</span>
-              </button>
-              <button type="button" class="text-link reviews-see-all-cta" id="stripSeeAllReviewsBtn">
-                Xem tất cả →
-              </button>
-            </div>
-          </div>
-
-          <div class="reviews-strip-carousel-container" id="stripCarouselContainer">
-            <div class="reviews-strip-track" id="stripReviewsTrack" role="region"
-              aria-label="Dải đánh giá tự động chạy ngang">
-
-            </div>
-          </div>
-        </div>
-      </section>
-    </section>
-
-    <section id="rankings" class="page" data-page="rankings"><button class="text-link" data-route="home">← Bảng tin</button>
+      <!-- BẢNG XẾP HẠNG TRANG CHỦ -->
       <section class="home-leaderboard-section" id="homeLeaderboardSection" aria-label="Bảng xếp hạng">
         <div class="home-lb-container">
           <div class="home-lb-header">
@@ -1154,6 +1117,7 @@
             </button>
           </div>
 
+          <!-- Bộ lọc chu kỳ xếp hạng: Tuần / Tháng / Mùa (nằm dưới khu vực chuyển đổi bảng xếp hạng) -->
           <div class="home-lb-period-row" id="homeLbPeriodRow">
             <div class="home-lb-period-tabs" id="homeLbPeriodTabs" role="tablist" aria-label="Chu kỳ xếp hạng">
               <button type="button" class="home-lb-tab-btn active" data-period="week"
@@ -1186,11 +1150,12 @@
           </div>
 
           <div class="home-lb-body-grid" id="homeLbBodyGrid">
-
+            <!-- Bục vinh danh Top 1, Top 2, Top 3 (Thẻ tên mini) -->
             <div class="home-lb-podium-wrap" id="homeLbPodiumWrap">
               <div class="home-lb-loading">Đang tải bảng xếp hạng...</div>
             </div>
 
+            <!-- Danh sách Top 4 - 10 (Ảnh bìa mini capsule) -->
             <div class="home-lb-list-wrap" id="homeLbListWrap">
               <div class="home-lb-list comp-lb-list" id="homeLbList"></div>
             </div>
@@ -1207,164 +1172,58 @@
         </div>
       </section>
 
-</section>
-    <section id="communities" class="page" data-page="communities">
-      <header class="forum-heading"><h1>Khám phá <em>Cộng đồng học thuật</em></h1><button class="button button-primary" onclick="openCreateCommunityModal()">Tạo cộng đồng</button></header>
-      <label class="directory-filter">Chủ đề học thuật <select id="directorySubject"><option value="">Tất cả chủ đề</option></select></label>
-      <div id="directoryList"></div>
-    </section>
-    <section id="forum" class="page" data-page="forum">
-          <div class="comm-top-breadcrumb" id="commTopBreadcrumb" style="display: none;">
-            <button type="button" class="comm-back-directory-btn" onclick="clearCommunityFilter()">← Quay lại Danh sách Cộng đồng</button>
-            <span class="comm-top-subject" id="commTopSubject"></span>
-          </div>
-          <div class="community-detail-hero" id="communityDetailHero" style="display: none;">
-            <div class="community-hero-cover" id="commHeroCover"></div>
-            <div class="community-hero-content">
-              <div class="community-hero-avatar-box">
-                <span class="community-hero-avatar" id="commHeroAvatar">📚</span>
-              </div>
-              <div class="community-hero-meta">
-                <div class="community-hero-title-row">
-                  <h2 class="community-hero-title" id="commHeroTitle">Phương pháp Nghiên cứu</h2>
-                  <span class="community-privacy-pill" id="commHeroPrivacy">
-                    <svg class="privacy-pill-icon" width="12" height="12" viewBox="0 0 24 24" fill="none"
-                      stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="2" y1="12" x2="22" y2="12"></line>
-                      <path
-                        d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                      </path>
-                    </svg>
-                    <span>Công khai</span>
-                  </span>
+      <!-- ĐÁNH GIÁ & TRẢI NGHIỆM CỘNG ĐỒNG (Site Reviews Strip) -->
+      <section class="site-reviews-strip" id="siteReviewsStrip" aria-label="Đánh giá từ cộng đồng">
+        <div class="reviews-strip-inner">
+          <!-- Cột tổng quan đánh giá (Score & Action) -->
+          <div class="reviews-strip-summary">
+            <div class="reviews-summary-badge">
+              <span class="reviews-summary-icon">✦</span>
+              <span class="reviews-summary-label">ĐÁNH GIÁ NỀN TẢNG</span>
+            </div>
+            <div class="reviews-score-cluster">
+              <div class="reviews-score-big" id="stripAverageScore">—</div>
+              <div class="reviews-stars-wrap">
+                <div class="reviews-stars-visual" id="stripAverageStars" aria-label="Đánh giá website">
+                  ☆☆☆☆☆
                 </div>
-                <div class="community-hero-slug" id="commHeroSlug">re/phuong-phap-nghien-cuu</div>
-                <p class="community-hero-desc" id="commHeroDesc">Mô tả cộng đồng...</p>
-                <div class="community-hero-stats">
-                  <div class="comm-stats-members-group">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                      <circle cx="9" cy="7" r="4"></circle>
-                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                    </svg>
-                    <span id="commHeroMembersCount"><strong>0</strong> thành viên</span>
-
-                    <div class="comm-hero-avatar-stack" id="commHeroAvatarStack"></div>
-                  </div>
-                  <span class="stat-dot">•</span>
-                  <div class="comm-stats-posts-group">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                    </svg>
-                    <span id="commHeroPostsCount"><strong>0</strong> bài thảo luận</span>
-                  </div>
-                </div>
-              </div>
-              <div class="community-hero-actions">
-                <div class="comm-hero-left-actions">
-
-                  <button type="button" class="button button-outline button-sm btn-comm-action"
-                    onclick="clearCommunityFilter()" title="Danh sách cộng đồng">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      stroke-width="2.2">
-                      <line x1="19" y1="12" x2="5" y2="12"></line>
-                      <polyline points="12 19 5 12 12 5"></polyline>
-                    </svg>
-                    <span>Cộng đồng</span>
-                  </button>
-
-                  <button type="button" class="button button-primary button-sm btn-comm-action btn-join-comm-hero"
-                    id="btnCommJoinHero" onclick="toggleJoinCurrentCommunity()">
-                    <span>Tham gia</span>
-                  </button>
-
-                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommMembersHero"
-                    onclick="openCommunityMembersModal()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                      <circle cx="9" cy="7" r="4"></circle>
-                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                    </svg>
-                    <span id="commMembersBtnText">Thành viên</span>
-                  </button>
-
-                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommRulesHero"
-                    onclick="openCommunityRulesModal()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                      <polyline points="14 2 14 8 20 8"></polyline>
-                      <line x1="16" y1="13" x2="8" y2="13"></line>
-                      <line x1="16" y1="17" x2="8" y2="17"></line>
-                      <polyline points="10 9 9 9 8 9"></polyline>
-                    </svg>
-                    <span>Nội quy</span>
-                  </button>
-                </div>
-
-                <div class="comm-hero-right-actions">
-
-                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommShareHero" onclick="shareCommunityLink()" title="Chia sẻ liên kết cộng đồng"
-                    aria-label="Chia sẻ">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="18" cy="5" r="3"></circle>
-                      <circle cx="6" cy="12" r="3"></circle>
-                      <circle cx="18" cy="19" r="3"></circle>
-                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-                    </svg>
-                  </button>
-
-                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommAppearanceHero" onclick="openCommunityAppearanceModal()" style="display: none;"
-                    title="Tùy chỉnh bộ màu &amp; giao diện cộng đồng" aria-label="Giao diện cộng đồng">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
-                      <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
-                      <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
-                      <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
-                      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
-                    </svg>
-                  </button>
-
-                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommEditHero" onclick="openEditCommunityModal()" style="display: none;"
-                    title="Chỉnh sửa thông tin cộng đồng" aria-label="Chỉnh sửa">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                    </svg>
-                  </button>
-
-                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommNotifyHero" onclick="toggleCommunityNotifications()" title="Cài đặt thông báo cộng đồng"
-                    aria-label="Thông báo">
-                    <svg class="comm-notify-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
-                      stroke="currentColor" stroke-width="2">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg>
-                  </button>
-
-                  <button type="button" class="button button-sm btn-comm-action btn-leave-comm" id="btnCommLeaveHero"
-                    onclick="toggleJoinCurrentCommunity()" style="display: none;">
-                    <span>Rời cộng đồng</span>
-                  </button>
-                  <div class="comm-admin-tag-hero" id="tagCommAdminHero" style="display: none;">
-                    <span>Quản trị</span>
-                  </div>
-
-                  <span id="commDissolvedNotice" class="comm-status-pill is-dissolved" style="display: none;">
-                    ⚠️ Cộng đồng đã giải tán
-                  </span>
+                <div class="reviews-count-meta" id="stripTotalReviews">
+                  Chưa có đánh giá nào
                 </div>
               </div>
             </div>
+            <div class="reviews-summary-actions">
+              <button type="button" class="button button-sm button-primary reviews-write-cta" id="stripWriteReviewBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+                <span id="stripWriteReviewBtnText">Viết đánh giá</span>
+              </button>
+              <button type="button" class="text-link reviews-see-all-cta" id="stripSeeAllReviewsBtn">
+                Xem tất cả →
+              </button>
+            </div>
           </div>
-      <div class="forum-tools">
+
+          <!-- Vùng chạy ngang thẻ đánh giá luân hồi không ngừng (Infinite Marquee) -->
+          <div class="reviews-strip-carousel-container" id="stripCarouselContainer">
+            <div class="reviews-strip-track" id="stripReviewsTrack" role="region"
+              aria-label="Dải đánh giá tự động chạy ngang">
+              <!-- Nội dung card chạy luân hồi sẽ được nạp qua app.js -->
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section id="forum" class="page" data-page="forum">
+      <div class="forum-heading">
+        <div>
+          <p class="eyebrow">DIỄN ĐÀN</p>
+          <h1>Hỏi, trao đổi,<br /><em>cùng hiểu sâu hơn.</em></h1>
+        </div>
         <button class="button button-primary" id="askFromForum">
           <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1372,6 +1231,31 @@
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg> Tạo bài đăng
         </button>
+      </div>
+
+      <!-- Phân tab rõ ràng trên Mobile: Diễn đàn chung vs Cộng đồng -->
+      <div class="mobile-forum-subnav" id="mobileForumSubnav" role="tablist" aria-label="Phân loại diễn đàn">
+        <button type="button" class="mobile-subnav-btn active" data-forum-tab="feed"
+          onclick="switchMobileForumTab('feed')" role="tab" aria-selected="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>Diễn đàn chung</span>
+        </button>
+        <button type="button" class="mobile-subnav-btn" data-forum-tab="communities"
+          onclick="switchMobileForumTab('communities')" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span>Cộng đồng</span>
+        </button>
+      </div>
+      <div class="forum-tools">
         <div class="search-inline">
           <span class="search-inline-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1408,10 +1292,152 @@
       </div>
       <div class="forum-layout">
         <div class="forum-feed-col">
+          <!-- Banner chi tiết Cộng đồng (Hiển thị khi lọc theo 1 cộng đồng cụ thể) -->
+          <div class="community-detail-hero" id="communityDetailHero" style="display: none;">
+            <div class="community-hero-cover" id="commHeroCover"></div>
+            <div class="community-hero-content">
+              <div class="community-hero-avatar-box">
+                <span class="community-hero-avatar" id="commHeroAvatar">📚</span>
+              </div>
+              <div class="community-hero-meta">
+                <div class="community-hero-title-row">
+                  <h2 class="community-hero-title" id="commHeroTitle">Phương pháp Nghiên cứu</h2>
+                  <span class="community-privacy-pill" id="commHeroPrivacy">
+                    <svg class="privacy-pill-icon" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="2" y1="12" x2="22" y2="12"></line>
+                      <path
+                        d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+                      </path>
+                    </svg>
+                    <span>Công khai</span>
+                  </span>
+                </div>
+                <div class="community-hero-slug" id="commHeroSlug">re/phuong-phap-nghien-cuu</div>
+                <p class="community-hero-desc" id="commHeroDesc">Mô tả cộng đồng...</p>
+                <div class="community-hero-stats">
+                  <div class="comm-stats-members-group">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="9" cy="7" r="4"></circle>
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span id="commHeroMembersCount"><strong>0</strong> thành viên</span>
+                    <!-- Avatar stack: 1 chủ cộng đồng + 8 thành viên mới nhất + icon +x -->
+                    <div class="comm-hero-avatar-stack" id="commHeroAvatarStack"></div>
+                  </div>
+                  <span class="stat-dot">•</span>
+                  <div class="comm-stats-posts-group">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span id="commHeroPostsCount"><strong>0</strong> bài thảo luận</span>
+                  </div>
+                </div>
+              </div>
+              <div class="community-hero-actions">
+                <div class="comm-hero-left-actions">
+                  <!-- 1. Diễn đàn chung -->
+                  <button type="button" class="button button-outline button-sm btn-comm-action"
+                    onclick="clearCommunityFilter()" title="Quay lại tất cả bài đăng trên diễn đàn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <line x1="19" y1="12" x2="5" y2="12"></line>
+                      <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                    <span>Diễn đàn chung</span>
+                  </button>
 
+                  <!-- 2. Tham gia (chỉ hiện khi chưa tham gia) -->
+                  <button type="button" class="button button-primary button-sm btn-comm-action btn-join-comm-hero"
+                    id="btnCommJoinHero" onclick="toggleJoinCurrentCommunity()">
+                    <span>Tham gia</span>
+                  </button>
+
+                  <!-- 3. Thành viên -->
+                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommMembersHero"
+                    onclick="openCommunityMembersModal()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="9" cy="7" r="4"></circle>
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span id="commMembersBtnText">Thành viên</span>
+                  </button>
+
+                  <!-- 4. Nội quy -->
+                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommRulesHero"
+                    onclick="openCommunityRulesModal()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <line x1="16" y1="13" x2="8" y2="13"></line>
+                      <line x1="16" y1="17" x2="8" y2="17"></line>
+                      <polyline points="10 9 9 9 8 9"></polyline>
+                    </svg>
+                    <span>Nội quy</span>
+                  </button>
+                </div>
+
+                <div class="comm-hero-right-actions">
+                  <!-- 5. Chia sẻ (Chỉ hiện icon, không hiện text) -->
+                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
+                    id="btnCommShareHero" onclick="shareCommunityLink()" title="Chia sẻ liên kết cộng đồng"
+                    aria-label="Chia sẻ">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="18" cy="5" r="3"></circle>
+                      <circle cx="6" cy="12" r="3"></circle>
+                      <circle cx="18" cy="19" r="3"></circle>
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                  </button>
+
+                  <!-- 6. Chỉnh sửa (Chỉ hiện icon, không hiện text, chỉ quản trị viên) -->
+                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
+                    id="btnCommEditHero" onclick="openEditCommunityModal()" style="display: none;"
+                    title="Chỉnh sửa thông tin cộng đồng" aria-label="Chỉnh sửa">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
+
+                  <!-- 7. Thông báo (Chỉ hiện icon, không hiện text) -->
+                  <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
+                    id="btnCommNotifyHero" onclick="toggleCommunityNotifications()" title="Cài đặt thông báo cộng đồng"
+                    aria-label="Thông báo">
+                    <svg class="comm-notify-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                  </button>
+
+                  <!-- 8. Nút dời xuống cuối hàng: Rời cộng đồng (Màu đỏ) HOẶC Quản trị (Màu vàng, không tương tác) -->
+                  <button type="button" class="button button-sm btn-comm-action btn-leave-comm" id="btnCommLeaveHero"
+                    onclick="toggleJoinCurrentCommunity()" style="display: none;">
+                    <span>Rời cộng đồng</span>
+                  </button>
+                  <div class="comm-admin-tag-hero" id="tagCommAdminHero" style="display: none;">
+                    <span>Quản trị</span>
+                  </div>
+
+                  <!-- Thông báo giải tán nếu có -->
+                  <span id="commDissolvedNotice" class="comm-status-pill is-dissolved" style="display: none;">
+                    ⚠️ Cộng đồng đã giải tán
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="forum-feed" id="forumFeed"></div>
           <div class="pag-container" id="forumPaginationContainer"></div>
 
+          <!-- MỘT LƯU Ý NHỎ (Cuối diễn đàn sau phân trang) -->
           <section class="mini-card forum-guide-notice-card" id="forumGuideNotice">
             <div class="guide-notice-icon-box">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -1432,35 +1458,7 @@
           </section>
         </div>
         <aside class="forum-aside">
-          <section class="mini-card comm-sidebar-card" id="commAboutCard" style="display: none;">
-            <header class="comm-sidebar-head">
-              <h2>Giới thiệu cộng đồng</h2>
-              <span class="comm-about-privacy" id="commAboutPrivacy">Công khai</span>
-            </header>
-            <p class="comm-about-desc" id="commAboutDesc"></p>
-            <div class="comm-about-created" id="commAboutCreated"></div>
-            <div class="comm-about-stats">
-              <div><strong id="commAboutMembers">0</strong><span>Thành viên</span></div>
-              <div><strong id="commAboutPosts">0</strong><span>Đóng góp</span></div>
-            </div>
-            <button type="button" class="button button-outline button-sm comm-sidebar-full-btn" onclick="openCommunityRulesModal()">Hướng dẫn cộng đồng</button>
-          </section>
-
-          <section class="mini-card comm-sidebar-card" id="commRulesCard" style="display: none;">
-            <header class="comm-sidebar-head">
-              <h2>Nội quy cộng đồng</h2>
-            </header>
-            <div class="comm-rules-accordion" id="commRulesAccordion"></div>
-          </section>
-
-          <section class="mini-card comm-sidebar-card" id="commModsCard" style="display: none;">
-            <header class="comm-sidebar-head">
-              <h2>Ban điều hành</h2>
-            </header>
-            <div class="comm-mods-list" id="commModsList"></div>
-            <button type="button" class="button button-outline button-sm comm-sidebar-full-btn" onclick="openCommunityMembersModal()">Xem danh sách thành viên</button>
-          </section>
-
+          <!-- CỘNG ĐỒNG HỌC THUẬT (Reddit & Group style) -->
           <section class="mini-card forum-communities-card" id="forumCommunitiesCard">
             <div class="communities-card-header">
               <p class="eyebrow">CỘNG ĐỒNG</p>
@@ -1474,6 +1472,7 @@
               </button>
             </div>
 
+            <!-- Tabs: Khám phá / Của tôi -->
             <div class="community-tabs" role="tablist">
               <button type="button" class="comm-tab active" data-comm-tab="explore"
                 onclick="switchCommunityTab('explore')">Khám phá</button>
@@ -1481,12 +1480,21 @@
                 tôi</button>
             </div>
 
+            <!-- Danh sách cộng đồng -->
             <div class="community-list" id="forumCommunityList">
               <p style="color: var(--sage); font-size: 13px">Đang tải cộng đồng...</p>
             </div>
 
             <div class="community-card-footer">
-
+              <button type="button" class="btn-all-forum-link" onclick="clearCommunityFilter()" id="btnAllForumFeed">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+                  </path>
+                </svg>
+                Xem diễn đàn chung
+              </button>
             </div>
           </section>
         </aside>
@@ -1514,6 +1522,7 @@
       </div>
       <div class="document-grid" id="documentGrid"></div>
 
+      <!-- Personal Local PDF Library (Shelf) -->
       <div id="personalShelfView" class="personal-shelf-view" style="display: none;">
         <div class="shelf-privacy-card">
           <div class="shelf-privacy-copy">
@@ -1551,10 +1560,10 @@
     </section>
 
     <section id="study" class="page" data-page="study">
-
+      <!-- Background Wallpaper Layer (Local / Custom) -->
       <div id="studyBackgroundLayer" class="study-bg-layer" aria-hidden="true"></div>
       <div id="studyBackgroundOverlay" class="study-bg-overlay" aria-hidden="true"></div>
-
+      <!-- Locked maintenance banner (kept hidden as fallback) -->
       <div id="studyLockedNotice" class="study-card study-maintenance-card"
         style="display: none; text-align: center; max-width: 620px; margin: 48px auto; padding: 48px 24px; border-radius: 20px;">
         <div style="font-size: 52px; margin-bottom: 16px;">🚧</div>
@@ -1567,7 +1576,7 @@
         </p>
         <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
           <button type="button" class="button button-primary" onclick="go('home')">Về Trang chủ</button>
-          <button type="button" class="button button-outline" onclick="go('home')">Bảng tin</button>
+          <button type="button" class="button button-outline" onclick="go('forum')">Diễn đàn NCKH</button>
         </div>
       </div>
 
@@ -1616,12 +1625,13 @@
         </div>
 
         <div class="study-layout">
-
+          <!-- Main Timer & Focus Panel -->
           <div class="study-main-col">
             <div class="study-card study-timer-card" id="timerMainCard">
-
+              <!-- Top Preset / Mode Motto Banner -->
               <div class="timer-top-banner" id="timerTopBanner">Ca học Pomodoro: Giữ vững sự tập trung</div>
 
+              <!-- Capsule Mode Selector (Floating Pill) -->
               <div class="timer-mode-selector-capsule" id="timerModeSelector">
                 <button type="button" class="mode-capsule-btn active" id="btnModeFocus"
                   data-study-mode="focus">Pomodoro</button>
@@ -1631,8 +1641,9 @@
                   dài</button>
               </div>
 
+              <!-- Flexible Clock Visual Display (6 Clock Styles: Dial, Flip, Minimal, Kitchen, Digital, Hourglass) -->
               <div class="timer-visual-wrap" id="timerVisualWrap">
-
+                <!-- 1. Dial Watch Face (Mặc định) -->
                 <div class="clock-view clock-view-dial" id="clockViewDial">
                   <div class="timer-circle">
                     <svg class="timer-svg" viewBox="0 0 280 280">
@@ -1642,14 +1653,14 @@
                           <stop id="timerGradStop2" offset="100%" stop-color="#059669" />
                         </linearGradient>
                       </defs>
-
+                      <!-- 60 Minute Analog Dial Ticks -->
                       <g class="timer-dial-ticks" id="timerDialTicks"></g>
-
+                      <!-- Track Circle -->
                       <circle class="timer-bg-circle" cx="140" cy="140" r="114" />
-
+                      <!-- Progress Arc -->
                       <circle class="timer-progress-circle" id="timerProgressCircle" cx="140" cy="140" r="114"
                         stroke="url(#timerGrad)" />
-
+                      <!-- Progress Head Knob -->
                       <circle class="timer-progress-knob" id="timerProgressKnob" cx="140" cy="26" r="6" />
                     </svg>
                     <div class="timer-center-content">
@@ -1660,6 +1671,7 @@
                   </div>
                 </div>
 
+                <!-- 2. Flip Clock (Đồng hồ lá lật - Chuẩn Ảnh Mẫu 1) -->
                 <div class="clock-view clock-view-flip" id="clockViewFlip" style="display: none;">
                   <div class="flip-status-tag" id="flipStatusTag">TẬP TRUNG</div>
                   <div class="flip-board-wrap">
@@ -1680,12 +1692,13 @@
                       <div class="flip-notch flip-notch-right"></div>
                     </div>
                   </div>
-
+                  <!-- Kệ đồng hồ màu phụ bên dưới (Ảnh Mẫu 1) -->
                   <div class="flip-shelf-stand" title="Tiến độ lượt học">
                     <div class="flip-shelf-prog" id="flipShelfProgress"></div>
                   </div>
                 </div>
 
+                <!-- 3. Minimal (Đồng hồ tối giản) -->
                 <div class="clock-view clock-view-minimal" id="clockViewMinimal" style="display: none;">
                   <div class="minimal-status-tag" id="minStatusTag">TẬP TRUNG</div>
                   <div class="minimal-clock-text" id="minimalClockText">25:00</div>
@@ -1694,11 +1707,12 @@
                   </div>
                 </div>
 
+                <!-- 4. Kitchen Timer (Đồng hồ cơ học - Chuẩn Ảnh Mẫu 2 & 5) -->
                 <div class="clock-view clock-view-kitchen" id="clockViewKitchen" style="display: none;">
                   <div class="kitchen-dial-wrap">
                     <svg class="kitchen-svg" viewBox="0 0 300 300" id="kitchenTimerSvg">
                       <defs>
-
+                        <!-- Stainless Steel Housing Bezel Gradient -->
                         <linearGradient id="kitchenSteelBezel" x1="0%" y1="0%" x2="100%" y2="100%">
                           <stop offset="0%" stop-color="#cbd5e1" />
                           <stop offset="20%" stop-color="#f8fafc" />
@@ -1706,7 +1720,7 @@
                           <stop offset="75%" stop-color="#f1f5f9" />
                           <stop offset="100%" stop-color="#475569" />
                         </linearGradient>
-
+                        <!-- Brushed Metal Center Knob Gradient -->
                         <radialGradient id="kitchenKnobMetal" cx="45%" cy="38%" r="55%">
                           <stop offset="0%" stop-color="#ffffff" />
                           <stop offset="35%" stop-color="#e2e8f0" />
@@ -1714,18 +1728,18 @@
                           <stop offset="100%" stop-color="#64748b" />
                         </radialGradient>
                       </defs>
-
+                      <!-- 1. Outer Stainless Steel Rim Casing -->
                       <circle cx="150" cy="150" r="148" fill="url(#kitchenSteelBezel)"
                         filter="drop-shadow(0 12px 32px rgba(0,0,0,0.18))" />
-
+                      <!-- 2. Dark Rubber Gasket Rim -->
                       <circle cx="150" cy="150" r="141" fill="none" stroke="#1e293b" stroke-width="2.5" />
-
+                      <!-- 3. White Dial Face Plate -->
                       <circle cx="150" cy="150" r="139.5" fill="#ffffff" />
-
+                      <!-- 4. Dynamic Pie Wedge (Quét xuôi chiều kim đồng hồ từ 12h/0 tới mốc phút) -->
                       <path id="kitchenTimerWedge" fill="var(--study-color-secondary, #10b981)" opacity="0.95" d="" />
-
+                      <!-- 5. 60 Minute Ticks, 12 Numbers & Inner Wedge Spokes -->
                       <g id="kitchenDialMarks"></g>
-
+                      <!-- 6. Brushed Aluminum Center Knob with Secondary Center Indicator -->
                       <circle cx="150" cy="150" r="28" fill="url(#kitchenKnobMetal)" stroke="#cbd5e1" stroke-width="1.5"
                         filter="drop-shadow(0 3px 8px rgba(0,0,0,0.25))" />
                       <circle cx="150" cy="150" r="20" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1" />
@@ -1736,6 +1750,7 @@
                   <div class="kitchen-digital-readout" id="kitchenDigitalText">25:00</div>
                 </div>
 
+                <!-- 5. Digital Clock (Đồng hồ kỹ thuật số 7-Segment LCD - Chuẩn Ảnh Mẫu 3) -->
                 <div class="clock-view clock-view-digital" id="clockViewDigital" style="display: none;">
                   <div class="digital-alarm-casing">
                     <div class="digital-casing-header">
@@ -1744,46 +1759,47 @@
                     </div>
                     <div class="digital-7seg-display">
                       <svg class="digital-7seg-svg" viewBox="0 0 320 96" id="digital7SegSvg">
-
+                        <!-- Digit 1 -->
                         <g class="seg-digit" id="d7Digit1" transform="translate(30, 8) skewX(-4)"></g>
-
+                        <!-- Digit 2 -->
                         <g class="seg-digit" id="d7Digit2" transform="translate(94, 8) skewX(-4)"></g>
-
+                        <!-- Colon Dots (Căn giữa tuyệt đối ở tâm 160) -->
                         <g class="seg-colon" id="d7Colon" transform="translate(154, 8) skewX(-4)">
                           <rect class="colon-sq" x="4" y="25" width="7" height="7" rx="1.5" />
                           <rect class="colon-sq" x="2" y="52" width="7" height="7" rx="1.5" />
                         </g>
-
+                        <!-- Digit 3 -->
                         <g class="seg-digit" id="d7Digit3" transform="translate(178, 8) skewX(-4)"></g>
-
+                        <!-- Digit 4 -->
                         <g class="seg-digit" id="d7Digit4" transform="translate(242, 8) skewX(-4)"></g>
                       </svg>
                     </div>
-
+                    <!-- Bottom 24 LED Progress Blocks (Ảnh Mẫu 3) -->
                     <div class="digital-led-blocks" id="digitalLedBlocks"></div>
                   </div>
                 </div>
 
+                <!-- 6. Hourglass (Đồng hồ cát tự nhiên - Chuẩn Ảnh Mẫu 4) -->
                 <div class="clock-view clock-view-hourglass" id="clockViewHourglass" style="display: none;">
                   <div class="hourglass-assembly-wrap" id="hourglassAssemblyWrap">
                     <svg class="hourglass-svg" viewBox="0 0 180 252" id="hourglassSvg">
                       <defs>
-
+                        <!-- Sand Granular Texture Pattern with sparkling micro grains -->
                         <pattern id="sandGranularPattern" width="16" height="16" patternUnits="userSpaceOnUse">
                           <rect width="16" height="16" fill="var(--study-color-secondary, #10b981)" />
-
+                          <!-- Sparkling bright crystal grains -->
                           <circle cx="2.5" cy="3.5" r="0.45" fill="#ffffff" opacity="0.65" />
                           <circle cx="9.5" cy="2" r="0.55" fill="#ffffff" opacity="0.55" />
                           <circle cx="14" cy="7.5" r="0.4" fill="#ffffff" opacity="0.6" />
                           <circle cx="4" cy="11.5" r="0.5" fill="#ffffff" opacity="0.5" />
                           <circle cx="11.5" cy="13.5" r="0.45" fill="#ffffff" opacity="0.65" />
-
+                          <!-- Mineral warm highlight grains -->
                           <circle cx="6" cy="6" r="0.6" fill="#fef08a" opacity="0.4" />
                           <circle cx="13" cy="3.5" r="0.5" fill="#fef08a" opacity="0.35" />
                           <circle cx="1" cy="8" r="0.55" fill="#fef08a" opacity="0.4" />
                           <circle cx="8" cy="9.5" r="0.65" fill="#fef08a" opacity="0.35" />
                           <circle cx="14.5" cy="12" r="0.5" fill="#fef08a" opacity="0.4" />
-
+                          <!-- Depth / shadow granules -->
                           <circle cx="4.5" cy="1.5" r="0.65" fill="#000000" opacity="0.22" />
                           <circle cx="11" cy="5.5" r="0.7" fill="#000000" opacity="0.25" />
                           <circle cx="7" cy="14" r="0.6" fill="#000000" opacity="0.2" />
@@ -1792,6 +1808,7 @@
                           <circle cx="8.5" cy="4" r="0.5" fill="#000000" opacity="0.18" />
                         </pattern>
 
+                        <!-- Linear gradient for sand depth & volume -->
                         <linearGradient id="sandVolumeGrad" x1="0" y1="0" x2="1" y2="0">
                           <stop offset="0%" stop-color="#000000" stop-opacity="0.18" />
                           <stop offset="25%" stop-color="#ffffff" stop-opacity="0.12" />
@@ -1799,6 +1816,7 @@
                           <stop offset="100%" stop-color="#000000" stop-opacity="0.22" />
                         </linearGradient>
 
+                        <!-- Wood frame gradient -->
                         <linearGradient id="woodCapGrad" x1="0" y1="0" x2="1" y2="0">
                           <stop offset="0%" stop-color="#1f1613" />
                           <stop offset="35%" stop-color="#3d2c25" />
@@ -1806,6 +1824,7 @@
                           <stop offset="100%" stop-color="#1f1613" />
                         </linearGradient>
 
+                        <!-- Brass pillar gradient -->
                         <linearGradient id="brassGrad" x1="0" y1="0" x2="1" y2="0">
                           <stop offset="0%" stop-color="#695635" />
                           <stop offset="40%" stop-color="#d4af37" />
@@ -1813,6 +1832,7 @@
                           <stop offset="100%" stop-color="#59482b" />
                         </linearGradient>
 
+                        <!-- Glass tint gradient -->
                         <linearGradient id="glassBodyGrad" x1="0" y1="0" x2="1" y2="0">
                           <stop offset="0%" stop-color="rgba(255,255,255,0.22)" />
                           <stop offset="30%" stop-color="rgba(255,255,255,0.06)" />
@@ -1820,15 +1840,18 @@
                           <stop offset="100%" stop-color="rgba(0,0,0,0.06)" />
                         </linearGradient>
 
+                        <!-- Top Bulb Interior Clipping Path -->
                         <clipPath id="topBulbClip">
                           <path d="M 42 30 C 42 76 83 116 86 126 L 94 126 C 97 116 138 76 138 30 Z" />
                         </clipPath>
 
+                        <!-- Bottom Bulb Interior Clipping Path -->
                         <clipPath id="bottomBulbClip">
                           <path d="M 86 126 C 83 136 42 176 42 222 L 138 222 C 138 176 97 136 94 126 Z" />
                         </clipPath>
                       </defs>
 
+                      <!-- 1. Wooden Base & Top Caps (Symmetrical Walnut with Bevel) -->
                       <g id="topCap">
                         <rect x="18" y="14" width="144" height="11" rx="5.5" fill="url(#woodCapGrad)"
                           filter="drop-shadow(0 2px 3px rgba(0,0,0,0.18))" />
@@ -1847,6 +1870,7 @@
                           stroke-linecap="round" />
                       </g>
 
+                      <!-- 2. Dual Turned Brass Side Pillars -->
                       <rect x="26" y="25" width="4.5" height="202" rx="2" fill="url(#brassGrad)" />
                       <circle cx="28.25" cy="27" r="4" fill="url(#brassGrad)" stroke="#3a2d1e" stroke-width="0.8" />
                       <circle cx="28.25" cy="225" r="4" fill="url(#brassGrad)" stroke="#3a2d1e" stroke-width="0.8" />
@@ -1855,10 +1879,12 @@
                       <circle cx="151.75" cy="27" r="4" fill="url(#brassGrad)" stroke="#3a2d1e" stroke-width="0.8" />
                       <circle cx="151.75" cy="225" r="4" fill="url(#brassGrad)" stroke="#3a2d1e" stroke-width="0.8" />
 
+                      <!-- 3. Glass Outer Bulbs & Body Fill -->
                       <path
                         d="M 42 30 C 42 76 83 116 86 126 C 83 136 42 176 42 222 L 138 222 C 138 176 97 136 94 126 C 97 116 138 76 138 30 Z"
                         fill="url(#glassBodyGrad)" stroke="rgba(148, 163, 184, 0.45)" stroke-width="2.5" />
 
+                      <!-- 4. Top Sand Layer (Natural Funnel / Angle of Repose) -->
                       <g clip-path="url(#topBulbClip)">
                         <path id="hourglassTopSand" fill="url(#sandGranularPattern)"
                           d="M 40 40 Q 90 48 140 40 L 140 126 L 40 126 Z" />
@@ -1866,6 +1892,7 @@
                           d="M 40 40 Q 90 48 140 40 L 140 126 L 40 126 Z" />
                       </g>
 
+                      <!-- 5. Falling Sand Stream & Particles -->
                       <polygon id="hourglassFunnel" points="86,122 94,122 91.5,126 88.5,126"
                         fill="var(--study-color-secondary, #10b981)" opacity="0.9" />
 
@@ -1880,6 +1907,7 @@
                         <circle cx="89.8" cy="148" r="0.75" fill="#fef08a" class="falling-particle-3" />
                       </g>
 
+                      <!-- 6. Bottom Sand Mound (Curved Organic Dune Heap) -->
                       <g clip-path="url(#bottomBulbClip)">
                         <path id="hourglassBottomSand" fill="url(#sandGranularPattern)"
                           d="M 40 222 C 66 222 78 206 90 196 C 102 206 114 222 140 222 Z" />
@@ -1889,6 +1917,7 @@
                           fill="var(--study-color-secondary, #10b981)" opacity="0.65" class="sand-impact-ripple" />
                       </g>
 
+                      <!-- 7. Glass Highlights & Specular Reflections -->
                       <path d="M 47 40 C 46 70 72 104 81 118" fill="none" stroke="rgba(255,255,255,0.65)"
                         stroke-width="2.6" stroke-linecap="round" />
                       <path d="M 81 134 C 72 148 46 182 47 212" fill="none" stroke="rgba(255,255,255,0.45)"
@@ -1905,6 +1934,7 @@
                 </div>
               </div>
 
+              <!-- Primary Action Controls: Reset (Circular), Start (Pill Coral), Next (Circular) -->
               <div class="study-actions" id="studyActions">
                 <button type="button" class="study-btn-circle study-action-ctrl" id="studyResetBtn"
                   title="Đặt lại ca học (↺)">
@@ -1950,6 +1980,7 @@
                 <div class="meeting-guest-timer-notice" id="meetingGuestTimerNotice" style="display: none;"></div>
               </div>
 
+              <!-- Flowtime Break Ratio Selector (Active when Flowtime mode is used) -->
               <div class="flowtime-ratio-bar" id="flowtimeRatioBar" style="display: none;">
                 <span class="flowtime-ratio-label">Tỷ lệ nghỉ Flowtime:</span>
                 <div class="flowtime-ratio-buttons" id="flowtimeRatioButtons">
@@ -1965,6 +1996,7 @@
                 <span class="flowtime-calc-preview" id="flowtimeCalcPreview">Nghỉ: 00:00</span>
               </div>
 
+              <!-- Focus Task Prompt ("+ Bạn đang tập trung vào việc gì?") -->
               <div class="study-quick-task-wrap">
                 <div class="study-quick-task-prompt" id="studyQuickTaskPrompt" onclick="focusStudyGoalInput()">
                   <span class="prompt-icon">+</span>
@@ -1978,6 +2010,7 @@
                 </div>
               </div>
 
+              <!-- Meta Progress Row (Dots, Goal, Cycle, Preset) -->
               <div class="study-meta-row" id="studyMetaRow">
                 <span class="study-meta-pill goal-pill" id="studyGoalPill" title="Mục tiêu hôm nay">
                   <span class="meta-dots" id="dailyGoalMiniDots"></span>
@@ -1993,6 +2026,7 @@
                 </button>
               </div>
 
+              <!-- THE UNIFIED 6-BUTTON DOCK TOOLBAR (UNDER THE CLOCK - ICON ONLY) -->
               <div class="study-dock-toolbar" id="studyDockToolbar">
                 <button type="button" class="dock-btn" data-dock="timer" onclick="openStudySettingsModal('timer')"
                   title="Đồng hồ &amp; Ca học">
@@ -2046,6 +2080,7 @@
                 </button>
               </div>
 
+              <!-- Dedicated Study Quote Card -->
               <div class="study-quote-card" id="timerQuoteWrap">
                 <span class="quote-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
                     <path
@@ -2056,8 +2091,9 @@
             </div>
           </div>
 
+          <!-- Side Column: Session Tasks & Co-Study Learners -->
           <div class="study-side-col">
-
+            <!-- Flexible Study Spaces Ecosystem (Hệ thống Không gian Tự học 3 chức năng) -->
             <div class="study-card co-study-card" id="studySpacesMainCard">
               <div class="co-study-head">
                 <div style="min-width: 0; flex: 1;">
@@ -2076,8 +2112,9 @@
                 </div>
               </div>
 
+              <!-- TRẠNG THÁI 1: KHI CHƯA VÀO PHÒNG (Duyệt & Chọn Không gian) -->
               <div id="studySpacesBrowseView">
-
+                <!-- 3 Functional Category Pills (Phòng học cá nhân hiện ở đầu làm mặc định) -->
                 <div class="study-spaces-filter-bar" id="studySpacesFilterBar">
                   <button type="button" class="space-filter-pill active" data-space-tab="private"
                     onclick="switchStudySpaceCategoryTab('private')">
@@ -2110,6 +2147,7 @@
                   </button>
                 </div>
 
+                <!-- 1. PHÒNG HỌC CÁ NHÂN: MẶC ĐỊNH & HIỆN Ở ĐẦU -->
                 <div class="space-category-pane" id="paneSpacePrivate">
                   <div class="private-pod-promo-card">
                     <div style="display:flex; align-items:center; justify-content:center; gap:8px;">
@@ -2134,12 +2172,14 @@
                   </div>
                 </div>
 
+                <!-- 2. THƯ VIỆN: 3 KHU VỰC VỚI ĐỒNG HỒ CHẠY TUẦN HOÀN 24/7 -->
                 <div class="space-category-pane" id="paneSpaceLibrary" style="display: none;">
                   <div class="library-rooms-grid" id="libraryRoomsGrid">
-
+                    <!-- Rendered dynamically by JS with live continuous countdown -->
                   </div>
                 </div>
 
+                <!-- 3. PHÒNG HỌP: CHỦ PHÒNG, ĐỒNG BỘ ĐỒNG HỒ & NHIỆM VỤ CHUNG -->
                 <div class="space-category-pane" id="paneSpaceMeeting" style="display: none;">
                   <div class="meeting-guide-banner">
                     <div class="meeting-guide-step">
@@ -2174,12 +2214,14 @@
                   </div>
 
                   <div class="meeting-rooms-list" id="meetingRoomsList">
-
+                    <!-- Rendered dynamically by JS -->
                   </div>
                 </div>
 
+
               </div>
 
+              <!-- TRẠNG THÁI 2: KHI ĐÃ VÀO PHÒNG (ẨN HẾT KHÔNG GIAN KHÁC, CHỈ HIỆN PHÒNG NÀY & NÚT THOÁT) -->
               <div id="studyActiveRoomView" style="display: none;">
                 <div class="active-space-banner" id="activeSpaceBanner">
                   <div class="active-space-main">
@@ -2203,7 +2245,7 @@
                       <span class="seats-label">Sĩ số:</span>
                       <strong id="activeSpaceSeatsCount">0 người</strong>
                     </div>
-
+                    <!-- CHỈ HIỆN DUY NHẤT NÚT THOÁT PHÒNG -->
                     <button type="button" class="btn-leave-space btn-danger-leave" id="btnLeaveSpace"
                       onclick="confirmLeaveCurrentRoom()" title="Thoát khỏi phòng học">
                       <svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -2217,6 +2259,7 @@
                   </div>
                 </div>
 
+                <!-- Thanh chia sẻ mã phòng / liên kết (Phòng học nhóm) -->
                 <div class="meeting-share-toolbar" id="meetingShareToolbar" style="display: none;">
                   <button type="button" class="button button-xs button-outline" onclick="copyMeetingRoomCode()"
                     id="btnCopyMeetingCode">
@@ -2235,6 +2278,7 @@
                   </button>
                 </div>
 
+                <!-- Hộp Nhiệm vụ chung (Phòng học nhóm) -->
                 <div class="shared-cohort-tasks-box" id="sharedCohortTasksBox" style="display: none;">
                   <div class="shared-tasks-head">
                     <div style="flex: 1; min-width: 0;">
@@ -2253,6 +2297,7 @@
                       onclick="toggleAddSharedTaskInput()" title="Thêm việc cho cả phòng">+</button>
                   </div>
 
+                  <!-- Inline Add Shared Task Form -->
                   <div class="shared-task-add-row" id="sharedTaskAddRow"
                     style="display: none; gap: 6px; margin: 8px 0; align-items: center;">
                     <input type="text" id="newSharedTaskInput" placeholder="Nội dung việc cần làm chung của phòng..."
@@ -2266,13 +2311,15 @@
                   </div>
 
                   <ul class="todo-list shared-tasks-list" id="sharedTasksList">
-
+                    <!-- Rendered dynamically -->
                   </ul>
                 </div>
 
+                <!-- Danh sách bạn học trong phòng này -->
                 <div class="co-study-list" id="coStudyList" style="margin-top: 14px;"></div>
-              </div>
+              </div> <!-- /#studyActiveRoomView -->
 
+              <!-- NHỮNG VIỆC CẦN LÀM (TÍCH HỢP CHO PHÒNG CÁ NHÂN & THƯ VIỆN) -->
               <div class="todo-integrated-section" id="integratedPersonalTasksSection"
                 style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);">
                 <div class="todo-head"
@@ -2318,7 +2365,7 @@
                     </button>
                   </div>
                 </div>
-
+                <!-- Progress bar placed below title row, maintaining clean vertical centering -->
                 <div class="todo-progress-bar-wrap" style="margin-top: 2px; margin-bottom: 12px;">
                   <div class="todo-progress-bar" id="todoProgressBar" style="width: 0%;"></div>
                 </div>
@@ -2413,6 +2460,7 @@
         </div>
       </div>
 
+      <!-- LOCKED NOTICE FOR NON-ADMIN USERS (PREVIEW MODE) -->
       <div id="arenaLockedNotice" class="arena-locked-card" style="display: none;">
         <div class="xmas-card-bg-clip" aria-hidden="true">
           <div class="arena-locked-halo"></div>
@@ -2482,15 +2530,16 @@
                 d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
             </svg> Phòng tự học Pomodoro
           </button>
-          <button type="button" class="button button-outline" onclick="go('home')">
+          <button type="button" class="button button-outline" onclick="go('forum')">
             <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg> Bảng tin
+            </svg> Diễn đàn NCKH
           </button>
         </div>
       </div>
 
+      <!-- PAUSED NOTICE WHEN ARENA IS TEMPORARILY CLOSED FOR THE WEEK -->
       <div id="arenaPausedNotice" class="arena-locked-card" style="display: none;">
         <div class="xmas-card-bg-clip" aria-hidden="true">
           <div class="arena-locked-halo"
@@ -2536,11 +2585,11 @@
               <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
             </svg> Thư viện tài liệu
           </button>
-          <button type="button" class="button button-outline" onclick="go('home')">
+          <button type="button" class="button button-outline" onclick="go('forum')">
             <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg> Bảng tin
+            </svg> Diễn đàn NCKH
           </button>
           <button type="button" class="button button-outline" onclick="go('home')">
             <svg class="ui-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -2552,8 +2601,9 @@
         </div>
       </div>
 
+      <!-- ACTIVE ARENA DASHBOARD (ACCESSIBLE BY ADMIN) -->
       <div id="arenaMainContent" class="arena-main-content" style="display: none;">
-
+        <!-- ADMIN NOTICE BAR -->
         <div class="arena-admin-bar" id="arenaAdminBar" style="display: none;">
           <div class="admin-bar-left">
             <span class="admin-badge-icon"><svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
@@ -2602,6 +2652,7 @@
             </button>
           </div>
 
+          <!-- TAB 1: CỔNG THI ĐẤU -->
           <div id="compTabGateway" class="comp-tab-panel active">
             <div id="compGatewayHero" class="comp-gateway-hero">
               <div class="comp-gateway-hero-left">
@@ -2689,13 +2740,14 @@
               </div>
             </div>
 
+            <!-- HÀNH TRÌNH 3 CHẶNG THI ĐẤU (LÀM BÙ & ĐÚNG HẠN) -->
             <div class="comp-phases-journey-container">
               <div class="phases-journey-header">
                 <h4>Thi đấu</h4>
                 <span class="journey-sub-hint">Đừng quên hoàn thành các bài thi trước CN nhé</span>
               </div>
               <div class="comp-phases-journey-grid" id="gatewayPhasesGrid">
-
+                <!-- Rendered dynamically via JS -->
               </div>
             </div>
 
@@ -2707,6 +2759,7 @@
               <div id="gatewayBlockedMsg" class="gateway-blocked-msg" style="display: none;"></div>
             </div>
 
+            <!-- SUNDAY NOTICE CONTAINER (CHỦ NHẬT TẠM ẨN CỔNG, CHỈ HIỆN NÚT BẢNG XẾP HẠNG) -->
             <div id="gatewaySundayContainer" class="gateway-sunday-container" style="display: none;">
               <div class="sunday-hero-banner">
                 <div class="sunday-cup-icon">
@@ -2731,8 +2784,9 @@
             </div>
           </div>
 
+          <!-- TAB 2: BẢNG XẾP HẠNG -->
           <div id="compTabLeaderboard" class="comp-tab-panel" style="display: none;">
-
+            <!-- HOẠT ẢNH CÔNG BỐ KẾT QUẢ VINH DANH NGÀY CHỦ NHẬT -->
             <div id="sundayCeremonyBanner" class="sunday-ceremony-banner" style="display: none;">
               <canvas id="sundayCeremonyCanvas" class="sunday-ceremony-canvas"></canvas>
               <div class="ceremony-glow-halo"></div>
@@ -2776,6 +2830,7 @@
                   </svg> Làm mới</button>
               </div>
 
+              <!-- BẢNG THI LỚP 06 / 07 / TỰ DO (CHO ADMIN & GIẢNG VIÊN) -->
               <div id="lbClassSelectorWrap" class="lb-class-selector-wrap" style="display: none;">
                 <div class="lb-class-selector-inner">
                   <span class="lb-class-label">Bảng thi:</span>
@@ -2793,25 +2848,28 @@
               </div>
             </div>
 
+            <!-- PODIUM TOP 3 -->
             <div class="comp-podium-wrap" id="compPodiumWrap">
-
+              <!-- Rendered via JS -->
             </div>
 
+            <!-- TOP 4 - 10 + TOP 11+ LIST -->
             <div class="comp-lb-list-container">
               <div class="comp-lb-list-header">
                 <span>Thứ hạng &amp; Thành viên (Top 4 - 10)</span>
                 <span id="compLbScoreHeading" style="text-align: right;">Điểm</span>
               </div>
               <div class="comp-lb-list" id="compLbList">
-
+                <!-- Rendered via JS -->
               </div>
             </div>
             <p class="comp-lb-footer-note" id="compLbFooterNote" style="display: none;"></p>
           </div>
 
+          <!-- TAB 3: THỂ LỆ -->
           <div id="compTabRules" class="comp-tab-panel" style="display: none;">
             <div class="rules-content-body">
-
+              <!-- 1. CHU KỲ THI ĐẤU -->
               <section class="rules-section">
                 <h3 class="rules-heading">1. Chu kỳ thi đấu</h3>
                 <p class="rules-intro-text">
@@ -2885,6 +2943,7 @@
                 </div>
               </section>
 
+              <!-- 2. CƠ CHẾ LÀM BÙ -->
               <section class="rules-section">
                 <h3 class="rules-heading">2. Cơ chế làm bù</h3>
                 <p class="rules-intro-text">Người chơi bỏ lỡ lượt thi vẫn có thể hoàn thành chặng tương ứng theo lịch
@@ -2911,6 +2970,7 @@
                 </div>
               </section>
 
+              <!-- 3. THỂ LỆ LƯỢT THI -->
               <section class="rules-section">
                 <h3 class="rules-heading">3. Thể lệ lượt thi</h3>
                 <ul class="arena-rules-list">
@@ -2926,6 +2986,7 @@
                 </ul>
               </section>
 
+              <!-- 4. VẬT PHẨM HỖ TRỢ -->
               <section class="rules-section">
                 <h3 class="rules-heading">4. Vật phẩm hỗ trợ</h3>
                 <p class="rules-intro-text">Vật phẩm được chia thành hai nhóm tùy theo thời điểm sử dụng.</p>
@@ -3051,6 +3112,7 @@
                 </div>
               </section>
 
+              <!-- 5. CÁCH TÍNH ĐIỂM -->
               <section class="rules-section">
                 <h3 class="rules-heading">5. Cách tính điểm</h3>
                 <p class="rules-intro-text">Điểm số mỗi lượt thi được tính từ số câu trả lời đúng và thời gian còn lại.
@@ -3097,6 +3159,7 @@
                 </div>
               </section>
 
+              <!-- 6. XẾP HẠNG -->
               <section class="rules-section">
                 <h3 class="rules-heading">6. Xếp hạng</h3>
                 <p class="rules-intro-text">
@@ -3117,9 +3180,10 @@
             </div>
           </div>
 
+          <!-- TAB 4: PHẦN THƯỞNG -->
           <div id="compTabRewards" class="comp-tab-panel" style="display: none;">
             <div class="rules-content-body">
-
+              <!-- 1. PHẦN THƯỞNG TUẦN -->
               <section class="rules-section">
                 <h3 class="rules-heading">1. Phần thưởng tuần</h3>
                 <p class="rules-intro-text">
@@ -3221,6 +3285,7 @@
                 <p class="rules-intro-text">Chìa Khóa được sử dụng để khai mở Rương phần thưởng trên RE:SEARCH.</p>
               </section>
 
+              <!-- 2. PHẦN THƯỞNG MÙA -->
               <section class="rules-section" style="margin-bottom:0;">
                 <h3 class="rules-heading">2. Phần thưởng mùa</h3>
                 <p class="rules-intro-text">
@@ -3380,6 +3445,7 @@
         </div>
       </div>
 
+      <!-- KHU VỰC YÊU CẦU CẬP NHẬT THÔNG TIN SINH VIÊN -->
       <div class="account-card" id="accountStudentPromptCard"
         style="display: none; margin-bottom: 24px; padding: 18px 22px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.04);">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
@@ -3476,6 +3542,7 @@
       </div>
     </section>
 
+    <!-- POST DETAIL PAGE (TRANG XEM BÀI ĐĂNG RIÊNG BIỆT) -->
     <section id="postDetail" class="page post-detail-page" data-page="post-detail">
       <div class="post-detail-container">
         <div class="post-detail-top-nav-slot" id="postDetailTopNavSlot">
@@ -3490,11 +3557,11 @@
               <span class="detail-btn-label">Quay lại</span>
             </button>
             <div class="post-detail-breadcrumb" id="postDetailBreadcrumb">
-              <span class="bc-prefix"><span>Bảng tin</span> <span class="bc-sep">/</span></span>
+              <span class="bc-prefix"><span>Diễn đàn</span> <span class="bc-sep">/</span></span>
               <span id="postDetailBreadcrumbTopic">Thảo luận</span>
             </div>
             <div class="post-detail-top-actions">
-
+              <!-- Tag cộng đồng trong chi tiết bài đăng (Cạnh nút sao chép link) -->
               <div id="postDetailCommunityTag" class="post-detail-community-tag" style="display: none;"></div>
               <button type="button" class="button button-outline button-sm post-detail-share-btn"
                 id="postDetailShareBtn" title="Sao chép liên kết bài viết">
@@ -3518,17 +3585,16 @@
           </div>
         </div>
         <div class="post-detail-card" id="detailContent">
-
+          <!-- Nội dung bài viết và phản hồi do app.js render -->
         </div>
-        <aside id="detailAside" class="detail-aside"></aside>
         <div id="pinnedReplyContainer" class="pinned-reply post-detail-pinned-reply"></div>
       </div>
     </section>
-
+    <!-- TRANG SỰ KIỆN CỘNG ĐỒNG: TRANG TRÍ CÂY THÔNG GIÁNG SINH 2026 -->
     <section id="christmasTreePage" class="page xmas-tree-page" data-page="christmas-tree"
       aria-labelledby="christmasTreePageTitle">
       <div class="xmas-tree-two-windows">
-
+        <!-- CỬA SỔ 1: CÂY THÔNG GIÁNG SINH 3D -->
         <div class="xmas-tree-card-stage" id="xmasTreeStageCol">
           <header class="xmas-tree-stage-header">
             <div class="xmas-tree-stage-header-title">
@@ -3592,6 +3658,7 @@
                 🎄 Cây thông khởi đầu · Mời bạn treo món đầu tiên
               </div>
 
+              <!-- Card xem chi tiết trang trí khi chạm vào cây -->
               <div class="xmas-tree-inspector" id="xmasTreeInspectorCard" hidden>
                 <button type="button" class="xmas-inspector-close" id="xmasInspectorCloseBtn"
                   aria-label="Đóng chi tiết">
@@ -3608,6 +3675,7 @@
           </div>
         </div>
 
+        <!-- CỬA SỔ 2: TUỲ CHỈNH TRANG TRÍ & BXH & XEM CÂY THÔNG -->
         <div class="xmas-tree-card-panel xmas-tree-panel-col">
           <header class="xmas-tree-page-header">
             <div class="xmas-tree-header-left">
@@ -3710,6 +3778,7 @@
                 </button>
               </div>
 
+              <!-- FORM 1: POLAROID -->
               <form id="xmasPolaroidForm" class="xmas-decorate-form">
                 <div class="xmas-polaroid-preview-row">
                   <div class="xmas-mini-polaroid-preview" id="xmasPolaroidLivePreview">
@@ -3833,6 +3902,7 @@
                 </div>
               </form>
 
+              <!-- FORM 2: THIỆP GIÁNG SINH (Bỏ ảnh Polaroid, lời chúc dài, mẫu Figma & Santa Letter) -->
               <form id="xmasCardForm" class="xmas-decorate-form" hidden>
                 <div class="xmas-card-designer-wrap">
                   <div class="xmas-card-live-preview" id="xmasCardLivePreview"></div>
@@ -3934,6 +4004,7 @@
                 </div>
               </form>
 
+              <!-- FORM 3: HỘP QUÀ -->
               <form id="xmasGiftForm" class="xmas-decorate-form" hidden>
                 <div class="xmas-acc-preview-strip" id="xmasGiftPreviewStrip">
                   <span class="xmas-acc-preview-icon" id="xmasGiftPreviewIcon"></span>
@@ -4005,6 +4076,7 @@
                 </div>
               </form>
 
+              <!-- FORM 4: PHỤ KIỆN (Chỉ hiện tên, không lời chúc, không giải thích, treo trực tiếp) -->
               <form id="xmasAccessoryForm" class="xmas-decorate-form" hidden>
                 <div class="xmas-acc-preview-strip" id="xmasAccPreviewStrip">
                   <span class="xmas-acc-preview-icon" id="xmasAccPreviewIcon"></span>
@@ -4101,8 +4173,11 @@
       </div>
     </section>
 
+    <!-- ======================================================== -->
+    <!-- TRANG XÁC THỰC / ĐĂNG NHẬP / ĐĂNG KÝ / QUÊN MẬT KHẨU (#LOGIN) -->
+    <!-- ======================================================== -->
     <section id="loginPage" class="page login-page" data-page="login" aria-label="Trang đăng nhập RE:SEARCH">
-
+      <!-- Thanh điều khiển trên cùng (Nút quay lại, Cụm logo RE:SEARCH bọc kính mờ) -->
       <header class="auth-top-bar">
         <button type="button" class="auth-nav-pill auth-back-pill" onclick="exitAuthPage()" title="Quay về trang trước">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -4110,9 +4185,10 @@
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span>Bảng tin</span>
+          <span>Trang chủ</span>
         </button>
 
+        <!-- Kính mờ bao lấy cụm logo RE:SEARCH -->
         <div class="auth-logo-glass-capsule" onclick="exitAuthPage()" title="Trang chủ RE:SEARCH">
           <a class="brand auth-spring-brand" href="#home" onclick="exitAuthPage(); return false;"
             title="Trang chủ RE:SEARCH">
@@ -4126,11 +4202,13 @@
         <div class="auth-top-spacer" aria-hidden="true"></div>
       </header>
 
+      <!-- Sân khấu sách 2 cánh khớp nối liền mạch (Desktop) & Khối kính mờ (Mobile) -->
       <div class="auth-book-stage">
 
+        <!-- NỬA TRÁI: Ngoài vuông trong bo, viền trắng dày nổi bật, nhìn xuyên thấu cảnh thư viện phía sau KHÔNG MỜ -->
         <div class="auth-book-wing auth-wing-left">
           <div class="auth-cutout-frame">
-
+            <!-- Khung viền trắng ngoài vuông trong bo chuẩn Ortiz Reference -->
             <div class="auth-frame-border" aria-hidden="true">
               <div class="frame-edge frame-edge-top"></div>
               <div class="frame-edge frame-edge-bottom"></div>
@@ -4143,7 +4221,7 @@
             </div>
 
             <div class="auth-cutout-content">
-
+              <!-- Huy hiệu thương hiệu phía trên (100% SVG Vector Icons) -->
               <div class="auth-proof-badge">
                 <div class="auth-avatar-stack">
                   <span class="avatar-circle av-1" title="Học thuật">
@@ -4178,6 +4256,7 @@
                 </div>
               </div>
 
+              <!-- Khối chữ lớn nghệ thuật đẩy xuống góc dưới -->
               <div class="auth-hero-copy">
                 <h1 class="auth-hero-headline">
                   Khám phá &amp;<br>
@@ -4192,11 +4271,13 @@
           </div>
         </div>
 
+        <!-- NỬA PHẢI: Khối kính mờ cao cấp chứa Form Đăng nhập / Đăng ký / Quên mật khẩu -->
         <div class="auth-book-wing auth-wing-right">
           <div class="auth-glass-panel">
 
+            <!-- FORM CHÍNH: ĐĂNG NHẬP & TẠO TÀI KHOẢN -->
             <form id="authForm" class="auth-active-form" method="dialog">
-
+              <!-- Thanh chuyển Tab Đăng nhập / Tạo tài khoản: Đặt lên trên đầu sát mép khung -->
               <div class="auth-tabs auth-switch-tabs">
                 <button type="button" class="auth-tab active" data-auth-mode="login">
                   <span>Đăng nhập</span>
@@ -4206,11 +4287,13 @@
                 </button>
               </div>
 
+              <!-- Cụm nội dung căn giữa toàn bộ khung giao diện -->
               <div class="auth-form-center-body">
                 <div class="auth-panel-head">
                   <h2 id="authTitle" class="auth-panel-title">Đăng nhập để tiếp tục</h2>
                 </div>
 
+                <!-- Trường Tên (chỉ hiện khi Đăng ký) -->
                 <div class="auth-form-group auth-register-only">
                   <label for="authName">Tên hiển thị của bạn</label>
                   <div class="auth-input-container">
@@ -4226,6 +4309,7 @@
                   </div>
                 </div>
 
+                <!-- Trường Email -->
                 <div class="auth-form-group">
                   <label for="authEmail">Email sinh viên / Email tài khoản</label>
                   <div class="auth-input-container">
@@ -4241,6 +4325,7 @@
                   </div>
                 </div>
 
+                <!-- Trường Mật khẩu -->
                 <div class="auth-form-group">
                   <label for="authPassword">Mật khẩu</label>
                   <div class="auth-input-container">
@@ -4264,6 +4349,7 @@
                   </div>
                 </div>
 
+                <!-- Hàng tiện ích: Ghi nhớ & Quên mật khẩu -->
                 <div class="auth-utility-bar" id="authForgotWrapper">
                   <label class="auth-remember-check">
                     <input type="checkbox" id="authRememberCheckbox" checked />
@@ -4274,6 +4360,7 @@
                   </button>
                 </div>
 
+                <!-- Nút hành động chính -->
                 <button type="submit" class="auth-cutout-action-btn" id="authSubmit" value="default">
                   <span class="auth-cutout-btn-text">Đăng nhập</span>
                   <span class="auth-cutout-arrow-bubble">
@@ -4285,10 +4372,12 @@
                   </span>
                 </button>
 
+                <!-- Phân cách Đăng nhập xã hội -->
                 <div class="auth-social-separator">
                   <span>hoặc tiếp tục với</span>
                 </div>
 
+                <!-- Nút mạng xã hội Google duy nhất -->
                 <div class="auth-google-wrapper">
                   <div id="g_id_signin" class="google-gis-btn-container"></div>
                   <button type="button" class="auth-google-full-btn" id="customGoogleBtn"
@@ -4309,8 +4398,9 @@
               </div>
             </form>
 
+            <!-- GIAO DIỆN KHÔI PHỤC MẬT KHẨU (FORGOT PASSWORD PANE) -->
             <div id="forgotForm" class="auth-forgot-panel" style="display: none;">
-
+              <!-- Nút quay lại đăng nhập trên đầu -->
               <button type="button" class="auth-pane-top-back-btn" id="forgotCancelTopBtn"
                 onclick="closeForgotPasswordView()">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -4321,6 +4411,7 @@
                 <span>Quay lại đăng nhập</span>
               </button>
 
+              <!-- BƯỚC 1: Gửi yêu cầu mã OTP -->
               <div id="forgotStep1" class="auth-step-container">
                 <div class="auth-panel-head">
                   <h2 class="auth-panel-title">Khôi phục mật khẩu</h2>
@@ -4360,6 +4451,7 @@
                   </div>
                 </div>
 
+                <!-- Hàng nút cùng độ cao 48px, nút gửi mã phủ trọn chiều ngang vì đã có nút quay lại trên đầu -->
                 <div class="auth-button-row auth-button-single">
                   <button type="button" class="button button-primary auth-equal-btn auth-btn-prominent auth-btn-full"
                     id="forgotRequestSubmitBtn">
@@ -4390,6 +4482,7 @@
                 </div>
               </div>
 
+              <!-- BƯỚC 2: Nhập OTP 6 số và Mật khẩu mới (Cuộn mượt, không kẹt trên Mobile) -->
               <div id="forgotStep2" class="auth-step-container" style="display: none;">
                 <div class="auth-panel-head">
                   <h2 class="auth-panel-title">Nhập mã xác thực</h2>
@@ -4466,6 +4559,7 @@
                   </div>
                 </div>
 
+                <!-- Hàng nút cùng độ cao 48px, không tràn, dễ bấm trên mobile -->
                 <div class="auth-button-row">
                   <button type="button" class="button button-outline auth-equal-btn" id="forgotBackToStep1Btn">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -4492,11 +4586,13 @@
 
       </div>
 
+      <!-- Footer trang đăng nhập -->
       <footer class="auth-page-footer">
         <span>Email hỗ trợ: <a href="mailto:support@research.id.vn">support@research.id.vn</a></span>
       </footer>
     </section>
 
+    <!-- SỔ TAY NĂNG ĐỘNG (BENTO 1 MÀN HÌNH DESKTOP · 1 CỘT MOBILE) -->
     <section id="handbook" class="page" data-page="handbook">
       <div class="handbook-bento-shell">
         <article class="hb-bento-card hb-area-streak" id="hbStreakCalendarBody"></article>
@@ -4552,13 +4648,14 @@
     </section>
   </main>
 
+  <!-- SITE-WIDE COMPACT FOOTER -->
   <footer class="site-footer" id="siteFooter">
     <div class="site-footer-inner">
       <div class="site-footer-left">
         <span>© 2026 RE:SEARCH - Cộng đồng học thuật.</span>
       </div>
       <div class="site-footer-right">
-
+        <!-- Vùng mở rộng cho thông tin liên hệ / email hỗ trợ -->
         <span class="site-footer-contact" id="siteFooterContact">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1.5px; margin-right: 3px;">
@@ -4574,13 +4671,13 @@
   </footer>
 
   <nav class="mobile-nav" aria-label="Điều hướng chính">
-    <a href="#home" data-route="home" class="mobile-link active" title="Bảng tin">
+    <a href="#home" data-route="home" class="mobile-link active" title="Trang chủ">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round">
         <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
         <polyline points="9 22 9 12 15 12 15 22" />
       </svg>
-      <span class="mobile-nav-label">Bảng tin</span>
+      <span class="mobile-nav-label">Trang chủ</span>
     </a>
     <a href="#handbook" data-route="handbook" class="mobile-link" id="navHandbookMobile" title="Sổ tay khám phá">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -4590,12 +4687,12 @@
       </svg>
       <span class="mobile-nav-label">Khám phá</span>
     </a>
-    <a href="#communities" data-route="communities" class="mobile-link" title="Cộng đồng">
+    <a href="#forum" data-route="forum" class="mobile-link" title="Diễn đàn">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
       </svg>
-      <span class="mobile-nav-label">Cộng đồng</span>
+      <span class="mobile-nav-label">Diễn đàn</span>
     </a>
     <a href="#documents" data-route="documents" class="mobile-link" title="Tài liệu">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -4647,6 +4744,7 @@
     </span>
   </button>
 
+  <!-- Menu Thao tác nhanh trên Mobile -->
   <div class="mobile-fab-menu" id="mobileFabMenu" hidden>
     <div class="mobile-fab-menu-backdrop" id="mobileFabMenuBackdrop"></div>
     <div class="mobile-fab-menu-sheet" role="menu" aria-label="Menu thao tác nhanh">
@@ -4664,7 +4762,7 @@
         </button>
       </div>
       <div class="mobile-fab-menu-list">
-
+        <!-- 1. Tạo bài đăng -->
         <button type="button" class="mobile-fab-action-btn" id="mobileFabItemPost" role="menuitem">
           <span class="mobile-fab-action-icon fab-icon-post">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -4679,6 +4777,7 @@
           </div>
         </button>
 
+        <!-- 2. Đề xuất tài liệu -->
         <button type="button" class="mobile-fab-action-btn" id="mobileFabItemDoc" role="menuitem">
           <span class="mobile-fab-action-icon fab-icon-doc">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -4695,6 +4794,7 @@
           </div>
         </button>
 
+        <!-- 3. Sự kiện Giáng sinh -->
         <div class="mobile-fab-accordion-group" id="mobileFabXmasGroup">
           <button type="button" class="mobile-fab-action-btn" id="mobileFabItemXmas" role="menuitem"
             aria-expanded="false">
@@ -4711,7 +4811,7 @@
             </span>
           </button>
           <div class="mobile-fab-sub-tray" id="mobileFabXmasTray" hidden>
-
+            <!-- 1. Bật/tắt Nhạc Giáng sinh -->
             <button type="button" class="mobile-fab-sub-pill" id="mobileFabXmasMusicBtn" role="switch"
               aria-checked="false" title="Nhạc Giáng sinh">
               <div class="sub-pill-left">
@@ -4725,6 +4825,7 @@
               </div>
             </button>
 
+            <!-- 2. Bật/tắt Giao diện Giáng sinh -->
             <button type="button" class="mobile-fab-sub-pill is-active" id="mobileFabXmasSnowBtn" role="switch"
               aria-checked="true" title="Giao diện Giáng sinh">
               <div class="sub-pill-left">
@@ -4738,6 +4839,7 @@
               </div>
             </button>
 
+            <!-- 3. Mở Cây thông Giáng sinh 3D -->
             <button type="button" class="mobile-fab-sub-pill sub-pill-action" id="mobileFabXmasTreeBtn"
               title="Mở phòng trang trí Cây thông Giáng sinh">
               <div class="sub-pill-left">
@@ -4830,7 +4932,7 @@
       <small style="display:block; margin-top:4px;">Ít nhất 25 ký tự để mọi người có đủ ngữ cảnh trả lời.</small>
       <label style="margin-top: 12px; display: block; font-weight: 600;">Không gian đăng bài (Cộng đồng)</label>
       <select id="questionCommunitySelect" style="margin-top: 4px; min-height: 42px; width: 100%;">
-        <option value="">🌐 Bảng tin (Mặc định)</option>
+        <option value="">🌐 Diễn đàn chung (Mặc định)</option>
       </select>
       <label style="margin-top: 12px; display: block; font-weight: 600;">Chủ đề</label>
       <div style="margin-top: 4px; display: flex; align-items: stretch; gap: 8px;">
@@ -4897,6 +4999,7 @@
     </form>
   </dialog>
 
+  <!-- MODAL TẠO CỘNG ĐỒNG MỚI (Reddit / Facebook Groups style) -->
   <dialog id="createCommunityModal" class="modal create-community-modal">
     <form method="dialog" id="createCommunityForm" onsubmit="event.preventDefault(); handleCreateCommunitySubmit();">
       <div class="modal-head">
@@ -4913,6 +5016,7 @@
         </button>
       </div>
 
+      <!-- Preview banner của cộng đồng -->
       <div class="comm-create-preview" id="commCreatePreview">
         <div class="comm-preview-cover" id="commPreviewCover"
           style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%);"></div>
@@ -4985,8 +5089,7 @@
         <input id="newCommCover" type="hidden" value="linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)" />
       </label>
 
-      <label>Chủ đề học thuật<input id="newCommSubject" maxlength="80"></label><label>Màu nhấn<input type="color" id="newCommAccent" value="#367862"></label>
-<label>
+      <label>
         Mô tả cộng đồng
         <textarea id="newCommDesc" rows="2" maxlength="280"
           placeholder="Mục đích thành lập cộng đồng, định hướng học tập hoặc đối tượng tham gia..."></textarea>
@@ -5001,7 +5104,7 @@
       <div class="comm-privacy-select">
         <label style="font-weight: 600; display: block; margin-bottom: 8px;">Quyền riêng tư</label>
         <div class="privacy-options-grid privacy-options-grid-3">
-
+          <!-- 1. Công khai -->
           <label class="privacy-option-card">
             <input type="radio" name="newCommPrivacy" value="public" checked onchange="updateCreateCommPreview()" />
             <div class="privacy-card-inner">
@@ -5022,6 +5125,7 @@
             </div>
           </label>
 
+          <!-- 2. Hạn chế -->
           <label class="privacy-option-card">
             <input type="radio" name="newCommPrivacy" value="restricted" onchange="updateCreateCommPreview()" />
             <div class="privacy-card-inner">
@@ -5039,6 +5143,7 @@
             </div>
           </label>
 
+          <!-- 3. Riêng tư -->
           <label class="privacy-option-card">
             <input type="radio" name="newCommPrivacy" value="private" onchange="updateCreateCommPreview()" />
             <div class="privacy-card-inner">
@@ -5067,6 +5172,7 @@
     </form>
   </dialog>
 
+  <!-- MODAL: DANH SÁCH THÀNH VIÊN & QUẢN TRỊ CỘNG ĐỒNG -->
   <dialog id="communityMembersModal" class="modal comm-members-modal">
     <div class="modal-head">
       <div>
@@ -5082,6 +5188,7 @@
       </button>
     </div>
 
+    <!-- Tabs: Thành viên chính thức / Thành viên chờ duyệt -->
     <div class="comm-members-tabs-bar" id="commMembersTabsBar" style="display: none;">
       <button type="button" class="comm-members-tab active" data-tab="active" onclick="switchCommMembersTab('active')">
         Thành viên chính thức (<span id="commActiveCountBadge">0</span>)
@@ -5110,6 +5217,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL: NỘI QUY CỘNG ĐỒNG -->
   <dialog id="communityRulesModal" class="modal comm-rules-modal">
     <div class="modal-head">
       <div>
@@ -5127,7 +5235,7 @@
 
     <div class="comm-rules-content-wrap">
       <div class="comm-rules-body" id="commRulesBody">
-
+        <!-- Nội dung quy tắc hiển thị ở đây -->
       </div>
       <div id="commRulesEditBox" style="display: none; margin-top: 14px;">
         <label style="font-weight: 600; display: block; margin-bottom: 6px;">Chỉnh sửa nội quy cộng đồng:</label>
@@ -5148,84 +5256,7 @@
     </div>
   </dialog>
 
-  <dialog id="communityAppearanceModal" class="modal comm-appearance-modal">
-    <form method="dialog" id="communityAppearanceForm" onsubmit="event.preventDefault(); handleCommunityAppearanceSubmit();">
-      <div class="modal-head">
-        <div>
-          <p class="eyebrow">TÙY CHỈNH CỘNG ĐỒNG</p>
-          <h2>Giao diện &amp; Bộ màu riêng</h2>
-        </div>
-        <button class="close-modal" type="button" onclick="this.closest('dialog').close()" aria-label="Đóng">×</button>
-      </div>
-
-      <div class="comm-app-section">
-        <div class="comm-app-field">
-          <div class="comm-app-field-head">
-            <strong>Key color (Màu nhấn chính)</strong>
-            <span class="comm-app-hint">Nút bấm, huy hiệu, tab đang chọn</span>
-          </div>
-          <div class="comm-color-studio" data-color-target="key">
-            <div class="comm-color-preview" id="commKeyPreview"></div>
-            <label>Hue <input type="range" min="0" max="360" value="152" id="commKeyHue" /></label>
-            <label>Saturation <input type="range" min="0" max="100" value="55" id="commKeySat" /></label>
-            <label>Mã Hex <input type="text" maxlength="7" id="commKeyHex" placeholder="#2f7a5b" /></label>
-          </div>
-        </div>
-
-        <div class="comm-app-field">
-          <div class="comm-app-field-head">
-            <strong>Base color (Màu nền &amp; viền UI)</strong>
-            <span class="comm-app-hint">Phủ sắc nhẹ lên thẻ và viền cộng đồng</span>
-          </div>
-          <div class="comm-color-studio" data-color-target="base">
-            <div class="comm-color-preview" id="commBasePreview"></div>
-            <label>Hue <input type="range" min="0" max="360" value="150" id="commBaseHue" /></label>
-            <label>Saturation <input type="range" min="0" max="100" value="25" id="commBaseSat" /></label>
-            <label>Mã Hex <input type="text" maxlength="7" id="commBaseHex" placeholder="#eef5f1" /></label>
-          </div>
-        </div>
-
-        <div class="comm-app-field">
-          <div class="comm-app-field-head">
-            <strong>Pinned post color (Màu bài viết ghim)</strong>
-            <span class="comm-app-hint">Làm nổi bật bài được Ban điều hành ghim</span>
-          </div>
-          <div class="comm-color-studio" data-color-target="pinned">
-            <div class="comm-color-preview" id="commPinnedPreview"></div>
-            <label>Hue <input type="range" min="0" max="360" value="42" id="commPinnedHue" /></label>
-            <label>Saturation <input type="range" min="0" max="100" value="85" id="commPinnedSat" /></label>
-            <label>Mã Hex <input type="text" maxlength="7" id="commPinnedHex" placeholder="#d97706" /></label>
-          </div>
-        </div>
-
-        <div class="comm-app-field">
-          <div class="comm-app-field-head">
-            <strong>Ảnh bìa cộng đồng</strong>
-            <span class="comm-app-level-badge" id="commCoverLevelBadge">Yêu cầu Cấp 60 cho ảnh bìa tùy chỉnh</span>
-          </div>
-          <div class="cover-presets-row" id="commAppCoverPresets">
-            <button type="button" class="cover-chip" data-cover="default" style="background: url('/covers/khu-rung-tri-thuc.webp') center/cover;" onclick="selectCommAppearanceCover(this)" title="Mặc định"></button>
-            <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)" style="background: linear-gradient(135deg, #1e3a8a, #3b82f6);" onclick="selectCommAppearanceCover(this)"></button>
-            <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #064e3b 0%, #059669 50%, #34d399 100%)" style="background: linear-gradient(135deg, #059669, #34d399);" onclick="selectCommAppearanceCover(this)"></button>
-            <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #7c2d12 0%, #ea580c 50%, #facc15 100%)" style="background: linear-gradient(135deg, #ea580c, #facc15);" onclick="selectCommAppearanceCover(this)"></button>
-            <button type="button" class="cover-chip" data-cover="linear-gradient(135deg, #312e81 0%, #6366f1 50%, #a855f7 100%)" style="background: linear-gradient(135deg, #6366f1, #a855f7);" onclick="selectCommAppearanceCover(this)"></button>
-          </div>
-          <div class="comm-app-custom-cover">
-            <input type="text" id="commAppCoverCustom" placeholder="Đường dẫn ảnh bìa (/covers/...) — Mở khóa ở Cấp 60" />
-            <input type="hidden" id="commAppCoverValue" value="default" />
-          </div>
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" class="button button-outline" onclick="resetCommunityAppearanceDefaults()">Khôi phục mặc định</button>
-        <div style="flex:1"></div>
-        <button type="button" class="button button-quiet" onclick="this.closest('dialog').close()">Hủy</button>
-        <button type="submit" class="button button-primary" id="btnSaveCommAppearance">Lưu giao diện</button>
-      </div>
-    </form>
-  </dialog>
-
+  <!-- MODAL: CHỈNH SỬA THÔNG TIN CỘNG ĐỒNG (14 ngày sửa 1 lần, hoặc giải tán) -->
   <dialog id="editCommunityModal" class="modal edit-community-modal">
     <form method="dialog" id="editCommunityForm" onsubmit="event.preventDefault(); handleEditCommunitySubmit();">
       <div class="modal-head">
@@ -5285,8 +5316,7 @@
         <input id="editCommCover" type="hidden" />
       </label>
 
-      <label>Chủ đề học thuật<input id="editCommSubject" maxlength="80"></label><label>Màu nhấn<input type="color" id="editCommAccent" value="#367862"></label>
-<label>
+      <label>
         Mô tả cộng đồng
         <textarea id="editCommDesc" rows="3" maxlength="280"></textarea>
       </label>
@@ -5349,6 +5379,7 @@
         </div>
       </div>
 
+      <!-- Khu vực nguy hiểm: Giải tán cộng đồng -->
       <div class="comm-danger-zone">
         <h4>Khu vực nguy hiểm</h4>
         <p>Giải tán cộng đồng sẽ đưa không gian vào thời gian chờ 30 ngày trước khi xóa vĩnh viễn toàn bộ bài viết và dữ
@@ -5495,20 +5526,21 @@
   </dialog>
 
   <dialog id="authModal" class="modal auth-modal" style="display:none"></dialog>
-
+  <!-- MODAL NAMECARD (THẺ TÊN CÁ NHÂN) -->
   <dialog class="modal namecard-modal" id="namecardModal" aria-labelledby="namecardDisplayName">
     <div class="namecard-stage" id="namecardStage">
-
+      <!-- 1. THÂN THẺ CANVAS: Chứa ảnh bìa cố định & nội dung cuộn, clip hoàn hảo mọi thứ bên trong -->
       <div class="namecard-canvas" id="namecardCanvas">
-
+        <!-- Ảnh bìa cố định nằm dưới nội dung -->
         <div class="namecard-cover" id="namecardCover"></div>
 
         <div class="namecard-card" id="namecardCard" data-frame="default">
-
+          <!-- Khoảng đệm để lộ ảnh bìa phía sau -->
           <div class="namecard-cover-spacer"></div>
 
+          <!-- Khung nội dung chính cuộn đè lên ảnh bìa -->
           <div class="namecard-content-wrap">
-
+            <!-- Khung Header (Avatar, Tên, ID, Bio) -->
             <div class="namecard-header">
               <div class="namecard-profile-row">
                 <div class="namecard-avatar-wrap">
@@ -5534,6 +5566,7 @@
                         <span class="nc-like-count" id="namecardLikeCount">0</span>
                       </button>
 
+                      <!-- POPOVER CỬA SỔ NHỎ NẢY RA (XEM DEMO) -->
                       <div class="namecard-likes-popover" id="namecardLikesPopover" style="display: none;" role="dialog"
                         aria-labelledby="namecardPopoverTitle">
                         <div class="nc-popover-head">
@@ -5565,10 +5598,10 @@
                           <span>Chỉ bạn mới có thể xem danh sách này.</span>
                         </div>
                         <div class="nc-popover-list" id="namecardPopoverList">
-
+                          <!-- 5 items will be dynamically rendered -->
                         </div>
                         <div class="nc-popover-pagination-wrap" id="namecardPopoverPagination">
-
+                          <!-- Pagination controls -->
                         </div>
                         <div class="nc-popover-limit-note" id="namecardPopoverLimitNote" style="display: none;">
                           Chỉ hiển thị 50 lượt yêu thích gần nhất
@@ -5596,7 +5629,8 @@
               <div class="nc-showcase" id="namecardShowcase"></div>
             </div>
             <div class="namecard-body nc-showcase-details" id="ncIdentitySection" hidden>
-
+              <!-- 0. Khối thông tin hồ sơ người dùng (Nội bộ - Chỉ Admin/TA thấy) -->
+              <!-- 0. Khối thông tin hồ sơ người dùng (Nội bộ - Chỉ Admin/TA thấy) -->
               <div class="namecard-block namecard-internal-block" id="ncIdentityBlock"
                 style="display: none; border: 1px solid rgba(99, 102, 241, 0.22); background: #f8fafc; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;">
                 <div class="namecard-block-header"
@@ -5629,7 +5663,7 @@
 
                 <div class="nc-admin-table"
                   style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
-
+                  <!-- MSSV -->
                   <div class="nc-admin-row"
                     style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
@@ -5650,6 +5684,7 @@
                     </button>
                   </div>
 
+                  <!-- Họ và tên thật -->
                   <div class="nc-admin-row"
                     style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
@@ -5671,6 +5706,7 @@
                     </button>
                   </div>
 
+                  <!-- Lớp học -->
                   <div class="nc-admin-row"
                     style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
@@ -5692,6 +5728,7 @@
                     </button>
                   </div>
 
+                  <!-- Email tài khoản -->
                   <div class="nc-admin-row"
                     style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; gap: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
@@ -5718,8 +5755,10 @@
         </div>
       </div>
 
+      <!-- 2. LỚP KHUNG ĐỘC LẬP: Nằm ngoài canvas để hoa lá vươn ra ngoài tự nhiên mà không bị cắt -->
       <div class="namecard-frame-layer" id="namecardFrameLayer" aria-hidden="true"></div>
 
+      <!-- 3. CÁC NÚT ĐIỀU KHIỂN: Nằm trên cùng của stage (z-index: 40) đè lên cả khung hoa lá -->
       <button type="button" class="namecard-close-btn" id="namecardCloseBtn"
         onclick="document.getElementById('namecardModal').close()" aria-label="Đóng thẻ tên">✕</button>
 
@@ -5825,6 +5864,7 @@
       </svg>
   </template>
 
+  <!-- MODAL: CẢNH BÁO THIẾT BỊ NÓNG / LAG KHI BẬT THEME NOEL -->
   <dialog id="xmasLagWarningModal" class="modal xmas-lag-warning-modal" aria-labelledby="xmasLagWarningTitle">
     <div class="xmas-lag-card">
       <div class="xmas-lag-icon-wrap" aria-hidden="true">
@@ -5845,6 +5885,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL: TUỲ BIẾN GIAO DIỆN CHUNG & THANH ĐIỀU HƯỚNG -->
   <dialog id="themeCustomizerModal" class="modal theme-customizer-modal" aria-labelledby="themeCustomizerTitle">
     <div class="theme-customizer-shell">
       <header class="theme-customizer-header">
@@ -5862,15 +5903,15 @@
         </button>
       </header>
 
-      <div class="theme-customizer-body"><label class="theme-section">Thanh điều hướng <select id="feedNavPosition"><option value="top">Ngang</option><option value="left">Dọc bên trái</option><option value="right">Dọc bên phải</option></select></label>
-
+      <div class="theme-customizer-body">
+        <!-- PHẦN 1: TÔNG MÀU -->
         <section class="theme-section">
           <div class="theme-section-head">
             <h3 class="theme-section-title">🎨 Tông màu</h3>
           </div>
 
           <div class="theme-options-grid" id="themeColorOptionsGrid">
-
+            <!-- Mặc định (Emerald) -->
             <div class="theme-card active" data-theme-val="default"
               onclick="requestThemeSwitch('color', 'default', 'Mặc định', 0)">
               <div class="theme-demo-preview preview-emerald" aria-hidden="true">
@@ -5885,6 +5926,7 @@
               <span class="theme-card-status-badge">Đang dùng</span>
             </div>
 
+            <!-- Đỏ huyết sắc (Ruby) -->
             <div class="theme-card" data-theme-val="ruby" data-min-streak="30"
               onclick="requestThemeSwitch('color', 'ruby', 'Đỏ huyết sắc', 30)">
               <div class="theme-demo-preview preview-ruby" aria-hidden="true">
@@ -5900,6 +5942,7 @@
               <span class="theme-card-status-badge">Chọn</span>
             </div>
 
+            <!-- Thạch anh hồng (Rose Quartz) -->
             <div class="theme-card" data-theme-val="rosequartz" data-min-streak="50"
               onclick="requestThemeSwitch('color', 'rosequartz', 'Thạch anh hồng', 50)">
               <div class="theme-demo-preview preview-rosequartz" aria-hidden="true">
@@ -5915,6 +5958,7 @@
               <span class="theme-card-status-badge">Chọn</span>
             </div>
 
+            <!-- Tím hoàng gia (Mythic) -->
             <div class="theme-card" data-theme-val="mythic" data-min-streak="100"
               onclick="requestThemeSwitch('color', 'mythic', 'Tím hoàng gia', 100)">
               <div class="theme-demo-preview preview-mythic" aria-hidden="true">
@@ -5930,6 +5974,7 @@
               <span class="theme-card-status-badge">Chọn</span>
             </div>
 
+            <!-- Siêu tân tinh (Super) -->
             <div class="theme-card" data-theme-val="super" data-min-streak="200"
               onclick="requestThemeSwitch('color', 'super', 'Siêu tân tinh', 200)">
               <div class="theme-demo-preview preview-super" aria-hidden="true">
@@ -5945,6 +5990,7 @@
               <span class="theme-card-status-badge">Chọn</span>
             </div>
 
+            <!-- Đen huyền bí (Diamond) -->
             <div class="theme-card" data-theme-val="diamond" data-min-streak="365"
               onclick="requestThemeSwitch('color', 'diamond', 'Đen huyền bí', 365)">
               <div class="theme-demo-preview preview-diamond" aria-hidden="true">
@@ -5962,13 +6008,14 @@
           </div>
         </section>
 
+        <!-- PHẦN 2: GIAO DIỆN -->
         <section class="theme-section">
           <div class="theme-section-head">
             <h3 class="theme-section-title">✨ Giao diện</h3>
           </div>
 
           <div class="theme-options-grid" id="themeModeOptionsGrid">
-
+            <!-- Mặc định -->
             <div class="theme-card active" data-theme-val="default"
               onclick="requestThemeSwitch('mode', 'default', 'Mặc định', 0)">
               <div class="theme-demo-preview preview-emerald" aria-hidden="true">
@@ -5983,6 +6030,7 @@
               <span class="theme-card-status-badge">Đang dùng</span>
             </div>
 
+            <!-- Lễ hội Giáng sinh -->
             <div class="theme-card" data-theme-val="christmas"
               onclick="requestThemeSwitch('mode', 'christmas', 'Lễ hội Giáng sinh', 0)">
               <div class="theme-demo-preview preview-christmas" aria-hidden="true">
@@ -5998,13 +6046,14 @@
           </div>
         </section>
 
+        <!-- PHẦN 3: THANH ĐIỀU HƯỚNG (Desktop Only) -->
         <section class="theme-section" id="themeNavSection">
           <div class="theme-section-head">
             <h3 class="theme-section-title">🧭 Thanh điều hướng</h3>
           </div>
 
           <div class="theme-nav-grid" id="themeNavOptionsGrid">
-
+            <!-- Cổ điển -->
             <div class="theme-nav-card" data-nav-val="classic"
               onclick="requestThemeSwitch('nav', 'classic', 'Cổ điển')">
               <div class="theme-demo-preview preview-nav-classic" aria-hidden="true">
@@ -6020,6 +6069,7 @@
               <span class="theme-card-status-badge">Chọn</span>
             </div>
 
+            <!-- Kính mờ -->
             <div class="theme-nav-card active" data-nav-val="glass"
               onclick="requestThemeSwitch('nav', 'glass', 'Kính mờ')">
               <div class="theme-demo-preview preview-nav-glass" aria-hidden="true">
@@ -6040,6 +6090,7 @@
     </div>
   </dialog>
 
+  <!-- POPUP XÁC NHẬN ĐỔI GIAO DIỆN -->
   <dialog id="themeConfirmModal" class="modal theme-confirm-modal" aria-labelledby="themeConfirmTitle">
     <div class="theme-confirm-card">
       <div class="theme-confirm-icon" aria-hidden="true">✨</div>
@@ -6053,6 +6104,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL 1: CHỈNH SỬA THẺ TÊN & TRANG TRÍ (NAMECARD STUDIO) -->
   <dialog class="modal namecard-studio-modal" id="editNamecardModal" aria-labelledby="editNamecardTitle">
     <button class="studio-modal-close-btn" type="button" id="btnStudioClose" aria-label="Đóng cửa sổ"
       onclick="if (typeof requestCloseEditNamecard === 'function') { requestCloseEditNamecard(); } else { this.closest('dialog').close(); }"
@@ -6065,14 +6117,16 @@
     </button>
     <div class="namecard-studio-container">
 
+      <!-- CỘT TRÁI: KHU VỰC ĐIỀU KHIỂN & CHỈNH SỬA -->
       <div class="namecard-studio-editor">
-
+        <!-- Studio Header -->
         <div class="namecard-studio-head">
           <div class="studio-title-wrap">
             <h2 id="editNamecardTitle">Namecard Studio</h2>
           </div>
         </div>
 
+        <!-- Điều hướng Namecard Studio -->
         <nav class="studio-nav-bar" role="tablist" aria-label="Bộ công cụ chỉnh sửa">
           <button type="button" class="studio-nav-btn active" role="tab" id="studioTabBtnInfo" aria-selected="true"
             aria-controls="studioPanelInfo" data-tab="info"
@@ -6120,8 +6174,10 @@
           </button>
         </nav>
 
+        <!-- Form chỉnh sửa thẻ tên -->
         <form id="editNamecardForm" class="studio-form">
 
+          <!-- PANEL 1: THÔNG TIN CÁ NHÂN -->
           <div class="studio-panel active" id="studioPanelInfo" role="tabpanel" aria-labelledby="studioTabBtnInfo">
             <div class="studio-field">
               <div class="field-label-row">
@@ -6132,13 +6188,14 @@
                 placeholder="Tên hiển thị của bạn..." />
             </div>
 
+            <!-- Biểu tượng Avatar cá nhân (Đổi 1 lần mỗi 7 ngày) -->
             <div class="studio-field">
               <div class="field-label-row">
                 <label>Biểu tượng Avatar</label>
                 <span class="avatar-notice-pill" id="namecardAvatarNotice">1 lần mỗi 7 ngày</span>
               </div>
               <div class="avatar-selection-grid" id="profileAvatarPicker">
-
+                <!-- Render avatar emojis -->
               </div>
               <div class="custom-avatar-row">
                 <input id="namecardCustomAvatarInput" type="text" maxlength="4"
@@ -6149,6 +6206,7 @@
               </div>
             </div>
 
+            <!-- Tiểu sử ngắn gọn -->
             <div class="studio-field">
               <div class="field-label-row">
                 <label for="namecardBioInput">Tiểu sử (Bio ngắn gọn)</label>
@@ -6240,6 +6298,7 @@
             </fieldset>
           </div>
 
+          <!-- PANEL 2: KHUNG NAMECARD -->
           <div class="studio-panel" id="studioPanelFrame" role="tabpanel" aria-labelledby="studioTabBtnFrame" hidden>
             <div class="sub-tab-pill-group">
               <button type="button" class="sub-tab-pill active" data-subtab="default-frames">
@@ -6259,19 +6318,22 @@
 
             <div class="studio-section-notice" id="namecardFrameNotice">Mở khóa theo chuỗi ngày hoạt động</div>
 
+            <!-- Mục Hệ thống -->
             <div class="studio-sub-panel active" id="subPanelDefaultFrames">
               <div class="frame-selection-grid" id="profileDefaultFramesPicker">
-
+                <!-- Render frames: none, basic frames, leaves, sakura, ice, stars, gold -->
               </div>
             </div>
 
+            <!-- Mục Giới hạn -->
             <div class="studio-sub-panel" id="subPanelLimitedFrames" hidden>
               <div class="frame-selection-grid" id="profileLimitedFramesPicker">
-
+                <!-- Render limited event frames -->
               </div>
             </div>
           </div>
 
+          <!-- PANEL 3: ẢNH BÌA -->
           <div class="studio-panel" id="studioPanelCover" role="tabpanel" aria-labelledby="studioTabBtnCover" hidden>
             <div class="sub-tab-pill-group">
               <button type="button" class="sub-tab-pill active" data-subtab="default-covers">
@@ -6292,9 +6354,10 @@
             <div class="studio-section-notice" id="namecardCoverNotice">Chuỗi 30+ ngày để mở khóa tính năng tải ảnh bìa
               riêng</div>
 
+            <!-- Mục Hệ thống -->
             <div class="studio-sub-panel active" id="subPanelDefaultCovers">
               <div class="cover-selection-grid" id="profileDefaultCoversPicker">
-
+                <!-- Render default presets, colors & streak covers -->
               </div>
 
               <div class="custom-cover-upload-section">
@@ -6320,9 +6383,10 @@
               </div>
             </div>
 
+            <!-- Mục Giới hạn -->
             <div class="studio-sub-panel" id="subPanelLimitedCovers" hidden>
               <div class="cover-selection-grid" id="profileLimitedCoversPicker">
-
+                <!-- Render limited event covers -->
               </div>
             </div>
           </div>
@@ -6346,6 +6410,7 @@
         </div>
       </div>
 
+      <!-- CỘT PHẢI: XEM TRƯỚC DEMO TRỰC TIẾP (LIVE INTERACTIVE PREVIEW) -->
       <div class="namecard-studio-preview">
         <div class="studio-preview-head">
           <div class="preview-badge">
@@ -6354,17 +6419,20 @@
           </div>
         </div>
 
+        <!-- Scaled Namecard Stage Container -->
         <div class="studio-stage-scaler">
           <div class="namecard-stage" id="demoNamecardStage">
-
+            <!-- Canvas với bo góc 60px chuẩn -->
             <div class="namecard-canvas" id="demoNamecardCanvas">
-
+              <!-- Cover ảnh bìa demo -->
               <div class="namecard-cover" id="demoNamecardCover"></div>
 
+              <!-- Thân thẻ demo -->
               <div class="namecard-card" id="demoNamecardCard">
                 <div class="namecard-cover-spacer"></div>
                 <div class="namecard-content-wrap">
 
+                  <!-- Header -->
                   <div class="namecard-header">
                     <div class="namecard-profile-row">
                       <div class="namecard-avatar-wrap">
@@ -6392,6 +6460,7 @@
               </div>
             </div>
 
+            <!-- Frame layer demo -->
             <div class="namecard-frame-layer" id="demoNamecardFrameLayer" data-frame="none"></div>
           </div>
         </div>
@@ -6400,6 +6469,7 @@
     </div>
   </dialog>
 
+  <!-- HỘP THOẠI XÁC NHẬN KHI THOÁT CÓ THAY ĐỔI CHƯA LƯU -->
   <dialog class="modal confirm-discard-modal" id="namecardExitConfirmModal">
     <div class="confirm-modal-box">
       <div class="confirm-modal-icon">
@@ -6420,6 +6490,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL 2: CHỈNH SỬA HỒ SƠ (THÔNG TIN NỘI BỘ BẢO MẬT) -->
   <dialog class="modal" id="editProfileModal">
     <form id="editProfileForm" method="dialog">
       <div class="modal-head">
@@ -6479,6 +6550,7 @@
     </form>
   </dialog>
 
+  <!-- MODAL XEM ĐẦY ĐỦ ẢNH BÌA -->
   <dialog class="modal full-cover-viewer-modal" id="fullCoverViewerModal">
     <button type="button" class="namecard-close-btn" onclick="document.getElementById('fullCoverViewerModal').close()"
       aria-label="Đóng"><svg class="ui-icon modal-close-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -6492,6 +6564,8 @@
     </div>
   </dialog>
 
+
+  <!-- MODAL 3: ĐỔI MẬT KHẨU -->
   <dialog class="modal" id="changePasswordModal">
     <form id="changePasswordForm">
       <div class="modal-head">
@@ -6545,6 +6619,7 @@
     </form>
   </dialog>
 
+  <!-- MODAL CẢNH BÁO TÀI KHOẢN ÍT HOẠT ĐỘNG (60 NGÀY) -->
   <dialog id="inactivityWarningModal" class="modal" style="max-width: 520px; padding: 28px;">
     <div class="modal-head" style="align-items: flex-start;">
       <div style="display: flex; gap: 14px; align-items: flex-start;">
@@ -6622,7 +6697,7 @@
     </div>
     <div id="historyContent"
       style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px; max-height: 60vh; overflow-y: auto;">
-
+      <!-- Filled by JS -->
     </div>
   </dialog>
   <dialog id="streakJourneyModal" class="modal streak-journey-modal">
@@ -6660,11 +6735,11 @@
       </div>
       <div id="adminStreakTestBar" class="admin-streak-test-bar" style="display: none;"></div>
       <div class="journey-milestones-list" id="journeyMilestonesList">
-
+        <!-- Filled by JS -->
       </div>
     </div>
   </dialog>
-
+  <!-- MODAL CHI TIẾT & LỊCH SỬ KHIÊN BẢO VỆ CHUỖI -->
   <dialog id="streakShieldModal" class="modal streak-shield-modal">
     <div class="streak-shield-header">
       <div>
@@ -6682,7 +6757,7 @@
         </svg></button>
     </div>
     <div class="streak-shield-body">
-
+      <!-- KHỐI 1: TỔNG QUAN KHIÊN HIỆN CÓ & SLOTS -->
       <div class="shield-overview-card">
         <div class="shield-overview-top">
           <div>
@@ -6706,6 +6781,7 @@
         </div>
       </div>
 
+      <!-- KHỐI 2: CHỨC NĂNG CỦA KHIÊN -->
       <div class="shield-rules-box">
         <div class="shield-rules-title">
           <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -6842,6 +6918,7 @@
         </form>
       </div>
 
+      <!-- QUẢN LÝ NHẬT KÝ PHIÊN BẢN (CHANGELOG) -->
       <div class="admin-changelog-card"
         style="margin-top: 18px; padding: 16px; background: var(--surface-2, #f8fafc); border: 1px solid var(--border, #e2e8f0); border-radius: 12px;">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
@@ -6988,7 +7065,7 @@
             </tr>
           </thead>
           <tbody id="adminUserList">
-
+            <!-- Users populated by JS -->
           </tbody>
         </table>
       </div>
@@ -7006,7 +7083,7 @@
             overflow-y: auto;
             margin-bottom: 24px;
           ">
-
+        <!-- Docs populated by JS -->
       </div>
 
       <div style="display: flex; gap: 16px; margin-bottom: 12px;">
@@ -7019,12 +7096,12 @@
             max-height: 250px;
             overflow-y: auto;
           ">
-
+        <!-- Topics populated by JS -->
       </div>
     </div>
 
     <div id="adminTabCompetition" class="admin-tab-content" style="display: none">
-
+      <!-- SIMULATOR BAR -->
       <div class="admin-comp-sim-bar"
         style="background: var(--sage-2); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
         <div
@@ -7071,6 +7148,7 @@
         </div>
       </div>
 
+      <!-- CHỌN TUẦN THI ĐẤU & KHOẢNG THỜI GIAN ÁP DỤNG -->
       <div class="admin-card"
         style="margin-bottom: 16px; padding: 16px; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
@@ -7100,7 +7178,7 @@
           <select id="adminSelectCompetitionWeek" class="input-field"
             style="width: 100%; font-size: 13px; font-weight: 600; background: #fff;"
             onchange="onAdminChangeCompetitionWeek(this.value)">
-
+            <!-- Loaded dynamically -->
           </select>
           <p style="font-size: 11.5px; color: #15803d; margin: 6px 0 0 0;">
             💡 <em>Để setup câu hỏi hoặc thiết lập Tạm đóng tuần thi đấu trước, hãy chọn <strong>[Tuần sau]</strong>
@@ -7108,6 +7186,7 @@
           </p>
         </div>
 
+        <!-- CHỌN BẢNG THI ĐỂ THIẾT LẬP (BẢNG CHÍNH VS BẢNG TỰ DO) -->
         <div
           style="margin-top: 12px; padding: 10px 14px; background: #f0fdf4; border-radius: 8px; border: 1px solid #86efac; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -7126,6 +7205,7 @@
           </span>
         </div>
 
+        <!-- TRẠNG THÁI HOẠT ĐỘNG CỦA BẢNG ĐƯỢC CHỌN -->
         <div
           style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed #86efac; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
           <div>
@@ -7146,6 +7226,7 @@
         </div>
       </div>
 
+      <!-- TOPIC SETTINGS -->
       <div class="admin-card"
         style="margin-bottom: 16px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 8px;">
         <h3 id="adminTopicsSectionTitle" style="margin-top:0; font-size: 14px; margin-bottom: 10px;">1. Thông tin Chủ đề
@@ -7192,6 +7273,7 @@
         </div>
       </div>
 
+      <!-- QUESTION MANAGEMENT BY PHASE -->
       <div class="admin-card"
         style="margin-bottom: 16px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 8px;">
         <div
@@ -7224,6 +7306,7 @@
           </div>
         </div>
 
+        <!-- CHỌN BẢNG THI ĐỂ SOẠN CÂU HỎI -->
         <div
           style="margin-bottom: 12px; padding: 10px 14px; background: var(--sage-2); border-radius: 8px; border: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -7260,7 +7343,7 @@
 
         <div id="adminQuestionsList"
           style="max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px;">
-
+          <!-- Rendered by JS -->
         </div>
 
         <div style="margin-top: 14px; display: flex; justify-content: space-between; gap: 8px;">
@@ -7276,6 +7359,7 @@
         </div>
       </div>
 
+      <!-- REWARD TRIGGER -->
       <div class="admin-card"
         style="padding: 16px; background: var(--sage-2); border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div>
@@ -7295,6 +7379,7 @@
       </div>
     </div>
 
+    <!-- TAB KHÔI PHỤC MẬT KHẨU (ADMIN) -->
     <div id="adminTabPasswordResets" class="admin-tab-content" style="display: none">
       <div
         style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
@@ -7331,6 +7416,7 @@
       </div>
     </div>
 
+    <!-- TAB THÙNG RÁC 7 NGÀY (ADMIN) -->
     <div id="adminTabTrash" class="admin-tab-content" style="display: none">
       <div
         style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
@@ -7372,6 +7458,7 @@
       </div>
     </div>
 
+    <!-- TAB NỘI DUNG BỊ ẨN (ADMIN) -->
     <div id="adminTabHidden" class="admin-tab-content" style="display: none">
       <div
         style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
@@ -7452,6 +7539,7 @@
       display: block;
     }
 
+    /* === MODAL THIẾT LẬP TÀI KHOẢN & ĐỔI MẬT KHẨU (THOÁNG ĐÃNG, RỘNG RÃI) === */
     .profile-settings-modal {
       width: min(520px, calc(100vw - 32px)) !important;
       max-width: 520px !important;
@@ -7498,6 +7586,7 @@
       outline: 2px solid rgba(52, 117, 83, 0.2) !important;
     }
 
+    /* === MODAL ĐĂNG NHẬP / QUÊN MẬT KHẨU (THOÁNG ĐÃNG, KHÔNG DÍNH MÉP) === */
     .auth-modal {
       width: min(480px, calc(100vw - 32px)) !important;
       max-width: 480px !important;
@@ -7538,6 +7627,7 @@
       margin: 14px 0 0;
     }
 
+    /* === ĐỒNG BỘ DARK MODE CHO AUTH & PROFILE MODALS === */
     html.dark-theme .profile-settings-modal,
     body.dark-theme .profile-settings-modal,
     html.dark-theme .auth-modal,
@@ -7624,6 +7714,7 @@
         </svg></button>
     </div>
 
+    <!-- Settings Navigation Tabs (6 Buttons Total - Icon Only with Tooltips) -->
     <div class="study-settings-tabs">
       <button type="button" class="settings-tab-btn active" data-settings-tab="timer"
         onclick="switchStudySettingsTab('timer')" title="Đồng hồ">
@@ -7678,9 +7769,9 @@
     </div>
 
     <div class="settings-body">
-
+      <!-- TAB 1: TIMER & PRESETS -->
       <div class="settings-tab-pane active" id="paneSettingsTimer">
-
+        <!-- KIỂU DÁNG ĐỒNG HỒ (CLOCK STYLES) -->
         <div class="settings-group">
           <div class="settings-group-header">
             <h3>Kiểu dáng đồng hồ</h3>
@@ -7804,6 +7895,7 @@
           </div>
         </div>
 
+        <!-- Flowtime specific sub-config -->
         <div class="settings-group" id="groupFlowtimeConfig" style="display: none;">
           <h3>Cấu hình Flowtime (Tỷ lệ nghỉ)</h3>
           <p class="settings-desc">Tỷ lệ tính thời gian nghỉ ngắn dựa trên thời gian tập trung tích lũy:</p>
@@ -7819,6 +7911,7 @@
           </div>
         </div>
 
+        <!-- Custom Timers Steppers - ONLY VISIBLE WHEN "Tùy chỉnh" IS SELECTED -->
         <div class="settings-group" id="groupCustomDuration" style="display: none;">
           <h3>Thời lượng ca học tùy chỉnh (phút)</h3>
           <div class="duration-grid">
@@ -7851,6 +7944,7 @@
             </div>
           </div>
 
+          <!-- Long break interval and cycle preview -->
           <div class="cycle-interval-row">
             <div class="interval-field">
               <label>Nghỉ dài sau:</label>
@@ -7869,6 +7963,7 @@
         </div>
       </div>
 
+      <!-- TAB 2: EXTRAS (TIỆN ÍCH) -->
       <div class="settings-tab-pane" id="paneSettingsExtras" style="display: none;">
         <div class="settings-group">
           <h3>Tự động hóa &amp; Mục tiêu</h3>
@@ -7889,7 +7984,6 @@
               <input type="checkbox" id="settingAutoStartPomodoros" class="toggle-switch" />
             </label>
 
-            <label class="setting-toggle-row"><strong>Mục tiêu tự học (phút/ngày)</strong><input type="number" id="studyMinuteGoal" min="1" max="1440"></label>
             <div class="setting-toggle-row setting-inline-row">
               <div>
                 <strong>Mục tiêu hàng ngày</strong>
@@ -7935,6 +8029,7 @@
         </div>
       </div>
 
+      <!-- TAB 3: ALARMS (CHUÔNG BÁO) -->
       <div class="settings-tab-pane" id="paneSettingsAlarms" style="display: none;">
         <div class="settings-group">
           <h3>Âm thanh chuông báo</h3>
@@ -7957,6 +8052,7 @@
               </button>
             </div>
 
+            <!-- Volume Slider -->
             <div class="alarm-volume-box" style="margin-top: 14px;">
               <div
                 style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:4px; color: var(--ink);">
@@ -7967,6 +8063,7 @@
                 oninput="handleAlarmVolumeChange(this.value)" style="width: 100%; cursor: pointer;" />
             </div>
 
+            <!-- Ring the alarm -->
             <div class="alarm-rings-box" style="margin-top: 14px;">
               <label style="font-size:12px; font-weight:600; display:block; margin-bottom:6px; color: var(--ink);">Số
                 lần đổ chuông:</label>
@@ -7982,7 +8079,7 @@
 
         <div class="settings-group">
           <h3>Nhắc nhở &amp; Âm tích tắc</h3>
-
+          <!-- Reminder before the end -->
           <div class="reminder-field-box">
             <div>
               <strong style="display:block; font-size:13px; color:var(--ink);">Nhắc nhở trước khi kết thúc ca
@@ -8002,6 +8099,7 @@
             </div>
           </div>
 
+          <!-- Ticking sound -->
           <div class="ticking-field-box"
             style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);">
             <div>
@@ -8017,6 +8115,7 @@
             </select>
           </div>
 
+          <!-- Desktop notifications -->
           <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);">
             <label class="setting-toggle-row" style="padding: 0; background: transparent; border: none;">
               <div>
@@ -8029,6 +8128,7 @@
         </div>
       </div>
 
+      <!-- TAB 4: TASKS (QUẢN LÝ NHÃN CÔNG VIỆC) -->
       <div class="settings-tab-pane" id="paneSettingsTasks" style="display: none;">
         <div class="settings-group" id="groupTaskLabelsSettings">
           <div class="settings-group-header">
@@ -8039,6 +8139,7 @@
             </div>
           </div>
 
+          <!-- Inline New Label Form (Direct creation, no blockers) -->
           <div class="create-label-inline-form"
             style="display: flex; gap: 8px; margin-bottom: 14px; align-items: center; background: var(--surface); padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;">
             <input type="color" id="newLabelColorInput" value="#3b82f6" title="Chọn màu nhãn"
@@ -8058,11 +8159,12 @@
           </div>
 
           <div class="task-labels-mgr-list" id="taskLabelsMgrList">
-
+            <!-- Rendered by JS -->
           </div>
         </div>
       </div>
 
+      <!-- TAB 5: AUDIO (ÂM THANH MÔI TRƯỜNG & PHỐI HỢP & NHẠC) -->
       <div class="settings-tab-pane" id="paneSettingsAudio" style="display: none;">
         <div class="settings-group">
           <div class="ambient-header" style="margin-bottom: 14px;">
@@ -8082,6 +8184,7 @@
             </div>
           </div>
 
+          <!-- Tab Content: Âm thanh môi trường -->
           <div class="sound-tab-pane active" id="paneEnvAudio">
             <div class="perk-locked-banner" id="bannerEnvLocked" style="display: none;">
               <span class="lock-icon">🔒</span>
@@ -8115,6 +8218,7 @@
             </div>
           </div>
 
+          <!-- Tab Content: Âm thanh phối hợp -->
           <div class="sound-tab-pane" id="paneMixAudio" style="display: none;">
             <div class="perk-locked-banner" id="bannerMixLocked" style="display: none;">
               <span class="lock-icon">🔒</span>
@@ -8147,6 +8251,7 @@
             </div>
           </div>
 
+          <!-- Tab Content: Âm nhạc -->
           <div class="sound-tab-pane" id="paneMusicAudio" style="display: none;">
             <div class="perk-locked-banner" id="bannerMusicLocked" style="display: none;">
               <span class="lock-icon">🔒</span>
@@ -8183,6 +8288,7 @@
         </div>
       </div>
 
+      <!-- TAB 6: THEME (HÌNH NỀN, AURA & ĐỘ MỜ GIAO DIỆN) -->
       <div class="settings-tab-pane" id="paneSettingsTheme" style="display: none;">
         <div class="settings-group">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
@@ -8194,6 +8300,7 @@
               onclick="resetStudyTheme()">Mặc định</button>
           </div>
 
+          <!-- Wallpaper Presets -->
           <div class="wallpaper-presets-wrap" style="margin-bottom: 16px;">
             <div class="theme-tier-title">
               <span>Kho hình nền</span>
@@ -8213,6 +8320,7 @@
             </section>
           </div>
 
+          <!-- 3 BỘ PHỐI MÀU GIAO DIỆN & ĐỒNG HỒ (MÀU CHÍNH, MÀU PHỤ, MÀU PHỤ KIỆN) -->
           <div class="study-color-roles-wrap"
             style="margin-bottom: 18px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -8228,6 +8336,7 @@
               </div>
             </div>
 
+            <!-- 1. Màu chính -->
             <div class="color-role-item" style="margin-bottom: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <strong style="font-size: 12.5px; color: var(--ink);">Màu chính</strong>
@@ -8248,6 +8357,7 @@
               <div class="color-swatch-row" id="swatchesPrimary"></div>
             </div>
 
+            <!-- 2. Màu phụ -->
             <div class="color-role-item" style="margin-bottom: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <strong style="font-size: 12.5px; color: var(--ink);">Màu phụ</strong>
@@ -8268,6 +8378,7 @@
               <div class="color-swatch-row" id="swatchesSecondary"></div>
             </div>
 
+            <!-- 3. Màu phụ kiện -->
             <div class="color-role-item">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <strong style="font-size: 12.5px; color: var(--ink);">Màu phụ kiện</strong>
@@ -8289,6 +8400,7 @@
             </div>
           </div>
 
+          <!-- Custom Wallpaper Upload -->
           <div class="wallpaper-upload-wrap" style="margin-bottom: 16px;">
             <div class="theme-tier-title">
               <span>Tải ảnh nền cá nhân</span>
@@ -8308,6 +8420,7 @@
             <div id="customWallpapersList" class="custom-wallpapers-grid"></div>
           </div>
 
+          <!-- Wallpaper clarity, brightness and glass controls -->
           <div class="wallpaper-dim-wrap" id="wallpaperDimControl" style="margin-bottom: 16px;">
             <div class="theme-tier-title" style="margin-bottom: 6px;">
               <span>Độ rõ, độ sáng nền &amp; độ trong giao diện</span>
@@ -8338,6 +8451,7 @@
             </div>
           </div>
 
+          <!-- Aura Palette Picker -->
           <div class="theme-master-wrap">
             <div class="theme-tier-title">
               <span>Phối màu hào quang Aura</span>
@@ -8355,6 +8469,7 @@
     </div>
   </dialog>
 
+  <!-- HƯỚNG DẪN CÁC PHƯƠNG PHÁP TẬP TRUNG & QUY TẮC MẮT 20-20-20 -->
   <dialog id="studyMethodGuideModal" class="modal study-method-guide-modal study-popup-right">
     <div class="modal-head">
       <div>
@@ -8371,7 +8486,7 @@
 
     <div class="method-guide-body"
       style="max-height: 65vh; overflow-y: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 16px;">
-
+      <!-- Card 1: Flowtime -->
       <div class="method-card">
         <div class="method-card-title">
           ... [truncated for diff preview]
@@ -8400,6 +8515,7 @@
         </div>
       </div>
 
+      <!-- Card 2: 20-20-20 Eye Rule -->
       <div class="method-card">
         <div class="method-card-title">
           <span class="method-icon">
@@ -8420,6 +8536,7 @@
         </div>
       </div>
 
+      <!-- Card 3: Presets Pomodoro khoa học -->
       <div class="method-card">
         <div class="method-card-title">
           <span class="method-icon">
@@ -8431,6 +8548,7 @@
         </div>
       </div>
 
+      <!-- Card 3: Presets Pomodoro khoa học -->
       <div class="method-card">
         <div class="method-card-title">
           <span class="method-icon">
@@ -8459,6 +8577,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL XÁC NHẬN CHUYỂN KHÔNG GIAN HỌC KHI ĐỒNG HỒ ĐANG CHẠY -->
   <dialog id="studySwitchSpaceConfirmModal" class="modal study-confirm-modal" style="max-width: 440px;">
     <div class="modal-head">
       <div>
@@ -8490,6 +8609,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL XÁC NHẬN THOÁT PHÒNG HỌC -->
   <dialog id="studyExitConfirmModal" class="modal study-confirm-modal" style="max-width: 440px;">
     <div class="modal-head">
       <div>
@@ -8523,6 +8643,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL TẠO PHÒNG HỌC NHÓM MỚI -->
   <dialog id="studyCreateMeetingModal" class="modal study-confirm-modal" style="max-width: 520px;">
     <div class="modal-head">
       <div>
@@ -8582,6 +8703,7 @@
     </form>
   </dialog>
 
+  <!-- MODAL NHẬP MÃ PIN PHÒNG HỌC NHÓM -->
   <dialog id="studyJoinPinModal" class="modal study-confirm-modal" style="max-width: 420px;">
     <div class="modal-head">
       <div>
@@ -8613,6 +8735,7 @@
     </form>
   </dialog>
 
+  <!-- DUYỆT & TẠO KHÔNG GIAN HỌC (STUDY ROOMS BROWSER & CREATOR) -->
   <dialog id="studyRoomsModal" class="modal study-rooms-modal" style="max-width: 760px; width: 95vw;">
     <div class="modal-head">
       <div>
@@ -8635,13 +8758,14 @@
     </div>
 
     <div class="room-modal-body">
-
+      <!-- TAB 1: BROWSE ROOMS -->
       <div class="room-modal-pane active" id="paneBrowseStudyRooms">
         <div class="room-cards-grid" id="browseRoomsGrid">
-
+          <!-- Rendered by JS -->
         </div>
       </div>
 
+      <!-- TAB 2: CREATE ROOM -->
       <div class="room-modal-pane" id="paneCreateStudyRoom" style="display: none;">
         <form id="createStudyRoomForm" onsubmit="event.preventDefault(); handleCreateStudyRoomSubmit();">
           <div class="form-row-grid">
@@ -8746,12 +8870,12 @@
       </div>
     </div>
   </dialog>
-
+  <!-- MODAL ĐẤU TRƯỜNG QUIZ 10 PHÚT (FULLSCREEN WAYGROUND STYLE) -->
   <dialog id="competitionQuizModal" class="quiz-arena-modal">
-
+    <!-- QUIZ GAMEPLAY VIEW -->
     <div id="quizPlayView" class="quiz-play-container" oncontextmenu="return false;" oncopy="return false;"
       oncut="return false;" onselectstart="return false;" ondragstart="return false;">
-
+      <!-- TOP BAR TỐI GIẢN -->
       <div class="quiz-header-bar">
         <div class="quiz-info-left">
           <span class="quiz-phase-badge" id="quizPhaseBadge">Chặng 1</span>
@@ -8798,6 +8922,7 @@
         </div>
       </div>
 
+      <!-- VÙNG GIỮA CUỘN TỰ DO: CÂU HỎI & 4 ĐÁP ÁN XẾP DỌC -->
       <div class="quiz-body-content">
         <div class="quiz-penalty-toast" id="quizPenaltyToast" style="display: none;">-30s</div>
         <div class="quiz-bonus-toast" id="quizBonusToast" style="display: none;">+50</div>
@@ -8828,6 +8953,7 @@
             </div>
             <h3 class="quiz-question-text" id="quizQuestionText">Nội dung câu hỏi đang tải...</h3>
 
+            <!-- KHUNG LỜI GIẢI THÍCH (HINT) -->
             <div class="quiz-hint-box" id="quizHintBox" style="display: none;">
               <div class="quiz-hint-box-header">
                 <span class="quiz-hint-tag"><svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
@@ -8871,10 +8997,12 @@
             </button>
           </div>
 
+          <!-- KHUNG SỬA ĐÁP ÁN SAI KHI DÙNG ÁO CHOÀNG TIÊN TRI -->
           <div id="arenaCloakReviewPanel" style="display: none;"></div>
         </div>
       </div>
 
+      <!-- BOTTOM BAR: AVATAR/TÊN (TRÁI) · ICON ITEMS TỐI GIẢN (GIỮA) · QUA CÂU TIẾP THEO (PHẢI) -->
       <div class="quiz-bottom-bar">
         <div class="quiz-player-info" id="quizPlayerInfo">
           <div class="quiz-player-avatar" id="quizPlayerAvatar">R</div>
@@ -8909,7 +9037,7 @@
         </div>
 
         <div class="quiz-bottom-actions">
-
+          <!-- NÚT CHỐT ĐÁP ÁN & QUA CÂU TIẾP THEO (CHẾ ĐỘ THI THẬT) -->
           <div class="quiz-exam-action-bar" id="quizExamActionBar" style="display: none;">
             <button type="button" class="quiz-confirm-next-btn" id="quizConfirmNextBtn" onclick="confirmQuizAnswer()"
               disabled>
@@ -8922,13 +9050,14 @@
             </button>
           </div>
 
+          <!-- KHUNG ĐIỀU HƯỚNG CHẾ ĐỘ LUYỆN TẬP -->
           <div class="quiz-practice-nav-bar" id="quizPracticeNavBar" style="display: none;">
             <button type="button" class="button button-outline quiz-practice-nav-btn" id="quizPracticePrevBtn"
               onclick="navigatePracticeQuestion(-1)">
               <span>←</span> Câu trước
             </button>
             <div class="quiz-practice-q-palette" id="quizPracticeQPalette">
-
+              <!-- Render 1..10 nút câu -->
             </div>
             <button type="button" class="button button-primary quiz-practice-nav-btn" id="quizPracticeNextBtn"
               onclick="navigatePracticeQuestion(1)">
@@ -8938,6 +9067,7 @@
         </div>
       </div>
 
+      <!-- MENU OVERLAY (TIẾN TRÌNH, NHẠC, THEME NỀN, THOÁT) -->
       <div class="quiz-menu-overlay" id="quizArenaMenuOverlay" style="display: none;">
         <div class="quiz-menu-panel">
           <button type="button" class="quiz-menu-close-btn" onclick="toggleQuizArenaMenu(false)"
@@ -9015,7 +9145,7 @@
           </div>
         </div>
       </div>
-
+      <!-- OVERLAY ĐẾM NGƯỢC 5 GIÂY SẴN SÀNG -->
       <div class="quiz-ready-overlay" id="quizReadyCountdownOverlay" style="display: none;">
         <div class="quiz-ready-box">
           <p class="quiz-ready-label">Bắt đầu lượt thi sau</p>
@@ -9024,6 +9154,7 @@
       </div>
     </div>
 
+    <!-- QUIZ RESULT VIEW (PERSONAL SCORE) -->
     <div id="quizResultView" class="quiz-result-container" style="display: none;">
       <button type="button" class="quiz-result-close-btn" onclick="closeQuizAndGoHome()" title="Đóng màn hình kết quả"
         aria-label="Đóng">&times;</button>
@@ -9091,6 +9222,7 @@
       </div>
   </dialog>
 
+  <!-- MODAL XÁC NHẬN BẮT ĐẦU LƯỢT THI DUY NHẤT -->
   <dialog id="quizStartConfirmModal" class="quiz-start-confirm-modal"
     style="max-width: 520px; width: 92vw; height: fit-content; padding: 0;">
     <div class="quiz-start-modal-card">
@@ -9122,7 +9254,7 @@
         </div>
 
         <div class="quiz-start-bonus-card" id="quizStartBonusCard">
-
+          <!-- Dynamic via JS -->
         </div>
 
         <div class="quiz-start-rules-summary">
@@ -9187,6 +9319,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL XÁC NHẬN THOÁT VÀ TẠM DỪNG BÀI THI ARENA -->
   <dialog id="quizExitConfirmModal" class="quiz-exit-confirm-modal"
     style="max-width: 500px; width: 92vw; height: fit-content; padding: 0;">
     <div class="quiz-exit-modal-card">
@@ -9272,6 +9405,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL XÁC NHẬN ĐĂNG XUẤT -->
   <dialog id="logoutConfirmModal" class="modal" style="
         max-width: 400px;
         width: 90vw;
@@ -9312,6 +9446,7 @@
     </div>
   </dialog>
 
+  <!-- MODAL VIẾT / CHỈNH SỬA ĐÁNH GIÁ WEBSITE -->
   <dialog id="siteReviewModal" class="modal site-review-modal" aria-labelledby="siteReviewModalTitle">
     <form method="dialog" id="siteReviewForm" class="site-review-form">
       <div class="modal-head">
@@ -9328,7 +9463,7 @@
       </div>
 
       <div class="site-review-modal-body">
-
+        <!-- Chọn số sao (Star Rating Picker) -->
         <div class="star-picker-section">
           <label class="site-review-label">Mức độ hài lòng của bạn</label>
           <div class="star-rating-picker" id="starRatingPicker" role="radiogroup" aria-label="Chọn số sao đánh giá">
@@ -9343,6 +9478,7 @@
           </div>
         </div>
 
+        <!-- Lựa chọn tags (Rich tags selector - Yêu cầu "nhiều tag hơn") -->
         <div class="site-review-tags-section">
           <div class="site-review-tags-header">
             <label class="site-review-label">Điểm bạn tâm đắc nhất <span class="sub-label">(Chọn các thẻ mô tả trải
@@ -9350,10 +9486,11 @@
             <span class="tags-selected-count" id="tagsSelectedCount">0 đã chọn</span>
           </div>
           <div class="site-review-tag-cloud" id="siteReviewTagCloud">
-
+            <!-- Sẽ được điền 15 rich tags bởi app.js -->
           </div>
         </div>
 
+        <!-- Nhập nội dung đánh giá -->
         <div class="site-review-content-section">
           <div class="site-review-tags-header">
             <label class="site-review-label" for="siteReviewContentInput">Cảm nhận và góp ý của bạn</label>
@@ -9389,6 +9526,7 @@
     </form>
   </dialog>
 
+  <!-- MODAL XEM TẤT CẢ ĐÁNH GIÁ (All Reviews Explorer Modal) -->
   <dialog id="allReviewsModal" class="modal all-reviews-modal" aria-labelledby="allReviewsModalTitle">
     <div class="modal-head">
       <div>
@@ -9404,7 +9542,7 @@
     </div>
 
     <div class="all-reviews-body">
-
+      <!-- Header thống kê chi tiết & Filter -->
       <div class="all-reviews-overview">
         <div class="overview-score-box">
           <div class="overview-score-num" id="allReviewsAvgScore">—</div>
@@ -9412,10 +9550,11 @@
           <div class="overview-score-total" id="allReviewsTotalCount">Chưa có đánh giá nào</div>
         </div>
         <div class="overview-distribution-bars" id="allReviewsDistributionBars">
-
+          <!-- Thanh phân bố sao -->
         </div>
       </div>
 
+      <!-- Star Filter Tabs & Action -->
       <div class="all-reviews-filter-bar">
         <div class="filter-pills" id="allReviewsFilterPills">
           <button type="button" class="filter-pill active" data-filter="all">Tất cả (<span
@@ -9436,12 +9575,14 @@
         </button>
       </div>
 
+      <!-- Danh sách card đánh giá dạng Grid -->
       <div class="all-reviews-grid" id="allReviewsGrid">
-
+        <!-- Rendered by JS -->
       </div>
     </div>
   </dialog>
 
+  <!-- CỬA SỔ XÁC NHẬN GIỮ MÓN QUÀ ĐẾN GIÁNG SINH (render top-layer độc lập trên Studio) -->
   <dialog id="xmasConfirmHangModal" class="xmas-confirm-modal" closedby="any" aria-labelledby="xmasConfirmHangTitle">
     <div class="xmas-confirm-card">
       <div class="xmas-confirm-hero" aria-hidden="true">🎄 ☃️</div>
@@ -9464,6 +9605,7 @@
     </div>
   </dialog>
 
+  <!-- CỬA SỔ XEM TOÀN MÀN HÌNH: THIỆP / POLAROID / MỞ HỘP QUÀ -->
   <dialog id="xmasItemViewerModal" class="modal xmas-item-viewer-modal" closedby="any"
     aria-labelledby="xmasItemViewerTitle">
     <div class="xmas-item-viewer-shell">
@@ -9488,6 +9630,7 @@
     </div>
   </dialog>
 
+  <!-- Bộ điều khiển Nhạc nền & Không khí Giáng sinh toàn web -->
   <div class="christmas-floating-widget xmas-seasonal-control" id="christmasMusicWidget" role="region"
     aria-label="Điều khiển không khí và nhạc nền Giáng sinh">
     <button type="button" class="xmas-widget-music-btn" id="christmasMusicToggleBtn" aria-pressed="false"
@@ -9524,6 +9667,7 @@
     </button>
   </div>
 
+  <!-- Modal Soạn Thông Báo Toàn Hệ Thống (Dành cho Admin) -->
   <div class="modal" id="adminBroadcastModal" style="display: none;" role="dialog" aria-modal="true"
     aria-labelledby="adminBroadcastTitle">
     <div class="modal-card admin-broadcast-modal-card">
@@ -9565,7 +9709,7 @@
           <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px;">Liên kết đính kèm (nút
             Xem ngay / Truy cập ngay)</label>
           <input type="text" id="adminBroadcastInputLink" class="input"
-            placeholder="Ví dụ: #changelog, #home, #documents, #study, #arena"
+            placeholder="Ví dụ: #changelog, #forum, #documents, #study, #arena"
             style="width: 100%; border-radius: 10px;" />
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -9576,6 +9720,7 @@
     </div>
   </div>
 
+  <!-- Modal Xem Nhật Ký Phiên Bản (Chỉ mở kể từ sau bản 4.7.1) -->
   <div class="modal" id="versionChangelogModal" style="display: none;" role="dialog" aria-modal="true"
     aria-labelledby="versionChangelogTitle">
     <div class="modal-card" style="max-width: 500px; border-radius: 16px;">
@@ -9613,6 +9758,7 @@
     </div>
   </div>
 
+  <!-- PWA Install Banner -->
   <div id="pwaInstallBanner" class="pwa-install-banner" style="display: none;" role="banner"
     aria-label="Cài đặt ứng dụng">
     <div class="pwa-install-content">
@@ -9715,6 +9861,7 @@
 
   <script>
     (function () {
+      // 1. Đăng ký Service Worker
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", function () {
           navigator.serviceWorker.register("/sw.js", {updateViaCache:"none"}).then(function (reg) {
@@ -9725,6 +9872,7 @@
         });
       }
 
+      // 2. Lắng nghe sự kiện trước khi cài đặt PWA
       var deferredInstallPrompt = null;
       window.addEventListener("beforeinstallprompt", function (e) {
         e.preventDefault();
@@ -9844,6 +9992,7 @@
     <div id="hbExchangeBody"></div>
   </dialog>
 
+  <!-- RE:SEARCH Book Reader Dialog (Local PDF Book Experience) -->
   <dialog id="bookReaderModal" class="book-reader-dialog" aria-labelledby="brBookTitle">
     <div class="br-shell" data-paper="ivory" data-mode="spread">
       <header class="br-topbar">
@@ -9911,6 +10060,7 @@
             <span>Đang mở trang sách...</span>
           </div>
 
+          <!-- 2-Page Spread View -->
           <div id="brSpreadView" class="br-spread-view">
             <button type="button" class="br-turn-btn br-turn-prev" id="brSpreadPrev"
               aria-label="Lật trang trước">‹</button>
@@ -9944,9 +10094,11 @@
               aria-label="Lật trang sau">›</button>
           </div>
 
+          <!-- 1-Page Vertical Scroll View -->
           <div id="brScrollView" class="br-scroll-view" style="display: none;"></div>
         </main>
 
+        <!-- Side Drawer for Bookmarks & Notes (Does not cover book in desktop flex) -->
         <aside id="brSideDrawer" class="br-side-drawer" style="display: none;">
           <div class="br-drawer-head">
             <div class="br-drawer-tabs">
@@ -9970,6 +10122,7 @@
     </div>
   </dialog>
 
+  <!-- Quote & Highlight Note Modal -->
   <dialog id="quoteNoteModal" class="quote-note-dialog" aria-labelledby="qnModalTitle">
     <div class="qn-container">
       <header class="qn-head">
@@ -9982,7 +10135,7 @@
       </header>
 
       <div class="qn-body">
-
+        <!-- Left: Sentence Picker from active PDF page(s) -->
         <div class="qn-picker-col">
           <div class="qn-col-label">
             <span>1. Chạm vào câu muốn chọn</span>
@@ -9997,6 +10150,7 @@
             placeholder="Chạm vào một câu bên trên hoặc tự nhập đoạn trích..."></textarea>
         </div>
 
+        <!-- Right: Quote Card Preview OR Highlight Note Form -->
         <div class="qn-action-col">
           <div id="qnQuotePane" class="qn-pane">
             <div class="qn-card-preview-wrap">
@@ -10058,6 +10212,7 @@
     </div>
   </dialog>
 
+  <!-- Customize Book Cover & Title Modal -->
   <dialog id="customizeBookModal" class="customize-book-dialog" aria-labelledby="cbModalTitle">
     <div class="cb-container">
       <header class="cb-head">
