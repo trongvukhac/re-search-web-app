@@ -50053,7 +50053,7 @@ body.has-stack.stack-compact #sideNavigation #stackAdd[aria-expanded=true] + #st
 }
 
 /* Unified narrow side margins & top spacing across all feature pages */
-:is(#home, #communities, #forum, #documents, #arena, #handbook, #account, #rankings, #postDetail, #christmasTreePage:not(.is-stage-fullscreen)).page.active-page,
+:is(#home, #communities, #forum, #submit, #documents, #arena, #handbook, #account, #rankings, #postDetail, #christmasTreePage:not(.is-stage-fullscreen)).page.active-page,
 body:not(.study-zen-fullscreen) #study.page.active-page {
   width: 100%;
   max-width: 1440px !important;
@@ -50085,17 +50085,24 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
   border-radius: 16px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
-.journal-compose-fb .compose-avatar-btn {
-  flex-shrink: 0;
-  background: none;
-  border: 0;
-  padding: 0;
+.journal-compose.journal-compose-fb .compose-avatar-btn {
+  flex: 0 0 auto;
+  background: transparent !important;
+  color: inherit;
+  border: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  margin: 0;
   cursor: pointer;
   border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-.journal-compose-fb .compose-prompt-pill {
-  flex: 1;
+.journal-compose.journal-compose-fb .compose-prompt-pill {
+  flex: 1 1 auto;
   min-width: 0;
+  min-height: 40px;
   display: flex;
   align-items: center;
   text-align: left;
@@ -50108,52 +50115,57 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
   cursor: pointer;
   transition: background-color 0.16s ease, border-color 0.16s ease;
 }
-.journal-compose-fb .compose-prompt-pill:hover {
+.journal-compose.journal-compose-fb .compose-prompt-pill:hover {
   background: color-mix(in srgb, var(--primary) 7%, var(--surface-hover));
   border-color: color-mix(in srgb, var(--primary) 28%, var(--line));
   color: var(--ink);
 }
-.journal-compose-fb .compose-prompt-pill span {
+.journal-compose.journal-compose-fb .compose-prompt-pill span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.journal-compose-fb .compose-quick-actions {
+.journal-compose.journal-compose-fb .compose-quick-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
-.journal-compose-fb .compose-icon-btn {
+.journal-compose.journal-compose-fb .compose-icon-btn {
+  flex: 0 0 auto;
   width: 38px;
   height: 38px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  background: transparent;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--journal-line, var(--line));
+  background: var(--surface-hover, #f1f5f9);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.12s ease;
+  transition: background-color 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
 }
-.journal-compose-fb .compose-icon-btn:hover {
-  background: var(--surface-hover, #f1f5f9);
+.journal-compose.journal-compose-fb .compose-icon-btn:hover {
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-hover));
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
   transform: translateY(-1px);
 }
-.journal-compose-fb .compose-icon-doc { color: #16a34a; }
-.journal-compose-fb .compose-icon-event { color: #e11d48; }
+.journal-compose.journal-compose-fb .compose-icon-doc { color: #16a34a; }
+.journal-compose.journal-compose-fb .compose-icon-event { color: #059669; }
 @media (max-width: 640px) {
   .journal-compose.journal-compose-fb {
     padding: 8px 10px;
     gap: 8px;
   }
-  .journal-compose-fb .compose-prompt-pill {
+  .journal-compose.journal-compose-fb .compose-prompt-pill {
     padding: 9px 12px;
     font-size: 13px;
   }
-  .journal-compose-fb .compose-icon-btn {
-    width: 34px;
-    height: 34px;
+  .journal-compose.journal-compose-fb .compose-icon-btn {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
   }
 }
 
@@ -50294,14 +50306,15 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
 
 /* ===== /submit PAGE (REDDIT STYLE) ===== */
 .submit-page {
-  padding: 16px 0 48px;
+  padding: 0 0 48px;
 }
 .submit-shell {
-  max-width: 1120px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
   align-items: start;
 }
 .submit-main {
@@ -50548,8 +50561,9 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
 .choose-community-modal,
 .submit-topic-modal,
 .submit-drafts-modal {
-  max-width: 540px;
-  width: min(540px, 94vw);
+  max-width: 560px;
+  width: min(560px, 94vw);
+  padding: 20px 22px !important;
 }
 .choose-comm-search-wrap input,
 .submit-topic-toolbar input {
@@ -50661,7 +50675,7 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
   .submit-shell {
     grid-template-columns: 1fr;
   }
-  .submit-community-info-card {
-    position: static;
+  .submit-aside {
+    display: none;
   }
 }

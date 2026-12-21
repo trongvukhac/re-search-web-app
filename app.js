@@ -4457,7 +4457,36 @@ function go(rawRoute, scrollToTop = true) {
       savedForumScrollY = 0;
     }
   }
-  if (baseRoute === "documents") renderDocuments();
+  if (baseRoute === "documents") {
+    renderDocuments();
+    if (!documents.length && serverMode) {
+      requestAPI("/api/documents").then(docsData => {
+        if (docsData?.documents) {
+          documents.length = 0;
+          docsData.documents.forEach((d) => {
+            documents.push({
+              id: d.id,
+              type: d.category || d.type,
+              format: d.format || "LINK",
+              title: d.title,
+              subtitle: d.subtitle || "",
+              desc: d.desc || d.description,
+              author: d.submittedBy || d.author,
+              authorId: d.submittedById || d.submitted_by || null,
+              authorRole: d.submittedByRole || "member",
+              initials: d.submittedByAvatar || getAvatarEmoji(d.submittedBy || d.author || "TL"),
+              streakTier: Number(d.submittedByStreakTier || d.streakTier || 0),
+              createdAt: d.createdAt,
+              date: formatTime(d.createdAt || d.date),
+              url: d.url || d.sourceUrl,
+              isSaved: Boolean(d.isSaved),
+            });
+          });
+          renderDocuments();
+        }
+      }).catch(() => { });
+    }
+  }
   if (baseRoute === "study") onEnterStudyLounge();
   else onLeaveStudyLounge();
   if (baseRoute === "arena") onEnterArena();
@@ -32767,6 +32796,16 @@ if (typeof initialCommunitySlug !== "undefined" && initialCommunitySlug) {
   selectForumCommunity(initialCommunitySlug, false);
 }
 
+function getAvatarEmoji(name) {
+  const clean = String(name || "").trim();
+  if (!clean) return "🌱";
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
 /* ===== HOME COMPOSE BAR (TIME-OF-DAY PROMPT & EVENT ACTION) ===== */
 function getHomeComposePrompts() {
   return {
@@ -33226,14 +33265,17 @@ window.renderSubmitTopicList = function () {
     listEl.innerHTML = `<p class="empty-state">Không tìm thấy chủ đề phù hợp.</p>`;
     return;
   }
-  listEl.innerHTML = filtered.map((t) => {
+  listEl.innerHTML = filtered.map((t, idx) => {
     const checked = selectedSubmitTopics.includes(t);
     const disabled = !checked && selectedSubmitTopics.length >= 3;
     return `<label class="submit-topic-option ${checked ? "is-checked" : ""} ${disabled ? "is-disabled" : ""}">
-      <input type="checkbox" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} onchange="toggleSubmitTopic('${escapeHTML(t)}', this.checked)" />
+      <input type="checkbox" data-topic-idx="${idx}" data-topic-name="${escapeHTML(t)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} />
       <span>${escapeHTML(t)}</span>
     </label>`;
   }).join("");
+  listEl.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+    cb.addEventListener("change", () => toggleSubmitTopic(cb.dataset.topicName || "", cb.checked));
+  });
 };
 
 window.toggleSubmitTopic = function (topicName, isChecked) {
