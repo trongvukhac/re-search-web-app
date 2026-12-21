@@ -3838,12 +3838,24 @@ let feedVersion = 0;
 let feedBusy = false;
 let feedRows = [];
 let feedBatchCount = 0;
-function syncHomeBackToTopBtn() {
+let _lastActiveScrollEl = null;
+function getActiveScrollTop(evtTarget) {
+  if (evtTarget && evtTarget !== document && evtTarget !== window && typeof evtTarget.scrollTop === "number" && evtTarget.scrollTop > 0) {
+    _lastActiveScrollEl = evtTarget;
+  }
+  return Math.max(
+    window.scrollY || 0,
+    document.documentElement?.scrollTop || 0,
+    document.body?.scrollTop || 0,
+    _lastActiveScrollEl?.scrollTop || 0
+  );
+}
+function syncHomeBackToTopBtn(evt) {
   const btn = $("#homeBackToTopBtn");
   if (!btn) return;
-  const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-  const onHomeBatch2 = currentActiveRoute === "home" && (feedBatchCount >= 2 || feedRows.length > 5) && scrollTop > 360;
-  const onPostOrForum = (currentActiveRoute === "post-detail" || currentActiveRoute === "forum") && scrollTop > 420;
+  const scrollTop = getActiveScrollTop(evt?.target);
+  const onHomeBatch2 = currentActiveRoute === "home" && (feedBatchCount >= 2 || feedRows.length > 5) && scrollTop > 300;
+  const onPostOrForum = (currentActiveRoute === "post-detail" || currentActiveRoute === "forum") && scrollTop > 300;
   const shouldShow = onHomeBatch2 || onPostOrForum;
   btn.hidden = !shouldShow;
   btn.classList.toggle("is-visible", shouldShow);
@@ -3888,11 +3900,14 @@ new IntersectionObserver(entries=>{
 if ($("#homeBackToTopBtn")) {
   $("#homeBackToTopBtn").addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (_lastActiveScrollEl && typeof _lastActiveScrollEl.scrollTo === "function") {
+      _lastActiveScrollEl.scrollTo({ top: 0, behavior: "smooth" });
+    }
   });
 }
-window.addEventListener("scroll", () => {
-  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn();
-}, { passive: true });
+document.addEventListener("scroll", (e) => {
+  if (typeof syncHomeBackToTopBtn === "function") syncHomeBackToTopBtn(e);
+}, { passive: true, capture: true });
 async function refreshFeedActivity() {
   const uid=session?.id;
   const week=$("#feedWeek"), meters=$("#feedMeters");
