@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const root = join(__dirname, "..");
 
 function computeAppBuildId(trial = false) {
-  const files = ["index.html", "app.js", "styles.css", "namecard-grid.js"];
+  const files = ["index.html", "app.js", "styles.css", "namecard-grid.js","public/assets/titles/ui.js","public/assets/titles/art.js"];
   if (trial) {
     files.push("sw.js", "handbook_ui.js", "handbook.css", "book-reader.js", "public/assets/points/journey.js", "public/assets/points/journey.css");
   }

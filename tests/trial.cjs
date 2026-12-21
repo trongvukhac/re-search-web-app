@@ -6,11 +6,12 @@ const { Readable, Writable } = require("node:stream");
 const { DatabaseSync } = require("node:sqlite");
 const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rs-check-"));
 fs.mkdirSync(path.join(dir, "scripts"));
+fs.cpSync(path.join(__dirname,"../admin-preview"),path.join(dir,"admin-preview"),{recursive:true});
 for (const file of [
   "server.js",
+  "achievements.cjs","achievements.json",
   "app-version.cjs",
   "auth-secrets.cjs",
-  "upload-storage.cjs",
   "scripts/app-build.cjs",
   "handbook_system.js",
   "progression.cjs",
@@ -25,6 +26,8 @@ for (const file of [
 fs.cpSync(path.join(__dirname, "../public/assets/points"), path.join(dir, "public/assets/points"), {
   recursive: true,
 });
+fs.mkdirSync(path.join(dir,"public/assets/titles"),{recursive:true});
+for(const file of ["art.js","ui.js"]) fs.copyFileSync(path.join(__dirname,"../public/assets/titles",file),path.join(dir,"public/assets/titles",file));
 if (!process.argv.includes("--control")) process.argv.push("--trial");
 process.env.RESEARCH_DB_DIR = path.join(dir, "control");
 process.env.RESEARCH_DB_PATH = path.join(dir, "control", "control.db");
@@ -71,6 +74,8 @@ async function api(url, body, status = 200, method = body ? "POST" : "GET") {
 const state = () => api("/api/handbook/state");
 async function main() {
   await api("/api/health");
+  assert.equal((await api("/api/competition/as1-recap")).me,null);
+  await api("/api/me/achievements",null,401);
   const html = await api("/");
   assert.equal(html.includes("journey.js"), progress.enabled);
   if (progress.enabled) {
@@ -83,6 +88,52 @@ async function main() {
     await api("/api/auth/register", {email:"test@testing.invalid", password:"local-research-123", displayName:"Học viên"},201);
     const profile = await api("/api/session");
     const id = profile.user.id;
+    await api("/api/competition/as1-recap");
+    const endpoint = '/api/me/achievements';
+    const ach = () => api(endpoint);
+    assert.equal((await ach()).items.length,90);
+    await api(endpoint,{title:'DH01'},403,'PATCH');
+    csrf=profile.csrfToken;
+    await api(endpoint,{title:'DH01'},403,'PATCH');
+    await api(endpoint,{title:'DH99'},403,'PATCH');
+    const post=db.prepare("INSERT INTO posts(author_id,title,content,topic) VALUES(?,'Demo','Test','Test')").run(id).lastInsertRowid;
+    db.prepare('UPDATE posts SET read_count=read_count+50 WHERE id=?').run(post);
+    const first=await ach();
+    const entries=first.items;
+    assert.equal(first.awards.find(a=>a.id==='DH01').xp,25);
+    assert.equal(first.awards.find(a=>a.id==='DH01').level,1);
+    const balance=progress.totals(db,id).xp;
+    await api(endpoint,{ack:first.awards.at(-1).notice});
+    assert.deepEqual((await ach()).awards,[]);
+    assert.equal(progress.totals(db,id).xp,balance);
+    assert.equal(entries.find(x=>x.id==='DH01').level,1);
+    assert.equal(entries.find(x=>x.id==='DH86').value,50);
+    await api(endpoint,{title:'DH01'},200,'PATCH');
+    const card=await api('/api/users/'+id+'/namecard');
+    assert.equal(card.showcase.badge.id,'DH01');
+    db.prepare('DELETE FROM posts WHERE id=?').run(post);
+    assert.equal((await ach()).items[0].level,1);
+    await api(endpoint,{title:'auto'},200,'PATCH');
+    assert.equal((await api('/api/users/'+id+'/namecard')).showcase.badge,null);
+    const tracker=require(path.join(dir,'achievements.cjs'));
+    const page={book:'book_test',pages:2,page:1,spread:true};
+    for(let i=0;i<=89;i++)tracker.reading(db,id,page,100000+i*20000);
+    assert.equal((await ach()).items[10].value,0);
+    tracker.reading(db,id,page,1900000);
+    const addPage=db.prepare("INSERT INTO reading_ticks VALUES(?,?,?,?,?,?)");
+    addPage.run(id,"book_odd",5,1,900,1);
+    addPage.run(id,"book_odd",5,2,900,1);
+    addPage.run(id,"book_half",4,1,900,1);
+    addPage.run(id,"book_half",4,2,899,1);
+    assert.equal((await ach()).items[10].value,1);
+    db.prepare("UPDATE reading_ticks SET seconds=900 WHERE user_id=? AND book='book_half' AND page=2").run(id);
+    assert.equal((await ach()).items[10].value,2);
+    addPage.run(id,"book_odd",5,3,1,1);
+    const books=(await ach()).items;
+    assert.equal(books[10].value,3);
+    assert.equal(books[11].value,1);
+    for(const table of ['reading_ticks','achievement_levels','achievement_reads'])db.prepare('DELETE FROM '+table+' WHERE user_id=?').run(id);
+    console.log('90 titles, thresholds, unlocks, permissions, Namecard, spread reading OK');
     assert.equal((await state()).locked,true);
     db.exec("DELETE FROM kv_store WHERE key IN ('progression_rollout_v1','progression_grace_v1')");
     db.prepare("INSERT OR IGNORE INTO user_streak_shields(user_id,shields) VALUES(?,0)").run(id);
@@ -111,6 +162,30 @@ async function main() {
     db.prepare("UPDATE reward_log SET day=date(day,'-7 days') WHERE user_id=? AND source='test:level'").run(id);
     progress.credit(db,id,"test:level-next","Tuần tiếp theo",605,0);
     assert.ok((await decor()).covers.mua_anh_dao_no.isPermanent);
+    // Simulate a previous installation with all five DH52 milestones but no XP.
+    const capped=progress.xpAvailable(db,id);
+    progress.credit(db,id,'test:cap','Giới hạn tuần',capped,0);
+    assert.equal(progress.xpAvailable(db,id),0);
+    const beforeRewards=progress.totals(db,id).xp;
+    db.prepare("INSERT INTO achievement_levels VALUES(?,'DH52',5)").run(id);
+    db.exec("DELETE FROM kv_store WHERE key='achievement_xp_backfill_v1'");
+    tracker.install(db);
+    assert.equal(progress.totals(db,id).xp-beforeRewards,875);
+    assert.equal(progress.xpAvailable(db,id),0);
+    tracker.install(db);
+    db.exec("DELETE FROM kv_store WHERE key='achievement_xp_backfill_v1'");
+    tracker.install(db);
+    assert.equal(progress.totals(db,id).xp-beforeRewards,875);
+    const migrated=await ach();
+    assert.deepEqual(migrated.awards.filter(a=>a.id==='DH52'&&a.backfill).map(a=>a.xp),[25,50,100,200,500]);
+    assert.equal(Object.values(migrated.stones).reduce((a,b)=>a+b),migrated.items.reduce((sum,x)=>sum+x.level,0));
+    await api(endpoint,{ack:migrated.awards.at(-1).notice});
+    assert.deepEqual((await ach()).awards,[]);
+    db.prepare("INSERT INTO posts(author_id,title,content,topic) VALUES(?,'A','Demo','Demo'),(?,'B','Demo','Demo'),(?,'C','Demo','Demo')").run(id,id,id);
+    const jumped=await ach();
+    assert.deepEqual(jumped.awards.filter(a=>a.id==='DH01').map(a=>a.level),[2,3]);
+    assert.equal(db.prepare("SELECT count(*) n FROM reward_log WHERE user_id=? AND source LIKE 'achievement:DH01:%'").get(id).n,3);
+    console.log("XP, migration rerun, stone totals, weekly cap, multiple milestones and banner acknowledgment OK");
     return;
   }
   await api("/api/trial/start", {}, 201);
@@ -154,17 +229,56 @@ async function main() {
     assert.ok(stone.includes(`<b>${level}</b>`));
   }
   const countAwards = () => db.prepare("SELECT count(*) n FROM trial_level_awards WHERE user_id=?").get(uid).n;
+  let threshold = 0;
+  for (let n = 1; n < 100; n++) {
+    const {level,needed} = progress.levelOf(threshold);
+    assert.equal(level,n);
+    assert.equal(needed % 5,0);
+    if (n >= 40) assert.equal(needed,5*Math.ceil(220*1.05**(n-40)/5));
+    threshold += needed;
+    assert.equal(progress.levelOf(threshold-1).level,n);
+  }
+  assert.equal(threshold,82975);
   const priorAwards = countAwards();
+  db.exec("SAVEPOINT curve_test");
+  try {
+    db.prepare("DELETE FROM kv_store WHERE key IN ('progression_curve_v2','non_admin_curve_removed_v1')").run();
+    const before = progress.totals(db,uid);
+    const available = progress.xpAvailable(db,uid);
+    db.prepare("INSERT INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp) VALUES(?,'intro:curve','Test','2020-01-01',?,0,0,0)").run(uid,8225-before.xp);
+    const addCurve = db.prepare("INSERT INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp) VALUES(?,'curve:v2','Test','2020-01-01',1085,0,0,0)");
+    addCurve.run(uid);
+    assert.equal(progress.totals(db,uid).level,53);
+    progress.init(db);
+    progress.init(db);
+    const migrated = progress.totals(db,uid);
+    assert.equal(migrated.level,51);
+    assert.equal(migrated.xp,8225);
+    assert.equal(db.prepare("SELECT xp FROM removed_curve_xp WHERE user_id=?").get(uid).xp,1085);
+    assert.equal(progress.history(db,uid,"xp").rows.some(r=>r.amount===1085),false);
+    assert.equal(progress.xpAvailable(db,uid),available);
+    assert.equal(progress.snapshot(db,uid).todayXP,5);
+    assert.equal(countAwards(),priorAwards);
+    assert.equal(migrated.rp,before.rp);
+    db.prepare("UPDATE users SET role='admin' WHERE id=?").run(uid);
+    addCurve.run(uid);
+    const adminBefore = progress.totals(db,uid);
+    db.exec("DELETE FROM kv_store WHERE key='non_admin_curve_removed_v1'; DELETE FROM removed_curve_xp");
+    progress.init(db);
+    assert.deepEqual(progress.totals(db,uid),adminBefore);
+  } finally {
+    db.exec("ROLLBACK TO curve_test; RELEASE curve_test");
+  }
   db.exec("SAVEPOINT admin_test");
   try {
     const availableBeforeAdmin = progress.xpAvailable(db,uid);
     db.prepare("UPDATE users SET role='admin' WHERE id=?").run(uid);
     assert.equal(progress.xpAvailable(db,uid),availableBeforeAdmin);
     const admin = progress.totals(db,uid);
-    assert.equal(admin.xp,26275);
-    assert.equal(admin.needed,722);
+    assert.equal(admin.xp,51220);
+    assert.equal(admin.needed,2525);
     assert.equal(progress.snapshot(db,uid).todayXP,5);
-    assert.equal(progress.history(db,uid,"xp").rows[0].amount,26270);
+    assert.equal(progress.history(db,uid,"xp").rows[0].amount,51215);
     assert.equal(admin.level,90);
     assert.equal(admin.current,0);
     progress.credit(db,uid,"test:admin","Kiểm tra",10,0);
@@ -173,27 +287,27 @@ async function main() {
     assert.equal(progress.totals(db,uid).rp,admin.rp);
     assert.equal(countAwards(),priorAwards);
     db.prepare("UPDATE users SET role='student' WHERE id=?").run(uid);
-    assert.equal(progress.totals(db,uid).xp,26285);
+    assert.equal(progress.totals(db,uid).xp,51230);
     db.prepare("UPDATE users SET role='admin' WHERE id=?").run(uid);
-    assert.equal(progress.totals(db,uid).xp,26285);
+    assert.equal(progress.totals(db,uid).xp,51230);
     db.exec("CREATE TABLE IF NOT EXISTS admin_level_offsets(user_id INTEGER PRIMARY KEY,xp INTEGER NOT NULL)");
-    db.prepare("INSERT OR REPLACE INTO admin_level_offsets VALUES(?,?)").run(uid,26270);
+    db.prepare("INSERT OR REPLACE INTO admin_level_offsets VALUES(?,?)").run(uid,51215);
     db.prepare("DELETE FROM reward_log WHERE user_id=? AND source='admin:level90'").run(uid);
     progress.init(db);
     progress.init(db);
-    assert.equal(progress.totals(db,uid).xp,26285);
+    assert.equal(progress.totals(db,uid).xp,51230);
     assert.equal(progress.totals(db,uid).current,10);
     assert.equal(countAwards(),priorAwards);
-    progress.credit(db,uid,"test:next","Lên cấp",712,0);
+    progress.credit(db,uid,"intro:test:next","Lên cấp",2515,0);
     assert.equal(progress.totals(db,uid).level,91);
     assert.equal(countAwards(),priorAwards+1);
-    progress.credit(db,uid,"intro:level-test","Kiểm tra",34035-progress.totals(db,uid).xp,0);
+    progress.credit(db,uid,"intro:level-test","Kiểm tra",82975-progress.totals(db,uid).xp,0);
     const maximum = progress.totals(db,uid);
     assert.equal(maximum.level,100);
     assert.equal(maximum.needed,0);
     const earnedAwards = countAwards();
     progress.credit(db,uid,"test:after100","Kiểm tra",2500,0);
-    assert.equal(progress.totals(db,uid).xp,36535);
+    assert.equal(progress.totals(db,uid).xp,85475);
     assert.equal(progress.totals(db,uid).level,100);
     assert.equal(countAwards(),earnedAwards);
     assert.equal(progress.totals(db,uid).rp,maximum.rp);
@@ -221,10 +335,10 @@ async function main() {
     [5, 2],
     [224, 9],
     [225, 10],
-    [326, 10],
-    [327, 11],
-    [3025, 30],
-    [7235, 50],
+    [329, 10],
+    [330, 11],
+    [3065, 30],
+    [7830, 50],
     [1e7, 100],
   ])
     assert.equal(progress.levelOf(xp).level, level);
@@ -263,8 +377,13 @@ async function main() {
   await answer("arena",2,400);
   await answer("profile", 0, 400);
   await api("/api/documents");
-  await answer("doc",1,400);
+  const postGuide = (await state()).progression.steps.find(step=>step.key==="doc");
+  assert.equal(postGuide.label,"Tạo bài đăng sao cho chuẩn mực");
+  assert.deepEqual(postGuide.question,["Nội dung bài đăng cần tối thiểu bao nhiêu ký tự?",["25","50","100","500"]]);
+  for (const wrong of [1,2,3]) await answer("doc",wrong,400);
   await answer("doc",0);
+  await answer("doc",0);
+  assert.equal(db.prepare("SELECT sum(xp) n FROM reward_log WHERE user_id=? AND source='intro:doc'").get(uid).n,25);
   await collect();
   await answer("shelf", 0, 400);
   await answer("shelf", 1);
@@ -362,6 +481,23 @@ async function main() {
   progress.credit(db,uid,"test:near","Gần trần",977,0);
   const remaining = () => db.prepare("SELECT remaining_bonus n FROM user_inventory WHERE user_id=? AND item_key='double_xp_3' AND activated_at IS NOT NULL").get(uid).n;
   const runTask = (key, ref) => handbook.recordDailyTaskProgress(db,uid,key,ref);
+  db.exec("SAVEPOINT energy_milestones");
+  try {
+    const wallet = () => db.prepare("SELECT keys_count n FROM user_chest_wallet WHERE user_id=?").get(uid).n;
+    const initial = wallet();
+    const setEnergy = db.prepare("UPDATE daily_energy_logs SET total_energy=? WHERE user_id=? AND date_key=?");
+    setEnergy.run(15,uid,progress.day());
+    assert.equal(runTask("light_streak",0).keysAwardedNow,1);
+    assert.equal(wallet(),initial+1);
+    assert.equal(runTask("light_streak",0).alreadyCompleted,true);
+    setEnergy.run(35,uid,progress.day());
+    assert.equal(runTask("active_60m",1).keysAwardedNow,2);
+    assert.equal(wallet(),initial+3);
+    runTask("arena_play",11);
+    assert.equal(wallet(),initial+3);
+  } finally {
+    db.exec("ROLLBACK TO energy_milestones; RELEASE energy_milestones");
+  }
   const xpBefore = p().xp;
   assert.equal(runTask("light_streak",0).addedPoints,1);
   assert.equal(p().xp,xpBefore+18);
@@ -415,6 +551,37 @@ async function main() {
   assert.equal(p().today, 15);
   assert.equal(p().rp, savedRP + 215);
   const comp = db.prepare("SELECT id FROM weekly_competitions LIMIT 1").get().id;
+  const originalUser=db.prepare("SELECT email,role FROM users WHERE id=?").get(uid);
+  try {
+    db.prepare("UPDATE users SET email='recap@vanlanguni.vn',role='student' WHERE id=?").run(uid);
+    const recap=()=>api("/api/competition/as1-recap");
+    for (const route of ["/api/admin/preview","/api/admin/preview/app.js","/api/admin/preview/styles.css","/api/feed","/api/me/feed-activity"]) await api(route,null,403);
+    db.prepare("UPDATE users SET role='admin' WHERE id=?").run(uid);
+    assert.ok(Array.isArray((await api("/api/feed")).posts));
+    await api("/api/me/feed-activity");
+    assert.equal((await recap()).me,null);
+    const player=db.prepare("INSERT INTO users(email,password_hash,display_name,role) VALUES('player@vanlanguni.vn','x','Player','student')").run().lastInsertRowid;
+    const add=db.prepare("INSERT INTO competition_phase_results(competition_id,user_id,phase,best_score,updated_at) VALUES(?,?,?,?,?)");
+    add.run(comp,player,1,150,"2026-10-04 17:00:00");
+    add.run(comp,player,2,50,"2026-12-20 16:59:59");
+    add.run(comp,player,3,400,"2026-12-20 17:00:00");
+    const result=await recap();
+    assert.equal(result.top[0].score,200);
+    assert.equal(result.top[0].rank,1);
+    db.prepare("UPDATE users SET role='student' WHERE id=?").run(uid);
+    await api("/api/competition/as1-claim",{},403);
+    db.prepare("UPDATE competition_phase_results SET user_id=? WHERE user_id=?").run(uid,player);
+    assert.equal((await recap()).reward,"available");
+    assert.equal((await api("/api/competition/as1-claim",{})).claimed,true);
+    assert.equal((await api("/api/competition/as1-claim",{})).claimed,true);
+    assert.equal((await recap()).reward,"settled");
+    assert.equal(db.prepare("SELECT count(*) n FROM notifications WHERE user_id=? AND title='Đã nhận thưởng mùa AS1'").get(uid).n,1);
+    db.prepare("UPDATE competition_phase_results SET user_id=? WHERE user_id=? AND competition_id=?").run(player,uid,comp);
+    db.prepare("DELETE FROM users WHERE id=?").run(player);
+  } finally {
+    db.exec("DELETE FROM reward_log WHERE source='admin:level90' AND user_id="+uid);
+    db.prepare("UPDATE users SET email=?,role=? WHERE id=?").run(originalUser.email,originalUser.role,uid);
+  }
   for (const phase of [1, 2, 3]) {
     db.prepare(
       "INSERT INTO competition_phase_results(competition_id,user_id,phase,best_score) VALUES(?,?,?,?)",

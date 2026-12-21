@@ -193,11 +193,15 @@
       <rect x="22" y="34" width="12" height="3.5" rx="1.75" fill="#BBF7D0"/>
       <circle cx="44" cy="41" r="6.5" fill="#FBBF24" stroke="#FFFFFF" stroke-width="2"/>
     `),
-    energy: (size = 18) => squircleIcon(size, "#16C765", "#0E8A45", "#B8F8D2", `
-      <path d="M35 11L17 34h12l-2 17 20-23H35l0-17z" fill="#0B7038" opacity="0.28" transform="translate(1.5,2.5)"/>
-      <path d="M35 11L17 34h12l-2 17 20-23H35l0-17z" fill="#FFFFFF"/>
-      <path d="M35 15L22 32h9l-1.2 10.5L42.5 29H35V15z" fill="#DCFCE7" opacity="0.7"/>
-    `),
+    energy: (size = 18) => `
+      <svg width="${size}" height="${size}" viewBox="0 0 48 56" aria-hidden="true" class="hb-bolt">
+        <path fill="#087749" d="M26 2h16L29 21h14L10 55l6-23H4z"/>
+        <path fill="#14ce71" d="M26 2h16L26 24h15L10 55l10-26H4z"/>
+        <path fill="#8ef847" d="M26 2h16L22 22 4 29z"/>
+        <path fill="#50ee81" d="M20 29l21-5-31 31z"/>
+        <path fill="#caff91" d="M26 2h16L25 7 4 29z"/>
+        <path fill="#08a258" d="M20 29l8 1-18 25z"/>
+      </svg>`,
     key: (size = 18) => lootIcon(size, true),
     chest: (size = 24) => lootIcon(size),
     chestBig: (size = 122) => SVG_ICONS.chest(size),
@@ -1118,12 +1122,20 @@
         <div class="hb-space-tabs">${tabsHtml}</div>
       </div>
 
-      <div class="hb-tasks-progress-strip">
-        <span class="hb-tasks-progress-text">${energy} / 100 ${SVG_ICONS.energy(14)}</span>
-        <div class="hb-energy-bar-track" style="flex:1;">
-          <div class="hb-energy-bar-fill" data-target-width="${pct}%" style="width:0%;"></div>
+      <div class="hb-energy-milestones" aria-label="Thưởng năng lượng hôm nay">
+        <div class="hb-energy-current" title="Năng lượng hôm nay">${SVG_ICONS.energy(34)}<b>${energy}</b></div>
+        <div class="hb-energy-rail">
+          <div class="hb-energy-bar-track" role="progressbar" aria-label="Năng lượng" aria-valuenow="${pct}" aria-valuetext="${energy} năng lượng">
+            <div class="hb-energy-bar-fill" data-target-width="${pct}%" style="width:${pct}%"></div>
+          </div>
+          ${(data.energyMilestones || [25,50,100].map(threshold => ({threshold, earned:energy>=threshold}))).map(({threshold,earned}) => `
+            <div class="hb-energy-stop ${earned ? "earned" : ""}" style="left:${threshold}%"
+              aria-label="${threshold} năng lượng · ${earned ? "Đã nhận" : "Chưa nhận"} 1 chìa khóa" role="img"
+              title="${threshold} năng lượng · ${earned ? "Đã nhận" : "Chưa nhận"} 1 chìa khóa">
+              <span class="hb-key-tile">${SVG_ICONS.key(25)}<b>1</b>${earned ? '<i>✓</i>' : ''}</span>
+              <span class="hb-energy-tick"></span><strong>${threshold}</strong>
+            </div>`).join("")}
         </div>
-        <span class="hb-card-pill">${data.keyAwardedToday ? "Đã nhận +3" : "+3"} ${SVG_ICONS.key(12)}</span>
       </div>
 
       ${data.progression ? `<div class="rs-limit">${window.rsJourney.icon("ap",18)}<b>${data.progression.today} / ${data.progression.cap}</b> điểm hoạt động hôm nay</div>` : ""}
@@ -1732,12 +1744,14 @@
 
     function render(body, action, handler) {
       stage.onclick = null;
-      stage.innerHTML = `<div class="loot-rays"></div>
+      stage.innerHTML = `
         <div class="loot-head">${rewards && count > 1 ? `<b>${index+1} / ${count}</b>` : ""}</div>
         ${body}
         <button class="loot-action" type="button">${action}</button>`;
       stage.querySelector(".loot-action").onclick = handler;
-      stage.querySelector("button").focus({preventScroll:true});
+      const title = stage.querySelector(".loot-tap") && stage.querySelector(".loot-title");
+      if (title) title.tabIndex = -1;
+      (title || stage.querySelector("button")).focus({preventScroll:true});
       stage.scrollTop = 0;
     }
 
@@ -1780,19 +1794,21 @@
       let taps = 0, extraTap = false;
       stage.dataset.tier = "common";
       render(`<div class="loot-title" aria-live="polite">Thường</div>
-        <button class="loot-tap" type="button" aria-label="Chạm để mở rương">
+        <button class="loot-tap arriving" type="button" aria-label="Chạm để mở rương">
           ${lootIcon(250)}
           <span class="loot-steps" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="loot-hint">×${count} · ${count===10?9:1} ${lootIcon(24,true)}<span class="loot-sr">chìa khóa</span></span>
         </button>`, "Đóng", () => dlg.close());
       const btn = stage.querySelector(".loot-tap");
+      // Reserve space above and to the right for the lid at maximum rebound.
+      btn.querySelector("svg").setAttribute("viewBox","-24 -82 328 322");
       const hint = btn.querySelector(".loot-hint");
       const action = stage.querySelector(".loot-action");
       btn.onclick = async () => {
         if (busy || taps >= (extraTap ? 4 : 3)) return;
         busy = true;
         action.disabled = true;
-        btn.classList.remove("bounce", "bonus-ready");
+        btn.classList.remove("arriving", "bounce", "bonus-ready");
         void btn.offsetWidth;
         btn.classList.add("bounce");
         btn.querySelectorAll("i")[taps++].classList.add("lit");

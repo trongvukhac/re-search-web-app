@@ -214,7 +214,17 @@
     const currentBadge = holder.querySelector(".rs-badge");
     if (level && currentBadge?.dataset.level === String(level)) return;
     currentBadge?.remove();
-    if (level) name.insertAdjacentHTML("afterend", badge(level));
+    if (level) {
+      name.insertAdjacentHTML("afterend", badge(level));
+      if (["namecardDisplayName","demoNamecardDisplayName"].includes(name.id)) {
+        const stone = stones[ranks.findLastIndex(n=>level>=n)];
+        if (!stone) return;
+        const number = name.nextElementSibling.querySelector("b");
+        number.classList.add("rs-card-number");
+        number.style.setProperty("--level-light",stone[2]);
+        number.style.setProperty("--level-deep",stone[3]);
+      }
+    }
   }
   function xpLabel(current, needed) {
     return (needed ? fmt(current) + " / " + fmt(needed) : fmt(data.xp)) + " XP";
@@ -454,6 +464,7 @@
     window.loadHandbookState?.(false);
   }
   function locked(route) {
+    if (route==="arena" && document.querySelector('#arena[data-recap="AS1"]')) return false;
     if (!data || data.existingMember) return false;
     if(route==="handbook")return data.level<10;
     const key={documents:"doc",study:"study",arena:"arena"}[route];
@@ -471,8 +482,8 @@
             .map(
               (step, i) => `<div class="rs-row ${step.done ? "rs-done" : ""}">
       <span class="rs-num">${step.done ? "✓" : String(i + 1).padStart(2, "0")}</span>
-      <div><b>${safe(step.key === "doc" && step.question ? "Tìm hiểu cách trích dẫn" : step.label)}</b><small>${step.xp ? "+"+step.xp+" "+icon("xp",16) : "Quà tốt nghiệp"}</small></div>
-      ${step.done ? "" : data.steps.slice(0,i).some(s=>!s.done) ? "<small>Chưa mở</small>" : `<button data-op="go" data-key="${step.key}">${preview ? "Xem mốc" : "Đi đến"}</button>${step.question || step.questions ? `<button data-op="quiz" data-key="${step.key}">Trả lời</button>` : ""}`}
+      <div><b>${safe(step.label)}</b><small>${step.xp ? "+"+step.xp+" "+icon("xp",16) : "Quà tốt nghiệp"}</small></div>
+      ${step.done ? "" : data.steps.slice(0,i).some(s=>!s.done) ? "<small>Chưa mở</small>" : `<button data-op="go" data-key="${step.key}">${preview ? "Xem mốc" : step.key === "doc" ? "Hướng dẫn" : "Đi đến"}</button>${step.key !== "doc" && (step.question || step.questions) ? `<button data-op="quiz" data-key="${step.key}">Trả lời</button>` : ""}`}
     </div>`,
             )
             .join("");
@@ -559,6 +570,17 @@
       if (preview && op === "go") return preview.play(data.steps.findIndex((s) => s.key === key) + 1);
       if (op === "go") {
         const step = data.steps.find((s) => s.key === key);
+        if (key==="doc") {
+          const guide = document.getElementById("guideModal");
+          // Keep the journey dialog below the guide so dismissing the guide reveals the quiz.
+          guide.addEventListener("close", () => {
+            if (!dialog.open || !data) return;
+            quizKey = key;
+            render();
+          }, {once:true});
+          guide.showModal();
+          return;
+        }
         if (key==="explore") {quizKey=key;render();return;}
         dialog.close();
         go(step.route);
@@ -566,7 +588,6 @@
         if (key === "profile") await window.openMyNamecard();
         if (key === "shelf") document.querySelector('[data-doc-filter="shelf"]')?.click();
         if (key === "chest") {open("steps");quizKey="chest";render();return;}
-        if (key === "doc" && data.documentId) await window.viewDocumentById(data.documentId);
         if ((key === "post" || key === "save") && data.guideId) await window.openDetail(data.guideId);
         if (step.question) window.toast?.("Quay lại Nhiệm vụ Tân binh và chọn Trả lời để nhận XP.");
         return;

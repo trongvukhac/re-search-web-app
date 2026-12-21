@@ -34,7 +34,7 @@ const steps = [
   ["style", "Thay ảnh đại diện hoặc ảnh bìa", "account"],
   ["post", "Đọc một bài viết trong 1 phút", "forum"],
   ["save", "Lưu một bài viết để đọc lại", "forum"],
-  ["doc", "Tìm hiểu cách trích dẫn", "documents"],
+  ["doc", "Tạo bài đăng sao cho chuẩn mực", "forum"],
   ["shelf", "Khám phá Kệ sách của tôi", "documents"],
   ["study", "Tìm hiểu phiên tự học", "study"],
   ["arena", "Khám phá vật phẩm hỗ trợ Đấu trường", "arena"],
@@ -63,8 +63,8 @@ const questions = {
     2,
   ],
   doc: [
-    "Khi trích dẫn tài liệu, bạn cần làm gì?",
-    ["Ghi tác giả, năm và nguồn", "Chỉ chép phần kết luận"],
+    "Nội dung bài đăng cần tối thiểu bao nhiêu ký tự?",
+    ["25", "50", "100", "500"],
     0,
   ],
 };
@@ -97,14 +97,22 @@ function levelReward(level) {
     : 245 + 5 * Math.floor((level - 51) / 10);
   return {level, rp, keys: level >= 30 && level % 10 === 0 ? 2 : 1, cover: covers[level], benefits: benefits[level] || []};
 }
-function levelCost(level) {
+function legacyLevelCost(level) {
   return level < 10 ? level * 5 : level < 30 ? 102 + (level - 10) * 4 : level < 50 ? 182 + (level - 30) * 3 : 242 + (level - 50) * 12;
 }
+function levelCost(level) {
+  // Round each step independently so rounding never compounds.
+  const raw = level < 40 ? legacyLevelCost(level) : 220 * 1.05 ** (level - 40);
+  return 5 * Math.ceil(raw / 5);
+}
 function levelOf(xp) {
+  return resolveLevel(xp, levelCost);
+}
+function resolveLevel(xp, cost) {
   let level = 1,
     start = 0;
   while (level < 100) {
-    const needed = levelCost(level);
+    const needed = cost(level);
     if (start + needed > xp) return { level, xp, current: xp - start, needed };
     start += needed;
     level++;
@@ -166,6 +174,41 @@ function captureAccess(db) {
   for (const row of rows) insert.run(row.user_id,row.streak,until);
   db.prepare("INSERT INTO kv_store(key,value) VALUES('progression_grace_v1',?)").run(String(until));
 }
+// Replay neither awards nor multipliers when carrying existing progress forward.
+function migrateLevelCurve(db) {
+  const key = "progression_curve_v2";
+  if (db.prepare("SELECT 1 FROM kv_store WHERE key=?").get(key)) return;
+  const adjust = db.prepare(`INSERT INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp)
+    VALUES(?,'curve:v2','Quy đổi XP giữ cấp',?,?,0,0,0)`);
+  const today = day();
+  for (const {uid,xp} of db.prepare("SELECT user_id uid,sum(xp) xp FROM reward_log WHERE user_id IN (SELECT id FROM users WHERE role='admin') GROUP BY user_id HAVING sum(xp)>225").all()) {
+    const {level,current,needed} = resolveLevel(xp,legacyLevelCost);
+    let target = needed ? Math.round(current * levelCost(level) / needed) : current;
+    for (let n=1; n<level; n++) target += levelCost(n);
+    if (target > xp) adjust.run(uid,today,target-xp);
+  }
+  db.prepare("INSERT INTO kv_store(key,value) VALUES(?,CURRENT_TIMESTAMP)").run(key);
+}
+// Runs inside init's savepoint. Keep an audit copy outside the active XP ledger.
+function removeNonAdminCurveXP(db) {
+  const key = "non_admin_curve_removed_v1";
+  if (db.prepare("SELECT 1 FROM kv_store WHERE key=?").get(key)) return;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS removed_curve_xp(
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      reward_id INTEGER NOT NULL, xp INTEGER NOT NULL, previous_total INTEGER NOT NULL,
+      day TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    INSERT INTO removed_curve_xp(user_id,reward_id,xp,previous_total,day,created_at)
+      SELECT r.user_id,r.id,r.xp,(SELECT sum(xp) FROM reward_log WHERE user_id=r.user_id),r.day,r.created_at
+      FROM reward_log r JOIN users u ON u.id=r.user_id
+      WHERE r.source='curve:v2' AND u.role IS NOT 'admin' AND r.xp>0
+        AND r.rp=0 AND r.bonus_xp=0 AND r.bonus_rp=0;
+    DELETE FROM reward_log WHERE source='curve:v2' AND id IN (SELECT reward_id FROM removed_curve_xp)
+      AND user_id IN (SELECT id FROM users WHERE role IS NOT 'admin');
+  `);
+  db.prepare("INSERT INTO kv_store(key,value) VALUES(?,CURRENT_TIMESTAMP)").run(key);
+}
 function init(db) {
   return atomic(db, () => {
     const old = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='reward_log'").get();
@@ -194,6 +237,8 @@ function init(db) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,source)
     );
     ${migrate ? "INSERT INTO reward_log SELECT * FROM trial_unsigned_rewards; DROP TABLE trial_unsigned_rewards;" : ""}
+    DROP TRIGGER IF EXISTS admin_xp_insert;
+    DROP TRIGGER IF EXISTS admin_xp_promote;
     DROP TRIGGER IF EXISTS admin_level_insert;
     DROP TRIGGER IF EXISTS admin_level_promote;
     ${db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_level_offsets'").get() ? `
@@ -201,6 +246,10 @@ function init(db) {
       SELECT a.user_id,'admin:level90','XP khởi điểm cấp 90',date('now','+7 hours'),a.xp,0,0,0
       FROM admin_level_offsets a JOIN users u ON u.id=a.user_id WHERE u.role='admin' AND a.xp>0;
     ` : ""}
+    `);
+    migrateLevelCurve(db);
+    removeNonAdminCurveXP(db);
+    db.exec(`
     INSERT OR IGNORE INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp)
       SELECT u.id,'admin:level90','XP khởi điểm cấp 90',date('now','+7 hours'),${adminStartXP}-coalesce(sum(r.xp),0),0,0,0
       FROM users u LEFT JOIN reward_log r ON r.user_id=u.id WHERE u.role='admin'
@@ -302,7 +351,7 @@ function xpAvailable(db, uid, today = day()) {
   if (db.prepare("SELECT sum(xp) AS total FROM reward_log WHERE user_id=?").get(uid).total >= maxLevelXP) return Infinity;
   const offset = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
   const used = db.prepare(`SELECT coalesce(sum(xp),0) n FROM reward_log
-    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND xp>0 AND source<>'admin:level90' AND source NOT GLOB 'intro:*'`)
+    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND xp>0 AND source NOT IN ('admin:level90','curve:v2') AND source NOT GLOB 'intro:*' AND source NOT GLOB 'achievement:*'`)
     .get(uid, today, "-" + offset + " days", today).n;
   return Math.max(0, 1000 - used);
 }
@@ -310,7 +359,7 @@ function credit(db, uid, source, label, xp, rp, double = false) {
   if (![xp, rp].every(Number.isSafeInteger) || xp < 0 || rp < 0) throw Error("Giá trị thưởng không hợp lệ");
   return atomic(db, () => {
     if (has(db, uid, source)) return false;
-    const available = xp && !source.startsWith("intro:") ? xpAvailable(db, uid) : xp * 2;
+    const available = xp && !source.startsWith("intro:") && !source.startsWith("achievement:") ? xpAvailable(db, uid) : xp * 2;
     xp = Math.min(xp, available);
     const bx = double ? bonus(db, uid, "xp", Math.min(xp, available - xp)) : 0;
     const br = double ? bonus(db, uid, "rp", rp) : 0;
@@ -418,14 +467,14 @@ function daily(db, uid, key, label, source, points) {
   const reward = tasks[key];
   if (!reward) return;
   if (!credit(db, uid, source, label, reward[0], key === "active_60m" ? points * rate : reward[1], true)) return false;
-  if (key === "read_post" || key === "read_doc") discover(db, uid, key.slice(5));
+  if (key === "read_post") discover(db, uid, "post");
   return true;
 }
 function discover(db, uid, key) {
   const step = steps.find((s) => s.key === key);
   if (!step) throw Error("Bước khám phá không hợp lệ");
   if (steps.slice(0,steps.indexOf(step)).some(previous => !has(db, uid, "intro:" + previous.key))) return false;
-  return credit(db, uid, "intro:" + key, key === "doc" ? "Khám phá tài liệu" : step.label, step.xp, 0);
+  return credit(db, uid, "intro:" + key, step.label, step.xp, 0);
 }
 function quiz(db, uid, key, answer) {
   if(key==="explore"){
@@ -546,6 +595,7 @@ function snapshot(db, uid) {
       .all(uid)
       .map((x) => x.source),
   );
+  const balance = totals(db, uid);
   return {
     documentId: db
       .prepare(
@@ -558,14 +608,14 @@ function snapshot(db, uid) {
       )
       .get()?.id,
     uid,
-    awards: db.prepare("SELECT a.level, r.rp FROM trial_level_awards a JOIN reward_log r ON r.user_id=a.user_id AND r.source='level:'||a.level WHERE a.user_id=? AND a.seen=0 ORDER BY a.level").all(uid).map(row => ({...levelReward(row.level),rp:row.rp})),
+    awards: db.prepare("SELECT a.level, r.rp FROM trial_level_awards a JOIN reward_log r ON r.user_id=a.user_id AND r.source='level:'||a.level WHERE a.user_id=? AND a.seen=0 AND a.level<=? ORDER BY a.level").all(uid,balance.level).map(row => ({...levelReward(row.level),rp:row.rp})),
     existingMember: existingMember(db, uid),
     grace: rolloutAccess(db, uid),
     historyVersion: 2,
-    ...totals(db, uid),
+    ...balance,
     ap: db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(uid).n,
     today: todayAP(db, uid),
-    todayXP: db.prepare("SELECT coalesce(sum(xp),0) n FROM reward_log WHERE user_id=? AND day=? AND xp>0 AND source<>'admin:level90'").get(uid,day()).n,
+    todayXP: db.prepare("SELECT coalesce(sum(xp),0) n FROM reward_log WHERE user_id=? AND day=? AND xp>0 AND source NOT IN ('admin:level90','curve:v2')").get(uid,day()).n,
     cap,
     rate,
     graduated: ids.has("graduate"),

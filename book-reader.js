@@ -12,6 +12,8 @@
   let pendingCustomizeQueue = [];
   let activePendingBook = null;
 
+  window.rsBookPage = () => state.currentBook && state.pdfDoc && $("#bookReaderModal")?.open
+    ? {book:state.currentBook.id,page:state.currentPage,pages:state.totalPages,spread:getEffectiveMode()==="spread"} : null;
   const state = {
     books: [],
     bookmarks: [],

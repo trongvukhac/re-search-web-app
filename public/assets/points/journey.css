@@ -1041,3 +1041,14 @@ dialog.rs-dialog.rs-simple {
   box-sizing:border-box;
 }
 .rs-dialog .rs-switch:has(>button:nth-child(2):last-child)>button {width:100%;min-width:0}
+/* Namecard only: the existing stone overlaps the number's left edge. */
+.rs-name .rs-stone:has(.rs-card-number) .rs-gem{position:relative;z-index:1}
+.rs-name .rs-stone b.rs-card-number{
+  margin-left:calc(-.95em - 3px);
+  padding:.1em .52em .1em 1.03em;
+  background:linear-gradient(110deg,var(--level-deep) 36%,color-mix(in srgb,var(--level-light) 34%,var(--level-deep)));
+  border-radius:0 2em 2em 0;
+  color:white;-webkit-text-fill-color:white;
+  box-shadow:inset 0 0 0 1px #ffffffa8,inset 0 2px 3px #ffffff45,inset 0 -2px 4px #0002;
+  text-shadow:0 1px 2px #0006
+}

@@ -2927,6 +2927,35 @@ body:has(#handbookChestModal[open]) { overflow:hidden }
   background:radial-gradient(ellipse closest-side,var(--glow),transparent 120%),linear-gradient(var(--deep),#0b1229);
   text-align:center; text-shadow:0 2px 5px #140b354d;
 }
+#hbChestStage::before {
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:url("/public/assets/loot-pattern.svg") repeat;
+  opacity:.115;animation:lootDrift 28s linear infinite;
+}
+@keyframes lootDrift {to {background-position:288px -144px}}
+#hbChestStage {box-sizing:border-box;overscroll-behavior:contain;justify-content:flex-start}
+#hbChestStage button {
+  appearance:none;-webkit-appearance:none;-webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;
+}
+#hbChestStage button.loot-tap:is(:hover,:focus,:active,:enabled) {
+  background:transparent;box-shadow:none;filter:none;transform:none;
+  border-radius:0;overflow:visible;transition:none;
+}
+#hbChestStage .loot-tap svg {pointer-events:none}
+#hbChestStage .loot-title:focus,#hbChestStage button.loot-tap:focus {outline:none}
+#hbChestStage .loot-tap:focus-visible .loot-steps {outline:2px solid white;outline-offset:6px;border-radius:24px}
+#hbChestStage:has(.loot-tap) .loot-head:empty {display:none}
+#hbChestStage:has(.loot-tap) .loot-title {margin-top:auto}
+@media(max-height:650px) {
+  #hbChestStage {gap:8px;padding-block:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom))}
+  #hbChestStage .loot-tap {gap:7px;padding:0;min-height:0}
+  #hbChestStage .loot-tap>svg {width:min(68vw,40dvh,calc(100dvh - 216px))}
+  #hbChestStage .loot-action {padding-block:9px}
+  #hbChestStage .loot-head:empty {display:none}
+  #hbChestStage .loot-prize {min-height:0;gap:6px}
+  #hbChestStage .loot-prize .loot-art>* {max-height:30dvh;width:auto}
+}
 #hbChestStage > * {flex:none}
 #hbChestStage button {touch-action:manipulation;cursor:pointer;font:inherit;font-weight:800;border:none}
 #hbChestStage button:focus-visible {outline:3px solid white;outline-offset:5px}
@@ -2934,7 +2963,20 @@ body:has(#handbookChestModal[open]) { overflow:hidden }
 .loot-head b {padding:7px 16px;border-radius:50px;background:#08072555;font-variant-numeric:tabular-nums}
 .loot-title,#hbChestStage h2 {margin:0;color:white;font:900 clamp(26px,5vmin,48px)/1.2 Unbounded,system-ui,sans-serif;letter-spacing:-.03em;text-shadow:0 4px 0 #13113b44}
 .loot-tap,.loot-prize {display:grid;justify-items:center;align-content:center;gap:clamp(12px,3dvh,28px);min-height:38dvh;width:min(94%,480px);padding:8px;background:none;color:white}
-.loot-tap>svg {width:min(61vw,32dvh,310px);height:auto;filter:drop-shadow(0 14px 0 #10073524);transform-origin:50% 88%;animation:lootFloat 2.7s ease-in-out infinite}
+.loot-tap>svg {width:min(74vw,38dvh,366px);height:auto;transform-origin:50% 88%;animation:lootFloat 2.7s ease-in-out infinite}
+.loot-tap.arriving>svg {
+  animation:lootArrival 1.05s ease-in-out,lootFloat 2.7s 1.05s ease-in-out infinite;
+}
+@keyframes lootArrival {
+  0% {transform:translateY(-100dvh);animation-timing-function:cubic-bezier(.35,0,.85,.55)}
+  40% {transform:translateY(0) scale(1.06,.92);animation-timing-function:ease-out}
+  52% {transform:translateY(-7%) scale(.99,1.02);animation-timing-function:ease-in}
+  63% {transform:rotate(-4deg) scale(1.02,.98)}
+  74% {transform:rotate(3.4deg)}
+  84% {transform:rotate(-2.2deg)}
+  93% {transform:rotate(1.1deg)}
+  100% {transform:none}
+}
 .loot-tap.bounce>svg {animation:lootBounce .36s both}
 .loot-tap.bonus-shake>svg {animation:lootShake .82s both;transform-origin:50% 72%}
 .loot-tap.bonus-ready>svg {animation:lootSurprise .48s both,lootFloat 2.7s .48s ease-in-out infinite}
@@ -2967,8 +3009,7 @@ body:has(#handbookChestModal[open]) { overflow:hidden }
 #hbChestStage .loot-action {margin-top:auto;padding:15px 28px;border-radius:18px;color:#222044;background:white;box-shadow:0 5px #c5c9e3;min-width:min(260px,90%)}
 #hbChestStage .loot-tap~.loot-action {background:transparent;box-shadow:none;color:white;font-weight:600}
 .loot-action:active {transform:translateY(3px)}
-.loot-rays,.loot-wave,.loot-burst {position:absolute;pointer-events:none;left:50%;top:50%;z-index:-1}
-.loot-rays {position:fixed;width:140vmax;aspect-ratio:1;background:repeating-conic-gradient(#fff2 0 8deg,transparent 9deg 22.5deg);mask-image:radial-gradient(closest-side,#000,transparent 78%);animation:lootSpin 55s linear infinite}
+.loot-wave,.loot-burst {position:absolute;pointer-events:none;left:50%;top:50%;z-index:-1}
 .loot-wave {position:fixed;width:150vmax;aspect-ratio:1;background:var(--glow);border-radius:50%;animation:lootWave .5s both}
 .loot-burst i {position:absolute;width:9px;height:15px;border-radius:3px;background:#ffdf4d;animation:lootBurst 1s both}
 .loot-burst i:nth-child(odd) {background:white;height:9px}
@@ -2987,15 +3028,14 @@ body:has(#handbookChestModal[open]) { overflow:hidden }
   .loot-grid small,.loot-grid>div>span:last-child {font-size:11px}
 }
 @keyframes lootFloat {50%{transform:translateY(-5%)}}
-@keyframes lootSpin {from{transform:translate(-50%,-50%)}to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes lootWave {from{transform:translate(-50%,-50%) scale(0);opacity:.95}to{transform:translate(-50%,-50%);opacity:0}}
 @keyframes lootBounce {24%{transform:scale(1.14,.78) rotate(-5deg)}55%{transform:translateY(-9%) scale(.91,1.13) rotate(5deg)}80%{transform:scale(1.04,.96) rotate(-2deg)}}
 .unseal .rs-light {animation:lootShine .48s .27s both}
 @keyframes lootShine {from{opacity:0}to{opacity:1;filter:drop-shadow(0 0 15px #fff9a4) drop-shadow(0 0 28px white)}}
 @keyframes lootOpen {
   0% {transform:translateY(0)}
-  55%,80% {transform:translate(-5%,8%) scale(1.04)}
-  100% {transform:translate(-5%,8%) scale(1.1);filter:brightness(1.45) drop-shadow(0 0 22px #fff9b5)}
+  55%,80% {transform:translate(-2%,1%) scale(1.04)}
+  100% {transform:translate(-2%,1%) scale(1.1);filter:brightness(1.22)}
 }
 #hbChestStage:has(.loot-prize):has(.loot-sr) {cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .loot-prize {position:relative;isolation:isolate}
@@ -3020,7 +3060,7 @@ body:has(#handbookChestModal[open]) { overflow:hidden }
 @keyframes lootBurst {from{transform:rotate(var(--angle))}to{transform:translateY(10vh) rotate(var(--angle)) translateY(var(--reach)) rotate(270deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){
   #hbChestStage * {animation:none!important}
-  .loot-rays {transform:translate(-50%,-50%)}
+  #hbChestStage::before {animation:none}
   .loot-wave,.loot-burst,.loot-halo b {display:none}
 }
 
@@ -3047,3 +3087,19 @@ body:has(#handbookChestModal[open]) { overflow:hidden }
   .hb-loot-entry .hb-chest-btns {gap:5px}
   .hb-loot-entry .hb-chest-open-btn {font-size:12px}
 }
+
+/* Daily energy rewards */
+.hb-bolt { flex:none; overflow:visible; vertical-align:middle; filter:drop-shadow(0 1px 1px #00563535); }
+.hb-energy-milestones { display:flex; align-items:center; gap:6px; flex:none; padding:0 24px 0 4px; margin:2px 0 9px; }
+.hb-energy-current { display:grid; justify-items:center; width:42px; flex:none; gap:2px; }
+.hb-energy-current b,.hb-energy-stop strong { font:700 11px var(--unbounded,sans-serif);color:var(--ink); }
+.hb-energy-rail { position:relative; height:75px; flex:1; }
+.hb-energy-rail .hb-energy-bar-track { position:absolute; inset:45px 0 auto; height:9px; border-radius:6px; overflow:hidden; background:#829e952e;box-shadow:inset 0 1px 3px #002c251f; }
+.hb-energy-rail .hb-energy-bar-fill {height:100%;background:linear-gradient(180deg,#83f798,#17cd75 47%,#009961);border-radius:6px}
+.hb-energy-stop {position:absolute;top:2px;transform:translateX(-50%);display:grid;justify-items:center;gap:4px}
+.hb-key-tile {position:relative;display:grid;place-items:center;width:35px;height:35px;border-radius:10px;background:linear-gradient(145deg,#fff5c7,#ffdc82);border:1px solid #dba542;box-shadow:inset 0 0 0 2px #ffffff59}
+.hb-key-tile b {position:absolute;right:2px;bottom:0;font:800 11px Inter,sans-serif;color:#503103;text-shadow:0 1px white}
+.hb-key-tile i {position:absolute;right:-6px;top:-5px;background:#0a9953;color:white;border:2px solid white;border-radius:50%;font:900 11px/16px Inter,sans-serif;text-align:center;width:19px;height:19px;box-sizing:border-box}
+.hb-energy-stop.earned .hb-key-tile {background:linear-gradient(135deg,#dbffe3,#92e9ab);border-color:#26ad69}
+.hb-energy-tick {width:10px;height:10px;margin:3px 0 2px;transform:rotate(45deg);border:2px solid var(--hb-surface,#fff);border-radius:3px;background:#93aaa2;box-sizing:border-box}
+.hb-energy-stop.earned .hb-energy-tick {background:#08b55e}

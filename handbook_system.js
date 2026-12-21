@@ -425,6 +425,12 @@ function initHandbookTables(db) {
       UNIQUE(user_id, date_key)
     );
 
+    CREATE TABLE IF NOT EXISTS daily_energy_keys (
+      log_id INTEGER NOT NULL REFERENCES daily_energy_logs(id) ON DELETE CASCADE,
+      threshold INTEGER NOT NULL,
+      PRIMARY KEY(log_id, threshold)
+    );
+
     CREATE TABLE IF NOT EXISTS special_quest_cycles (
       cycle_key TEXT PRIMARY KEY,
       starts_at TEXT NOT NULL,
@@ -954,10 +960,27 @@ function getGuaranteeStatus(db, userId, wallet = null) {
   };
 }
 
+const ENERGY_KEY_MILESTONES = [25, 50, 100];
+
+// Called inside the daily task savepoint. Legacy key_awarded means all three keys were paid.
+function awardEnergyKeys(db, row, energy) {
+  if (row.key_awarded || energy < ENERGY_KEY_MILESTONES[0]) return 0;
+  const grant = db.prepare("INSERT OR IGNORE INTO daily_energy_keys(log_id, threshold) VALUES (?, ?)");
+  let earned = 0;
+  for (const threshold of ENERGY_KEY_MILESTONES) {
+    if (energy >= threshold) earned += grant.run(row.id, threshold).changes;
+  }
+  if (earned) {
+    getOrCreateChestWallet(db, row.user_id);
+    db.prepare("UPDATE user_chest_wallet SET keys_count=keys_count+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?")
+      .run(earned, row.user_id);
+  }
+  return earned;
+}
+
 function recordDailyTaskProgress(db, userId, actionKey, refId = null) {
   if(progression.enabled && !progression.handbookOpen(db,userId)) return {ok:false,addedEnergy:0,addedPoints:0};
-  if (progression.enabled) return progression.atomic(db,()=>recordTask(db,userId,actionKey,refId));
-  return recordTask(db,userId,actionKey,refId);
+  return progression.atomic(db, () => recordTask(db, userId, actionKey, refId));
 }
 
 function recordTask(db,userId,actionKey,refId) {
@@ -994,15 +1017,8 @@ function recordTask(db,userId,actionKey,refId) {
   tasks[actionKey] = cur;
 
   const newTotalEnergy = (row.total_energy || 0) + addedEnergy;
-  let keyAwardedNow = false;
-  let newKeyAwardedFlag = row.key_awarded ? 1 : 0;
-
-  if (newTotalEnergy >= 100 && !newKeyAwardedFlag) {
-    newKeyAwardedFlag = 1;
-    keyAwardedNow = true;
-    getOrCreateChestWallet(db, userId);
-    db.prepare("UPDATE user_chest_wallet SET keys_count = keys_count + 3, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?").run(userId);
-  }
+  const keysAwardedNow = awardEnergyKeys(db, row, newTotalEnergy);
+  const newKeyAwardedFlag = Number(row.key_awarded || newTotalEnergy >= 100);
 
   db.prepare(`
     UPDATE daily_energy_logs
@@ -1027,7 +1043,8 @@ function recordTask(db,userId,actionKey,refId) {
     addedEnergy,
     addedPoints,
     totalEnergy: newTotalEnergy,
-    keyAwardedNow
+    keyAwardedNow: keysAwardedNow > 0,
+    keysAwardedNow
   };
 }
 
@@ -1676,6 +1693,10 @@ function handleHandbookApi(ctx) {
     } catch (_) { }
 
     let todayLog = getOrCreateDailyLog(db, user.id);
+    // Include milestones reached earlier today before the split was enabled.
+    if (!todayLog.key_awarded && todayLog.total_energy >= ENERGY_KEY_MILESTONES[0]) {
+      progression.atomic(db, () => awardEnergyKeys(db, todayLog, todayLog.total_energy));
+    }
     if (todayLog.active_seconds >= 60) {
       let recorded = {};
       try { recorded = JSON.parse(todayLog.tasks_json || "{}"); } catch {}
@@ -1820,7 +1841,10 @@ function handleHandbookApi(ctx) {
       energyTarget: 100,
       maxEnergy: 200,
       activeSecondsToday: todayLog.active_seconds || 0,
-      keyAwardedToday: Boolean(todayLog.key_awarded),
+      keyAwardedToday: Boolean(todayLog.key_awarded || todayLog.total_energy >= 100),
+      energyMilestones: ENERGY_KEY_MILESTONES.map(threshold => ({
+        threshold, earned: Boolean(todayLog.key_awarded || todayLog.total_energy >= threshold)
+      })),
       keysCount: wallet.keys_count || 0,
       totalOpened: wallet.total_opened || 0,
       guaranteeStatus,
@@ -1864,7 +1888,7 @@ function handleHandbookApi(ctx) {
           progression.clock(db,user.id,clockKey,true,true);
         }else{
           if(progression.elapsed(db,user.id,clockKey)<60000)return error(response,400,"Bạn cần đọc đủ một phút.");
-          progression.discover(db,user.id,key);
+          if (key === "post") progression.discover(db,user.id,key);
         }
         return json(response,200,{ok:true});
       }
@@ -1983,9 +2007,9 @@ function handleHandbookApi(ctx) {
           }
 
           db.prepare(`
-            INSERT INTO chest_open_logs (user_id, open_mode, item_key, item_name, rarity, quantity, is_converted, converted_points)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          `).run(user.id, mode, reward.itemKey, reward.name, reward.rarity, reward.quantity || 1, reward.isConverted ? 1 : 0, reward.convertedPoints || 0);
+            INSERT INTO chest_open_logs (user_id, open_mode, item_key, item_name, rarity, quantity, is_converted, converted_points, early_mythic)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(user.id, mode, reward.itemKey, reward.name, reward.rarity, reward.quantity || 1, reward.isConverted ? 1 : 0, reward.convertedPoints || 0, Number(reward.rarity === "mythic" && !rollOptions.exactItemKey));
 
           results.push(reward);
         }

@@ -9,11 +9,10 @@ const NamecardGrid = require("./namecard-grid");
 const { APP_VERSION, FIND_CHANGELOG, changelogParameters, changelogText } = require("./app-version.cjs");
 const { computeAppBuildId } = require("./scripts/app-build.cjs");
 const { sha, randomToken, hashPassword, verifyPassword } = require("./auth-secrets.cjs");
-const { COVER_PATH, TREE_PHOTO_PATH, mediaInfo, makeUploadStorage } = require("./upload-storage.cjs");
-const progress = require("./progression.cjs");
+
 const ROOT = __dirname;
-const uploadStorage = makeUploadStorage(process.env.RESEARCH_UPLOAD_ORIGIN, process.env.RESEARCH_UPLOAD_TOKEN);
-if (fs.existsSync(path.join(ROOT, ".env"))) {
+const progress = require("./progression.cjs");
+if (!progress.trial && fs.existsSync(path.join(ROOT, ".env"))) {
   try {
     process.loadEnvFile(path.join(ROOT, ".env"));
   } catch (err) {
@@ -622,11 +621,6 @@ try {
 }
 
 try {
-  db.prepare("DELETE FROM user_limited_items WHERE item_id = 'chinh_phuc_bau_troi'").run();
-  db.prepare("UPDATE users SET namecard_frame = 'none' WHERE namecard_frame = 'chinh_phuc_bau_troi' AND role NOT IN ('admin', 'ta')").run();
-  db.prepare("UPDATE users SET cover_image = 'default' WHERE (cover_image = 'chinh_phuc_bau_troi' OR cover_image LIKE '%covers/chinh-phuc-bau-troi.webp%') AND role NOT IN ('admin', 'ta')").run();
-} catch (e) { }
-try {
   db.exec(`
     CREATE TABLE IF NOT EXISTS study_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -888,7 +882,7 @@ try {
   }
 } catch (e) { }
 
-for (const [column,type] of [["academic_subject","TEXT"],["accent_color","TEXT"],["base_color","TEXT"],["pinned_color","TEXT"]]) {
+for (const [column,type] of [["academic_subject","TEXT"],["accent_color","TEXT"]]) {
   if (!db.prepare("PRAGMA table_info(communities)").all().some(row=>row.name===column)) db.exec(`ALTER TABLE communities ADD COLUMN ${column} ${type}`);
 }
 try { db.exec("ALTER TABLE communities ADD COLUMN rules TEXT DEFAULT NULL;"); } catch (e) { }
@@ -2001,7 +1995,7 @@ function checkInactivityWarning(user) {
 
 function deleteUserPermanently(userId) {
   if (!userId) return false;
-  const target = db.prepare("SELECT id, role, email, cover_image FROM users WHERE id = ?").get(userId);
+  const target = db.prepare("SELECT id, role, email FROM users WHERE id = ?").get(userId);
   if (!target || target.role === 'admin') return false;
 
   db.exec("PRAGMA foreign_keys = OFF;");
@@ -2009,6 +2003,9 @@ function deleteUserPermanently(userId) {
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM saved_posts WHERE user_id = ?").run(userId);
+    for(const table of ["achievement_levels","achievement_notices","achievement_reads","achievement_rooms","reading_ticks"]) {
+      db.prepare("DELETE FROM "+table+" WHERE user_id=?").run(userId);
+    }
     db.prepare("DELETE FROM saved_documents WHERE user_id = ?").run(userId);
 
     db.prepare("DELETE FROM activity_days WHERE user_id = ?").run(userId);
@@ -2055,7 +2052,6 @@ function deleteUserPermanently(userId) {
       WHERE id = ?
     `).run(anonymizedEmail, scrambledPassword, userId);
 
-    void discardStoredCover(target.cover_image);
     console.log(`[CLEANUP] Anonymized inactive user: ID ${userId} (was ${target.email}) -> 'Vô danh' 🥷`);
     return true;
   } finally {
@@ -3223,15 +3219,13 @@ function serializePost(row, viewer, preloadedDocs) {
     isAnonymous: Boolean(row.is_anonymous),
     author:
       row.is_anonymous && !isAdmin(viewer)
-        ? { displayName: "Sinh viên ẩn danh", initials: "?", streakTier: 0, namecardFrame: "default", level: null }
+        ? { displayName: "Sinh viên ẩn danh", initials: "?", streakTier: 0 }
         : {
           id: row.author_id,
           displayName: row.display_name,
           initials: row.avatar || getAvatarEmoji(row.display_name),
           role: row.role,
           streakTier: getAuthorStreakTier(row.author_id),
-          namecardFrame: row.namecard_frame || "default",
-          level: progress.enabled ? (() => { try { return progress.totals(db, row.author_id).level; } catch { return null; } })() : null,
         },
     createdAt: row.created_at.replace(' ', 'T') + 'Z',
     updatedAt: row.updated_at.replace(' ', 'T') + 'Z',
@@ -3290,7 +3284,7 @@ function listPosts(viewer, search = "", communityFilter = null, page = null) {
   const rows = db
     .prepare(
       `SELECT p.*,
-              u.display_name, u.avatar, u.role, u.namecard_frame,
+              u.display_name, u.avatar, u.role,
               doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
               comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
               (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
@@ -3599,6 +3593,15 @@ const ARENA_SEASONS = [
   }
 ];
 
+function activeArenaSeason(now = Date.now()) {
+  return ARENA_SEASONS.find(s => s.startMs <= now && now < s.endExclusiveMs);
+}
+
+function previousArenaSeason(now = Date.now()) {
+  return ARENA_SEASONS.filter(s => s.endExclusiveMs <= now)
+    .sort((a,b) => b.endExclusiveMs - a.endExclusiveMs)[0];
+}
+
 function toSqlUtcDateTime(ms) {
   return new Date(ms).toISOString().replace("T", " ").substring(0, 19);
 }
@@ -3689,7 +3692,6 @@ function checkAndRevertExpiredUserDecorations(userId) {
   if (updated) {
     db.prepare("UPDATE users SET namecard_frame=?, cover_image=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
       .run(newFrame, newCover, userId);
-    if (newCover !== userRow.cover_image) void discardStoredCover(userRow.cover_image);
   }
 }
 
@@ -4367,6 +4369,8 @@ function notifyCompetitionResultsChanged() {
 }
 
 function updateUserPhaseBestScore(userId, competitionId, phase, score, sessionId, onTimeBonus = 0) {
+  // Do not update an archived result's timestamp or count late session settlements.
+  if (!activeArenaSeason()) return 0;
   const existing = db.prepare(
     "SELECT * FROM competition_phase_results WHERE user_id = ? AND competition_id = ? AND phase = ?"
   ).get(userId, competitionId, phase);
@@ -5014,6 +5018,7 @@ function awardCompetitionSundayRewards(competitionId) {
 }
 
 const MAX_ANIMATED_COVER_BYTES = 150_000;
+const ANIMATED_COVER_ROUTE = /^\/api\/namecard-cover\/(\d+)\/([a-f0-9]{64})\.(gif|mp4)$/;
 
 function readMp4Boxes(bytes, start = 0, end = bytes.length) {
   const boxes = [];
@@ -5078,17 +5083,12 @@ function decodeAnimatedNamecardCover(value) {
     ? { bytes, extension: "gif" } : null;
 }
 
-async function serveNamecardCover(request, response, url, match) {
-  const [, userId, , , thumbnail] = match;
-  const coverUrl = thumbnail ? url.slice(0, -6) : url;
-  const active = uploadStorage && db.prepare("SELECT 1 FROM users WHERE id=? AND cover_image=?").get(Number(userId), coverUrl);
-  const stored = active && await uploadStorage.read(url);
-  const legacy = stored ? null : db.prepare("SELECT bytes, thumbnail FROM namecard_cover_media WHERE url = ?").get(coverUrl);
-  const data = stored || (thumbnail ? legacy?.thumbnail : legacy?.bytes);
-  if (!data) return error(response, 404, thumbnail ? "Chưa có ảnh thu nhỏ. Vui lòng tải lại bìa." : "Không tìm thấy ảnh bìa.");
-  const size = data.length;
+function serveNamecardCover(request, response, url, extension) {
+  const asset = db.prepare("SELECT bytes FROM namecard_cover_media WHERE url = ?").get(url);
+  if (!asset) return error(response, 404, "Không tìm thấy bìa động.");
+  const size = asset.bytes.length;
   const headers = {
-    "Content-Type": mediaInfo(url).contentType,
+    "Content-Type": extension === "gif" ? "image/gif" : "video/mp4",
     "Cache-Control": "public, max-age=86400, immutable",
     "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
@@ -5111,20 +5111,7 @@ async function serveNamecardCover(request, response, url, match) {
   }
   headers["Content-Length"] = end - start + 1;
   response.writeHead(headers["Content-Range"] ? 206 : 200, headers);
-  return response.end(request.method === "HEAD" ? undefined : data.subarray(start, end + 1));
-}
-
-async function discardStoredUploads(paths) {
-  const results = await Promise.allSettled(paths.map(file => uploadStorage.remove(file)));
-  for (const result of results) {
-    if (result.status === "rejected") console.warn("Could not remove an unreferenced R2 upload:", result.reason.message);
-  }
-}
-
-async function discardStoredCover(url) {
-  if (uploadStorage && COVER_PATH.test(url || "")) {
-    await discardStoredUploads([url, `${url}/thumb`]);
-  }
+  return response.end(request.method === "HEAD" ? undefined : asset.bytes.subarray(start, end + 1));
 }
 
 async function api(request, response, url) {
@@ -5135,7 +5122,7 @@ async function api(request, response, url) {
     const stepKey = {documents:"doc", study:"study", competition:"arena"}[feature];
     const gatedHandbook = feature==="handbook" && !["state","heartbeat","discover"].includes(pathName.split("/")[3]);
     const giftClaim = method==="POST" && /^\/api\/handbook\/gifts\/\d+\/claim$/.test(pathName);
-    if(stepKey || (gatedHandbook && !giftClaim)){
+    if((stepKey && !["/api/competition/as1-recap","/api/competition/as1-claim"].includes(pathName)) || (gatedHandbook && !giftClaim)){
       const viewer=sessionFrom(request);
       if(viewer && !progress.existingMember(db, viewer.id)){
         const index = progress.steps.findIndex(step=>step.key===stepKey);
@@ -5164,23 +5151,9 @@ async function api(request, response, url) {
     response.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400", "Content-Length": asset.thumbnail.length });
     return response.end(asset.thumbnail);
   }
-  if (progress.enabled && method==="POST" && pathName==="/api/trial/level-seen") {
-    const user = requireUser(request,response);
-    if (!user || !requireCsrf(request,response,user)) return;
-    const {level} = await readJSON(request);
-    db.prepare("UPDATE trial_level_awards SET seen=1 WHERE user_id=? AND level=?").run(user.id,Number(level));
-    return json(response,200,{ok:true});
-  }
-  if (progress.enabled && method==="POST" && pathName==="/api/trial/start") {
-    if (request.headers["x-research-trial"]!=="start" || sessionFrom(request)) return error(response,403,"Không thể mở phiên thử nghiệm.");
-    const id = db.prepare("INSERT INTO users(email,password_hash,display_name,role,last_active_at) VALUES(?,?,?,?,?)")
-      .run(crypto.randomUUID()+"@trial.research.invalid",hashPassword(crypto.randomUUID()),"Nhà khám phá","student",Date.now()).lastInsertRowid;
-    createSession(response,id,request,true);
-    return json(response,201,{ok:true});
-  }
-  const namecardCoverMedia = COVER_PATH.exec(pathName);
+  const namecardCoverMedia = ANIMATED_COVER_ROUTE.exec(pathName);
   if ((method === "GET" || method === "HEAD") && namecardCoverMedia) {
-    return serveNamecardCover(request, response, pathName, namecardCoverMedia);
+    return serveNamecardCover(request, response, pathName, namecardCoverMedia[3]);
   }
   const protectedPreviewMatch = pathName.match(/^\/api\/protected-media\/([a-z0-9][a-z0-9_-]{2,63})\/preview$/i);
   if (method === "GET" && protectedPreviewMatch) {
@@ -5819,31 +5792,6 @@ async function api(request, response, url) {
       return { creator: null, recent: [], total: 0 };
     }
   }
-  function getCommunityModerators(commId, creatorId) {
-    try {
-      return db.prepare(`
-        SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.namecard_frame as namecardFrame,
-               COALESCE(cm.role, CASE WHEN u.id = ? THEN 'admin' ELSE 'member' END) as commRole
-        FROM users u
-        LEFT JOIN community_members cm ON cm.user_id = u.id AND cm.community_id = ?
-        WHERE u.id = ? OR (cm.community_id = ? AND cm.role IN ('admin', 'moderator') AND (cm.status IS NULL OR cm.status = 'active'))
-        GROUP BY u.id
-        ORDER BY CASE WHEN u.id = ? THEN 0 WHEN cm.role = 'admin' THEN 1 ELSE 2 END, cm.created_at ASC
-        LIMIT 8
-      `).all(creatorId, commId, creatorId, commId, creatorId).map(m => ({
-        id: m.id,
-        displayName: m.displayName,
-        initials: m.avatar || getAvatarEmoji(m.displayName),
-        role: m.role,
-        commRole: m.id === creatorId ? "admin" : m.commRole,
-        isCreator: m.id === creatorId,
-        streakTier: getAuthorStreakTier(m.id),
-        namecardFrame: m.namecardFrame || "default",
-      }));
-    } catch {
-      return [];
-    }
-  }
 
   if (method === "GET" && pathName === "/api/communities") {
     const viewer = sessionFrom(request);
@@ -5852,7 +5800,7 @@ async function api(request, response, url) {
 
     const rows = db.prepare(`
       SELECT 
-        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent, c.base_color AS baseColor, c.pinned_color AS pinnedColor, c.cover_image as coverImage, c.avatar, c.privacy,
+        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent,c.cover_image as coverImage, c.avatar, c.privacy,
         c.rules, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
@@ -5881,9 +5829,7 @@ async function api(request, response, url) {
         slug: r.slug,
         description: r.description || "",
         subject:r.subject || "", accent:r.accent || "",
-        keyColor: r.accent || "", baseColor: r.baseColor || "", pinnedColor: r.pinnedColor || "",
         coverImage: r.coverImage || "default",
-        createdAt: r.createdAt || null,
         avatar: r.avatar || "📚",
         privacy: r.privacy,
         rules: r.rules || "",
@@ -5905,8 +5851,7 @@ async function api(request, response, url) {
         canComment: isManager || (isMember && r.userCanComment !== 0),
         isMuted: Boolean(r.isMuted),
         canView: r.privacy !== "private" || isMember || isManager,
-        membersPreview: getCommunityMembersPreview(r.id, r.creatorId),
-        moderators: getCommunityModerators(r.id, r.creatorId)
+        membersPreview: getCommunityMembersPreview(r.id, r.creatorId)
       };
     });
 
@@ -5923,7 +5868,7 @@ async function api(request, response, url) {
 
     const comm = db.prepare(`
       SELECT 
-        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent, c.base_color AS baseColor, c.pinned_color AS pinnedColor, c.cover_image as coverImage, c.avatar, c.privacy,
+        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent,c.cover_image as coverImage, c.avatar, c.privacy,
         c.rules, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
@@ -5954,13 +5899,7 @@ async function api(request, response, url) {
         name: comm.name,
         slug: comm.slug,
         description: comm.description || "",
-        subject: comm.subject || "",
-        accent: comm.accent || "",
-        keyColor: comm.accent || "",
-        baseColor: comm.baseColor || "",
-        pinnedColor: comm.pinnedColor || "",
         coverImage: comm.coverImage || "default",
-        createdAt: comm.createdAt || null,
         avatar: comm.avatar || "📚",
         privacy: comm.privacy,
         rules: comm.rules || "",
@@ -5982,8 +5921,7 @@ async function api(request, response, url) {
         canComment: isManager || (isMember && comm.userCanComment !== 0),
         isMuted: Boolean(comm.isMuted),
         canView,
-        membersPreview: getCommunityMembersPreview(comm.id, comm.creatorId),
-        moderators: getCommunityModerators(comm.id, comm.creatorId)
+        membersPreview: getCommunityMembersPreview(comm.id, comm.creatorId)
       }
     });
   }
@@ -6032,7 +5970,8 @@ async function api(request, response, url) {
       typeof avatar === "string" && avatar.trim() ? avatar.trim() : "📚",
       cleanPrivacy,
       user.id,
-      defaultRules, String(subject || "").trim().slice(0,80), /^#[0-9a-f]{6}$/i.test(accent) ? accent : null
+      defaultRules, user.role==="admin" ? String(subject || "").trim().slice(0,80) : "",
+      user.role==="admin" && /^#[0-9a-f]{6}$/i.test(accent) ? accent : null
     );
 
     const newCommId = result.lastInsertRowid;
@@ -6167,49 +6106,6 @@ async function api(request, response, url) {
     });
   }
 
-  const appearanceMatch = pathName.match(/^\/api\/communities\/(\d+)\/appearance$/);
-  if (method === "POST" && appearanceMatch) {
-    const user = requireUser(request, response);
-    if (!user || !requireCsrf(request, response, user)) return;
-    const commId = Number(appearanceMatch[1]);
-    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
-    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
-    const isCreatorOrAdmin = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id;
-    if (!isCreatorOrAdmin) {
-      return error(response, 403, "Chỉ Người sáng lập hoặc Quản trị viên mới có quyền tùy chỉnh giao diện cộng đồng.");
-    }
-    const { keyColor, baseColor, pinnedColor, coverImage } = await readJSON(request);
-    const hexOrNull = (val) => (typeof val === "string" && /^#[0-9a-f]{6}$/i.test(val.trim())) ? val.trim() : null;
-    const nextKey = keyColor === "" ? null : (hexOrNull(keyColor) ?? comm.accent_color);
-    const nextBase = baseColor === "" ? null : (hexOrNull(baseColor) ?? comm.base_color);
-    const nextPinned = pinnedColor === "" ? null : (hexOrNull(pinnedColor) ?? comm.pinned_color);
-    let nextCover = comm.cover_image || "default";
-    if (typeof coverImage === "string" && coverImage.trim()) {
-      const trimmedCover = coverImage.trim();
-      const userLevel = progress.enabled ? (() => { try { return progress.totals(db, user.id).level; } catch { return 1; } })() : 60;
-      const isPrivileged = user.role === "admin" || user.role === "ta";
-      const isPresetGradient = trimmedCover === "default" || trimmedCover.startsWith("linear-gradient(");
-      if (!isPresetGradient && !isPrivileged && userLevel < 60) {
-        return error(response, 403, "Ảnh bìa cộng đồng tùy chỉnh yêu cầu đạt cấp 60 trở lên.");
-      }
-      nextCover = trimmedCover.slice(0, 500);
-    }
-    db.prepare(`
-      UPDATE communities SET accent_color = ?, base_color = ?, pinned_color = ?, cover_image = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).run(nextKey, nextBase, nextPinned, nextCover, commId);
-    return json(response, 200, {
-      ok: true,
-      message: "Đã cập nhật giao diện cộng đồng!",
-      appearance: {
-        keyColor: nextKey || "",
-        baseColor: nextBase || "",
-        pinnedColor: nextPinned || "",
-        coverImage: nextCover,
-      }
-    });
-  }
-
   const editCommMatch = pathName.match(/^\/api\/communities\/(\d+)\/edit$/);
   if (method === "POST" && editCommMatch) {
     const user = requireUser(request, response);
@@ -6263,7 +6159,8 @@ async function api(request, response, url) {
       typeof avatar === "string" && avatar.trim() ? avatar.trim() : (comm.avatar || "📚"),
       cleanPrivacy,
       typeof rules === "string" ? rules.trim().slice(0, 2000) : (comm.rules || ""),
-      String(subject ?? comm.academic_subject ?? "").trim().slice(0,80), /^#[0-9a-f]{6}$/i.test(accent) ? accent : comm.accent_color,
+      user.role==="admin" ? String(subject ?? comm.academic_subject ?? "").trim().slice(0,80) : comm.academic_subject,
+      user.role==="admin" && /^#[0-9a-f]{6}$/i.test(accent) ? accent : comm.accent_color,
       commId
     );
 
@@ -6326,9 +6223,7 @@ async function api(request, response, url) {
         displayName: r.displayName,
         avatar: r.avatar || getAvatarEmoji(r.displayName),
         subject:r.subject || "", accent:r.accent || "",
-        keyColor: r.accent || "", baseColor: r.baseColor || "", pinnedColor: r.pinnedColor || "",
         coverImage: r.coverImage || "default",
-        createdAt: r.createdAt || null,
         userRole: r.userRole,
         commRole: r.commRole,
         isCreator: r.userId === comm.creator_id,
@@ -6492,6 +6387,23 @@ async function api(request, response, url) {
     });
   }
 
+  const previewFiles = {
+    "/api/admin/preview": ["index.html","text/html"],
+    "/api/admin/preview/app.js": ["app.js","text/javascript"],
+    "/api/admin/preview/styles.css": ["styles.css","text/css"]
+  };
+  const previewFile = previewFiles[pathName];
+  if (previewFile || ["/api/feed","/api/me/feed-activity"].includes(pathName)) {
+    const admin = requireUser(request,response);
+    if (!admin) return;
+    if (admin.role !== "admin") return error(response,403,"Chỉ dành cho Admin.");
+    response.setHeader("Cache-Control","private, no-store");
+    if (previewFile && method==="GET") {
+      const [file,mime] = previewFile;
+      response.setHeader("Content-Type",mime+"; charset=utf-8");
+      return response.end(fs.readFileSync(path.join(ROOT,"admin-preview",file)));
+    }
+  }
   if (method === "GET" && pathName === "/api/feed") {
     let before = null;
     if (url.searchParams.has("before")) {
@@ -6513,10 +6425,9 @@ async function api(request, response, url) {
     const start=monday.toISOString().slice(0,10);
     const days=db.prepare("SELECT activity_date AS day FROM activity_days WHERE user_id=? AND activity_date BETWEEN ? AND ? UNION SELECT restored_date FROM streak_restores WHERE user_id=? AND restored_date BETWEEN ? AND ?").all(user.id,start,today,user.id,start,today);
     const minutes=db.prepare("SELECT coalesce(sum(duration_minutes),0) AS n FROM study_logs WHERE user_id=? AND date(completed_at,'+7 hours')=?").get(user.id,today).n;
-    const sessions=db.prepare("SELECT count(*) AS n FROM study_logs WHERE user_id=? AND date(completed_at,'+7 hours')=?").get(user.id,today).n;
     const energy=db.prepare("SELECT total_energy FROM daily_energy_logs WHERE user_id=? AND date_key=?").get(user.id,today)?.total_energy || 0;
     const {streak, streakTier, maxShields, shields} = calculateUserStreak(user.id);
-    return json(response,200,{start,today,streak,streakTier,maxShields,shields,days:days.map(row=>row.day),minutes,sessions,energy,ap:progress.todayAP(db,user.id)});
+    return json(response,200,{start,today,streak,streakTier,maxShields,shields,days:days.map(row=>row.day),minutes,energy,ap:progress.todayAP(db,user.id)});
   }
   if (method === "GET" && pathName === "/api/posts") {
     const viewer = sessionFrom(request);
@@ -6674,7 +6585,7 @@ async function api(request, response, url) {
     const post = db
       .prepare(
         `SELECT p.*,
-                u.display_name,u.avatar,u.role,u.namecard_frame,
+                u.display_name,u.avatar,u.role,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
                 comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
                 0 helpful_count,0 response_count
@@ -6694,7 +6605,7 @@ async function api(request, response, url) {
     const row = db
       .prepare(
         `SELECT p.*,
-                u.display_name,u.avatar,u.role,u.namecard_frame,
+                u.display_name,u.avatar,u.role,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
                 comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
                 (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
@@ -6749,10 +6660,9 @@ async function api(request, response, url) {
           },
         anonymous: Boolean(r.is_anonymous),
       }));
+    if (viewer?.role !== "admin") return json(response,200,{post:serializePost(row,viewer),responses});
     const authorStats = row.is_anonymous ? null : {
       level:progress.enabled ? progress.totals(db,row.author_id).level : null,
-      streakTier: getAuthorStreakTier(row.author_id),
-      namecardFrame: row.namecard_frame || "default",
       title:getStreakTitle(calculateUserStreak(row.author_id).streak),
       ap:db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(row.author_id).n,
       posts:db.prepare("SELECT count(*) n FROM posts WHERE author_id=? AND status='visible'").get(row.author_id).n,
@@ -7125,7 +7035,7 @@ async function api(request, response, url) {
       return error(response, 409, "Không thể cập nhật đánh giá.");
     }
   }
-  function getLeaderboardPeriodRange(period, isPrevious = false, quarterMode = "calendar") {
+  function getLeaderboardPeriodRange(period, isPrevious = false) {
     const now = new Date();
     const vnTime = new Date(now.getTime() + (7 * 60 * 60 * 1000));
     const year = vnTime.getUTCFullYear();
@@ -7172,47 +7082,18 @@ async function api(request, response, url) {
         startDate = 1;
       }
     } else if (period === "quarter") {
-      if (quarterMode === "season") {
-        const as1 = ARENA_SEASONS[0];
-        const nowMs = Date.now();
-        if (nowMs < as1.endExclusiveMs) {
-          if (isPrevious) {
-            return { start: "1970-01-01 00:00:00", end: toSqlUtcDateTime(as1.startMs) };
-          }
-          return { start: toSqlUtcDateTime(as1.startMs), end: toSqlUtcDateTime(as1.endExclusiveMs) };
-        }
-        const currentQMonth = Math.floor(month / 3) * 3;
-        if (isPrevious && month < 3 && year === 2027) {
-          return { start: toSqlUtcDateTime(as1.startMs), end: toSqlUtcDateTime(as1.endExclusiveMs) };
-        }
-        if (isPrevious) {
-          const prevQDate = new Date(Date.UTC(year, currentQMonth - 3, 1));
-          startYear = prevQDate.getUTCFullYear();
-          startMonth = prevQDate.getUTCMonth();
-          startDate = 1;
-
-          endYear = year;
-          endMonth = currentQMonth;
-          endDate = 1;
-        } else {
-          startMonth = currentQMonth;
-          startDate = 1;
-        }
+      const currentQMonth = Math.floor(month / 3) * 3;
+      if (isPrevious) {
+        const prevQDate = new Date(Date.UTC(year, currentQMonth - 3, 1));
+        startYear = prevQDate.getUTCFullYear();
+        startMonth = prevQDate.getUTCMonth();
+        startDate = 1;
+        endYear = year;
+        endMonth = currentQMonth;
+        endDate = 1;
       } else {
-        const currentQMonth = Math.floor(month / 3) * 3;
-        if (isPrevious) {
-          const prevQDate = new Date(Date.UTC(year, currentQMonth - 3, 1));
-          startYear = prevQDate.getUTCFullYear();
-          startMonth = prevQDate.getUTCMonth();
-          startDate = 1;
-
-          endYear = year;
-          endMonth = currentQMonth;
-          endDate = 1;
-        } else {
-          startMonth = currentQMonth;
-          startDate = 1;
-        }
+        startMonth = currentQMonth;
+        startDate = 1;
       }
     } else {
       return { start: "1970-01-01 00:00:00", end: null };
@@ -7310,10 +7191,20 @@ async function api(request, response, url) {
   }
 
   function getCompetitionPeriodLeaderboard(period, currentUserId, isPrevious = false) {
-    const range = getLeaderboardPeriodRange(period, isPrevious, "season");
+    const season = isPrevious && period === "quarter" ? previousArenaSeason() : activeArenaSeason();
+    if (!season && !isPrevious) return {top10:[],currentUserEntry:null,paused:true};
+    if (!season && period === "quarter") return {top10:[],currentUserEntry:null};
+    const range = period === "quarter"
+      ? {start:toSqlUtcDateTime(season.startMs),end:toSqlUtcDateTime(season.endExclusiveMs)}
+      : getLeaderboardPeriodRange(period,isPrevious);
+    if (!isPrevious) {
+      const start = toSqlUtcDateTime(season.startMs);
+      if (range.start < start) range.start = start;
+      range.end = toSqlUtcDateTime(season.endExclusiveMs);
+    }
     const timeFilter = range.end ? "r.updated_at >= ? AND r.updated_at < ?" : "r.updated_at >= ?";
     const params = range.end ? [range.start, range.end] : [range.start];
-    const rows = getCachedLeaderboardRows(`competition:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
+    const rows = getCachedLeaderboardRows(`competition:${range.start}:${range.end}:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
       SELECT 
         u.id, u.id as userId, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame,
         sum(r.best_score) as periodScore,
@@ -7386,7 +7277,7 @@ async function api(request, response, url) {
       }
     }
 
-    return { top10, currentUserEntry };
+    return { top10, currentUserEntry, seasonLabel: season?.label, seasonEnd: season?.endExclusiveMs };
   }
 
   function getStudyPeriodLeaderboard(period, currentUserId, isPrevious = false) {
@@ -7582,7 +7473,7 @@ async function api(request, response, url) {
     const user = sessionFrom(request);
     const reqPeriod = ["week", "month", "quarter"].includes(url.searchParams.get("period")) ? url.searchParams.get("period") : "week";
     const reqCycle = url.searchParams.get("cycle") === "previous" ? "previous" : "current";
-    const lbCacheKey = String(user ? user.id : 0);
+    const lbCacheKey = (activeArenaSeason()?.code || "off") + ":" + (user?.id || 0);
     const leaderboardCacheTtl = 10 * 60 * 1000;
     const selectLeaderboardView = (data) => {
       const cycleData = reqCycle === "previous" ? data.previousPeriods?.contributions : data.periods?.contributions;
@@ -7637,7 +7528,8 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    const arenaRows = getCachedLeaderboardRows("alltime:arena", () => db.prepare(`
+    const season = activeArenaSeason();
+    const arenaRows = !season ? [] : getCachedLeaderboardRows("arena:" + season.code, () => db.prepare(`
       SELECT 
         u.id as userId,
         u.display_name as displayName,
@@ -7653,10 +7545,10 @@ async function api(request, response, url) {
       FROM users u
       JOIN competition_phase_results r ON u.id = r.user_id
       JOIN weekly_competitions c ON r.competition_id = c.id
-      WHERE c.status = 'concluded' AND u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
+      WHERE r.updated_at >= ? AND r.updated_at < ? AND c.status = 'concluded' AND u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
       GROUP BY u.id
       ORDER BY totalScore DESC, firstCompletedAt ASC, u.id ASC
-    `).all());
+    `).all(toSqlUtcDateTime(season.startMs),toSqlUtcDateTime(season.endExclusiveMs)));
 
     const topArenaUsers = arenaRows.slice(0, 10).map((row, idx) => ({
       id: row.userId,
@@ -7836,9 +7728,9 @@ async function api(request, response, url) {
           isParticipant: !isAdmin && !isLecturer
         },
         arena: {
-          rank: myArenaRank,
-          score: myArenaScore,
-          isParticipant: isStudent
+          rank: season ? myArenaRank : null,
+          score: season ? myArenaScore : 0,
+          isParticipant: Boolean(season && isStudent)
         },
         likes: {
           rank: myLikesRank,
@@ -7887,6 +7779,7 @@ async function api(request, response, url) {
       leaderboard: topUsers,
       streakLeaderboard: topStreakUsers,
       arenaLeaderboard: topArenaUsers,
+      arenaPaused: !season,
       levelLeaderboard: explorers.slice(0,10).map(explorerEntry),
       levelCurrentUser: explorerIndex < 0 ? null : explorerEntry(explorers[explorerIndex],explorerIndex),
       likesLeaderboard: topLikesUsers,
@@ -7945,6 +7838,31 @@ async function api(request, response, url) {
     }
     global._leaderboardCache.set(lbCacheKey, { data: leaderboardPayload, ts: Date.now() });
     return json(response, 200, selectLeaderboardView(leaderboardPayload), { ETag: "auto", "Cache-Control": "private, no-cache" });
+  }
+  if (pathName === "/api/me/achievements" && ["GET","PATCH","POST"].includes(method)) {
+    const user = requireUser(request,response);
+    if (!user || (method !== "GET" && !requireCsrf(request,response,user))) return;
+    const uid = user.id;
+    if (method === "POST") {
+      const tick = await readJSON(request);
+      if (Number.isSafeInteger(tick?.ack) && tick.ack > 0) {
+        db.prepare("DELETE FROM achievement_notices WHERE user_id=? AND id<=?").run(uid,tick.ack);
+        return json(response,200,{ok:true});
+      }
+      return achievements.reading(db,uid,tick || {}) ? json(response,200,{ok:true}) : error(response,400,"Phiên đọc không hợp lệ.");
+    }
+    const choice = method === "PATCH" ? (await readJSON(request))?.title : null;
+    const raw = db.prepare("SELECT namecard_layout FROM users WHERE id=?").get(uid).namecard_layout;
+    const titles = [...getNamecardTitles(365),...achievements.owned(db,uid)];
+    const layout = normalizeNamecardLayout(raw,titles);
+    if (method === "PATCH") {
+      if (choice !== "auto" && !achievements.owned(db,uid).some(t=>t.id===choice))
+        return error(response,403,"Bạn chưa mở danh hiệu này.");
+      layout.title = choice;
+      db.prepare("UPDATE users SET namecard_layout=? WHERE id=?").run(JSON.stringify(layout),uid);
+      return json(response,200,{title:choice});
+    }
+    return json(response,200,{title:layout.title,...achievements.snapshot(db,uid,layout,getArenaClassByStudentId(user.student_id)==="TD"?"free":"main")});
   }
   if (method === "GET" && pathName === "/api/me/contributions") {
     const user = requireUser(request, response);
@@ -8364,7 +8282,7 @@ async function api(request, response, url) {
       const existingLike = db.prepare("SELECT 1 FROM namecard_likes WHERE from_user_id = ? AND to_user_id = ?").get(viewer.id, targetUser.id);
       hasLiked = Boolean(existingLike);
     }
-    const titles = getNamecardTitles(Math.max(currentStreak, maxStreak));
+    const titles = [...getNamecardTitles(Math.max(currentStreak, maxStreak)),...achievements.owned(db,targetUser.id)];
     const layout = normalizeNamecardLayout(targetUser.namecard_layout, titles);
     const tileKeys = layout.tiles.flatMap(tile => tile ? [tile.key] : []);
     const editablePosts = isSelf ? getNamecardPosts(targetUser.id) : null;
@@ -8381,7 +8299,7 @@ async function api(request, response, url) {
     const displayTitleTier = layout.title === "auto" ? streakTier : selectedTitle.tier ?? null;
     const communityRanks = getNamecardCommunityRanks(targetUser.id, isSelf ? NAMECARD_COMMUNITY_METRICS : tileKeys);
     const extraMetrics = getNamecardExtraMetrics(targetUser.id, limitedItems, isSelf ? [...NAMECARD_METRICS] : tileKeys);
-    const showcase = { displayTitle, displayTitleTier, tiles: layout.tiles, communityRanks, extraMetrics, pinnedPosts, reading };
+    const showcase = { badge: selectedTitle?.level ? selectedTitle : null, displayTitle, displayTitleTier, tiles: layout.tiles, communityRanks, extraMetrics, pinnedPosts, reading };
     if (tileKeys.includes("calendar") || isSelf) {
       const { year, month, days } = handbook.getMonthlyEnergyCalendar(db, targetUser.id);
       const calendar = { year, month, levels: days.map(day => day.level) };
@@ -8499,7 +8417,7 @@ async function api(request, response, url) {
       if (!namecardLayout || typeof namecardLayout !== "object" || Array.isArray(namecardLayout)) {
         return error(response, 400, "Bố cục thẻ tên không hợp lệ.");
       }
-      const titles = getNamecardTitles(unlockedStreak);
+      const titles = [...getNamecardTitles(unlockedStreak),...achievements.owned(db,user.id)];
       if (!titles.some(title => title.id === namecardLayout.title)) {
         return error(response, 400, "Danh hiệu này chưa được mở khoá.");
       }
@@ -8535,7 +8453,6 @@ async function api(request, response, url) {
 
     let newCoverImage = currentUser.cover_image || "default";
     let animatedCover;
-    let storedCover;
     let customCoverLastChanged = Number(currentUser.custom_cover_last_changed || 0);
     let customCoverCooldownDays = Number(currentUser.custom_cover_cooldown_days || 0);
     if (typeof coverImage === "string") {
@@ -8564,18 +8481,10 @@ async function api(request, response, url) {
           if (!animatedCover) {
             return error(response, 400, "Bìa động cần là GIF hoặc MP4 hợp lệ, tối đa 150 KB và 960 px mỗi cạnh. Video tối đa 5 giây.");
           }
-          const hash = uploadStorage
-            ? sha(crypto.randomBytes(32))
-            : sha(animatedCover.bytes);
+          const hash = crypto.createHash("sha256").update(animatedCover.bytes).digest("hex");
           newCoverImage = `/api/namecard-cover/${user.id}/${hash}.${animatedCover.extension}`;
-          if (uploadStorage) storedCover = animatedCover.bytes;
         } else if (trimmedCover.length > 250000) {
           return error(response, 400, "Dung lượng ảnh bìa quá lớn (tối đa ~150KB). Vui lòng nén hoặc chọn ảnh nhỏ hơn.");
-        } else if (uploadStorage && trimmedCover !== currentUser.cover_image) {
-          const photo = decodeTreeImageDataUrl(trimmedCover, 187_500);
-          if (!photo) return error(response, 400, "Ảnh bìa cần là PNG, JPG hoặc WebP hợp lệ.");
-          newCoverImage = `/api/namecard-cover/${user.id}/${sha(crypto.randomBytes(32))}.${photo.ext}`;
-          storedCover = photo.buf;
         } else {
           newCoverImage = trimmedCover;
         }
@@ -8684,27 +8593,8 @@ async function api(request, response, url) {
     }
 
     let savingCover = false;
-    let appliedCover = false;
-    const uploadedCoverPaths = [];
     try {
-      if (storedCover) {
-        uploadedCoverPaths.push(newCoverImage);
-        await uploadStorage.write(newCoverImage, storedCover);
-        const thumbnail = typeof coverThumbnail === "string" && coverThumbnail.length < 50_000
-          ? decodeTreeImageDataUrl(coverThumbnail, 37_500)
-          : null;
-        if (animatedCover && thumbnail?.ext === "webp") {
-          const thumbnailPath = `${newCoverImage}/thumb`;
-          uploadedCoverPaths.push(thumbnailPath);
-          await uploadStorage.write(thumbnailPath, thumbnail.buf);
-        }
-        const latest = db.prepare("SELECT cover_image FROM users WHERE id=?").get(user.id);
-        if (!latest || latest.cover_image !== currentUser.cover_image) {
-          await discardStoredUploads(uploadedCoverPaths);
-          return error(response, 409, "Ảnh bìa đã được cập nhật ở phiên khác. Vui lòng thử lại.");
-        }
-      }
-      if (!storedCover && animatedCover && newCoverImage !== currentUser.cover_image) {
+      if (animatedCover && newCoverImage !== currentUser.cover_image) {
         db.exec("BEGIN");
         savingCover = true;
       }
@@ -8738,15 +8628,12 @@ async function api(request, response, url) {
         db.exec("COMMIT");
         savingCover = false;
       }
-      appliedCover = true;
-      if (newCoverImage !== currentUser.cover_image) await discardStoredCover(currentUser.cover_image);
       if ((newCoverImage !== (currentUser.cover_image || "default") || newFrame !== (currentUser.namecard_frame || "default")) && handbook?.recordSpecialQuestProgress) {
         try { handbook.recordSpecialQuestProgress(db, user.id, "profile", 1, `profile:${Date.now()}`); } catch (_) { }
       }
       recordUserActivity(user.id);
     } catch (e) {
       if (savingCover) db.exec("ROLLBACK");
-      if (!appliedCover && uploadedCoverPaths.length) await discardStoredUploads(uploadedCoverPaths);
       if (e.message && (e.message.includes("UNIQUE") || e.message.includes("student_id"))) {
         return error(response, 400, "Mã số sinh viên đã có người sử dụng");
       }
@@ -9154,6 +9041,7 @@ async function api(request, response, url) {
     ["prism_multi_garland", { frameColor: "#EC4899", accentColor: "#38BDF8", gradientStops: ["#F43F5E", "#F59E0B", "#10B981", "#38BDF8", "#C084FC"], minTier: 5 }]
   ]);
 
+  const decorationsClosed = () => Date.now() >= Date.parse("2026-12-25T00:00:00+07:00");
   const CHRISTMAS_2026_REVEAL_AT = "2026-12-24T20:00:00+07:00";
   const CHRISTMAS_2026_REVEAL_MS = Date.parse(CHRISTMAS_2026_REVEAL_AT);
   const CHRISTMAS_LOCKED_NOTICE = "Chờ tới Giáng sinh để mở quà nhé!";
@@ -9329,7 +9217,7 @@ async function api(request, response, url) {
         createdAt: (r.created_at || "").replace(" ", "T") + "Z",
         updatedAt: (r.updated_at || "").replace(" ", "T") + "Z",
         isSelf,
-        canDelete: Boolean(viewer && (r.user_id === viewer.id || isAdmin))
+        canDelete: Boolean(viewer && (isAdmin || (!decorationsClosed() && r.user_id === viewer.id)))
       };
       if (isSelf && isMysteryLocked) {
         item.ownerDraft = {
@@ -9346,6 +9234,7 @@ async function api(request, response, url) {
     const uniqueUsers = new Set(items.map((x) => x.userId));
     return {
       active: isChristmas2026Window(),
+      decorationsClosed: decorationsClosed(),
       expiresAt: CHRISTMAS_2026_EXPIRES_AT,
       revealAt: CHRISTMAS_2026_REVEAL_AT,
       revealAtMs: CHRISTMAS_2026_REVEAL_MS,
@@ -9422,21 +9311,15 @@ async function api(request, response, url) {
     return { ext, buf };
   }
 
-  async function writeTreePhotoFile(userId, suffix, ext, buf, pending) {
+  function writeTreePhotoFile(userId, suffix, ext, buf) {
+    fs.mkdirSync(TREE_PHOTO_DIR, { recursive: true });
     const token = crypto.randomBytes(12).toString("hex");
     const filename = `u${Number(userId)}_${token}_${suffix}.${ext}`;
-    const url = `${TREE_PHOTO_URL_PREFIX}${filename}`;
-    if (uploadStorage) {
-      pending.push(url);
-      await uploadStorage.write(url, buf);
-    } else {
-      fs.mkdirSync(TREE_PHOTO_DIR, { recursive: true });
-      fs.writeFileSync(path.join(TREE_PHOTO_DIR, filename), buf);
-    }
-    return url;
+    fs.writeFileSync(path.join(TREE_PHOTO_DIR, filename), buf);
+    return `${TREE_PHOTO_URL_PREFIX}${filename}`;
   }
 
-  async function cleanupOrphanedTreePhotoUrls(urls) {
+  function cleanupOrphanedTreePhotoUrls(urls) {
     if (!Array.isArray(urls)) return;
     const seen = new Set();
     for (const url of urls) {
@@ -9446,7 +9329,6 @@ async function api(request, response, url) {
       if (!/^[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$/.test(basename)) continue;
       const inUse = db.prepare("SELECT 1 FROM christmas_tree_ornaments WHERE photo_data = ? OR photo_full_data = ? LIMIT 1").get(url, url);
       if (inUse) continue;
-      if (uploadStorage) await discardStoredUploads([url]);
       try {
         const target = path.join(TREE_PHOTO_DIR, basename);
         if (fs.existsSync(target)) fs.unlinkSync(target);
@@ -9454,17 +9336,19 @@ async function api(request, response, url) {
     }
   }
 
-  const treePhotoServeMatch = TREE_PHOTO_PATH.exec(pathName);
+  const treePhotoServeMatch = pathName.match(/^\/api\/christmas-tree\/photos\/([a-zA-Z0-9_-]+\.(webp|png|jpe?g))$/);
   if (method === "GET" && treePhotoServeMatch) {
     const filename = treePhotoServeMatch[1];
+    const ext = treePhotoServeMatch[2].toLowerCase();
     const filePath = path.join(TREE_PHOTO_DIR, filename);
+    if (!fs.existsSync(filePath)) {
+      return error(response, 404, "Không tìm thấy ảnh Polaroid.");
+    }
     try {
-      const referenced = uploadStorage && db.prepare("SELECT 1 FROM christmas_tree_ornaments WHERE photo_data = ? OR photo_full_data = ? LIMIT 1").get(pathName, pathName);
-      const stored = referenced && await uploadStorage.read(pathName);
-      const data = stored || (fs.existsSync(filePath) && fs.readFileSync(filePath));
-      if (!data) return error(response, 404, "Không tìm thấy ảnh Polaroid.");
+      const data = fs.readFileSync(filePath);
+      const mime = ext === "webp" ? "image/webp" : (ext === "png" ? "image/png" : "image/jpeg");
       response.writeHead(200, {
-        "Content-Type": mediaInfo(pathName).contentType,
+        "Content-Type": mime,
         "Content-Length": data.length,
         "Cache-Control": "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff"
@@ -9489,14 +9373,13 @@ async function api(request, response, url) {
   if ((method === "PUT" || method === "POST") && pathName === "/api/christmas-tree") {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
-    if (!isChristmas2026Window()) {
+    if (!isChristmas2026Window() || decorationsClosed()) {
       return error(response, 403, "Sự kiện trang trí cây thông Giáng sinh 2026 đã kết thúc.");
     }
 
-    const pendingPhotos = [];
-    let savedPhotos = false;
     try {
       const body = await readJSON(request);
+      if (decorationsClosed()) return error(response, 403, "Đã hết thời gian trang trí cây thông.");
       const VALID_SLOTS = new Set(["polaroid", "card", "gift", "accessory"]);
       const slotKind = VALID_SLOTS.has(body.slotKind) ? body.slotKind : "";
       if (!slotKind) {
@@ -9573,10 +9456,10 @@ async function api(request, response, url) {
               if (!decodedFull) {
                 return error(response, 400, "Ảnh Polaroid độ phân giải cao không hợp lệ hoặc vượt quá ~180KB.");
               }
-              photoData = await writeTreePhotoFile(user.id, "t", decodedThumb.ext, decodedThumb.buf, pendingPhotos);
-              photoFullData = await writeTreePhotoFile(user.id, "hd", decodedFull.ext, decodedFull.buf, pendingPhotos);
+              photoData = writeTreePhotoFile(user.id, "t", decodedThumb.ext, decodedThumb.buf);
+              photoFullData = writeTreePhotoFile(user.id, "hd", decodedFull.ext, decodedFull.buf);
             } else {
-              const url = await writeTreePhotoFile(user.id, "hd", decodedThumb.ext, decodedThumb.buf, pendingPhotos);
+              const url = writeTreePhotoFile(user.id, "hd", decodedThumb.ext, decodedThumb.buf);
               photoData = url;
               photoFullData = url;
             }
@@ -9648,14 +9531,6 @@ async function api(request, response, url) {
         spot = pickChristmasTreeSpot(slotKind, rawStyle, others);
       }
 
-      if (pendingPhotos.length) {
-        const latest = db.prepare("SELECT id, photo_data, photo_full_data FROM christmas_tree_ornaments WHERE user_id=? AND slot_kind=?").get(user.id, slotKind);
-        if (latest?.id !== existing?.id || latest?.photo_data !== existing?.photo_data || latest?.photo_full_data !== existing?.photo_full_data) {
-          await discardStoredUploads(pendingPhotos);
-          return error(response, 409, "Ảnh đã được cập nhật ở phiên khác. Vui lòng thử lại.");
-        }
-      }
-
       db.prepare(`
         INSERT INTO christmas_tree_ornaments (
           user_id, slot_kind, item_style, item_finish, message, photo_data, photo_full_data, card_name, card_year,
@@ -9693,7 +9568,6 @@ async function api(request, response, url) {
         isSealed
       );
 
-      savedPhotos = true;
       const todayVNTree = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
       if (!existing && todayVNTree <= "2026-12-24") {
         const oneTime = db.prepare("INSERT OR IGNORE INTO special_quest_events(user_id,event_key,reference_key) VALUES(?,?,?)")
@@ -9708,7 +9582,7 @@ async function api(request, response, url) {
         const replaced = [];
         if (existing.photo_data && existing.photo_data !== photoData) replaced.push(existing.photo_data);
         if (existing.photo_full_data && existing.photo_full_data !== photoFullData) replaced.push(existing.photo_full_data);
-        await cleanupOrphanedTreePhotoUrls(replaced);
+        cleanupOrphanedTreePhotoUrls(replaced);
       }
 
       return json(response, 200, {
@@ -9717,7 +9591,6 @@ async function api(request, response, url) {
         ...buildChristmasTreePayload(user)
       });
     } catch (e) {
-      if (!savedPhotos && pendingPhotos.length) await discardStoredUploads(pendingPhotos);
       if (e && e.message === "PAYLOAD_TOO_LARGE") {
         return error(response, 413, "Dữ liệu tải lên quá lớn.");
       }
@@ -9791,6 +9664,7 @@ async function api(request, response, url) {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
 
+    if (decorationsClosed() && user.role !== "admin") return error(response, 403, "Đã hết thời gian trang trí cây thông.");
     const itemId = Number(treeDeleteMatch[1]);
     if (!itemId) return error(response, 400, "Mã vật trang trí không hợp lệ.");
 
@@ -9803,7 +9677,7 @@ async function api(request, response, url) {
     }
 
     db.prepare("DELETE FROM christmas_tree_ornaments WHERE id = ?").run(itemId);
-    await cleanupOrphanedTreePhotoUrls([existing.photo_data, existing.photo_full_data]);
+    cleanupOrphanedTreePhotoUrls([existing.photo_data, existing.photo_full_data]);
     return json(response, 200, {
       ok: true,
       message: "Đã gỡ khỏi cây thông Giáng sinh.",
@@ -12453,6 +12327,56 @@ async function api(request, response, url) {
     });
   }
 
+  if (method==="POST" && pathName==="/api/competition/as1-claim") {
+    const user=requireUser(request,response);
+    if (!user || !requireCsrf(request,response,user)) return;
+    const season=ARENA_SEASONS.find(s=>s.code==="AS1");
+    const start=toSqlUtcDateTime(season.startMs), end=toSqlUtcDateTime(season.endExclusiveMs);
+    const key="as1_receipt_"+user.id;
+    let items=[];
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const rank=arenaSeasonRows(start,end).findIndex(r=>r.userId===user.id)+1;
+      const status=as1Reward(user,rank,season);
+      if(status!=="available"){
+        db.exec("ROLLBACK");
+        return status==="settled"?json(response,200,{claimed:true,limitedItems:getUserLimitedItemsStatus(user.id),items:readSeasonReceipt(user.id)}):error(response,403,"Bạn chưa đủ điều kiện nhận thưởng mùa AS1.");
+      }
+      const permanent="2099-12-31T23:59:59.000Z";
+      const expiry=new Date(Date.now()+30*86400000).toISOString();
+      const plays=db.prepare("SELECT count(*) n FROM competition_sessions WHERE user_id=? AND status IN ('completed','expired') AND coalesce(finished_at,created_at)>=? AND coalesce(finished_at,created_at)<?").get(user.id,start,end).n;
+      if (plays>=2) {
+        grantLimitedDecorWithExpiry(user.id,"cover",season.coverId,expiry);
+        grantStudyBackgroundWithExpiry(user.id,season.studyBgKey,expiry);
+      }
+      if(rank && rank<=20) grantStudyBackgroundWithExpiry(user.id,season.studyBgKey,permanent);
+      if(rank && rank<=10) grantLimitedDecorWithExpiry(user.id,"cover",season.coverId,permanent);
+      if(rank && rank<=3) grantLimitedDecorWithExpiry(user.id,"frame",season.frameId,permanent);
+      const top20=rank>0 && rank<=20;
+      const top10=top20 && rank<=10;
+      const details=(type,forever)=>({name:type+" · Chinh phục bầu trời",duration:forever?"Vĩnh viễn":"30 ngày",expiresAt:forever?null:expiry});
+      if(plays>=2 || top20) items.push(details("Hình nền Phòng tự học",top20));
+      if(plays>=2 || top10) items.push(details("Ảnh bìa Namecard",top10));
+      if(rank>0 && rank<=3) items.push(details("Khung Namecard",true));
+      db.prepare("INSERT INTO kv_store(key,value) VALUES(?,?)").run(key,JSON.stringify(items));
+      createNotification(user.id,"activity","arena","Đã nhận thưởng mùa AS1",items.map(item=>item.name+" ("+item.duration+")").join(" · "),"#arena",null);
+      db.exec("COMMIT");
+    } catch(err){db.exec("ROLLBACK");throw err;}
+    return json(response,200,{claimed:true,items,limitedItems:getUserLimitedItemsStatus(user.id)});
+  }
+  if (method === "GET" && pathName === "/api/competition/as1-recap") {
+    const user = sessionFrom(request);
+    const season = ARENA_SEASONS.find(s=>s.code==="AS1");
+    const rows = arenaSeasonRows(toSqlUtcDateTime(season.startMs),toSqlUtcDateTime(season.endExclusiveMs));
+    const mine = user ? rows.findIndex(r=>r.userId===user.id) : -1;
+    const entry = (r,i)=>({rank:i+1,userId:r.userId,displayName:r.name,score:r.periodScore,
+      avatar:r.avatar,initials:r.avatar||getAvatarEmoji(r.name),role:r.role,coverImage:r.coverImage,
+      namecardFrame:r.namecardFrame,streakTier:getAuthorStreakTier(r.userId)});
+    response.setHeader("Cache-Control","private, no-store");
+    return json(response,200,{reward:as1Reward(user,mine+1,season),items:user?readSeasonReceipt(user.id):[],count:rows.length,top:rows.slice(0,20).map(entry),
+      me:mine<0 ? null : entry(rows[mine],mine)});
+  }
+
   if (method === "GET" && pathName === "/api/competition/overview") {
     const user = sessionFrom(request);
     const vnNow = getVietnamNow();
@@ -13059,8 +12983,8 @@ async function api(request, response, url) {
 
       db.prepare(`
         INSERT INTO competition_sessions (
-          session_token, user_id, competition_id, phase, attempt_number, server_start_timestamp_ms, initial_seconds, remaining_seconds, is_paused, exit_count, is_on_time, on_time_bonus, status, is_shuffled, active_items_json, item_effects_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 0, 'in_progress', 1, ?, '{}')
+          session_token, user_id, competition_id, phase, attempt_number, server_start_timestamp_ms, initial_seconds, remaining_seconds, is_paused, exit_count, is_on_time, on_time_bonus, status, is_shuffled, active_items_json, item_effects_json, items_tracked
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 0, 'in_progress', 1, ?, '{}', 1)
       `).run(sessionToken, user.id, comp.id, phase, attemptNumber, nowMs + 5000, ARENA_QUESTION_SECONDS, ARENA_QUESTION_SECONDS, isOnTime, JSON.stringify(loadoutItems));
 
       activeSession = db.prepare("SELECT * FROM competition_sessions WHERE session_token = ?").get(sessionToken);
@@ -13209,6 +13133,7 @@ async function api(request, response, url) {
       const freezeSec = Number(meta.freezeSeconds || invRow.level * 5 || 5);
       const newStartMs = (session.server_start_timestamp_ms || getVietnamTimestampMs()) + freezeSec * 1000;
       db.prepare("UPDATE competition_sessions SET server_start_timestamp_ms = ? WHERE id = ?").run(newStartMs, session.id);
+      qEffect.hourglassUsed = true;
       effectResult = { itemKey: "arena_hourglass", freezeSeconds: freezeSec };
     } else if (invRow.item_key === "arena_lamp") {
       if (qEffect.hintText) return error(response, 400, "Bạn đã mở gợi ý ở câu này rồi.");
@@ -14277,6 +14202,7 @@ function serveStatic(request, response, url) {
   const lowerRel = relative.toLowerCase();
 
   if (
+    lowerRel.includes("admin-preview") ||
     lowerRel.startsWith("/data") ||
     lowerRel.includes("/data/") ||
     lowerRel.startsWith("/.") ||
@@ -14376,12 +14302,6 @@ function serveStatic(request, response, url) {
     headers["Vary"] = "Accept";
   }
 
-  if (progress.enabled && relative === "/index.html") {
-    const html = fs.readFileSync(file,"utf8").replace("</head>",'<link rel="stylesheet" href="/public/assets/points/journey.css?v='+APP_BUILD_ID+'"><script src="/public/assets/points/journey.js?v='+APP_BUILD_ID+'" defer></script></head>');
-    response.writeHead(200,headers);
-    response.end(request.method==="HEAD" ? undefined : html);
-    return;
-  }
   if (headers["ETag"] && request.headers["if-none-match"] === etag) {
     response.writeHead(304, headers);
     response.end();
@@ -14652,7 +14572,36 @@ function grantStudyBackgroundWithExpiry(userId, bgKey, expiresAtIso) {
   return false;
 }
 
+function arenaSeasonRows(startUtc, endUtc) {
+  return db.prepare(`
+    SELECT u.id as userId, u.display_name AS name,u.avatar,u.role,u.cover_image coverImage,u.namecard_frame namecardFrame,
+           sum(r.best_score) as periodScore,
+           min(r.updated_at) as firstCompletedAt
+    FROM users u
+    JOIN competition_phase_results r ON u.id = r.user_id AND r.updated_at >= ? AND r.updated_at < ?
+    WHERE u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
+    GROUP BY u.id
+    HAVING periodScore > 0
+    ORDER BY periodScore DESC, firstCompletedAt ASC, u.id ASC
+  `).all(startUtc, endUtc);
+
+}
+
+function readSeasonReceipt(uid) {
+  const row=db.prepare("SELECT value FROM kv_store WHERE key=?").get("as1_receipt_"+uid);
+  return row ? JSON.parse(row.value) : [];
+}
+function as1Reward(user, rank, season) {
+  if (!user) return "guest";
+  if (db.prepare("SELECT 1 FROM kv_store WHERE key IN (?,?)").get("as1_receipt_"+user.id,"season_reward_awarded_AS1")) return "settled";
+  if (user.id===89 || ["admin","lecturer","member"].includes(user.role)) return "ineligible";
+  const plays=db.prepare("SELECT count(*) n FROM competition_sessions WHERE user_id=? AND status IN ('completed','expired') AND coalesce(finished_at,created_at)>=? AND coalesce(finished_at,created_at)<?")
+    .get(user.id,toSqlUtcDateTime(season.startMs),toSqlUtcDateTime(season.endExclusiveMs)).n;
+  return rank>=1 && rank<=20 || plays>=2 ? "available" : "ineligible";
+}
+
 function awardArenaSeasonRewards(season, nowMs = Date.now(), force = false) {
+  if (season?.code==="AS1") return {ok:false,error:"Thành viên nhận thưởng AS1 tại trang tổng kết."};
   if (!season) return { ok: false, error: "Không tìm thấy thông tin mùa giải." };
   if (!force && nowMs < season.endExclusiveMs) {
     return { ok: false, error: `${season.label} chưa kết thúc.` };
@@ -14667,17 +14616,7 @@ function awardArenaSeasonRewards(season, nowMs = Date.now(), force = false) {
   const permIso = "2099-12-31T23:59:59.000Z";
   const exp30Iso = new Date(nowMs + 30 * 24 * 60 * 60 * 1000).toISOString();
 
-  const rankedRows = db.prepare(`
-    SELECT u.id as userId,
-           sum(r.best_score) as periodScore,
-           min(r.updated_at) as firstCompletedAt
-    FROM users u
-    JOIN competition_phase_results r ON u.id = r.user_id AND r.updated_at >= ? AND r.updated_at < ?
-    WHERE u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
-    GROUP BY u.id
-    HAVING periodScore > 0
-    ORDER BY periodScore DESC, firstCompletedAt ASC, u.id ASC
-  `).all(startUtc, endUtc);
+  const rankedRows = arenaSeasonRows(startUtc, endUtc);
 
   const participantRows = db.prepare(`
     SELECT cs.user_id as userId, count(*) as completedCount
@@ -14755,7 +14694,7 @@ function checkAndAwardSeasonRewards() {
   try {
     const realNowMs = Date.now();
     for (const season of ARENA_SEASONS) {
-      if (realNowMs >= season.endExclusiveMs) {
+      if (season.code!=="AS1" && realNowMs >= season.endExclusiveMs) {
         const res = awardArenaSeasonRewards(season, realNowMs, false);
         if (res.ok && !res.alreadyAwarded) {
           console.log(`[Season Award] ${season.code}: ranked=${res.rankedCount}, participants=${res.participantsCount}`);
@@ -14769,6 +14708,35 @@ function checkAndAwardSeasonRewards() {
 
 checkAndAwardWeeklyRewards();
 checkAndAwardSundayCompetitionRewards();
+// Retire the original claims once, preserving items unlocked independently.
+db.exec("BEGIN IMMEDIATE");
+try {
+  for(const row of db.prepare("SELECT key,value FROM kv_store WHERE key GLOB 'as1_claim_[0-9]*'").all()){
+    const uid=Number(row.key.slice(10));
+    db.prepare("DELETE FROM user_limited_items WHERE user_id=? AND item_id='chinh_phuc_bau_troi' AND item_type IN ('cover','frame') AND unlocked_at=?").run(uid,row.value);
+    db.prepare("DELETE FROM user_study_backgrounds WHERE user_id=? AND bg_key='sky_observatory' AND unlocked_at=?").run(uid,row.value);
+    db.prepare("DELETE FROM notifications WHERE user_id=? AND category='arena' AND title='Đã nhận thưởng mùa AS1' AND content=?").run(uid,"Phần thưởng Chinh phục bầu trời đã được thêm vào bộ sưu tập.");
+    db.prepare("UPDATE kv_store SET key=? WHERE key=?").run("as1_revoked_"+uid,row.key);
+  }
+  db.exec("COMMIT");
+} catch(err){db.exec("ROLLBACK");throw err;}
+
+// Restore season entitlements from their receipts, using the original expiry.
+db.exec("BEGIN IMMEDIATE");
+try {
+  for(const row of db.prepare("SELECT key,value FROM kv_store WHERE key GLOB 'as1_receipt_[0-9]*'").all()){
+    const uid=Number(row.key.slice("as1_receipt_".length));
+    for(const item of JSON.parse(row.value)){
+      const expires=item.expiresAt || "2099-12-31T23:59:59.000Z";
+      if(Date.parse(expires)<=Date.now()) continue;
+      if(item.name.startsWith("Ảnh bìa Namecard")) grantLimitedDecorWithExpiry(uid,"cover","chinh_phuc_bau_troi",expires);
+      if(item.name.startsWith("Khung Namecard")) grantLimitedDecorWithExpiry(uid,"frame","chinh_phuc_bau_troi",expires);
+      if(item.name.startsWith("Hình nền Phòng tự học")) grantStudyBackgroundWithExpiry(uid,"sky_observatory",expires);
+    }
+  }
+  db.exec("COMMIT");
+} catch(err){db.exec("ROLLBACK");throw err;}
+
 checkAndAwardSeasonRewards();
 checkAndSendScheduledNotifications();
 cleanupExpiredTrash();
@@ -14781,6 +14749,8 @@ setInterval(sweepExpiredUserDecorations, 60000);
 setInterval(cleanupExpiredTrash, 60 * 60 * 1000);
 
 const HOST = progress.trial ? "127.0.0.1" : process.env.HOST || "0.0.0.0";
+const achievements = require("./achievements.cjs");
+achievements.install(db);
 server.listen(PORT, HOST, () =>
   console.log(`RE:SEARCH đang chạy tại http://${HOST}:${PORT}`),
 );

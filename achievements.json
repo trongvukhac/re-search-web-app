@@ -1,0 +1,2558 @@
+[
+  {
+    "id": "DH01",
+    "name": "Tiếng nói đầu tiên",
+    "type": "Tính năng",
+    "area": "Cộng đồng",
+    "animated": false,
+    "rule": "Số bài viết đã đăng",
+    "levels": [
+      1,
+      2,
+      3,
+      5,
+      10
+    ],
+    "art": "Phong thư màu kem mở ra ba làn sóng âm",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH02",
+    "name": "Ngòi bút xanh",
+    "type": "Tính năng",
+    "area": "Cộng đồng",
+    "animated": true,
+    "rule": "Số bài viết nhận ít nhất 3 lượt Hữu ích mỗi bài",
+    "levels": [
+      1,
+      3,
+      7,
+      15,
+      30
+    ],
+    "art": "Bút máy men xanh lá vẽ một đường mực sáng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH03",
+    "name": "Ngôi sao mới nổi",
+    "type": "Tính năng",
+    "area": "Cộng đồng",
+    "animated": false,
+    "rule": "Số lượt Hữu ích cao nhất trên một bài viết",
+    "levels": [
+      3,
+      5,
+      15,
+      30,
+      50
+    ],
+    "art": "Ngôi sao vàng nhô lên từ chân trời tím",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH04",
+    "name": "Người dẫn chuyện",
+    "type": "Tính năng",
+    "area": "Cộng đồng",
+    "animated": false,
+    "rule": "Số bài viết có ít nhất 5 người khác phản hồi",
+    "levels": [
+      1,
+      5,
+      12
+    ],
+    "art": "Dải giấy và loa đồng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH05",
+    "name": "Chuyên gia nghiên cứu",
+    "type": "Tính năng",
+    "area": "Cộng đồng",
+    "animated": true,
+    "rule": "Tổng lượt Hữu ích nhận được trên các bài viết",
+    "levels": [
+      5,
+      20,
+      50,
+      100,
+      200
+    ],
+    "art": "Kính hiển vi và quỹ đạo sáng quanh sổ nghiên cứu",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH06",
+    "name": "Chuyên gia phản biện",
+    "type": "Tính năng",
+    "area": "Phản hồi",
+    "animated": false,
+    "rule": "Số bài của người khác đã phản hồi",
+    "levels": [
+      1,
+      5,
+      15
+    ],
+    "art": "Hai bong bóng thoại đối diện trên tập bản thảo",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH07",
+    "name": "Kiến không ngủ",
+    "type": "Tính năng",
+    "area": "Phản hồi",
+    "animated": true,
+    "rule": "Số phản hồi được tác giả bài viết đánh dấu Hữu ích",
+    "levels": [
+      1,
+      5,
+      15,
+      30,
+      50
+    ],
+    "art": "Kiến chibi đeo kính đọc sách dưới đèn đêm, râu khẽ động",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH08",
+    "name": "Nhà ngoại giao",
+    "type": "Tính năng",
+    "area": "Phản hồi",
+    "animated": false,
+    "rule": "Số tác giả khác nhau đã nhận phản hồi của bạn",
+    "levels": [
+      5,
+      10,
+      15,
+      30,
+      50
+    ],
+    "art": "Hai bàn tay bắt nhau trước địa cầu men xanh",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH09",
+    "name": "Chìa khoá vàng",
+    "type": "Tính năng",
+    "area": "Bảng tin và phản hồi",
+    "animated": true,
+    "rule": "Số bài viết và phản hồi nhận ít nhất 5 lượt Hữu ích mỗi nội dung",
+    "levels": [
+      1,
+      3,
+      10,
+      30,
+      50
+    ],
+    "art": "Chìa khóa vàng xoay trong ổ khóa hình cuốn sách",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH10",
+    "name": "Nhanh nhảu",
+    "type": "Bí mật",
+    "area": "Phản hồi",
+    "animated": false,
+    "rule": "Số bài bạn phản hồi đầu tiên và được tác giả đánh dấu Hữu ích",
+    "levels": [
+      1,
+      5,
+      10,
+      20,
+      30
+    ],
+    "art": "Đồng hồ bỏ túi có cánh và vệt tốc độ",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH11",
+    "name": "Mọt sách",
+    "type": "Tính năng",
+    "area": "Kệ sách cá nhân",
+    "animated": false,
+    "rule": "Số sách tải lên đã đọc ít nhất 50% số trang và tích lũy ít nhất 30 phút đọc mỗi cuốn.",
+    "levels": [
+      1,
+      5,
+      10,
+      20,
+      50
+    ],
+    "art": "Mọt sách nhỏ đeo kính nép bên chồng sách",
+    "scope": "Cần bổ sung dữ liệu",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH12",
+    "name": "Bách khoa toàn thư",
+    "type": "Tính năng",
+    "area": "Kệ sách cá nhân",
+    "animated": true,
+    "rule": "Số sách khác nhau đã đọc hết",
+    "levels": [
+      5,
+      10,
+      15,
+      30,
+      50
+    ],
+    "art": "Bách khoa thư mở dưới đèn, trang sách tự lật",
+    "scope": "Cần bổ sung dữ liệu",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH13",
+    "name": "Ham học hỏi",
+    "type": "Tính năng",
+    "area": "Tài liệu",
+    "animated": false,
+    "rule": "Tổng số phút đọc tài liệu trên kho tài liệu",
+    "levels": [
+      30,
+      120,
+      600,
+      1800,
+      5000
+    ],
+    "art": "Đồng hồ cát và chồng tài liệu cạnh tách trà",
+    "scope": "Cần bổ sung dữ liệu",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH14",
+    "name": "Tủ sách muôn màu",
+    "type": "Tính năng",
+    "area": "Tài liệu",
+    "animated": false,
+    "rule": "Số nhóm tài liệu khác nhau đang lưu trong kho",
+    "levels": [
+      1,
+      2
+    ],
+    "art": "Hai dãy sách học phần và tham khảo, mỗi dãy một màu",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Phổ thông"
+    ],
+    "effects": [
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH15",
+    "name": "Đọc, đọc nữa, đọc mãi",
+    "type": "Tính năng",
+    "area": "Sổ tay khám phá",
+    "animated": false,
+    "rule": "Số ngày hoàn thành nhiệm vụ đọc tài liệu một phút",
+    "levels": [
+      7,
+      14,
+      30,
+      90,
+      180
+    ],
+    "art": "Kính đọc sách và lịch lật trên trang vàng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH16",
+    "name": "Văn thư lưu trữ",
+    "type": "Tính năng",
+    "area": "Bảng tin",
+    "animated": false,
+    "rule": "Số bài viết khác nhau đang lưu",
+    "levels": [
+      5,
+      10,
+      15,
+      30,
+      50
+    ],
+    "art": "Tủ thư gỗ nhỏ với thẻ hồ sơ nhiều màu",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Phổ thông"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH17",
+    "name": "Hạt mực tím",
+    "type": "Tính năng",
+    "area": "Tài liệu",
+    "animated": false,
+    "rule": "Số tài liệu khác nhau đã bình luận",
+    "levels": [
+      1,
+      3,
+      8,
+      15,
+      30
+    ],
+    "art": "Lọ mực tím và giấy thấm",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH18",
+    "name": "Trích dẫn chuẩn mực",
+    "type": "Đóng góp",
+    "area": "Bảng tin",
+    "animated": false,
+    "rule": "Số bài viết có đính kèm tài liệu đã duyệt",
+    "levels": [
+      1,
+      3,
+      5,
+      10,
+      20
+    ],
+    "art": "Dấu ngoặc kép bằng đồng và thẻ nguồn kẹp trang",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH19",
+    "name": "Lan toả tri thức",
+    "type": "Đóng góp",
+    "area": "Tài liệu",
+    "animated": false,
+    "rule": "Số tài liệu bạn gửi có ít nhất 3 người khác bình luận",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Trang sách mở thành ba nhánh hội thoại",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH20",
+    "name": "Tác giả của năm",
+    "type": "Đóng góp",
+    "area": "Tài liệu",
+    "animated": true,
+    "rule": "Số người khác nhau đang lưu tài liệu bạn chia sẻ",
+    "levels": [
+      25,
+      35,
+      50,
+      70,
+      100
+    ],
+    "art": "Ngòi bút vàng trên cúp sách, giấy bay thành đàn chim",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Hiếm",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH21",
+    "name": "Nhà biên khảo",
+    "type": "Đóng góp",
+    "area": "Tài liệu",
+    "animated": true,
+    "rule": "Số tài liệu bạn chia sẻ được duyệt",
+    "levels": [
+      1,
+      3,
+      8,
+      15,
+      20
+    ],
+    "art": "Bút lông rà trên bản thảo, con dấu mực sáng dần",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH22",
+    "name": "Tác phẩm kinh điển",
+    "type": "Đóng góp",
+    "area": "Tài liệu",
+    "animated": false,
+    "rule": "Số tài liệu của bạn được ít nhất 5 người khác lưu mỗi tài liệu",
+    "levels": [
+      1,
+      3,
+      5,
+      7,
+      10
+    ],
+    "art": "Sách bìa da dập nổi và năm dấu trang vàng",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH23",
+    "name": "Sách gối đầu giường",
+    "type": "Tính năng",
+    "area": "Tài liệu",
+    "animated": false,
+    "rule": "Số tài liệu khác nhau đang lưu",
+    "levels": [
+      5,
+      10,
+      15,
+      30,
+      50
+    ],
+    "art": "Cuốn sách trên gối cạnh đèn ngủ",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH24",
+    "name": "Khách quen",
+    "type": "Tính năng",
+    "area": "Cộng đồng",
+    "animated": false,
+    "rule": "Số cộng đồng đang tham gia",
+    "levels": [
+      3,
+      5,
+      10,
+      15,
+      30
+    ],
+    "art": "Chìa khóa nhà gỗ",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH25",
+    "name": "Nhà sáng lập",
+    "type": "Đóng góp",
+    "area": "Cộng đồng",
+    "animated": false,
+    "rule": "Số cộng đồng đang hoạt động do bạn sáng lập",
+    "levels": [
+      1
+    ],
+    "art": "Viên đá đặt nền và cờ hiệu màu chàm",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Hiếm"
+    ],
+    "effects": [
+      "light"
+    ]
+  },
+  {
+    "id": "DH26",
+    "name": "Học giả tiên phong",
+    "type": "Đóng góp",
+    "area": "Cộng đồng",
+    "animated": true,
+    "rule": "Số thành viên khác trong cộng đồng đông nhất do bạn lập",
+    "levels": [
+      5,
+      15,
+      30,
+      50,
+      100
+    ],
+    "art": "Học giả cầm đuốc dẫn đoàn người, ánh lửa lan dọc viền",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH27",
+    "name": "Chiến binh tập sự",
+    "type": "Tính năng",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số tuần Arena có lượt thi tính điểm",
+    "levels": [
+      1,
+      3,
+      6,
+      10
+    ],
+    "art": "Mũ chiến binh đồng và khiên gỗ tập luyện",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Phổ thông"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH28",
+    "name": "Kiến thức vững vàng",
+    "type": "Tính năng",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Tổng số câu đúng trong các lượt thi tính điểm",
+    "levels": [
+      10,
+      30,
+      75,
+      150,
+      300
+    ],
+    "art": "Sách xếp thành thành lũy đá xanh",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH29",
+    "name": "Mắt diều hâu",
+    "type": "Thành tích",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số lượt thi đúng từ 5 câu và không dùng vật phẩm",
+    "levels": [
+      3,
+      5,
+      10,
+      15,
+      20
+    ],
+    "art": "Mắt diều hâu hổ phách và cánh chim sải rộng",
+    "scope": "Cần bổ sung dữ liệu",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH30",
+    "name": "Không một vết xước",
+    "type": "Thành tích",
+    "area": "Arena",
+    "animated": true,
+    "rule": "Số lượt thi đúng toàn bộ câu và không dùng vật phẩm",
+    "levels": [
+      1,
+      3,
+      5,
+      10,
+      15
+    ],
+    "art": "Khiên pha lê nguyên vẹn, tia sáng quét qua mặt khiên",
+    "scope": "Cần bổ sung dữ liệu",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH31",
+    "name": "Vượt lên chính mình",
+    "type": "Thành tích",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số lần điểm tốt nhất của cùng một chặng tăng so với tuần liền trước",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Đường đua xanh lam",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH32",
+    "name": "Tinh thông thần tốc",
+    "type": "Xếp hạng",
+    "area": "Xếp hạng cộng đồng",
+    "animated": true,
+    "rule": "Số tuần lọt vào 3 hạng đầu bảng Tinh thông thần tốc",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Đôi cánh sét ôm cúp đồng hồ, tia điện chạy quanh viền",
+    "scope": "Cần chốt tuần",
+    "rarities": [
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH33",
+    "name": "Đỉnh cao danh vọng",
+    "type": "Xếp hạng",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số tuần liên tiếp dài nhất giữ hạng nhất Arena",
+    "levels": [
+      1,
+      2,
+      3
+    ],
+    "art": "Vương miện trên đỉnh núi, ngọc sáng theo từng tuần",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH34",
+    "name": "Cú đúp huy chương",
+    "type": "Bí mật",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số tuần đứng nhất cả bảng tuần và ít nhất một chặng",
+    "levels": [
+      1,
+      2,
+      3
+    ],
+    "art": "Hai huy chương đan ruy băng, lần lượt bắt sáng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH35",
+    "name": "Gương mặt mới",
+    "type": "Tính năng",
+    "area": "Nhiệm vụ Tân binh",
+    "animated": false,
+    "rule": "Hoàn thành toàn bộ nhiệm vụ Tân binh",
+    "levels": [
+      1
+    ],
+    "art": "Huy hiệu tân binh và mũ tốt nghiệp nhỏ",
+    "scope": "Chế độ thử nghiệm",
+    "rarities": [
+      "Thường"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH36",
+    "name": "Nhìn tôi này!",
+    "type": "Tính năng",
+    "area": "Namecard",
+    "animated": false,
+    "rule": "Số bài viết khác nhau đang ghim trên thẻ tên",
+    "levels": [
+      1,
+      2
+    ],
+    "art": "Bảng ghim bằng gỗ",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Phổ thông"
+    ],
+    "effects": [
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH37",
+    "name": "Lời chào đầu tiên",
+    "type": "Tính năng",
+    "area": "Namecard",
+    "animated": false,
+    "rule": "Số thẻ tên khác nhau của người khác đang được bạn thả tim",
+    "levels": [
+      5,
+      10,
+      15,
+      20,
+      30
+    ],
+    "art": "Tem thư hình tim",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Phổ thông"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH38",
+    "name": "Tôi là thần tượng!",
+    "type": "Tính năng",
+    "area": "Namecard",
+    "animated": true,
+    "rule": "Số người khác nhau đang thả tim thẻ tên của bạn",
+    "levels": [
+      5,
+      15,
+      30,
+      60,
+      100
+    ],
+    "art": "Micro sân khấu, trái tim bay lên trong ánh đèn",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH39",
+    "name": "Nhà sưu tầm",
+    "type": "Tính năng",
+    "area": "Namecard",
+    "animated": true,
+    "rule": "Số khung giới hạn vĩnh viễn đã sở hữu",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Tủ kính khung mạ vàng, thêm một khung mỗi cấp. Cấp 5 có ánh sao chạy dọc viền.",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH40",
+    "name": "Đường lên đỉnh vinh quang",
+    "type": "Thành tích",
+    "area": "Tiến trình",
+    "animated": true,
+    "rule": "Cấp tài khoản đã đạt",
+    "levels": [
+      30,
+      50,
+      60,
+      80,
+      100
+    ],
+    "art": "Bình minh nhô lên sau núi",
+    "scope": "Chế độ thử nghiệm",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH41",
+    "name": "Kiến tạo tri thức",
+    "type": "Đóng góp",
+    "area": "Điểm hoạt động",
+    "animated": true,
+    "rule": "Tổng điểm hoạt động trên nền tảng",
+    "levels": [
+      100,
+      350,
+      500,
+      1000,
+      5000
+    ],
+    "art": "Các khối đá ghép thành tháp",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH42",
+    "name": "Học, học nữa, học mãi",
+    "type": "Bí mật",
+    "area": "Sổ tay khám phá",
+    "animated": false,
+    "rule": "Số ngày đạt trên 150 năng lượng",
+    "levels": [
+      1,
+      3,
+      7,
+      14,
+      30
+    ],
+    "art": "Tia sét vàng bật lên từ trang Sổ tay",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH43",
+    "name": "Nhân tố bí ẩn",
+    "type": "Bí mật",
+    "area": "Cộng đồng",
+    "animated": false,
+    "rule": "Số bài ẩn danh nhận từ 3 lượt Hữu ích mỗi bài",
+    "levels": [
+      1,
+      5,
+      10
+    ],
+    "art": "Mặt nạ dạ hội",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH44",
+    "name": "Cú đêm",
+    "type": "Bí mật",
+    "area": "Phòng tự học",
+    "animated": false,
+    "rule": "Số đêm kết thúc phiên tự học từ 25 phút trong khoảng 20 giờ đến trước 5 giờ sáng",
+    "levels": [
+      1,
+      5,
+      15
+    ],
+    "art": "Cú mèo và đèn dầu dưới vầng trăng khuyết",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH45",
+    "name": "Tuyết đầu mùa",
+    "type": "Giới hạn",
+    "area": "Giáng sinh 2026",
+    "animated": false,
+    "rule": "Lần đầu trang trí cây thông trong sự kiện",
+    "levels": [
+      1
+    ],
+    "art": "Tuyết rơi trên cành thông",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Thường"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH46",
+    "name": "Thư gửi ông già Noel",
+    "type": "Giới hạn",
+    "area": "Giáng sinh 2026",
+    "animated": false,
+    "rule": "Treo thiệp lên cây thông trong sự kiện",
+    "levels": [
+      1
+    ],
+    "art": "Phong bì đỏ mở ra dưới tuyết",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Phổ thông"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH47",
+    "name": "Khoảnh khắc mùa đông",
+    "type": "Giới hạn",
+    "area": "Giáng sinh 2026",
+    "animated": false,
+    "rule": "Treo ảnh Polaroid lên cây thông trong sự kiện",
+    "levels": [
+      1
+    ],
+    "art": "Ảnh lấy liền hiện dần dưới đèn",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Hiếm"
+    ],
+    "effects": [
+      "light"
+    ]
+  },
+  {
+    "id": "DH48",
+    "name": "Sao trên đỉnh thông",
+    "type": "Giới hạn",
+    "area": "Giáng sinh 2026",
+    "animated": false,
+    "rule": "Số người khác nhau thích đồ trang trí của bạn trong sự kiện",
+    "levels": [
+      5,
+      7,
+      10,
+      15
+    ],
+    "art": "Đỉnh thông kết sao, dây đèn sáng lan từng nhánh",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH49",
+    "name": "Thảo nguyên kỳ bí",
+    "type": "Giới hạn",
+    "area": "Đổi quà",
+    "animated": false,
+    "rule": "Đổi đủ 3 món trong bộ Thảo nguyên kỳ bí",
+    "levels": [
+      3
+    ],
+    "art": "Đồng cỏ và nấm phát sáng theo bộ Thảo nguyên kỳ bí",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH50",
+    "name": "Chinh phục bầu trời",
+    "type": "Giới hạn",
+    "area": "Arena AS1",
+    "animated": false,
+    "rule": "Số món vĩnh viễn thuộc bộ Chinh phục bầu trời đã sở hữu",
+    "levels": [
+      3
+    ],
+    "art": "Đài quan sát giữa mây, quỹ đạo sao lướt qua vòm trời AS1",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH51",
+    "name": "Cho tôi 25 phút",
+    "type": "Tính năng",
+    "area": "Phòng tự học",
+    "animated": false,
+    "rule": "Số phiên tự học hoàn tất từ 25 phút",
+    "levels": [
+      1,
+      5,
+      15,
+      30,
+      60
+    ],
+    "art": "Đồng hồ cà chua Pomodoro",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH52",
+    "name": "Thời gian là vàng bạc",
+    "type": "Thành tích",
+    "area": "Phòng tự học",
+    "animated": true,
+    "rule": "Tổng số giờ tự học hoàn tất",
+    "levels": [
+      5,
+      20,
+      50,
+      100,
+      250
+    ],
+    "art": "Đồng hồ cát viền vàng, cát rơi thành đồng xu",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH53",
+    "name": "Bền bỉ mỗi ngày",
+    "type": "Thành tích",
+    "area": "Phòng tự học",
+    "animated": false,
+    "rule": "Số ngày có tổng thời gian tự học từ 60 phút",
+    "levels": [
+      3,
+      10,
+      25,
+      50,
+      100
+    ],
+    "art": "Lịch lật và lá thường xuân",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH54",
+    "name": "Bình minh bên bàn học",
+    "type": "Bí mật",
+    "area": "Phòng tự học",
+    "animated": false,
+    "rule": "Số ngày hoàn tất phiên từ 25 phút trong khoảng 5 giờ đến trước 8 giờ",
+    "levels": [
+      1,
+      5,
+      15
+    ],
+    "art": "Cốc cà phê đón nắng sớm",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH55",
+    "name": "Phong cách",
+    "type": "Tính năng",
+    "area": "Phòng tự học",
+    "animated": false,
+    "rule": "Lần đầu thay hình nền cá nhân bằng chức năng tải lên",
+    "levels": [
+      1
+    ],
+    "art": "Khung cửa sổ và chậu xương rồng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH56",
+    "name": "Phòng học muôn màu",
+    "type": "Tính năng",
+    "area": "Phòng tự học",
+    "animated": true,
+    "rule": "Số hình nền Phòng tự học vĩnh viễn đã mở khóa",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Cổng cảnh quan mở ra thảo nguyên và đài quan sát. Cấp 5 có sao băng và ánh cực quang.",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH57",
+    "name": "Tôi là trưởng nhóm!",
+    "type": "Tính năng",
+    "area": "Phòng tự học",
+    "animated": false,
+    "rule": "Số phòng học nhóm khác nhau từng tạo",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Cờ trưởng nhóm trên bàn họp có ghế quây tròn",
+    "scope": "Cần bổ sung dữ liệu",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH58",
+    "name": "Tràn đầy năng lượng",
+    "type": "Thành tích",
+    "area": "Sổ tay khám phá",
+    "animated": true,
+    "rule": "Số ngày đạt ít nhất 100 năng lượng",
+    "levels": [
+      30,
+      50,
+      100,
+      200,
+      365
+    ],
+    "art": "Pin thủy tinh được nạp đầy ánh điện",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH59",
+    "name": "Người đọc thầm lặng",
+    "type": "Tính năng",
+    "area": "Sổ tay khám phá",
+    "animated": false,
+    "rule": "Số ngày hoàn thành nhiệm vụ đọc bài đăng một phút",
+    "levels": [
+      1,
+      7,
+      14,
+      30,
+      50
+    ],
+    "art": "Mèo ngủ bên tờ báo",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Phổ thông"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH60",
+    "name": "Một giờ trọn vẹn",
+    "type": "Tính năng",
+    "area": "Sổ tay khám phá",
+    "animated": false,
+    "rule": "Số ngày hoạt động trên RE:SEARCH ít nhất 60 phút",
+    "levels": [
+      1,
+      5,
+      20,
+      50,
+      100
+    ],
+    "art": "Đồng hồ bỏ túi men lam",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH61",
+    "name": "Thép đã tôi thế đấy",
+    "type": "Thành tích",
+    "area": "Sổ tay khám phá",
+    "animated": true,
+    "rule": "Số ngày hoàn thành đủ mọi nhiệm vụ ngày trong Sổ tay",
+    "levels": [
+      1,
+      3,
+      10,
+      30,
+      50
+    ],
+    "art": "Búa rèn chạm thanh thép đỏ, chín tia lửa bung dọc viền",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH62",
+    "name": "Thợ săn tiền thưởng",
+    "type": "Thành tích",
+    "area": "Sổ tay khám phá",
+    "animated": true,
+    "rule": "Số chu kỳ nhiệm vụ đặc biệt đã hoàn thành",
+    "levels": [
+      1,
+      3,
+      8,
+      15,
+      30
+    ],
+    "art": "La bàn xoay trên túi tiền và bản đồ",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH63",
+    "name": "Đổi vai",
+    "type": "Bí mật",
+    "area": "Sổ tay khám phá",
+    "animated": false,
+    "rule": "Số loại nhiệm vụ đặc biệt khác nhau đã hoàn thành",
+    "levels": [
+      2,
+      3,
+      4
+    ],
+    "art": "Mặt nạ bốn màu",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH64",
+    "name": "Kẻ săn kho báu",
+    "type": "Tính năng",
+    "area": "Rương kho báu",
+    "animated": true,
+    "rule": "Tổng lượt mở rương",
+    "levels": [
+      10,
+      90,
+      450,
+      1000,
+      5000
+    ],
+    "art": "Rương đồng bật nắp và tia vàng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH65",
+    "name": "Mười trong một",
+    "type": "Tính năng",
+    "area": "Rương kho báu",
+    "animated": false,
+    "rule": "Số lần dùng chế độ mở 10 rương cùng lúc",
+    "levels": [
+      1,
+      5,
+      9,
+      25,
+      50
+    ],
+    "art": "Mười chìa khóa xếp quạt",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH66",
+    "name": "Bàn tay vàng",
+    "type": "Thành tích",
+    "area": "Rương kho báu",
+    "animated": true,
+    "rule": "Số lượt mở trúng Cực phẩm đỏ trước mốc bảo chứng 50",
+    "levels": [
+      1,
+      3,
+      5,
+      7,
+      10
+    ],
+    "art": "Găng tay vàng khảm nấm đỏ, các đốt ngón tay lần lượt phát sáng",
+    "scope": "Cần bổ sung dữ liệu",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH67",
+    "name": "Chuyên gia kiểm định",
+    "type": "Thành tích",
+    "area": "Rương kho báu",
+    "animated": false,
+    "rule": "Số lượt mở trúng vật phẩm Siêu hiếm màu vàng",
+    "levels": [
+      10,
+      25,
+      50,
+      70,
+      90
+    ],
+    "art": "Kính kiểm định soi viên hổ phách vàng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH68",
+    "name": "Hành trang đầy đủ",
+    "type": "Tính năng",
+    "area": "Rương kho báu",
+    "animated": false,
+    "rule": "Số loại vật phẩm Arena khác nhau đã nhận từ rương",
+    "levels": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Đai da đựng dụng cụ",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH69",
+    "name": "Tấm khiên hộ mệnh",
+    "type": "Tính năng",
+    "area": "Kho đồ",
+    "animated": false,
+    "rule": "Số khiên bảo vệ chuỗi đang có",
+    "levels": [
+      3,
+      4,
+      5,
+      6,
+      8
+    ],
+    "art": "Khiên bạc khảm đá xanh",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH70",
+    "name": "Vá lại thời gian",
+    "type": "Bí mật",
+    "area": "Kho đồ",
+    "animated": false,
+    "rule": "Số ngày đã khôi phục chuỗi bằng khiên",
+    "levels": [
+      1,
+      3,
+      7,
+      14,
+      30
+    ],
+    "art": "Mảnh lịch khâu chỉ vàng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH71",
+    "name": "Ba chặng một tuần",
+    "type": "Thành tích",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số tuần thi đủ cả 3 chặng Arena",
+    "levels": [
+      1,
+      3,
+      5,
+      7,
+      10
+    ],
+    "art": "Đường chạy qua ba cổng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH72",
+    "name": "Chớp lấy thời cơ",
+    "type": "Thành tích",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số lượt thi được cộng điểm đúng hạn",
+    "levels": [
+      6,
+      15,
+      30,
+      45,
+      60
+    ],
+    "art": "Đồng hồ bấm giờ có cánh cạnh cổng xuất phát",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH73",
+    "name": "Tay đua dẫn đầu",
+    "type": "Xếp hạng",
+    "area": "Arena",
+    "animated": true,
+    "rule": "Số chặng đứng hạng nhất bảng thi",
+    "levels": [
+      1,
+      3,
+      6,
+      9,
+      15
+    ],
+    "art": "Cờ đua tung bay sau cúp vàng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH74",
+    "name": "Ong chăm chỉ",
+    "type": "Xếp hạng",
+    "area": "Xếp hạng cộng đồng",
+    "animated": true,
+    "rule": "Số tuần lọt vào 3 hạng đầu bảng Ong chăm chỉ",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Ong mật bay quanh đồng hồ cà chua",
+    "scope": "Cần chốt tuần",
+    "rarities": [
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH75",
+    "name": "Người giới thiệu sách",
+    "type": "Tính năng",
+    "area": "Namecard",
+    "animated": false,
+    "rule": "Hiển thị tài liệu đang đọc trên thẻ tên",
+    "levels": [
+      1
+    ],
+    "art": "Cuốn sách dựng trên giá gỗ",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH76",
+    "name": "Cặp đôi đồng điệu",
+    "type": "Bí mật",
+    "area": "Namecard",
+    "animated": false,
+    "rule": "Số người mà bạn và họ cùng thả tim thẻ tên của nhau",
+    "levels": [
+      1,
+      5,
+      15,
+      25,
+      50
+    ],
+    "art": "Hai nửa trái tim thủy tinh",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH77",
+    "name": "Đại sứ tri thức",
+    "type": "Xếp hạng",
+    "area": "Xếp hạng cộng đồng",
+    "animated": true,
+    "rule": "Số tuần lọt vào 3 hạng đầu bảng Đại sứ tri thức",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Chim bồ câu mang cuộn sách, ánh sáng chạy quanh địa cầu",
+    "scope": "Cần chốt tuần",
+    "rarities": [
+      "Hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "full"
+    ]
+  },
+  {
+    "id": "DH78",
+    "name": "Góp ý đầu tiên",
+    "type": "Đóng góp",
+    "area": "Đánh giá",
+    "animated": false,
+    "rule": "Gửi đánh giá nền tảng",
+    "levels": [
+      1
+    ],
+    "art": "Bút chì và thẻ góp ý",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH79",
+    "name": "Người mở đường",
+    "type": "Đóng góp",
+    "area": "Cộng đồng",
+    "animated": false,
+    "rule": "Số cộng đồng khác nhau có bài viết của bạn",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Cột chỉ đường giữa rừng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH80",
+    "name": "Bàn tròn",
+    "type": "Tính năng",
+    "area": "Cộng đồng",
+    "animated": false,
+    "rule": "Số cộng đồng khác nhau nơi bạn phản hồi bài của người khác",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "art": "Vòng ghế nhiều màu",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH81",
+    "name": "Bạn đọc đồng hành",
+    "type": "Bí mật",
+    "area": "Tài liệu",
+    "animated": false,
+    "rule": "Số tài liệu bạn vừa lưu vừa bình luận",
+    "levels": [
+      1,
+      3,
+      10,
+      15
+    ],
+    "art": "Hai dấu sách lồng nhau",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH82",
+    "name": "Dấu ấn mùa đông",
+    "type": "Giới hạn",
+    "area": "Giáng sinh 2026",
+    "animated": false,
+    "rule": "Số ngày đăng nhập trong sự kiện Phép màu mùa đông",
+    "levels": [
+      3
+    ],
+    "art": "Bông tuyết mở thành tinh thể",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Phổ thông"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH83",
+    "name": "Chòm sao dẫn lối",
+    "type": "Giới hạn",
+    "area": "Arena AS1",
+    "animated": false,
+    "rule": "Lọt vào 20 hạng đầu khi tổng kết mùa AS1",
+    "levels": [
+      1
+    ],
+    "art": "Hai mươi sao nối thành vòm trời",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static"
+    ]
+  },
+  {
+    "id": "DH84",
+    "name": "Ngọn lửa nhiệt huyết",
+    "type": "Bí mật",
+    "area": "Sổ tay khám phá",
+    "animated": false,
+    "rule": "Số tháng có năng lượng mỗi ngày trên lịch năng động",
+    "levels": [
+      1,
+      2,
+      3
+    ],
+    "art": "Lịch tháng được thắp sáng từng ô bằng ngọn lửa cam",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Hiếm",
+      "Siêu hiếm",
+      "Cực phẩm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH85",
+    "name": "Nhanh gọn lẹ",
+    "type": "Tính năng",
+    "area": "Tiến trình",
+    "animated": false,
+    "rule": "Số ngày nhận thêm XP từ thẻ nhân đôi",
+    "levels": [
+      1,
+      3,
+      7
+    ],
+    "art": "Thẻ nhân đôi có cánh và hai vệt sáng xanh",
+    "scope": "Chế độ thử nghiệm",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH86",
+    "name": "Ngôi sao đang lên",
+    "type": "Thành tích",
+    "area": "Bảng tin",
+    "animated": false,
+    "rule": "Tổng lượt đọc cao nhất trên tất cả bài viết của bạn trong 7 ngày liên tiếp",
+    "levels": [
+      50,
+      70,
+      100,
+      150,
+      200
+    ],
+    "art": "Micro thần tượng trên bục sao, bảy tia sáng hình quạt",
+    "scope": "Cần bổ sung dữ liệu",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  },
+  {
+    "id": "DH87",
+    "name": "Mắt nhìn tinh tế",
+    "type": "Tính năng",
+    "area": "Bảng tin",
+    "animated": false,
+    "rule": "Số tác giả khác nhau bạn đã đánh dấu Hữu ích",
+    "levels": [
+      3,
+      10,
+      15,
+      25,
+      50
+    ],
+    "art": "Kính một mắt và dấu tích",
+    "scope": "Hiện trạng",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Phổ thông"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "static"
+    ]
+  },
+  {
+    "id": "DH88",
+    "name": "Kính lúp thần kỳ",
+    "type": "Tính năng",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số câu đã dùng kính lúp trong lượt thi tính điểm",
+    "levels": [
+      10,
+      20,
+      30,
+      40,
+      50
+    ],
+    "art": "Kính lúp và mảnh pha lê",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Phổ thông",
+      "Phổ thông",
+      "Hiếm",
+      "Siêu hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "static"
+    ]
+  },
+  {
+    "id": "DH89",
+    "name": "Thắp đèn tìm ý",
+    "type": "Tính năng",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số câu đã mở gợi ý bằng đèn trong lượt thi tính điểm",
+    "levels": [
+      10,
+      20,
+      30,
+      40,
+      50
+    ],
+    "art": "Đèn dầu bên dấu hỏi",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "static",
+      "light"
+    ]
+  },
+  {
+    "id": "DH90",
+    "name": "Lội ngược dòng",
+    "type": "Thành tích",
+    "area": "Arena",
+    "animated": false,
+    "rule": "Số câu trả lời đúng sau lần thử đầu chưa đúng",
+    "levels": [
+      1,
+      5,
+      10,
+      15,
+      30
+    ],
+    "art": "Cá chép vượt sóng",
+    "scope": "Dữ liệu đã ghi",
+    "rarities": [
+      "Thường",
+      "Thường",
+      "Phổ thông",
+      "Hiếm",
+      "Hiếm"
+    ],
+    "effects": [
+      "static",
+      "static",
+      "static",
+      "light",
+      "light"
+    ]
+  }
+]

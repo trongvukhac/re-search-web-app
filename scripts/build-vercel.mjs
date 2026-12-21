@@ -56,7 +56,7 @@ const html = (await readFile(htmlPath, "utf8"))
   .replace("<head>", '<head><meta name="rs-build" content="' + webBuild + '">');
 await writeFile(htmlPath, html);
 await writeFile(join(assets, "web-build.json"), JSON.stringify({build:webBuild}));
-await writeFile(join(assets, "sw.js"), (await readFile(join(root, "sw.js"), "utf8")).replace("5.3.2-web", webBuild));
+await writeFile(join(assets, "sw.js"), (await readFile(join(root, "sw.js"), "utf8")).replace("5.3.3-web", webBuild));
 await writeFile(join(output, "config.json"), JSON.stringify({
   version: 3,
   routes: [
