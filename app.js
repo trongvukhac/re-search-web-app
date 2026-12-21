@@ -3841,7 +3841,10 @@ let feedBatchCount = 0;
 function syncHomeBackToTopBtn() {
   const btn = $("#homeBackToTopBtn");
   if (!btn) return;
-  const shouldShow = currentActiveRoute === "home" && (feedBatchCount >= 2 || feedRows.length > 5) && window.scrollY > 420;
+  const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+  const onHomeBatch2 = currentActiveRoute === "home" && (feedBatchCount >= 2 || feedRows.length > 5) && scrollTop > 360;
+  const onPostOrForum = (currentActiveRoute === "post-detail" || currentActiveRoute === "forum") && scrollTop > 420;
+  const shouldShow = onHomeBatch2 || onPostOrForum;
   btn.hidden = !shouldShow;
   btn.classList.toggle("is-visible", shouldShow);
 }
@@ -33764,21 +33767,25 @@ window.renderCommModMembers = function () {
       actionsHtml = `
         <button type="button" class="button button-primary button-xs" onclick="approveCommModMember(${comm.id}, ${m.userId})">Duyệt</button>
         <button type="button" class="button button-outline button-xs" onclick="rejectCommModMember(${comm.id}, ${m.userId})">Từ chối</button>`;
-    } else if (!isCreator && m.userId !== session.id && (m.commRole === "member" || comm.isCreator || session.role === "admin")) {
+    } else if (!isCreator && m.userId !== session?.id && (m.commRole === "member" || comm.isCreator || session?.role === "admin")) {
       actionsHtml = `
         <button type="button" class="button button-outline button-xs" onclick="toggleCommModMemberPerm(${comm.id}, ${m.userId}, 'canPost', ${!canPost})">${canPost ? "Tắt đăng bài" : "Cấp đăng bài"}</button>
         <button type="button" class="button button-outline button-xs" onclick="toggleCommModMemberPerm(${comm.id}, ${m.userId}, 'canComment', ${!canComment})">${canComment ? "Tắt bình luận" : "Cấp bình luận"}</button>
         <button type="button" class="button button-quiet button-xs" style="color:var(--error);" onclick="kickCommModMember(${comm.id}, ${m.userId})">Mời ra</button>`;
     }
 
-    if (!isPending && !isCreator && m.userId !== session.id && (comm.isCreator || session.role === "admin") && ["member","moderator"].includes(m.commRole)) {
+    if (!isPending && !isCreator && m.userId !== session?.id && (comm.isCreator || session?.role === "admin") && ["member","moderator"].includes(m.commRole)) {
       actionsHtml += `<button class="button button-outline button-xs" onclick="changeCommRole(${comm.id},${m.userId},${m.commRole === "member"})">${m.commRole === "member" ? "Bổ nhiệm" : "Miễn nhiệm"}</button>`;
     }
+    const ncAttr = m.userId ? `data-namecard-user-id="${m.userId}" style="cursor:pointer;" title="Xem thẻ tên"` : "";
+    const avatarHtml = typeof renderAvatarWithFrame === "function"
+      ? renderAvatarWithFrame(m.avatar || getAvatarEmoji(m.displayName), m.streakTier || 0, false, m.userRole || "member", m.namecardFrame || "none", ncAttr, "avatar-sm")
+      : `<span class="avatar avatar-sm ${getAvatarClass(m.streakTier || 0, false, m.userRole)}" ${ncAttr}>${escapeHTML(m.avatar || getAvatarEmoji(m.displayName))}</span>`;
     return `<div class="comm-mod-member-row">
       <div class="comm-mod-member-info">
-        <span class="avatar avatar-sm">${escapeHTML(m.avatar || getAvatarEmoji(m.displayName))}</span>
+        ${avatarHtml}
         <div>
-          <strong>${escapeHTML(m.displayName)}</strong>
+          <strong class="${getNameClass(m.streakTier || 0)}" ${ncAttr}>${escapeHTML(m.displayName)}</strong>
           <span>${roleLabel}${isPending ? " · Chờ duyệt" : ""}${!canPost ? " · Hạn chế đăng bài" : ""}${!canComment ? " · Hạn chế bình luận" : ""}</span>
         </div>
       </div>

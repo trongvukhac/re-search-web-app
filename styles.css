@@ -51584,8 +51584,11 @@ body:not(.study-zen-fullscreen) #study.page.active-page {
 .comm-mod-member-info {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+}
+.comm-mod-member-info .avatar-sm {
+  flex-shrink: 0;
 }
 .comm-mod-member-info strong { display: block; font-size: 13.5px; }
 .comm-mod-member-info span { display: block; font-size: 11.5px; color: var(--muted); }
