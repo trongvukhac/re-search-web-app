@@ -3922,7 +3922,7 @@ async function refreshFeedActivity() {
         max: 100,
         milestones: [25, 50, 100],
         tone: "energy",
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+        icon: '<svg viewBox="0 0 32 32"><path fill="#178552" d="M15 2h12l-8 11h8L7 31l5-13H5Z"/><path fill="#85df43" d="M15 2h10L9 15H6Z"/><path fill="#45c86a" d="M9 28l5-13h10Z"/></svg>',
       },
       {
         label: "Tự học · phiên",
@@ -3931,7 +3931,7 @@ async function refreshFeedActivity() {
         max: sessionGoal,
         milestones: sessionMarks,
         tone: "study",
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+        icon: '<svg viewBox="0 0 32 32"><rect x="2" y="7" width="28" height="23" rx="11" fill="#e34835"/><path fill="#328348" d="M16 7Q12 2 7 3l5 4-6 4 10-2 9 2-5-4 5-4q-6 0-9 4"/><circle cx="16" cy="19" r="8" fill="#fff6dc"/><path d="M16 14v5l4 2" stroke="#703f32" fill="none" stroke-width="2" stroke-linecap="round"/></svg>',
       },
       {
         label: "Điểm hoạt động",
@@ -3939,7 +3939,7 @@ async function refreshFeedActivity() {
         max: 15,
         milestones: [5, 10, 15],
         tone: "ap",
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 8.3l6-.8Z"/></svg>',
+        icon: '<img src="/public/assets/points/ap.svg" alt="">',
       },
     ];
     const r = 28, cx = 36, cy = 36, startDeg = 215, sweepDeg = 290, gapDeg = 9;
@@ -7508,7 +7508,7 @@ function executeOmniSearch() {
 
   const matchedCommunities = query
     ? (Array.isArray(forumCommunitiesList) ? forumCommunitiesList : []).filter(c =>
-      `${c.name || ""} ${c.slug || ""} ${c.desc || ""} ${c.rules || ""}`.toLowerCase().includes(query)
+      `${c.name || ""} ${c.slug || ""} ${c.desc || ""}`.toLowerCase().includes(query)
     )
     : [];
 
@@ -31501,12 +31501,15 @@ function communityDirectoryCard(c) {
       </footer></article>`;
 }
 
+function visibleCommunity(c) {
+  return !c.isHidden || session?.role === "admin" || c.isManager;
+}
 function renderCommunityDirectory() {
   const filter=$("#directorySubject"), selected=filter.value;
-  const subjects=[...new Set(forumCommunitiesList.map(c=>c.subject).filter(Boolean))].sort();
+  const subjects=[...new Set(forumCommunitiesList.filter(visibleCommunity).map(c=>c.subject).filter(Boolean))].sort();
   filter.replaceChildren(new Option("Tất cả chủ đề",""),...subjects.map(s=>new Option(s,s)));
   filter.value=subjects.includes(selected)?selected:"";
-  const groups=forumCommunitiesList.filter(c=>!filter.value || c.subject===filter.value);
+  const groups=forumCommunitiesList.filter(visibleCommunity).filter(c=>!filter.value || c.subject===filter.value);
   $("#directoryList").innerHTML=groups.map(communityDirectoryCard).join("") || "<p>Chưa có cộng đồng.</p>";
   $("#directoryList").querySelectorAll(".directory-cover").forEach((cover, index) => {
     applyCommunityCover(cover, groups[index]);
@@ -31614,7 +31617,7 @@ function renderForumCommunitiesSidebar() {
   if (!container) return;
 
   const currentTab = activeCommunityTab || "explore";
-  let list = forumCommunitiesList;
+  let list = forumCommunitiesList.filter(visibleCommunity);
   if (currentTab === "joined") {
     list = forumCommunitiesList.filter((c) => c.isMember);
   }
@@ -31731,7 +31734,7 @@ function renderCommunityDetailSidebar(comm) {
   const hasComm = Boolean(comm);
   const forumEl = $("#forum");
   if (forumEl) forumEl.classList.toggle("is-inside-community", hasComm);
-  for (const [id, disp] of [["commTopBreadcrumb","flex"],["commAboutCard","grid"],["commRulesCard","grid"],["commModsCard","grid"]]) {
+  for (const [id, disp] of [["commTopBreadcrumb","flex"],["commAboutCard","grid"],["commModsCard","grid"]]) {
     const el = $("#" + id);
     if (el) el.style.display = hasComm ? disp : "none";
   }
@@ -31748,23 +31751,6 @@ function renderCommunityDetailSidebar(comm) {
   }
   if ($("#commAboutMembers")) $("#commAboutMembers").textContent = (comm.membersCount || 0).toLocaleString("vi-VN");
   if ($("#commAboutPosts")) $("#commAboutPosts").textContent = (comm.postsCount || 0).toLocaleString("vi-VN");
-
-  const rulesEl = $("#commRulesAccordion");
-  if (rulesEl) {
-    const lines = String(comm.rules || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
-    rulesEl.innerHTML = lines.length
-      ? lines.map((line, i) => {
-          const clean = line.replace(/^\d+[\.\)]\s*/, "");
-          const parts = clean.split(/:\s+/);
-          const title = parts[0];
-          const detail = parts.slice(1).join(": ");
-          return `<details class="comm-rule-item" ${i === 0 ? "open" : ""}>
-            <summary><span>${i + 1}. ${escapeHTML(title)}</span></summary>
-            <p>${escapeHTML(detail || clean)}</p>
-          </details>`;
-        }).join("")
-      : `<p class="comm-sidebar-empty">Chưa có nội quy riêng.</p>`;
-  }
 
   const modsEl = $("#commModsList");
   if (modsEl) {
@@ -31907,10 +31893,11 @@ function updateCommunityHeroBanner() {
   const isMember = Boolean(comm.isMember || isManager);
 
   if (editBtn) {
-    editBtn.style.display = isManager ? "inline-flex" : "none";
+    editBtn.style.display = (comm.isManager || isManager) ? "inline-flex" : "none";
   }
 
   if (notifyBtn) {
+    notifyBtn.style.display = "";
     notifyBtn.title = comm.isMuted ? "Bật thông báo bài đăng và cập nhật" : "Tắt thông báo bài đăng và cập nhật";
   }
   if (notifyIcon) {
@@ -31933,6 +31920,8 @@ function updateCommunityHeroBanner() {
       }
       if (leaveBtn) leaveBtn.style.display = "none";
       if (adminTag) adminTag.style.display = "none";
+    } else if (session.role === "admin" && !comm.isMember && !comm.isCreator) {
+      for (const el of [joinBtn, leaveBtn, adminTag, notifyBtn]) if (el) el.style.display = "none";
     } else if (isManager) {
       if (joinBtn) joinBtn.style.display = "none";
       if (leaveBtn) leaveBtn.style.display = "none";
@@ -33516,6 +33505,9 @@ window.openCommunityModPage = function (initialTab = "general") {
   if (privRadio) privRadio.checked = true;
   if ($("#modPrivacyVisible")) $("#modPrivacyVisible").checked = !comm.isHidden;
 
+  _commModMembersData = [];
+  $("#modMembersSearch").value = "";
+  switchCommModMembersSub("all");
   _commModRulesItems = parseCommRulesArray(comm.rules);
   renderCommModRules();
 
@@ -33562,7 +33554,7 @@ function renderCommModPreview() {
       ? (comm.coverImage.startsWith("data:") || comm.coverImage.startsWith("/") ? `url('${comm.coverImage}') center/cover` : comm.coverImage)
       : `linear-gradient(135deg, ${comm.keyColor || "#2f7a5b"}, ${comm.baseColor || "#eef5f1"})`;
     aside.innerHTML = `<div class="comm-mod-preview-card">
-      <p class="eyebrow">XEM TRƯỚC HƯỚNG DẪN CỘNG ĐỒNG</p>
+      <p class="eyebrow">HƯỚNG DẪN · XEM TRƯỚC</p>
       <div class="comm-guide-banner" style="background:${coverBg};">
         <span class="comm-guide-badge">${escapeHTML(comm.avatar || "📚")} re/${escapeHTML(comm.slug)}</span>
       </div>
@@ -33575,17 +33567,17 @@ function renderCommModPreview() {
     const isVisible = $("#modPrivacyVisible")?.checked ?? true;
     const privMap = { public: "Công khai", restricted: "Hạn chế", private: "Riêng tư" };
     aside.innerHTML = `<div class="comm-mod-preview-card">
-      <p class="eyebrow">TRẠNG THÁI HIỆN TẠI</p>
+      <p class="eyebrow">SAU KHI LƯU</p>
       <div class="comm-mod-stat-row"><span>Loại cộng đồng</span><strong>${privMap[priv] || "Công khai"}</strong></div>
-      <div class="comm-mod-stat-row"><span>Hiển thị ở danh sách</span><strong>${isVisible ? "Đang hiển thị" : "Đang ẩn (chỉ qua link)"}</strong></div>
-      <p class="comm-mod-note">Quản trị viên hệ thống (Admin) luôn có quyền xem để hỗ trợ kiểm duyệt mà không để lại dấu vết tham gia.</p>
+      <div class="comm-mod-stat-row"><span>Hiển thị ở danh sách</span><strong>${isVisible ? "Đang hiển thị" : "Chỉ qua đường dẫn"}</strong></div>
+      <p class="comm-mod-note">Ẩn khỏi danh sách không thay đổi quyền đọc bài. Chọn Riêng tư để giới hạn người xem.</p>
     </div>`;
   } else if (_commModActiveTab === "rules") {
     const previewHtml = _commModRulesItems.length
       ? _commModRulesItems.map((r, i) => `<div class="comm-mod-rule-preview"><strong>${i + 1}. ${escapeHTML(r.title || "Nội quy mới")}</strong>${r.description ? `<span>${escapeHTML(r.description)}</span>` : ""}</div>`).join("")
       : `<p class="empty-state">Chưa có nội quy nào.</p>`;
     aside.innerHTML = `<div class="comm-mod-preview-card">
-      <p class="eyebrow">XEM TRƯỚC NỘI QUY</p>
+      <p class="eyebrow">NỘI QUY · NỘI BỘ</p>
       ${previewHtml}
     </div>`;
   } else {
@@ -33662,7 +33654,7 @@ function renderCommModRules() {
       <input type="text" value="${escapeHTML(r.title)}" placeholder="Tiêu đề nội quy..." oninput="updateCommModRuleField(${idx}, 'title', this.value)" />
       <textarea rows="2" placeholder="Mô tả chi tiết (tuỳ chọn)..." oninput="updateCommModRuleField(${idx}, 'description', this.value)">${escapeHTML(r.description || "")}</textarea>
     </div>
-    <button type="button" class="button button-quiet button-xs" style="color:var(--error);" onclick="removeCommModRule(${idx})">Xoá</button>
+    <div class="rule-tools"><button aria-label="Đưa lên" ${idx ? "" : "disabled"} onclick="moveCommRule(${idx},-1)">↑</button><button aria-label="Đưa xuống" ${idx+1===_commModRulesItems.length?"disabled":""} onclick="moveCommRule(${idx},1)">↓</button><button onclick="removeCommModRule(${idx})">Xoá</button></div>
   </div>`).join("");
 }
 
@@ -33679,7 +33671,15 @@ window.addCommModRule = function () {
   renderCommModPreview();
 };
 
+window.moveCommRule = function(i, step) {
+  const list = _commModRulesItems;
+  if (!list[i+step]) return;
+  [list[i],list[i+step]] = [list[i+step],list[i]];
+  renderCommModRules();
+  renderCommModPreview();
+};
 window.removeCommModRule = function (idx) {
+  if (_commModRulesItems[idx].title && !confirm("Xoá nội quy này khỏi bản chỉnh sửa?")) return;
   _commModRulesItems.splice(idx, 1);
   renderCommModRules();
   renderCommModPreview();
@@ -33691,7 +33691,9 @@ window.saveCommModRules = async function () {
   const cleaned = _commModRulesItems
     .map(r => ({ title: (r.title || "").trim(), description: (r.description || "").trim() }))
     .filter(r => r.title);
-  const rulesText = cleaned.map((r, i) => `${i + 1}. ${r.title}${r.description ? ` — ${r.description}` : ""}`).join("\n");
+  if (cleaned.length !== _commModRulesItems.length) return toast("Hãy nhập tiêu đề cho từng nội quy.");
+  const rulesText = JSON.stringify(cleaned);
+  if (rulesText.length > 3000) return toast("Nội quy quá dài. Hãy rút gọn trước khi lưu.");
   try {
     const res = await requestAPI(`/api/communities/${comm.id}/mod-settings`, {
       method: "POST",
@@ -33718,7 +33720,10 @@ async function loadCommModMembers() {
   if (listEl) listEl.innerHTML = `<p class="empty-state">Đang tải danh sách thành viên...</p>`;
   try {
     const data = await requestAPI(`/api/communities/${comm.id}/members`);
-    _commModMembersData = Array.isArray(data.members) ? data.members : [];
+    if (comm.slug !== currentForumCommunitySlug) return;
+    _commModMembersData = [...(data.members || []), ...(data.pendingMembers || [])].map(m => ({
+      ...m, canPost: Number(m.canPost ?? true), canComment: Number(m.canComment ?? true)
+    }));
     renderCommModMembers();
     renderCommModPreview();
   } catch (err) {
@@ -33734,10 +33739,12 @@ window.renderCommModMembers = function () {
 
   let list = _commModMembersData.filter((m) => {
     if (q && !(m.displayName || "").toLowerCase().includes(q)) return false;
+    if (_commModMembersSub === "pending") return m.status === "pending";
+    if (_commModMembersSub === "staff") return m.isCreator || ["moderator","admin"].includes(m.commRole);
     if (_commModMembersSub === "restricted") {
       return m.status === "active" && (m.canPost === 0 || m.canComment === 0);
     }
-    return true;
+    return m.status === "active";
   });
 
   if (!list.length) {
@@ -33750,20 +33757,23 @@ window.renderCommModMembers = function () {
     const isPending = m.status === "pending";
     const canPost = m.canPost !== 0;
     const canComment = m.canComment !== 0;
-    const roleLabel = isCreator ? "Người sáng lập" : m.commRole === "admin" ? "Quản trị viên" : m.commRole === "moderator" ? "Mod" : "Thành viên";
+    const roleLabel = isCreator ? "Người sáng lập" : m.commRole === "admin" ? "Quản trị viên" : m.commRole === "moderator" ? "Điều hành viên" : "Thành viên";
 
     let actionsHtml = "";
     if (isPending) {
       actionsHtml = `
         <button type="button" class="button button-primary button-xs" onclick="approveCommModMember(${comm.id}, ${m.userId})">Duyệt</button>
         <button type="button" class="button button-outline button-xs" onclick="rejectCommModMember(${comm.id}, ${m.userId})">Từ chối</button>`;
-    } else if (!isCreator) {
+    } else if (!isCreator && m.userId !== session.id && (m.commRole === "member" || comm.isCreator || session.role === "admin")) {
       actionsHtml = `
         <button type="button" class="button button-outline button-xs" onclick="toggleCommModMemberPerm(${comm.id}, ${m.userId}, 'canPost', ${!canPost})">${canPost ? "Tắt đăng bài" : "Cấp đăng bài"}</button>
         <button type="button" class="button button-outline button-xs" onclick="toggleCommModMemberPerm(${comm.id}, ${m.userId}, 'canComment', ${!canComment})">${canComment ? "Tắt bình luận" : "Cấp bình luận"}</button>
         <button type="button" class="button button-quiet button-xs" style="color:var(--error);" onclick="kickCommModMember(${comm.id}, ${m.userId})">Mời ra</button>`;
     }
 
+    if (!isPending && !isCreator && m.userId !== session.id && (comm.isCreator || session.role === "admin") && ["member","moderator"].includes(m.commRole)) {
+      actionsHtml += `<button class="button button-outline button-xs" onclick="changeCommRole(${comm.id},${m.userId},${m.commRole === "member"})">${m.commRole === "member" ? "Bổ nhiệm" : "Miễn nhiệm"}</button>`;
+    }
     return `<div class="comm-mod-member-row">
       <div class="comm-mod-member-info">
         <span class="avatar avatar-sm">${escapeHTML(m.avatar || getAvatarEmoji(m.displayName))}</span>
@@ -33777,6 +33787,14 @@ window.renderCommModMembers = function () {
   }).join("");
 };
 
+window.changeCommRole = async (id, uid, promote) => {
+  const member = _commModMembersData.find(m => m.userId === uid);
+  if (!member || !confirm((promote ? "Bổ nhiệm điều hành viên" : "Miễn nhiệm điều hành viên") + " — " + member.displayName + "?")) return;
+  try {
+    await requestAPI(`/api/communities/${id}/members/${uid}/role`, {method:"POST",body:JSON.stringify({role:promote?"moderator":"member"})});
+    await loadCommModMembers();
+  } catch(e) { toast(e.message); }
+};
 window.toggleCommModMemberPerm = async function (commId, userId, field, nextVal) {
   const m = _commModMembersData.find(x => x.userId === userId);
   const body = {
@@ -33911,7 +33929,7 @@ function getVnTimeParts() {
 
 function getHomeComposePrompt(rawName) {
   const clean = String(rawName || "").trim();
-  const displayName = clean ? clean.split(/\s+/).slice(-1)[0] : "bạn";
+  const displayName = clean || "bạn";
   const { dateKey, hour, minute, weekday } = getVnTimeParts();
   const totalMin = hour * 60 + minute;
 
@@ -34323,7 +34341,7 @@ window.openProposeTopicFromSubmit = function () {
 window.openChooseCommunityModal = async function () {
   const modal = $("#chooseCommunityModal");
   if (!modal) return;
-  if ((!forumCommunitiesList || !forumCommunitiesList.length) && typeof loadForumCommunities === "function") {
+  if (typeof loadForumCommunities === "function") {
     await loadForumCommunities().catch(() => { });
   }
   if ($("#chooseCommunitySearch")) $("#chooseCommunitySearch").value = "";
@@ -34359,7 +34377,7 @@ window.renderChooseCommunityList = function () {
 
   html += matched.map((c) => {
     const isSelected = String(c.id) === String(currentId);
-    const members = Number(c.memberCount || 0).toLocaleString("vi-VN");
+    const members = Number(c.membersCount ?? c.memberCount ?? 0).toLocaleString("vi-VN");
     return `<button type="button" class="choose-comm-item ${isSelected ? "is-selected" : ""}" onclick="selectSubmitCommunity(${c.id})">
       <span class="choose-comm-avatar" style="${c.keyColor ? `background:${escapeHTML(c.keyColor)}22;color:${escapeHTML(c.keyColor)}` : ""}">${escapeHTML(c.avatar || "📚")}</span>
       <div class="choose-comm-meta">
@@ -34430,19 +34448,6 @@ function renderSubmitCommunityInfoCard() {
     ? `background-image: url('${escapeHTML(comm.coverImage)}'); background-size: cover; background-position: center;`
     : `background: linear-gradient(135deg, ${escapeHTML(keyColor)}, color-mix(in srgb, ${escapeHTML(keyColor)} 45%, #0f172a));`;
 
-  let rulesList = [];
-  try {
-    rulesList = Array.isArray(comm.rules) ? comm.rules : (typeof comm.rules === "string" && comm.rules.trim() ? JSON.parse(comm.rules) : []);
-  } catch {
-    rulesList = [];
-  }
-  const rulesHtml = rulesList.length
-    ? rulesList.map((r, i) => `<details ${i === 0 ? "open" : ""}>
-        <summary>${i + 1}. ${escapeHTML(r.title || r)}</summary>
-        ${r.description ? `<p>${escapeHTML(r.description)}</p>` : ""}
-      </details>`).join("")
-    : `<p class="submit-comm-no-rules">Cộng đồng chưa thiết lập nội quy riêng. Hãy tuân thủ quy tắc chung của RE:SEARCH.</p>`;
-
   card.style.setProperty("--comm-key", keyColor);
   card.innerHTML = `<div class="submit-comm-banner" style="${coverStyle}"></div>
     <div class="submit-comm-info-body">
@@ -34455,12 +34460,8 @@ function renderSubmitCommunityInfoCard() {
       </div>
       <p class="submit-comm-info-desc">${escapeHTML(comm.description || "Không gian trao đổi học thuật chuyên đề.")}</p>
       <div class="submit-comm-stats">
-        <div><strong>${Number(comm.memberCount || 0).toLocaleString("vi-VN")}</strong><span>Thành viên</span></div>
-        <div><strong>${Number(comm.postCount || 0).toLocaleString("vi-VN")}</strong><span>Bài đăng</span></div>
-      </div>
-      <div class="submit-comm-rules">
-        <p class="eyebrow">NỘI QUY re/${escapeHTML(comm.slug)}</p>
-        ${rulesHtml}
+        <div><strong>${Number(comm.membersCount ?? comm.memberCount ?? 0).toLocaleString("vi-VN")}</strong><span>Thành viên</span></div>
+        <div><strong>${Number(comm.postsCount ?? comm.postCount ?? 0).toLocaleString("vi-VN")}</strong><span>Bài đăng</span></div>
       </div>
     </div>`;
 }

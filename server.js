@@ -3293,6 +3293,7 @@ function listPosts(viewer, search = "", communityFilter = null, page = null, min
     params.push(cf, Number(cf) || 0);
   }
 
+  if (!commFilterSql && !mineOnly && !isAdminOrTa) commFilterSql = " AND COALESCE(comm.is_hidden,0)=0";
   if (mineOnly) {
     if (viewerId === null) return [];
     commFilterSql += " AND p.author_id = ?";
@@ -5922,7 +5923,7 @@ async function api(request, response, url) {
       .filter(r => {
         const isMember = r.userRole != null && r.memberStatus === 'active';
         const isCreator = viewerId != null && viewerId === r.creatorId;
-        const isCommAdmin = r.userRole === 'admin';
+        const isCommAdmin = isMember && ['admin','moderator'].includes(r.userRole);
         const isManager = Boolean(isCreator || isCommAdmin || isAdminOrTa);
         if (r.isHidden && !isManager && !isMember) return false;
         return true;
@@ -5931,7 +5932,7 @@ async function api(request, response, url) {
       const isMember = r.userRole != null && r.memberStatus === 'active';
       const isPending = r.userRole != null && r.memberStatus === 'pending';
       const isCreator = viewerId != null && viewerId === r.creatorId;
-      const isCommAdmin = r.userRole === 'admin';
+      const isCommAdmin = isMember && ['admin','moderator'].includes(r.userRole);
       const isManager = Boolean(isCreator || isCommAdmin || isAdminOrTa);
 
       return {
@@ -5945,7 +5946,7 @@ async function api(request, response, url) {
         createdAt: r.createdAt || null,
         avatar: r.avatar || "📚",
         privacy: r.privacy,
-        rules: r.rules || "",
+        rules: isManager ? (r.rules || "") : "",
         guide: r.guide || "",
         isHidden: Boolean(r.isHidden),
         status: r.status || "active",
@@ -6005,7 +6006,7 @@ async function api(request, response, url) {
     const isMember = comm.userRole != null && comm.memberStatus === 'active';
     const isPending = comm.userRole != null && comm.memberStatus === 'pending';
     const isCreator = viewerId != null && viewerId === comm.creatorId;
-    const isCommAdmin = comm.userRole === 'admin';
+    const isCommAdmin = isMember && ['admin','moderator'].includes(comm.userRole);
     const isManager = Boolean(isCreator || isCommAdmin || isAdminOrTa);
     const canView = comm.privacy !== "private" || isMember || isManager || isAdminOrTa;
 
@@ -6024,7 +6025,7 @@ async function api(request, response, url) {
         createdAt: comm.createdAt || null,
         avatar: comm.avatar || "📚",
         privacy: comm.privacy,
-        rules: comm.rules || "",
+        rules: isManager ? (comm.rules || "") : "",
         guide: comm.guide || "",
         isHidden: Boolean(comm.isHidden),
         status: comm.status || "active",
@@ -6335,7 +6336,8 @@ async function api(request, response, url) {
       return json(response, 200, { ok: true, privacy: nextPrivacy, isHidden: Boolean(nextHidden) });
     }
     if (section === "rules") {
-      const nextRules = typeof rules === "string" ? rules.trim().slice(0, 3000) : (comm.rules || "");
+      if (typeof rules !== "string" || rules.length > 3000) return error(response, 400, "Nội quy quá dài. Vui lòng rút gọn.");
+      const nextRules = rules.trim();
       db.prepare("UPDATE communities SET rules = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
         .run(nextRules, commId);
       return json(response, 200, { ok: true, rules: nextRules });
@@ -6426,7 +6428,7 @@ async function api(request, response, url) {
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
 
-    const isManager = Boolean(viewer && (viewer.role === "admin" || viewer.role === "ta" || comm.creator_id === viewer.id));
+    const isManager = Boolean(viewer && (viewer.role === "admin" || comm.creator_id === viewer.id || isCommunityStaff(commId, viewer.id)));
 
     if (comm.privacy === "private" && !isManager) {
       const isMember = viewerId ? db.prepare("SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ? AND status = 'active'").get(commId, viewerId) : false;
@@ -6483,7 +6485,7 @@ async function api(request, response, url) {
 
     return json(response, 200, {
       members: activeMembers,
-      pendingMembers,
+      pendingMembers: isManager ? pendingMembers : [],
       isManager,
       commPrivacy: comm.privacy,
       commStatus: comm.status,
@@ -6491,6 +6493,25 @@ async function api(request, response, url) {
       totalCount: activeMembers.length,
       pendingCount: pendingMembers.length
     });
+  }
+
+  function isCommunityStaff(id, uid) {
+    return Boolean(db.prepare("SELECT 1 FROM community_members WHERE community_id=? AND user_id=? AND status='active' AND role IN ('admin','moderator')").get(id, uid));
+  }
+
+  const roleChange = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/role$/);
+  if (method === "POST" && roleChange) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const [, id, uid] = roleChange.map(Number);
+    const { role } = await readJSON(request);
+    const comm = db.prepare("SELECT creator_id FROM communities WHERE id=?").get(id);
+    if (!comm || (user.role !== "admin" && user.id !== comm.creator_id) || uid === user.id || uid === comm.creator_id)
+      return error(response, 403, "Bạn không thể thay đổi vai trò này.");
+    if (!["member","moderator"].includes(role)) return error(response, 400, "Vai trò không hợp lệ.");
+    const result = db.prepare("UPDATE community_members SET role=? WHERE community_id=? AND user_id=? AND status='active' AND role IN ('member','moderator')").run(role,id,uid);
+    if (!result.changes) return error(response, 400, "Hãy chọn thành viên đang hoạt động.");
+    return json(response, 200, {ok:true});
   }
 
   const kickMatch = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/kick$/);
@@ -6502,7 +6523,9 @@ async function api(request, response, url) {
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
 
-    const isManager = user.role === "admin" || comm.creator_id === user.id;
+    const isManager = user.role === "admin" || comm.creator_id === user.id ||
+      (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
+    if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
     if (!isManager) {
       return error(response, 403, "Bạn không có quyền mời thành viên rời cộng đồng.");
     }
@@ -6532,7 +6555,9 @@ async function api(request, response, url) {
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
 
-    const isManager = user.role === "admin" || comm.creator_id === user.id;
+    const isManager = user.role === "admin" || comm.creator_id === user.id ||
+      (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
+    if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
     if (!isManager) {
       return error(response, 403, "Bạn không có quyền thay đổi quyền hạn thành viên.");
     }
@@ -6557,7 +6582,9 @@ async function api(request, response, url) {
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
 
-    const isManager = user.role === "admin" || comm.creator_id === user.id;
+    const isManager = user.role === "admin" || comm.creator_id === user.id ||
+      (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
+    if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
     if (!isManager) {
       return error(response, 403, "Bạn không có quyền phê duyệt thành viên.");
     }
@@ -6568,7 +6595,7 @@ async function api(request, response, url) {
         status = 'active',
         can_post = ?,
         can_comment = ?
-      WHERE community_id = ? AND user_id = ?
+      WHERE community_id = ? AND user_id = ? AND status = 'pending'
     `).run(canPost === false ? 0 : 1, canComment === false ? 0 : 1, commId, targetUserId);
 
     createNotification(
@@ -6593,7 +6620,9 @@ async function api(request, response, url) {
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
 
-    const isManager = user.role === "admin" || comm.creator_id === user.id;
+    const isManager = user.role === "admin" || comm.creator_id === user.id ||
+      (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
+    if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
     if (!isManager) {
       return error(response, 403, "Bạn không có quyền từ chối yêu cầu.");
     }

@@ -77,6 +77,7 @@ async function main() {
   await api("/api/health");
   assert.equal((await api("/api/competition/as1-recap")).me,null);
   await api("/api/me/achievements",null,401);
+  assert.deepEqual((await api("/api/posts?mine=1")).posts, []);
   const html = await api("/");
   assert.equal(html.includes("journey.js"), progress.enabled);
   if (progress.enabled) {
@@ -534,6 +535,8 @@ async function main() {
   await api("/api/posts", postBody, 201);
   await api("/api/posts", { ...postBody, title: "Bài kiểm tra tích luỹ thứ hai" }, 201);
   await api("/api/posts", { ...postBody, title: "Bài kiểm tra vượt trần bài viết" }, 201);
+  const ownPosts = (await api("/api/posts?mine=1")).posts;
+  assert.ok(ownPosts.length >= 3 && ownPosts.every(post => post.isAuthor));
   assert.equal(p().today, 10);
   assert.equal(p().rp, savedRP + 165);
   assert.equal(p().xp, 1100);
