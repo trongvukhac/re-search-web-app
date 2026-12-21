@@ -5962,8 +5962,8 @@ async function api(request, response, url) {
         isManager,
         userRole: r.userRole || null,
         memberStatus: r.memberStatus || null,
-        canPost: isManager || (isMember && r.userCanPost !== 0),
-        canComment: isManager || (isMember && r.userCanComment !== 0),
+        canPost: isCreator ? true : ((r.userRole != null && r.userCanPost === 0) ? false : (isManager || (isMember && r.userCanPost !== 0))),
+        canComment: isCreator ? true : ((r.userRole != null && r.userCanComment === 0) ? false : (isManager || (isMember && r.userCanComment !== 0))),
         isMuted: Boolean(r.isMuted),
         canView: r.privacy !== "private" || isMember || isManager || isAdminOrTa,
         membersPreview: getCommunityMembersPreview(r.id, r.creatorId),
@@ -6041,8 +6041,8 @@ async function api(request, response, url) {
         isManager,
         userRole: comm.userRole || null,
         memberStatus: comm.memberStatus || null,
-        canPost: isManager || (isMember && comm.userCanPost !== 0),
-        canComment: isManager || (isMember && comm.userCanComment !== 0),
+        canPost: isCreator ? true : ((comm.userRole != null && comm.userCanPost === 0) ? false : (isManager || (isMember && comm.userCanPost !== 0))),
+        canComment: isCreator ? true : ((comm.userRole != null && comm.userCanComment === 0) ? false : (isManager || (isMember && comm.userCanComment !== 0))),
         isMuted: Boolean(comm.isMuted),
         canView,
         membersPreview: getCommunityMembersPreview(comm.id, comm.creatorId),
@@ -6739,18 +6739,19 @@ async function api(request, response, url) {
         if (comm.status === "dissolving") {
           return error(response, 400, "Cộng đồng đã giải tán, không thể đăng bài thảo luận mới.");
         }
-        const isPrivileged = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id;
+        const isCommCreator = comm.creator_id === user.id;
+        const isPrivileged = user.role === "admin" || user.role === "ta" || isCommCreator;
         const memRecord = db.prepare("SELECT status, can_post FROM community_members WHERE community_id = ? AND user_id = ?").get(comm.id, user.id);
 
+        if (!isCommCreator && memRecord && memRecord.can_post === 0) {
+          return error(response, 403, "Bạn đã bị hạn chế quyền đăng bài trong cộng đồng này.");
+        }
         if (comm.privacy === "private") {
           if (!isPrivileged && (!memRecord || memRecord.status !== "active")) {
             return error(response, 403, "Bạn chưa phải thành viên chính thức của cộng đồng riêng tư này.");
           }
-          if (!isPrivileged && memRecord && memRecord.can_post === 0) {
-            return error(response, 403, "Bạn chưa được quản trị viên cấp quyền đăng bài trong cộng đồng này.");
-          }
         } else if (comm.privacy === "restricted") {
-          if (!isPrivileged && (!memRecord || memRecord.status !== "active" || memRecord.can_post === 0)) {
+          if (!isPrivileged && (!memRecord || memRecord.status !== "active")) {
             return error(response, 403, "Cộng đồng ở chế độ Hạn chế: Bạn cần tham gia và được quản trị viên cấp quyền đăng bài.");
           }
         }
@@ -7035,17 +7036,18 @@ async function api(request, response, url) {
         if (comm.status === "dissolving") {
           return error(response, 400, "Cộng đồng đã giải tán, không thể gửi phản hồi mới.");
         }
-        const isPrivileged = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id;
+        const isCommCreator = comm.creator_id === user.id;
+        const isPrivileged = user.role === "admin" || user.role === "ta" || isCommCreator;
         const memRecord = db.prepare("SELECT status, can_comment FROM community_members WHERE community_id = ? AND user_id = ?").get(comm.id, user.id);
+        if (!isCommCreator && memRecord && memRecord.can_comment === 0) {
+          return error(response, 403, "Bạn đã bị hạn chế quyền thảo luận/bình luận trong cộng đồng này.");
+        }
         if (comm.privacy === "private") {
           if (!isPrivileged && (!memRecord || memRecord.status !== "active")) {
             return error(response, 403, "Bạn cần là thành viên chính thức của cộng đồng riêng tư để thảo luận.");
           }
-          if (!isPrivileged && memRecord && memRecord.can_comment === 0) {
-            return error(response, 403, "Bạn chưa được quản trị viên cấp quyền thảo luận trong cộng đồng này.");
-          }
         } else if (comm.privacy === "restricted") {
-          if (!isPrivileged && (!memRecord || memRecord.status !== "active" || memRecord.can_comment === 0)) {
+          if (!isPrivileged && (!memRecord || memRecord.status !== "active")) {
             return error(response, 403, "Cộng đồng ở chế độ Hạn chế: Bạn cần tham gia và được cấp quyền thảo luận.");
           }
         }
