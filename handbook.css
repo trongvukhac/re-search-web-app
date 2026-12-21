@@ -1,7 +1,4 @@
-/* ==========================================================================
-   SỔ TAY NĂNG ĐỘNG — BENTO HUB, LỊCH 6 TUẦN, TÚI ĐỒ Ô VUÔNG, RƯƠNG & ARENA
-   100% Thuần Việt · 100% Biểu tượng SVG tự thiết kế · Desktop 1 màn hình
-   ========================================================================== */
+
 
 :root {
   --hb-card-bg: #ffffff;
@@ -32,9 +29,6 @@ body.dark-theme,
   --hb-cal-text: #f0f5fb;
 }
 
-/* ==========================================================================
-   1. TRANG CHỦ: GIỚI THIỆU VÀ BANNER
-   ========================================================================== */
 .home-hero.home-hero-2col {
   --home-hero-background: linear-gradient(110deg, #0b2e34 45%, #103d40);
   --home-hero-radius: clamp(20px, 3vw, 38px);
@@ -136,7 +130,6 @@ body.dark-theme,
   }
 }
 
-/* Lối tắt nằm cùng hàng với ô tìm kiếm trên desktop. */
 @media (min-width: 861px) {
   .home-search-actions-row > .hero-actions-mobile { display: none !important; }
   .home-search-actions-row {
@@ -203,9 +196,6 @@ body.dark-theme,
   transition: width 0.35s ease;
 }
 
-/* ==========================================================================
-   2. TRANG SỔ TAY NĂNG ĐỘNG (#handbook) — DESKTOP 1 MÀN HÌNH, LỊCH DÀI ĐỦ 6 TUẦN
-   ========================================================================== */
 #handbook.page,
 #handbook.page.active-page {
   max-width: 1380px !important;
@@ -244,6 +234,7 @@ body.dark-theme,
   min-height: 0;
 }
 .hb-exchange-banner-card {
+  overflow-y: auto;
   width: 100%;
   aspect-ratio: 16 / 9;
   flex-shrink: 0;
@@ -366,15 +357,13 @@ html.dark-theme .hb-exchange-banner-card {
   white-space: nowrap;
 }
 
-/* --- LỊCH NĂNG ĐỘNG --- */
-
 .hb-bento-card.hb-area-streak {
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
 :is(.hb-area-streak, .nc-showcase, .nc-mini-calendar)[data-streak-tier] {
-  /* Các tông chính lấy từ ngọn lửa của từng bậc chuỗi. */
+
   --hb-streak-deep: #0e3324;
   --hb-streak-main: #2d7a58;
   --hb-streak-flare: #52b788;
@@ -668,8 +657,6 @@ html.dark-theme .hb-exchange-banner-card {
   cursor: wait;
 }
 
-/* --- Ô 2: SỔ TAY NĂNG ĐỘNG THU HẸP & THAY CHỮ NL/Đ BẰNG ICON --- */
-
 .hb-space-tabs {
   display: flex;
   align-items: center;
@@ -827,7 +814,6 @@ html.dark-theme .hb-space-tab.active {
   color: #ffffff;
 }
 
-/* --- Ô 3: KHUNG NHÂN VẬT SẠCH HOÀN TOÀN KHÔNG CHỮ (NỀN XANH ĐẬM ĐẶC TRƯNG) --- */
 .hb-area-character {
   background: linear-gradient(155deg, #0b3b2c 0%, #104e3b 58%, #08291f 100%) !important;
   border: 1px solid rgba(134, 239, 172, 0.22) !important;
@@ -835,7 +821,6 @@ html.dark-theme .hb-space-tab.active {
   padding: 0;
 }
 
-/* --- Ô 4: RƯƠNG MAY MẮN + XEM TỶ LỆ + TÚI ĐỒ Ô VUÔNG NHỎ --- */
 .hb-chest-card .hb-chest-panel { padding: 0; border: none; background: transparent; gap: 6px; }
 .hb-inv-card .hb-inventory-corner { flex: 1; min-height: 0; justify-content: center; gap: 6px; }
 
@@ -965,7 +950,6 @@ html.dark-theme .hb-admin-key-btn {
   color: #fbbf24;
 }
 
-/* TÚI ĐỒ Ô VUÔNG NHỎ GỌN (CHỈ ICON + SỐ LƯỢNG GÓC DƯỚI PHẢI) */
 .hb-inventory-corner {
   flex: 0 0 auto;
   min-height: 0;
@@ -1041,7 +1025,6 @@ html.dark-theme .hb-inv-shield-sync {
   transform: translateY(-2px);
 }
 
-/* 4 loại độ hiếm: Thường (common) | Phổ thông (rare) | Hiếm (epic) | Siêu hiếm (legendary) */
 .hb-inv-slot.rarity-common { border-color: rgba(100, 116, 139, 0.35); background: var(--hb-surface-soft); }
 .hb-inv-slot.rarity-rare { border-color: rgba(37, 99, 235, 0.55); background: linear-gradient(180deg, rgba(37, 99, 235, 0.11), var(--hb-surface-soft)); }
 .hb-inv-slot.rarity-epic { border-color: rgba(147, 51, 234, 0.62); background: linear-gradient(180deg, rgba(147, 51, 234, 0.13), var(--hb-surface-soft)); }
@@ -1074,7 +1057,6 @@ html.dark-theme .hb-inv-shield-sync {
   text-align: center;
 }
 
-/* --- Ô 5: ĐẤU TRƯỜNG ARENA TRỰC TIẾP LÀM Ô BENTO (KHÔNG KHUNG CHỨA BAO NGOÀI) --- */
 #weeklyCompetitionModule.hb-area-showcase {
   grid-column: 5 / 13;
   grid-row: 2;
@@ -1133,9 +1115,6 @@ html.dark-theme .hb-event-tag {
   color: #fbbf24;
 }
 
-/* ==========================================================================
-   3. MODAL CHI TIẾT, BẢNG TỶ LỆ RƯƠNG & MỞ RƯƠNG HOÀNH TRÁNG
-   ========================================================================== */
 .hb-dialog {
   border: 1px solid var(--hb-card-border);
   border-radius: 22px;
@@ -1290,7 +1269,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
   white-space: nowrap;
 }
 
-/* MODAL MỞ RƯƠNG */
 .hb-chest-dialog {
   max-width: 720px;
   width: 94vw;
@@ -1560,9 +1538,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
   }
 }
 
-/* ==========================================================================
-   4. VẬT PHẨM ARENA TRONG TRẬN & CHỌN TRANG BỊ ĐẦU CHẶNG
-   ========================================================================== */
 .arena-loadout-box {
   margin-top: 10px;
   padding: 11px 13px;
@@ -1827,9 +1802,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
   color: #ffffff;
 }
 
-/* ==========================================================================
-   5. RESPONSIVE MOBILE & TABLET — XẾP 1 HÀNG DỌC ĐỀU RỘNG 100%
-   ========================================================================== */
 @media (max-width: 860px) {
   #handbook.page,
   #handbook.page.active-page {
@@ -1944,10 +1916,6 @@ html.dark-theme .hb-rarity-pill-legendary { color: #fcd34d; }
   }
 }
 
-
-/* ==========================================================================
-   6. HIỆU ỨNG PHÁT HIỆN & LOẠI ĐÁP ÁN SAI KHI DÙNG KÍNH LÚP TRONG ĐẤU TRƯỜNG
-   ========================================================================== */
 @keyframes hbEliminateScan {
   0% {
     transform: scale(1);
@@ -2010,10 +1978,6 @@ html.dark-theme .quiz-option-btn.opt-eliminated::after {
   animation: hbEliminateScan 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-
-/* ==========================================================================
-   7. PHẨM CHẤT THẦN THOẠI (ĐỎ), THEO DÕI LƯỢT MỞ RƯƠNG & PHÂN TÁCH TÚI ĐỒ
-   ========================================================================== */
 .hb-inv-slot.rarity-mythic {
   border-color: rgba(239, 68, 68, 0.72) !important;
   background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(220, 38, 38, 0.05)) !important;
@@ -2074,10 +2038,6 @@ html.dark-theme .hb-chest-track-strip {
   font-size: 12px;
 }
 
-
-/* ==========================================================================
-   8. HOẠT ẢNH TRUY CẬP SỔ TAY KHÁM PHÁ & THANH NĂNG LƯỢNG ĐỘNG
-   ========================================================================== */
 @keyframes hbBentoCardIn {
   0% {
     opacity: 0;
@@ -2143,10 +2103,6 @@ html.dark-theme .hb-chest-track-strip {
   }
 }
 
-
-/* ==========================================================================
-   9. ĐỔI THƯỞNG GIỚI HẠN (BANNER 16:9 + MODAL NẤM THẦN KỲ 30 NGÀY)
-   ========================================================================== */
 .hb-ex-banner-copy {
   display: flex;
   flex-direction: column;
@@ -2185,7 +2141,11 @@ dialog.hb-exchange-dialog {
   border-radius: 26px;
   background: linear-gradient(145deg, #dcfce7 0%, #c6f6d5 100%);
   color: #14532d;
-  overflow: hidden;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: 0 24px 60px rgba(6, 78, 59, 0.28);
 }
 html.dark-theme dialog.hb-exchange-dialog {
@@ -2215,6 +2175,7 @@ html.dark-theme dialog.hb-exchange-dialog {
   gap: 12px;
 }
 .hb-exchange-token-pill {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2390,6 +2351,7 @@ html.dark-theme .hb-rar-mythic { color: #f87171; }
     flex-wrap: wrap;
     justify-content: center;
   }
+  .hb-token-label,
   .hb-exchange-head-spacer {
     display: none;
   }
@@ -2487,7 +2449,7 @@ body:has(#bookReaderModal[open]) .hb-floating-tracker {
 }
 .hb-floating-tracker.is-open .hb-tracker-panel { transform: translate(0, -50%); }
 .hb-floating-tracker.is-open .hb-tracker-handle { opacity: 0; pointer-events: none; }
-/* A left-docked tracker opens inward from the left edge on every screen size. */
+
 .hb-floating-tracker[data-side="left"] .hb-tracker-handle {
   right: auto;
   left: 0;
@@ -2604,27 +2566,31 @@ body:has(#bookReaderModal[open]) .hb-floating-tracker {
   color: #ffffff;
 }
 .hb-tracker-tasks svg:not(.hb-task-status svg) { width: 20px; height: 20px; flex-shrink: 0; }
+.hb-task-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.hb-task-heading .hb-task-name {
+  white-space: normal;
+}
 .hb-task-prog-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  border: 1px solid rgba(110, 125, 115, 0.45);
-  border-radius: 50%;
-  font-size: 11px;
-  color: #77827a;
-  padding: 1px 6px;
-  border-radius: 999px;
   font-size: 10px;
-  font-weight: 700;
-  background: rgba(128, 145, 132, 0.14);
+  line-height: 1.25;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--muted, #64748b);
+}
+.hb-task-info .hb-task-rewards {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 .hb-tracker-task.is-complete { color: #18834a; font-weight: 700; }
 .hb-tracker-task.is-complete > b { color: #fff; background: #22a85a; border-color: #22a85a; }
 .hb-tracker-tasks svg { width: 20px; height: 20px; flex-shrink: 0; }
 .hb-task-prog-pill.is-done {
-  background: rgba(22, 163, 74, 0.14);
   color: #16a34a;
 }
 .hb-tracker-open-btn {
@@ -2642,7 +2608,6 @@ body:has(#bookReaderModal[open]) .hb-floating-tracker {
 }
 .hb-tracker-open-btn:hover { background: rgba(22, 163, 74, 0.18); }
 
-/* Dark mode for Floating Mini Handbook */
 html.dark-theme .hb-floating-tracker,
 body.dark-theme .hb-floating-tracker { color: #e2e8f0; }
 html.dark-theme .hb-tracker-handle,
@@ -2699,7 +2664,6 @@ body.dark-theme .hb-tracker-open-btn {
 html.dark-theme .hb-tracker-open-btn:hover,
 body.dark-theme .hb-tracker-open-btn:hover { background: rgba(34, 197, 94, 0.25); }
 
-/* Nhiệm vụ đặc biệt & Nhiệm vụ sự kiện */
 .hb-special-quest { margin: 10px 0 12px; padding: 12px 14px; border: 1px solid rgba(245, 158, 11, 0.55); border-radius: 16px; background: linear-gradient(120deg, rgba(255, 247, 210, 0.92), rgba(255, 255, 255, 0.86) 48%, rgba(220, 252, 231, 0.8)); box-shadow: 0 7px 20px rgba(180, 115, 15, 0.12), inset 0 0 18px rgba(255, 255, 255, 0.65); }
 .hb-tasks-grid > .hb-special-quest { grid-column: 1 / -1; margin: 2px 0 4px; }
 .hb-special-quest-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
@@ -2717,7 +2681,6 @@ body.dark-theme .hb-tracker-open-btn:hover { background: rgba(34, 197, 94, 0.25)
 .hb-special-reroll { flex: 0 0 auto; padding: 5px 8px; border: 1px solid rgba(180, 83, 9, 0.28); border-radius: 9px; background: rgba(255, 255, 255, 0.78); color: #854d0e; font-size: 10px; font-weight: 800; cursor: pointer; }
 .hb-special-reroll:hover { background: #fff7ed; }
 
-/* Nhiệm vụ sự kiện Giáng sinh */
 .hb-special-event {
   border-color: rgba(22, 163, 74, 0.5);
   background: linear-gradient(125deg, rgba(220, 252, 231, 0.92), rgba(255, 255, 255, 0.9) 55%, rgba(254, 226, 226, 0.78));
@@ -2853,4 +2816,234 @@ body.dark-theme .hb-special-event-cta:hover,
   .hb-floating-tracker[data-side="left"] .hb-tracker-panel {
     border-radius: 0 16px 16px 0;
   }
+}
+
+.hb-special-quest-head > strong.hb-special-rewards {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  white-space: nowrap;
+  margin-inline-start: auto;
+}
+.hb-special-quest .hb-special-reroll {
+  display: block;
+  margin: 8px 0 0 auto;
+}
+.hb-special-quest .hb-special-reroll[hidden] { display: none; }
+dialog.hb-shield-picker {
+  width: min(400px,92vw);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 20px;
+  box-sizing: border-box;
+}
+.hb-shield-picker::backdrop { background: rgb(6 30 26 / .48); }
+.hb-shield-picker h3 { margin: 0; font-size: 18px; }
+.hb-shield-picker p { font-size: 14px; color: var(--muted); }
+.hb-shield-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.hb-shield-options small { display: block; color: var(--muted); margin-top: 4px; }
+.hb-shield-options select {
+  width: 64px;
+  margin-left: auto;
+  min-height: 42px;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: inherit;
+  background: var(--hb-card-bg);
+}
+.hb-picker-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+.hb-picker-actions button:disabled { opacity: .5; cursor: default; }
+
+#hbRestoreReminder {
+  position: fixed;
+  z-index: 10010;
+  inset: auto max(12px,env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) auto;
+  width: min(372px,calc(100vw - 24px));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: #f1fff7;
+  color: #14362c;
+  border: 1px solid #86b9a2;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+body.dark-theme #hbRestoreReminder { background: #122e2b; color: #e8fff7; border-color: #487b72; }
+#hbRestoreReminder button {
+  display: block;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#hbRestoreReminder > button { align-self: start; font-size: 22px; line-height: 1; min-width: 32px; text-decoration: none; }
+#hbRestoreReminder > :first-child { flex: none; }
+
+/* Full-screen chest reveal */
+body:has(#handbookChestModal[open]) { overflow:hidden }
+#handbookChestModal[open] {
+  position:fixed; inset:0; margin:0; padding:0; border:0; border-radius:0;
+  width:100%; height:100dvh; max-width:none; max-height:none;
+  background:#11203a; color:white; box-sizing:border-box;
+}
+#hbChestStage [data-tier],#hbChestStage {
+  --glow:#84b6bb; --deep:#143b46; --shine:#aff6df; --shell:#30ad98; --shadow:#075450;
+  --lit:#efffff; --mid:#b5cde6; --shade:#54669b;
+}
+:is(#hbChestStage,#hbChestStage *)[data-tier=rare] {
+  --glow:#50d9ff; --deep:#084294; --shine:#73faff; --shell:#0b9ef5; --shadow:#123a9b;
+}
+:is(#hbChestStage,#hbChestStage *)[data-tier=epic] {
+  --glow:#c584ff; --deep:#421588; --shine:#f5afff; --shell:#af48ed; --shadow:#521693;
+  --lit:#fff3ff; --mid:#e9c2ff; --shade:#8655bc;
+}
+:is(#hbChestStage,#hbChestStage *)[data-tier=legendary] {
+  --glow:#ffde82; --deep:#763416; --shine:#ffebb0; --shell:#ff9e18; --shadow:#ae411b;
+  --lit:#fffbb7; --mid:#ffcf51; --shade:#b66116;
+}
+:is(#hbChestStage,#hbChestStage *)[data-tier=mythic] {
+  --glow:#ff7599; --deep:#780837; --shine:#ffa09a; --shell:#ff3448; --shadow:#940338;
+  --lit:#fff2b8; --mid:#ffa575; --shade:#bf4936;
+}
+#hbChestStage {
+  min-height:0; isolation:isolate; overflow-x:hidden; gap:clamp(14px,4dvh,46px);
+  padding:max(22px,env(safe-area-inset-top)) 16px max(26px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse closest-side,var(--glow),transparent 120%),linear-gradient(var(--deep),#0b1229);
+  text-align:center; text-shadow:0 2px 5px #140b354d;
+}
+#hbChestStage > * {flex:none}
+#hbChestStage button {touch-action:manipulation;cursor:pointer;font:inherit;font-weight:800;border:none}
+#hbChestStage button:focus-visible {outline:3px solid white;outline-offset:5px}
+.loot-head {display:flex;align-items:center;justify-content:flex-end;min-height:34px;width:min(100%,820px);margin-bottom:auto;font-weight:750}
+.loot-head b {padding:7px 16px;border-radius:50px;background:#08072555;font-variant-numeric:tabular-nums}
+.loot-title,#hbChestStage h2 {margin:0;color:white;font:900 clamp(26px,5vmin,48px)/1.2 Unbounded,system-ui,sans-serif;letter-spacing:-.03em;text-shadow:0 4px 0 #13113b44}
+.loot-tap,.loot-prize {display:grid;justify-items:center;align-content:center;gap:clamp(12px,3dvh,28px);min-height:38dvh;width:min(94%,480px);padding:8px;background:none;color:white}
+.loot-tap>svg {width:min(61vw,32dvh,310px);height:auto;filter:drop-shadow(0 14px 0 #10073524);transform-origin:50% 88%;animation:lootFloat 2.7s ease-in-out infinite}
+.loot-tap.bounce>svg {animation:lootBounce .36s both}
+.loot-tap.bonus-shake>svg {animation:lootShake .82s both;transform-origin:50% 72%}
+.loot-tap.bonus-ready>svg {animation:lootSurprise .48s both,lootFloat 2.7s .48s ease-in-out infinite}
+.loot-steps .bonus-step {background:#fff8ce;border-color:white;box-shadow:0 0 18px 4px #ffca46;animation:lootExtra .55s both}
+.loot-steps .bonus-step.lit {background:#ff356a;box-shadow:0 0 18px #ff6690}
+@keyframes lootShake {
+  10% {transform:scale(1.05,.89)}
+  19%,35%,49%,61%,71%,80% {transform:translateX(-5%) rotate(-8deg)}
+  27%,42%,55%,66%,76%,84% {transform:translateX(5%) rotate(8deg)}
+  94% {transform:scale(1.11,.83)}
+  100% {transform:scale(1.08,.88)}
+}
+@keyframes lootSurprise {
+  from {transform:scale(1.08,.88)}
+  38% {transform:translateY(-13%) scale(.98,1.07)}
+  75% {transform:scale(1.04,.95)}
+  to {transform:none}
+}
+@keyframes lootExtra {
+  from {opacity:0;transform:translate(-15px,-36px) scale(.1) rotate(-135deg)}
+  60% {opacity:1;transform:translateY(-6px) scale(1.6) rotate(55deg)}
+  to {transform:scale(1.18) rotate(45deg)}
+}
+.loot-tap.unseal>svg {animation:lootOpen .9s both}
+.loot-steps {display:flex;gap:14px;padding:7px}
+.loot-steps i {width:15px;height:15px;border:2px solid #ffffffa8;background:#10234855;transform:rotate(45deg);border-radius:4px}
+.loot-steps .lit {background:#ffe051;box-shadow:0 0 16px #ffda52}
+.loot-hint {min-height:26px;font-size:clamp(16px,2.6vmin,21px);line-height:26px}
+.loot-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#hbChestStage .loot-action {margin-top:auto;padding:15px 28px;border-radius:18px;color:#222044;background:white;box-shadow:0 5px #c5c9e3;min-width:min(260px,90%)}
+#hbChestStage .loot-tap~.loot-action {background:transparent;box-shadow:none;color:white;font-weight:600}
+.loot-action:active {transform:translateY(3px)}
+.loot-rays,.loot-wave,.loot-burst {position:absolute;pointer-events:none;left:50%;top:50%;z-index:-1}
+.loot-rays {position:fixed;width:140vmax;aspect-ratio:1;background:repeating-conic-gradient(#fff2 0 8deg,transparent 9deg 22.5deg);mask-image:radial-gradient(closest-side,#000,transparent 78%);animation:lootSpin 55s linear infinite}
+.loot-wave {position:fixed;width:150vmax;aspect-ratio:1;background:var(--glow);border-radius:50%;animation:lootWave .5s both}
+.loot-burst i {position:absolute;width:9px;height:15px;border-radius:3px;background:#ffdf4d;animation:lootBurst 1s both}
+.loot-burst i:nth-child(odd) {background:white;height:9px}
+.loot-prize {animation:lootDrop .65s both;font-size:18px;font-weight:650}
+.loot-prize strong {font-size:clamp(22px,4vmin,36px);line-height:1.2}
+.loot-art {display:grid;place-items:center;filter:drop-shadow(0 7px 5px #18063938)}
+.loot-grid {width:min(100%,840px);display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.loot-grid>div {padding:16px 6px;display:grid;justify-items:center;align-content:start;gap:8px;background:linear-gradient(var(--deep),#101b34);border:2px solid var(--glow);border-radius:20px;animation:lootDrop .45s backwards;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.loot-grid small {color:var(--glow);font-size:12px;font-weight:800}
+.loot-grid strong {font-size:14px}
+@media(max-width:680px){
+  .loot-grid {grid-template-columns:repeat(2,1fr);gap:7px}
+  .loot-grid>div {grid-template-columns:44px 1fr;padding:9px 5px;gap:3px;align-content:center;border-radius:14px}
+  .loot-grid .loot-art {grid-column:1;grid-row:1/4}
+  .loot-grid strong {font-size:12px}
+  .loot-grid small,.loot-grid>div>span:last-child {font-size:11px}
+}
+@keyframes lootFloat {50%{transform:translateY(-5%)}}
+@keyframes lootSpin {from{transform:translate(-50%,-50%)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes lootWave {from{transform:translate(-50%,-50%) scale(0);opacity:.95}to{transform:translate(-50%,-50%);opacity:0}}
+@keyframes lootBounce {24%{transform:scale(1.14,.78) rotate(-5deg)}55%{transform:translateY(-9%) scale(.91,1.13) rotate(5deg)}80%{transform:scale(1.04,.96) rotate(-2deg)}}
+.unseal .rs-light {animation:lootShine .48s .27s both}
+@keyframes lootShine {from{opacity:0}to{opacity:1;filter:drop-shadow(0 0 15px #fff9a4) drop-shadow(0 0 28px white)}}
+@keyframes lootOpen {
+  0% {transform:translateY(0)}
+  55%,80% {transform:translate(-5%,8%) scale(1.04)}
+  100% {transform:translate(-5%,8%) scale(1.1);filter:brightness(1.45) drop-shadow(0 0 22px #fff9b5)}
+}
+#hbChestStage:has(.loot-prize):has(.loot-sr) {cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.loot-prize {position:relative;isolation:isolate}
+.loot-halo {
+  pointer-events:none;position:absolute;z-index:-1;left:50%;top:calc(50% - 52px);
+  width:min(76vw,38dvh,330px);aspect-ratio:1;transform:translate(-50%,-50%);
+  color:#fff5ac;background:radial-gradient(closest-side,#fffeceee,#ffbf2759 63%,transparent);
+}
+.loot-halo i {position:absolute;inset:5%;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 18px currentColor,inset 0 0 12px currentColor;animation:lootRipple 2.1s ease-out infinite}
+.loot-halo i:nth-child(2) {animation-delay:-1.05s}
+.loot-halo b {position:absolute;left:48%;top:48%;width:5%;aspect-ratio:1;background:currentColor;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);animation:lootStar 2s var(--delay) ease-out infinite}
+@keyframes lootStar {from{opacity:0;transform:rotate(var(--a)) translateY(-65px) scale(.2)}40%{opacity:1}to{opacity:0;transform:rotate(var(--a)) translateY(-165px) scale(1.5)}}
+@keyframes lootRipple {from{opacity:.96;transform:scale(.48)}to{opacity:0;transform:scale(1.22)}}
+#hbChestStage[data-tier=mythic] .loot-halo {color:#ffefd1;background:radial-gradient(closest-side,#fff8e7,#ff154aa8 64%,transparent)}
+#hbChestStage[data-tier=mythic] .loot-halo i {border-radius:24%;animation:lootOrbit 9s linear infinite;box-shadow:0 0 24px #ff175f,inset 0 0 18px #ffd99e}
+#hbChestStage[data-tier=mythic] .loot-halo i:nth-child(2) {inset:11%;animation-direction:reverse;animation-duration:6s}
+#hbChestStage[data-tier=mythic] .loot-halo b {background:#fff7ab;animation-duration:1.45s}
+#hbChestStage[data-tier=mythic] .loot-burst i:nth-child(even) {background:#ff477a;height:26px}
+#hbChestStage:has(.loot-halo) .loot-title {text-shadow:0 3px 0 #53204266,0 0 24px var(--glow)}
+@keyframes lootOrbit {to{transform:rotate(360deg)}}
+@keyframes lootDrop {0%{opacity:0;transform:translateY(-14vh) scale(.55)}55%{opacity:1;transform:translateY(5%) scale(1.04,.96)}75%{transform:translateY(-4%)}}
+@keyframes lootBurst {from{transform:rotate(var(--angle))}to{transform:translateY(10vh) rotate(var(--angle)) translateY(var(--reach)) rotate(270deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  #hbChestStage * {animation:none!important}
+  .loot-rays {transform:translate(-50%,-50%)}
+  .loot-wave,.loot-burst,.loot-halo b {display:none}
+}
+
+/* The handbook entry and full-screen reveal use the same chest and key artwork. */
+#hbChestBody {
+  background:radial-gradient(ellipse at 8% 44%,#13c49826,transparent 58%),var(--hb-card-bg);
+  container-type:inline-size;
+}
+.hb-loot-entry .hb-chest-top,.hb-loot-entry .hb-chest-top-right {flex-wrap:wrap}
+.hb-loot-entry .hb-chest-top-right {margin-left:auto;justify-content:flex-end}
+.hb-loot-entry .hb-chest-title {font-size:14px}
+.hb-loot-entry .hb-keys-badge {padding:2px 9px;font-size:13px;color:#fff4bc;background:#104b40}
+.hb-loot-row {display:grid;grid-template-columns:minmax(48px,23%) minmax(0,1fr);gap:10px;align-items:center}
+.hb-loot-art {display:grid;place-items:center;filter:drop-shadow(0 4px 3px #002a242b)}
+.hb-loot-art svg {width:100%;max-width:82px;height:auto}
+.hb-loot-entry .hb-chest-open-btn {flex-direction:column;gap:2px;padding:5px 2px;border-radius:13px;line-height:1.2;min-height:54px;font-size:13px}
+.hb-loot-entry .hb-chest-open-btn.is-x1 {background:linear-gradient(155deg,#117b69,#054d42);box-shadow:0 3px #013d35}
+.hb-loot-entry .hb-chest-open-btn.is-x10 {color:#442600;background:linear-gradient(150deg,#ffed9a,#ffb92c);box-shadow:0 3px #c67c14}
+.hb-loot-cost {display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.hb-loot-entry .hb-chest-open-btn:not(:disabled):active {transform:translateY(2px);box-shadow:none}
+.hb-loot-entry .hb-chest-track-strip {margin-top:3px}
+@container (max-width:260px) {
+  .hb-loot-row {gap:6px}
+  .hb-loot-entry .hb-chest-btns {gap:5px}
+  .hb-loot-entry .hb-chest-open-btn {font-size:12px}
 }

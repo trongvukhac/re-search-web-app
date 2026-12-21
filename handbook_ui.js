@@ -1,7 +1,3 @@
-/* ==========================================================================
-   SỔ TAY NĂNG ĐỘNG, RƯƠNG MAY MẮN, TÚI ĐỒ & VẬT PHẨM ĐẤU TRƯỜNG ARENA
-   100% Thuần Việt · 100% Biểu tượng SVG tự thiết kế (Không icon hệ thống)
-   ========================================================================== */
 
 (function () {
   "use strict";
@@ -23,9 +19,6 @@
     cloakState: null
   };
 
-  /* ------------------------------------------------------------------------
-     BỘ BIỂU TƯỢNG SVG 2D NỔI PHONG CÁCH SQUIRCLE TƯƠI SÁNG (KHÔNG ICON HỆ THỐNG)
-     ------------------------------------------------------------------------ */
   function squircleIcon(size, bgHex, rimHex, tintHex, innerMarkup) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false">
       <rect x="2" y="2" width="60" height="60" rx="18" fill="${bgHex}"/>
@@ -33,6 +26,161 @@
       <path d="M4 42c0 10.5 7 18 16 18h24c9 0 16-7.5 16-18v2c0 10-7 17.5-16 17.5H20C11 61.5 4 54 4 44v-2z" fill="${rimHex}" opacity="0.5"/>
       <path d="M10 49.5c8.5-4.5 15.5 2.8 22.5 0s13.5-3.8 21.5 0c-7 4.5-14.5 4.8-21.5 2.2s-14-2.8-22.5-2.2z" fill="${tintHex}" opacity="0.72"/>
       ${innerMarkup}
+    </svg>`;
+  }
+
+  // Instance-specific paint servers keep icons independent across dialogs and toolbars.
+  let lootArtId = 0;
+  // Shared rim corners, in SVG units. The lid seats on the very same
+  // parallelogram as the body and pivots on its rear edge.
+  const chestRim = {
+    frontLeft: [11,100], frontRight: [152,133], rearRight: [241,94]
+  };
+  function lidPose(angle) {
+    const [x,y] = chestRim.frontLeft;
+    const [fx,fy] = chestRim.frontRight;
+    const [rx,ry] = chestRim.rearRight;
+    const width = fx-x, rise = fy-y;
+    const hx = rx-width, hy = ry-rise;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const dx = (fx-rx)*c, dy = (fy-ry)*c - 111*s;
+    const zx = (rx-fx)*s, zy = (ry-fy)*s - 111*c;
+    const matrix = (...values) => "matrix(" + values.map(v=>+v.toFixed(4)).join(" ") + ")";
+    const point = (u,d,z) => [hx+width*u+dx*d+zx*z,hy+rise*u+dy*d+zy*z];
+    const xy = args => point(...args).map(v=>+v.toFixed(2)).join(" ");
+    const path = points => "M"+points.map(xy).join("L")+"Z";
+    // The visible part of the curved roof ends at its tangent to the camera.
+    const a = dy - dx*rise/width, b = zy - zx*rise/width;
+    const end = Math.atan2(-b, -a);
+    const arc = Array.from({length:19},(_,i)=>{
+      const t = end*i/18;
+      return [(1+Math.cos(t))/2,.14+.5*Math.sin(t)];
+    });
+    const band = (lo,hi) => path([...arc.map(p=>[lo,...p]),...arc.map(p=>[hi,...p]).reverse()]);
+    return {
+      rim: `M${x} ${y}L${hx} ${hy}L${rx} ${ry}L${fx} ${fy}Z`,
+      roof: band(.035,.965), left: band(0,.175), right: band(.825,1),
+      side: matrix(dx,dy,zx,zy,rx,ry),
+      front: matrix(width/152,rise/152,-zx/111,-zy/111,...point(0,1,.14)),
+      lip: path([[1,0,0],[1,1,0],[1,1,.14],[1,0,.14]]),
+      lining: matrix(width/152,rise/152,dx/111,dy/111,hx,hy),
+      inside: a < 0
+    };
+  }
+
+  async function swingLid(button) {
+    const lid = button.querySelector(".rs-lid");
+    const parts = Array.from(lid.querySelectorAll("[data-part]"));
+    // Keep the opening angle and rebound independent of rim width.
+    const stop = Math.acos(37 / 76);
+    const rebound = 3 * Math.PI / 180;
+    const start = performance.now();
+    await new Promise(resolve => {
+      function frame(now) {
+        if (!lid.isConnected) return resolve();
+        const t = Math.min(1, Math.max(0,(now-start)/670));
+        const angle = t < .76
+          ? (stop + rebound) * (.5 - .5 * Math.cos(Math.PI * t / .76))
+          : stop + rebound * (.5 + .5 * Math.cos(Math.PI * (t - .76) / .24));
+        const pose = lidPose(angle);
+        for (const part of parts) {
+          const key = part.dataset.part;
+          part.setAttribute(part.tagName.toLowerCase()==="path" ? "d" : "transform", pose[key]);
+          if (key==="lining") part.setAttribute("visibility",pose.inside ? "visible" : "hidden");
+        }
+        if (t < 1) requestAnimationFrame(frame);
+        else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+
+  function lootIcon(size, key = false) {
+    const id = "hbLoot" + (++lootArtId);
+    const paint = name => "url(#" + id + name + ")";
+    const gold = paint("metal"), rim = paint("rim"), jade = paint("jade");
+    const seal = (x,y,r) => `<g transform="translate(${x} ${y}) scale(${r/32})">
+      <circle cy="3" r="32" fill="#703822"/>
+      <circle r="32" fill="${gold}"/><circle r="25" fill="${jade}" stroke="#fffad1" stroke-width="2"/>
+      <g transform="translate(-24 -23) scale(.092)" fill="#fffbe0">
+        <path d="M107 281V82Q107 79 110 79H280C349 79 401 127 401 193Q401 260 335 288L310 257C367 203 326 120 256 120C211 120 175 155 175 199S209 284 267 277Q298 273 317 300L417 432H306Q296 432 291 424L227 333Q213 312 182 303Z"/>
+    <path d="M107 287Q190 314 190 371V430Q190 432 188 432H134Q107 430 107 404ZM195 338Q225 359 225 392V432H207V382Q207 358 195 338Z"/>
+    <path d="M214 231V212Q214 205 221 205H227Q234 205 234 212V231ZM244 231V191Q244 184 251 184H257Q264 184 264 191V231ZM273 231V169Q273 162 280 162H286Q293 162 293 169V231Z"/>
+      </g></g>`;
+    const defs = `<defs>
+      <linearGradient id="${id}metal" x1="0" y1="0" x2=".15" y2="1">
+        <stop stop-color="var(--lit,#fff6ac)"/><stop offset=".21" stop-color="#fffde7"/>
+        <stop offset=".52" stop-color="var(--mid,#ffca54)"/><stop offset=".88" stop-color="var(--shade,#cf7420)"/><stop offset="1" stop-color="var(--mid,#ffca54)"/>
+      </linearGradient>
+      <linearGradient id="${id}rim">
+        <stop stop-color="var(--shade,#cf7420)"/><stop offset=".06" stop-color="var(--lit,#fff6ac)"/>
+        <stop offset=".38" stop-color="var(--mid,#ffca54)"/><stop offset=".57" stop-color="var(--lit,#fff6ac)"/>
+        <stop offset=".65" stop-color="var(--mid,#ffca54)"/><stop offset=".72" stop-color="var(--shade,#cf7420)"/>
+        <stop offset="1" stop-color="var(--mid,#ffca54)"/>
+      </linearGradient>
+      <radialGradient id="${id}jade" cx=".28" cy=".15" r=".88">
+        <stop stop-color="#40d6b2"/><stop offset=".55" stop-color="#04795f"/><stop offset="1" stop-color="#073c36"/>
+      </radialGradient>
+      <radialGradient id="${id}shell" cx=".3" cy=".22" r=".82">
+        <stop stop-color="var(--shine,#6ef7cd)"/><stop offset=".55" stop-color="var(--shell,#0ab091)"/>
+        <stop offset="1" stop-color="var(--shadow,#005548)"/>
+      </radialGradient>
+      <linearGradient id="${id}side" x1="0" y1="0" x2=".95" y2=".48">
+        <stop stop-color="var(--shell,#0ab091)"/><stop offset="1" stop-color="var(--shadow,#005548)"/>
+      </linearGradient>
+      <pattern id="${id}stitch" patternUnits="userSpaceOnUse" width="38" height="38" patternTransform="skewY(10)">
+        <path d="M0 0 38 38M38 0 0 38" stroke="#181133" opacity=".13" stroke-width="3"/>
+        <path d="M0 2 38 40M38 2 0 40" stroke="white" opacity=".14" stroke-width="2"/>
+        <circle cx="19" cy="19" r="2.8" fill="#170829" opacity=".2"/>
+      </pattern>
+    </defs>`;
+    if (key) return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 104 109" style="vertical-align:middle" aria-hidden="true">
+      ${defs}
+      <g transform="rotate(44 50 50)" stroke-linejoin="round">
+        <path d="M41 28H59V63H71V76H59V84H74V99H54Q41 99 41 90Z" fill="#a15318" stroke="#99501e" stroke-width="5"/>
+        <path d="M41 28H59V60H71V73H59V81H74V96H54Q41 96 41 87Z" fill="${rim}"/>
+        <path d="M45 40V86Q45 92 52 92M59 62H69M59 83H72" fill="none" stroke="#fff6ac" stroke-width="4" stroke-linecap="round"/>
+        <rect x="36" y="35" width="28" height="10" rx="5" fill="${gold}"/>
+      </g>${seal(69,30,29)}
+    </svg>`;
+    const body = "M21 105 230 86V166Q230 177 220 182L165 208Q154 214 139 210L33 184Q21 181 21 170Z";
+    const pose = lidPose(0);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 260 232" style="vertical-align:middle;overflow:visible" aria-hidden="true">
+      ${defs}
+      <path d="${body}" fill="${paint('shell')}"/>
+      ${size>48 ? `<path d="${body}" fill="${paint('stitch')}"/>` : ""}
+      <path d="M150 122 230 91V170L150 209Z" fill="#15104c" opacity=".22"/>
+      <path d="M16 161Q16 154 25 156L145 184Q152 186 160 182L228 152Q236 149 236 158V174Q236 179 229 182L220 186V192Q220 197 207 201L197 198 172 210V216Q152 229 132 219V211L49 191V197Q23 196 21 183L16 177Z" fill="${rim}"/>
+      <path d="M20 160 145 190Q153 192 162 188L231 157" stroke="#fff" stroke-width="4" opacity=".58" fill="none"/>
+      <path d="M24 123 152 154 230 122V106L22 108Z" opacity=".3" fill="#191332"/>
+      <path d="M187 140Q178 167 199 163L229 150Q249 139 226 119" fill="none" stroke="#40223c" stroke-opacity=".45" stroke-width="14" stroke-linecap="round"/>
+      <path d="M185 136Q178 162 199 158L229 145Q249 134 226 115" fill="none" stroke="${gold}" stroke-width="11" stroke-linecap="round"/>
+      <path d="M${chestRim.frontLeft} L${chestRim.frontRight} L${chestRim.rearRight} V110Q241 116 232 120L163 149Q154 153 143 150L21 122Q11 120 11 111Z" fill="${rim}"/>
+      <path d="${pose.rim}" fill="${gold}"/>
+      <path d="M34 98 101 70 218 97 151 124Z" fill="var(--shadow,#005548)"/>
+      <path class="rs-light" style="opacity:0" fill="#fffde4" d="M34 98 101 70 218 97 151 124Z"/>
+      <g class="rs-lid">
+        <path data-part="roof" d="${pose.roof}" fill="${paint('shell')}"/>
+        ${size>48 ? `<path data-part="roof" d="${pose.roof}" fill="${paint('stitch')}"/>` : ""}
+        <path data-part="left" d="${pose.left}" fill="${gold}"/>
+        <path data-part="right" d="${pose.right}" fill="${gold}"/>
+        <g data-part="side" transform="${pose.side}">
+          <path d="M0 .14A.5 .5 0 0 0 1 .14Z" fill="${rim}"/>
+          <path d="M.12 .14A.38 .38 0 0 0 .88 .14Z" fill="${paint('side')}"/>
+        </g>
+        <path data-part="lip" d="${pose.lip}" fill="${rim}"/>
+        <g data-part="lining" transform="${pose.lining}" visibility="hidden">
+          <rect width="152" height="111" rx="9" fill="${gold}"/>
+          <rect x="12" y="12" width="128" height="87" rx="8" fill="${paint('shell')}" stroke="var(--shadow,#005548)" stroke-width="5"/>
+          <path d="M20 6H50M102 6H132" stroke="${rim}" stroke-width="12" stroke-linecap="round"/>
+        </g>
+        <g data-part="front" transform="${pose.front}">
+          <rect width="152" height="15.54" fill="${rim}"/>
+          <path d="M5 3H147" stroke="#fff" stroke-width="3" opacity=".65" stroke-linecap="round"/>
+          ${seal(76,14,size>48 ? 28 : 36)}
+        </g>
+      </g>
     </svg>`;
   }
 
@@ -50,71 +198,8 @@
       <path d="M35 11L17 34h12l-2 17 20-23H35l0-17z" fill="#FFFFFF"/>
       <path d="M35 15L22 32h9l-1.2 10.5L42.5 29H35V15z" fill="#DCFCE7" opacity="0.7"/>
     `),
-    key: (size = 18) => squircleIcon(size, "#FFB020", "#CC7700", "#FFE5A3", `
-      <g fill="#B45309" opacity="0.28" transform="translate(1.5,2.5)">
-        <circle cx="22" cy="39" r="10"/>
-        <path d="M29 32L46 15l5 5-4 4 4 4-4.5 4.5-4-4-7.5 7.5z"/>
-      </g>
-      <circle cx="22" cy="39" r="10" fill="#FFFFFF"/>
-      <circle cx="22" cy="39" r="4.2" fill="#FFB020"/>
-      <path d="M28 33L45 16l5 5-4 4 4 4-4.5 4.5-4-4-7.5 7.5z" fill="#FFFFFF"/>
-      <path d="M32 33l12-12 2.5 2.5-12 12z" fill="#FEF3C7"/>
-    `),
-    chest: (size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 120 120" fill="none" style="vertical-align:middle;overflow:visible;" aria-hidden="true" focusable="false">
-      <ellipse cx="60" cy="108" rx="44" ry="7" fill="#042F2E" opacity="0.24"/>
-      <path d="M16 58h88l-4 38c-.6 5-4.8 9-10 9H30c-5.2 0-9.4-4-10-9l-4-38z" fill="#0F766E"/>
-      <path d="M18 62h84l-3 31c-.5 4-3.8 7-8 7H29c-4.2 0-7.5-3-8-7l-3-31z" fill="#115E59"/>
-      <path d="M22 65h22v35H30c-4 0-6.5-2.5-7-6.5L22 65z" fill="#0D9488"/>
-      <path d="M76 65h22l-1 28.5c-.5 4-3 6.5-7 6.5H76V65z" fill="#0D9488"/>
-      <path d="M16 54c0-17 11-31 28-35h32c17 4 28 18 28 35v5H16v-5z" fill="#14B8A6"/>
-      <path d="M25 53c0-13 8-24 21-28h28c13 4 21 15 21 28v3H25v-3z" fill="#2DD4BF"/>
-      <ellipse cx="38" cy="33" rx="9" ry="4" transform="rotate(-24 38 33)" fill="#CCFBF1" opacity="0.65"/>
-      <path d="M13 53c0-3.3 2.7-6 6-6h82c3.3 0 6 2.7 6 6v8c0 2.8-2.2 5-5 5H18c-2.8 0-5-2.2-5-5v-8z" fill="#F59E0B"/>
-      <path d="M15 52c0-2.5 2-4.5 4.5-4.5h81c2.5 0 4.5 2 4.5 4.5v5.5H15V52z" fill="#FDE047"/>
-      <path d="M40 19h11v86H39L40 19z" fill="#D97706"/>
-      <path d="M42 19h7v86h-7V19z" fill="#FBBF24"/>
-      <path d="M69 19h11l1 86H69V19z" fill="#D97706"/>
-      <path d="M71 19h7v86h-7V19z" fill="#FBBF24"/>
-      <path d="M21 96h78l-1.5 8c-.6 2.5-2.8 4-5.5 4H28c-2.7 0-4.9-1.5-5.5-4L21 96z" fill="#D97706"/>
-      <rect x="46" y="47" width="28" height="27" rx="8" fill="#B45309"/>
-      <rect x="48" y="48" width="24" height="23" rx="6.5" fill="#FEF08A"/>
-      <path d="M60 53l7 7-7 8-7-8 7-7z" fill="#0284C7"/>
-      <path d="M60 54.5l4.5 5-4.5 5.5-4.5-5.5 4.5-5z" fill="#7DD3FC"/>
-      <circle cx="88" cy="31" r="2.6" fill="#FFFFFF" opacity="0.9"/>
-    </svg>`,
-    chestOpen: (size = 128) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 120 120" fill="none" style="vertical-align:middle;overflow:visible;" aria-hidden="true" focusable="false">
-      <ellipse cx="60" cy="110" rx="45" ry="6.5" fill="#042F2E" opacity="0.28"/>
-      <path d="M22 50L38 4h44l16 46-38 10z" fill="#FDE047" opacity="0.26"/>
-      <!-- Nắp rương bật ngửa thẳng từ trước ra sau (phối cảnh nhìn trực diện mở ra phía sau) -->
-      <path d="M22 44c2-19 14-31 38-31s36 12 38 31l-7 7H29l-7-7z" fill="#0F766E"/>
-      <path d="M27 42c2-14 12-23 33-23s31 9 33 23l-5 5H32l-5-5z" fill="#14B8A6"/>
-      <path d="M41 14h9v32h-9z" fill="#F59E0B"/><path d="M43 14h5v32h-5z" fill="#FEF08A"/>
-      <path d="M70 14h9v32h-9z" fill="#F59E0B"/><path d="M72 14h5v32h-5z" fill="#FEF08A"/>
-      <path d="M18 42h84l-6 14H24l-6-14z" fill="#B45309"/>
-      <path d="M23 44h74l-5 10H28l-5-10z" fill="#FDE047"/>
-      <!-- Lòng rương & kho báu tràn lên từ bên trong -->
-      <polygon points="18,56 26,44 94,44 102,56" fill="#042F2E"/>
-      <circle cx="43" cy="51" r="7.5" fill="#F59E0B"/><circle cx="43" cy="50" r="5" fill="#FEF08A"/>
-      <circle cx="77" cy="51" r="7.5" fill="#F59E0B"/><circle cx="77" cy="50" r="5" fill="#FEF08A"/>
-      <circle cx="60" cy="48" r="9.5" fill="#FBBF24"/><circle cx="60" cy="47" r="6" fill="#FEF9C3"/>
-      <path d="M60 35l7 9-7 9-7-9 7-9z" fill="#38BDF8"/><path d="M60 38l4 6-4 6-4-6 4-6z" fill="#E0F2FE"/>
-      <!-- Thân rương bên dưới cố định giữ nguyên hướng nhìn trực diện -->
-      <path d="M16 58h88l-4 39c-.6 5-4.8 9-10 9H30c-5.2 0-9.4-4-10-9l-4-39z" fill="#0F766E"/>
-      <path d="M18 62h84l-3 32c-.5 4-3.8 7-8 7H29c-4.2 0-7.5-3-8-7l-3-32z" fill="#115E59"/>
-      <path d="M22 65h20v35H30c-4 0-6.5-2.5-7-6.5L22 65z" fill="#0D9488"/>
-      <path d="M78 65h20l-1 28.5c-.5 4-3 6.5-7 6.5H78V65z" fill="#0D9488"/>
-      <path d="M40 58h11v48H39L40 58z" fill="#D97706"/><path d="M42 58h7v48h-7V58z" fill="#FBBF24"/>
-      <path d="M69 58h11l1 48H69V58z" fill="#D97706"/><path d="M71 58h7v48h-7V58z" fill="#FBBF24"/>
-      <path d="M14 55h92c2.2 0 4 1.8 4 4v5c0 2.2-1.8 4-4 4H14c-2.2 0-4-1.8-4-4v-5c0-2.2 1.8-4 4-4z" fill="#F59E0B"/>
-      <path d="M16 56h88v5H16v-5z" fill="#FDE047"/>
-      <rect x="49" y="62" width="22" height="17" rx="5.5" fill="#B45309"/>
-      <rect x="51" y="63" width="18" height="14" rx="4.5" fill="#FEF08A"/>
-      <rect x="57.5" y="67" width="5" height="7" rx="2.5" fill="#0F766E"/>
-      <!-- Sao lấp lánh bật lên -->
-      <path d="M26 22l2.5 5.5 5.5 2.5-5.5 2.5L26 38l-2.5-5.5L18 30l5.5-2.5z" fill="#FEF08A"/>
-      <path d="M94 20l2.5 5.5 5.5 2.5-5.5 2.5L94 36l-2.5-5.5L86 28l5.5-2.5z" fill="#FEF08A"/>
-      <path d="M60 6l2 4.5 4.5 2-4.5 2L60 19l-2-4.5L53.5 12.5 58 10.5z" fill="#E0F2FE"/>
-    </svg>`,
+    key: (size = 18) => lootIcon(size, true),
+    chest: (size = 24) => lootIcon(size),
     chestBig: (size = 122) => SVG_ICONS.chest(size),
     calendar: (size = 18) => squircleIcon(size, "#22C55E", "#15803D", "#BBF7D0", `
       <rect x="14" y="16" width="36" height="31" rx="7" fill="#15803D" opacity="0.26" transform="translate(1.5,2.5)"/>
@@ -367,7 +452,16 @@
     `)
   };
 
+  function rewardText(value) {
+    return window.rsJourney ? window.rsJourney.withIcons(value) : escapeHtml(value);
+  }
+
   function getItemIconSVG(itemKey, size = 26, level = 1) {
+    if(window.rsJourney && itemKey?.startsWith("shield_"))return window.rsJourney.icon(itemKey,size);
+    if (window.rsJourney && /^(pts_|double_rp_|double_xp_)/.test(itemKey)) {
+      const kind = itemKey.startsWith("double_xp_") ? "xp" : "rp";
+      return window.rsJourney.icon(itemKey.startsWith("double_") ? "double_"+kind : kind, size);
+    }
     if (!itemKey) return SVG_ICONS.points(size);
     if (itemKey.startsWith("pts_") || itemKey.startsWith("points")) return SVG_ICONS.points(size);
     if (itemKey === "shield_radiant") return SVG_ICONS.shieldRadiant(size);
@@ -396,6 +490,7 @@
     return SVG_ICONS.sparkle(size);
   }
 
+  window.hbGetKeyIconSVG = (size = 18) => SVG_ICONS.key(size);
   window.hbGetShieldIconSVG = (itemKey, size = 24) => getItemIconSVG(itemKey || "shield_normal", size);
 
   function getTaskIconSVG(taskKey) {
@@ -439,9 +534,6 @@
     return ["mythic", "legendary", "epic", "rare", "common"];
   }
 
-  /* ------------------------------------------------------------------------
-     API & ĐỒNG BỘ TRẠNG THÁI
-     ------------------------------------------------------------------------ */
   function buildInventoryCountsMap(inv) {
     const map = new Map();
     (Array.isArray(inv) ? inv : []).forEach((it) => {
@@ -460,8 +552,10 @@
       const res = await window.requestAPI("/api/handbook/state");
       if (res) {
         const curUserId = window.session?.id || null;
+        if(window.rsJourney && curUserId && res.progression && Number(curUserId)!==res.progression.uid)return;
         const nextSnapshot = {
           userId: curUserId,
+          xp:res.progression?.xp || 0, rp:res.progression?.rp || 0,
           energy: Number(res.totalEnergy || 0),
           keys: Number(res.keysCount || 0),
           points: (res.tasks || []).reduce((sum, task) => sum + Number(task.pointsEarned || 0), 0),
@@ -491,6 +585,7 @@
             questTitle = questTitle || "Hoàn thành Nhiệm vụ sự kiện!";
           }
           const delta = {
+            xp:Math.max(0,nextSnapshot.xp-prev.xp), rp:Math.max(0,nextSnapshot.rp-prev.rp),
             energy: Math.max(0, nextSnapshot.energy - prev.energy),
             keys: Math.max(0, nextSnapshot.keys - prev.keys),
             points: Math.max(0, nextSnapshot.points - prev.points) + extraPoints,
@@ -502,8 +597,16 @@
         hbState.suppressNextRewardNotice = false;
         hbState.rewardSnapshot = res.authenticated ? nextSnapshot : null;
         hbState.data = res;
+        syncRestoreReminder(res, curUserId);
+        window.hbSyncActivity?.();
+        window.rsJourney?.update(res);
         window.handbookUnlockedStudyBackgrounds = res.unlockedStudyBackgrounds || [];
         window.handbookStudyWallpaperCatalog = res.studyBackgroundsCatalog || [];
+        if(window.rsJourney && (!res.authenticated || res.locked || res.progression?.level<10)){
+          document.getElementById("hbFloatingTracker")?.remove();
+          hbState.visibleSecondsAcc=0;
+          return res;
+        }
         renderFloatingHandbook(res);
         renderHandbookPage(res);
         if (typeof window.renderWallpaperPresets === "function") {
@@ -561,7 +664,7 @@
     const pct = Math.min(100, Math.round((totalEnergy / Math.max(1, energyTarget)) * 100));
     const taskRows = tasks.map((task) => {
       const done = Boolean(task.isFullyDone);
-      const prog = task.progressText ? `<span class="hb-tracker-task-prog">${escapeHtml(task.progressText)}</span>` : "";
+      const prog = task.key !== "active_60m" && task.progressText ? `<span class="hb-tracker-task-prog">${escapeHtml(task.progressText)}</span>` : "";
       return `<div class="hb-tracker-task ${done ? "is-complete" : ""}"><span>${getTaskIconSVG(task.key)}</span><span class="hb-tracker-task-label">${escapeHtml(task.label)}</span>${prog}<span class="hb-task-status" aria-label="${done ? "Đã hoàn thành" : "Chưa hoàn thành"}">${done ? SVG_ICONS.check(11) : ""}</span></div>`;
     }).join("");
     const sq = data.specialQuest;
@@ -642,7 +745,7 @@
 
   function showRewardNotice(delta) {
     const items = Array.isArray(delta.items) ? delta.items : [];
-    if (!delta.energy && !delta.keys && !delta.points && items.length === 0) return;
+    if (!delta.xp && !delta.rp && !delta.energy && !delta.keys && !delta.points && items.length === 0) return;
     let notice = document.getElementById("hbRewardNotice");
     if (!notice) {
       notice = document.createElement("div");
@@ -652,11 +755,14 @@
       document.body.appendChild(notice);
     }
     const parts = [];
+    for (const kind of ["xp","rp"]) {
+      if (delta[kind]) parts.push(`<div class="hb-reward-card-row">${window.rsJourney.icon(kind,27)}<b>+${delta[kind]}</b></div>`);
+    }
     if (delta.keys) {
-      parts.push(`<div class="hb-reward-card-row"><span class="hb-reward-icon-wrap">${SVG_ICONS.key(30)}</span><div class="hb-reward-card-meta"><b>+${delta.keys} Chìa khóa</b><small>Dùng để mở Rương may mắn</small></div></div>`);
+      parts.push(`<div class="hb-reward-card-row"><span class="hb-reward-icon-wrap">${SVG_ICONS.key(30)}</span><div class="hb-reward-card-meta"><b>+${delta.keys}</b><small>Dùng để mở Rương may mắn</small></div></div>`);
     }
     if (delta.points) {
-      parts.push(`<div class="hb-reward-card-row"><span class="hb-reward-icon-wrap">${SVG_ICONS.points(30)}</span><div class="hb-reward-card-meta"><b>+${delta.points} Điểm hoạt động</b><small>Cộng vào bảng xếp hạng tuần</small></div></div>`);
+      parts.push(`<div class="hb-reward-card-row"><span class="hb-reward-icon-wrap">${window.rsJourney?.icon("ap",30) || SVG_ICONS.points(30)}</span><div class="hb-reward-card-meta"><b>+${delta.points} ${window.rsJourney ? "" : "Điểm hoạt động"}</b><small>Cộng vào bảng xếp hạng tuần</small></div></div>`);
     }
     if (delta.energy) {
       parts.push(`<div class="hb-reward-card-row"><span class="hb-reward-icon-wrap">${SVG_ICONS.energy(30)}</span><div class="hb-reward-card-meta"><b>+${delta.energy} Năng lượng</b><small>Tích lũy năng lượng Sổ tay</small></div></div>`);
@@ -685,9 +791,6 @@
     hbState.rewardNoticeTimer = setTimeout(() => notice.classList.remove("is-visible"), 5200);
   }
 
-  /* ------------------------------------------------------------------------
-     TRANG BENTO CHÍNH (#handbook)
-     ------------------------------------------------------------------------ */
   function getVNTodayKey() {
     try {
       return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -784,28 +887,83 @@
   const shieldStamp = calendarStamp(`<path stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>`);
   let restoringStreak = false;
 
-  async function restoreCalendarStreak(event) {
-    if (restoringStreak) return;
-    restoringStreak = true;
-    const button = event.currentTarget;
-    button.disabled = true;
-    const label = button.textContent;
-    button.textContent = "Đang khôi phục…";
-    try {
-      const result = await window.requestAPI("/api/auth/restore-streak", { method: "POST" });
-      window.toast(result?.message || "Đã khôi phục chuỗi thành công!");
-      await loadHandbookState();
-      await window.hydrateServer?.(true);
-    } catch (error) {
-      window.toast(error?.message || "Không thể khôi phục chuỗi.");
-    } finally {
-      restoringStreak = false;
-      const currentButton = document.querySelector("#hbStreakCalendarBody .hb-streak-restore");
-      if (currentButton) {
-        currentButton.disabled = false;
-        if (currentButton === button) currentButton.textContent = label;
-      }
+  let lastRestoreReminder = "";
+  function syncRestoreReminder(data, uid) {
+    const notice = document.getElementById("hbRestoreReminder");
+    if (!uid || !data.authenticated || !data.restoreShieldsCost || data.locked) {
+      notice?.remove();
+      lastRestoreReminder = "";
+      return;
     }
+    const key = uid + ":" + data.todayKey;
+    if (key === lastRestoreReminder) return;
+    lastRestoreReminder = key;
+    notice?.remove();
+    const reminder = document.createElement("aside");
+    reminder.id = "hbRestoreReminder";
+    reminder.setAttribute("role","status");
+    reminder.innerHTML = `${getItemIconSVG("shield_milestone",32)}
+      <div>Hãy sử dụng khiên để khôi phục chuỗi.<button type="button">Chọn khiên khôi phục</button></div>
+      <button type="button" aria-label="Đóng thông báo">×</button>`;
+    reminder.querySelector("div button").onclick = () => {
+      if (String(window.session?.id) === String(uid)) restoreCalendarStreak();
+      reminder.remove();
+    };
+    reminder.lastElementChild.onclick = () => reminder.remove();
+    document.body.append(reminder);
+  }
+
+  function restoreCalendarStreak() {
+    if (restoringStreak || document.querySelector(".hb-shield-picker")) return;
+    const cost = Number(hbState.data?.restoreShieldsCost);
+    if (!cost) return;
+    const rows = hbState.data.inventory.filter(item => item.category === "khien")
+      .flatMap(item => item.batches || [item]).filter(item => item.quantity > 0)
+      .sort((a,b) => (a.remainingSeconds ?? Infinity) - (b.remainingSeconds ?? Infinity));
+    const picker = document.createElement("dialog");
+    picker.className = "hb-dialog hb-shield-picker";
+    picker.setAttribute("aria-labelledby","hbPickerTitle");
+    picker.innerHTML = `<form>
+      <h3 id="hbPickerTitle">Khôi phục chuỗi</h3>
+      <p>Chọn ${cost} khiên cho ${cost} ngày đã bỏ lỡ.</p>
+      <div class="hb-shield-options">${rows.map((item,i) => {
+        const expiry = item.expiresAt ? "Hết hạn " + new Date(item.expiresAt).toLocaleString("vi-VN",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Ho_Chi_Minh"}) : "Vĩnh viễn";
+        return `<label>${getItemIconSVG(item.itemKey,32)}<span><b>${escapeHtml(item.name)} ×${item.quantity}</b><small>${expiry}</small></span>
+          <select aria-label="Số ${escapeHtml(item.name)}" data-index="${i}">${Array.from({length:1+Math.min(cost,item.quantity)},(_,n)=>`<option value="${n}">${n}</option>`).join("")}</select></label>`;
+      }).join("")}</div>
+      <div class="hb-picker-actions"><button type="button" class="button secondary">Hủy</button><button type="submit" class="button" disabled>Xác nhận (0/${cost})</button></div></form>`;
+    document.body.appendChild(picker);
+    const submit = picker.querySelector('[type="submit"]');
+    const selects = [...picker.querySelectorAll("select")];
+    const selection = () => selects.flatMap((select,i) => Array(Number(select.value)).fill(rows[i].id));
+    picker.onchange = () => {
+      const total = selection().length;
+      for (const select of selects) for (const option of select.options) option.disabled = total - Number(select.value) + Number(option.value) > cost;
+      submit.disabled = total !== cost;
+      submit.textContent = `Xác nhận (${total}/${cost})`;
+    };
+    picker.querySelector('[type="button"]').onclick = () => picker.close();
+    picker.onclose = () => picker.remove();
+    picker.onsubmit = async event => {
+      event.preventDefault();
+      const shieldIds = selection();
+      if (restoringStreak || shieldIds.length !== cost) return;
+      restoringStreak = true;
+      submit.disabled = true;
+      picker.close();
+      try {
+        await window.requestAPI("/api/auth/restore-streak",{method:"POST",body:JSON.stringify({shieldIds})});
+        window.toast("Đã khôi phục chuỗi thành công!");
+        await window.hydrateServer?.(true);
+      } catch (error) {
+        window.toast(error?.message || "Không thể khôi phục chuỗi.");
+      } finally {
+        restoringStreak = false;
+        await loadHandbookState();
+      }
+    };
+    document.getElementById("hbRestoreReminder")?.remove();
+    picker.showModal();
   }
 
   function renderStreakAndCalendar(data) {
@@ -920,25 +1078,26 @@
 
     const tasksHtml = filtered.map((t) => {
       const done = Boolean(t.isEnergyDone);
-      const ptsLabel = t.points > 0
-        ? `<span class="hb-metric-inline hb-badge-pt">+${t.points} ${SVG_ICONS.points(13)}</span>`
+      const ptsLabel = t.points != null
+        ? `<span class="hb-metric-inline hb-badge-pt">+${t.points} ${window.rsJourney?.icon("ap",16) || SVG_ICONS.points(13)}</span>`
         : "";
-      const ptsCapNote = t.points > 0 && t.maxPointsPerDay > t.points
+      const ptsCapNote = !window.rsJourney && t.points > 0 && t.maxPointsPerDay > t.points
         ? `<span>(${t.pointsEarned}/${t.maxPointsPerDay})</span>`
         : "";
-      const progBadge = t.progressText
+      const progBadge = t.key !== "active_60m" && t.progressText
         ? `<span class="hb-task-prog-pill ${done ? "is-done" : ""}">${escapeHtml(t.progressText)}</span>`
         : "";
       return `
         <div class="hb-task-item ${done ? "is-done" : ""}" title="${escapeHtml(t.label)}">
           <span class="hb-task-icon-wrap">${getTaskIconSVG(t.key)}</span>
           <div class="hb-task-info">
-            <div class="hb-task-name">${escapeHtml(t.label)}</div>
+            <div class="hb-task-heading"><div class="hb-task-name">${escapeHtml(t.label)}</div>${progBadge}</div>
             <div class="hb-task-rewards">
-              <span class="hb-metric-inline hb-badge-nl">+${t.energy} ${SVG_ICONS.energy(13)}</span>
+              ${done ? "" : `<span class="hb-metric-inline hb-badge-nl">+${t.energy} ${SVG_ICONS.energy(13)}</span>`}
+              ${t.xp != null ? `<span class="hb-metric-inline">+${t.xp} ${window.rsJourney.icon("xp",16)}</span>` : ""}
+              ${t.hasRP || t.rp ? `<span class="hb-metric-inline">+${t.rp} ${window.rsJourney.icon("rp",16)}</span>` : ""}
               ${ptsLabel}
               ${ptsCapNote}
-              ${progBadge}
             </div>
           </div>
           <span class="hb-task-status">${done ? SVG_ICONS.check(11) : ""}</span>
@@ -947,7 +1106,11 @@
     }).join("");
     const special = data.specialQuest;
     const specialPct = special ? Math.min(100, Math.round((Number(special.progress || 0) / Math.max(1, Number(special.target || 1))) * 100)) : 0;
-    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(special.rewardLabel || "Phần thưởng ngẫu nhiên")}</strong>${window.session?.role === "admin" ? `<button type="button" class="hb-special-reroll" onclick="hbRerollSpecialQuestForTest()" title="Đổi nhiệm vụ kiểm thử">Đổi để thử</button>` : ""}</div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div></article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${escapeHtml(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status"><span>${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</span>${!data.specialEvent.completed ? `<button type="button" class="hb-special-event-cta" onclick="if(typeof go==='function')go('christmas-tree')">Trang trí ngay →</button>` : ""}</div></article>` : ""}`;
+    const prize = special?.reward;
+    const rewardIcons = prize?.tier && window.rsJourney
+      ? `<span class="hb-metric-inline">+${prize.rp} ${window.rsJourney.icon("rp",16)}</span><span class="hb-metric-inline">+${prize.itemKey==="keys" ? 3 : 1} ${prize.itemKey==="keys" ? SVG_ICONS.key(16) : getItemIconSVG(prize.itemKey,18,prize.level)}</span>`
+      : rewardText(special?.rewardLabel || "Phần thưởng ngẫu nhiên");
+    const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT${prize?.tier ? " · MỨC "+prize.tier : ""}</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong class="hb-special-rewards" title="${escapeHtml(special.rewardLabel)}" aria-label="${escapeHtml(special.rewardLabel)}">${rewardIcons}</strong></div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div>${window.session?.role === "admin" ? `<button type="button" class="hb-special-reroll" onclick="hbRerollSpecialQuestForTest()" title="Đổi nhiệm vụ kiểm thử">Đổi để thử</button>` : ""}</article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${rewardText(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status"><span>${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</span>${!data.specialEvent.completed ? `<button type="button" class="hb-special-event-cta" onclick="if(typeof go==='function')go('christmas-tree')">Trang trí ngay →</button>` : ""}</div></article>` : ""}`;
 
     el.innerHTML = `
       <div class="hb-card-head">
@@ -963,6 +1126,7 @@
         <span class="hb-card-pill">${data.keyAwardedToday ? "Đã nhận +3" : "+3"} ${SVG_ICONS.key(12)}</span>
       </div>
 
+      ${data.progression ? `<div class="rs-limit">${window.rsJourney.icon("ap",18)}<b>${data.progression.today} / ${data.progression.cap}</b> điểm hoạt động hôm nay</div>` : ""}
       <div class="hb-tasks-grid">
         ${specialHtml}${tasksHtml}${!tasksHtml && !specialHtml ? `<div class="hb-inv-empty" style="grid-column:1/-1;">Chưa có mục nào</div>` : ""}
       </div>
@@ -1019,7 +1183,6 @@
   }
 
   function renderCharacterAndEvent() {
-    // Khung nhân vật đồng hành giữ sạch hoàn toàn (màu nền xanh đậm đặc trưng trong CSS), không chứa chữ hay icon
     const charEl = document.getElementById("hbCharacterEventBody");
     if (charEl) charEl.innerHTML = "";
   }
@@ -1043,10 +1206,9 @@
 
     if (chestEl) {
       chestEl.innerHTML = `
-        <div class="hb-chest-panel">
+        <div class="hb-chest-panel hb-loot-entry">
           <div class="hb-chest-top">
             <div class="hb-chest-title-wrap">
-              ${SVG_ICONS.chest(20)}
               <span class="hb-chest-title">Rương may mắn</span>
             </div>
             <div class="hb-chest-top-right">
@@ -1056,16 +1218,19 @@
                 ${SVG_ICONS.info(13)}
                 <span>Tỷ lệ</span>
               </button>
-              <span class="hb-keys-badge">${SVG_ICONS.key(13)} ${keys}</span>
+              <span class="hb-keys-badge" aria-label="${keys} chìa khóa">${SVG_ICONS.key(21)} ${keys}</span>
             </div>
           </div>
+          <div class="hb-loot-row">
+          <div class="hb-loot-art">${SVG_ICONS.chest(76)}</div>
           <div class="hb-chest-btns">
             <button type="button" class="hb-chest-open-btn is-x1" onclick="hbOpenChest('x1')" ${keys < 1 ? "disabled" : ""}>
-              <span style="display:inline-flex;align-items:center;gap:4px;">Mở x1 (1 ${SVG_ICONS.key(13)})</span>
+              <span>Mở ×1</span><span class="hb-loot-cost">1 ${SVG_ICONS.key(19)}<span class="loot-sr">chìa khóa</span></span>
             </button>
             <button type="button" class="hb-chest-open-btn is-x10" onclick="hbOpenChest('x10')" ${keys < 9 ? "disabled" : ""}>
-              <span style="display:inline-flex;align-items:center;gap:4px;">Mở x10 (9 ${SVG_ICONS.key(13)})</span>
+              <span>Mở ×10</span><span class="hb-loot-cost">9 ${SVG_ICONS.key(19)}<span class="loot-sr">chìa khóa</span></span>
             </button>
+          </div>
           </div>
           <div class="hb-chest-track-strip">
             ${trackLines.map((ln) => `<div>${ln}</div>`).join("")}
@@ -1146,7 +1311,7 @@
             <div style="font-size:12px;font-weight:700;opacity:0.85;">Còn lại: ${formatCountdownDH(banner.remainingMs || 0)}</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <span class="hb-exchange-token-pill">Đang có: ${mushrooms} ${SVG_ICONS.pixelMushroomSprite(18)}</span>
+            <span class="hb-exchange-token-pill"><span class="hb-token-label">Đang có</span> ${mushrooms} ${SVG_ICONS.pixelMushroomSprite(18)}</span>
             <button type="button" class="hb-exchange-close-btn" onclick="document.getElementById('handbookExchangeModal').close()" aria-label="Đóng">✕</button>
           </div>
         </div>
@@ -1304,9 +1469,6 @@
     if (strip) strip.scrollTo({ left: 0, behavior: "smooth" });
   };
 
-  /* ------------------------------------------------------------------------
-     XEM DANH SÁCH VẬT PHẨM TRONG RƯƠNG & TỶ LỆ RƠI (4 HẠNG ĐỘ HIẾM)
-     ------------------------------------------------------------------------ */
   window.hbOpenChestRates = async function () {
     if (!hbState.data) await loadHandbookState(true);
     const dlg = document.getElementById("handbookChestRatesModal");
@@ -1388,12 +1550,13 @@
             <h4>3. Hình thức khai mở</h4>
             <p>Bạn có thể lựa chọn một trong hai hình thức:</p>
             <ul>
-              <li><b>Khai mở x1:</b> Tiêu hao 01 Chìa Khóa.</li>
-              <li><b>Khai mở x10:</b> Tiêu hao 09 Chìa Khóa.</li>
+              <li><b>Khai mở x1:</b> Tiêu hao 1 ${SVG_ICONS.key(16)}.</li>
+              <li><b>Khai mở x10:</b> Tiêu hao 9 ${SVG_ICONS.key(16)}.</li>
             </ul>
             <p>Mỗi lượt khai mở trong <b>Khai mở x10</b> vẫn được tính riêng vào bộ đếm bảo chứng.</p>
 
             <h4>4. Quy đổi vật phẩm trùng (Quy đổi điểm)</h4>
+            ${window.rsJourney ? "<p>Trang trí trùng thời hạn 1, 3 hoặc 7 ngày được đổi thành 5, 10 hoặc 15 RP. Nền tự học trùng nhận 10 RP. Thẻ x2 không áp dụng cho rương.</p>" : `
             <p>Khi khai mở Rương trúng vật phẩm trang trí thuộc nhóm sử dụng lâu dài mà bạn đã sở hữu, hệ thống sẽ tự động quy đổi thành Điểm hoạt động:</p>
             <ul>
               <li><b>Thẻ trang trí hạn giờ (Khung / Ảnh bìa):</b> Nếu tài khoản đã sở hữu vĩnh viễn món trang trí được rút ra, thẻ tự động quy đổi thành <b>+1đ</b> (gói 1 ngày), <b>+2đ</b> (gói 3 ngày) hoặc <b>+3đ</b> (gói 7 ngày).</li>
@@ -1401,6 +1564,7 @@
               <li>Điểm quy đổi được cộng trực tiếp vào Điểm hoạt động &amp; Bảng xếp hạng (có áp dụng nhân đôi nếu bạn đang kích hoạt <b>Thẻ x2 Điểm</b>).</li>
             </ul>
 
+            `}
             <h4>5. Kỳ hạn đổi thưởng</h4>
             <p><span class="hb-rar-mythic">${tokenName}</span> là tài nguyên đặc biệt, không có thời hạn sử dụng và có thể được tích trữ qua nhiều kỳ đổi thưởng.</p>
             <p><b style="color:#16a34a;">${escapeHtml(tokenName)} chỉ được sử dụng để đổi phần thưởng trong banner đổi thưởng giới hạn "Thảo nguyên Kỳ bí".</b></p>
@@ -1431,9 +1595,6 @@
     } catch (_) { }
   };
 
-  /* ------------------------------------------------------------------------
-     CHI TIẾT VẬT PHẨM TÚI ĐỒ & SỬ DỤNG
-     ------------------------------------------------------------------------ */
   window.hbOpenItemDetail = function (invId) {
     const invList = hbState.data?.inventory || [];
     const item = invList.find((x) => x.id === Number(invId) || (Array.isArray(x.batches) && x.batches.some((b) => b.id === Number(invId))));
@@ -1442,10 +1603,10 @@
     if (!item || !dlg || !body) return;
 
     const batches = Array.isArray(item.batches) && item.batches.length ? item.batches : [item];
-    const canActivateManual = item.itemKey.startsWith("double_pts") || item.itemKey.startsWith("study_bg") || item.itemKey === "mythic_study_bg";
-    const firstUsableBatch = batches.find((b) => !b.activated) || batches[0];
+    const canActivateManual = item.itemKey.startsWith("double_") || item.itemKey.startsWith("study_bg") || item.itemKey === "mythic_study_bg";
+    const firstUsableBatch = batches.find((b) => !b.activated) || (item.category==="the_diem" ? null : batches[0]);
 
-    const batchesHtml = batches.length > 1 || item.expiresAt || item.itemKey.startsWith("double_pts")
+    const batchesHtml = batches.length > 1 || item.expiresAt || item.itemKey.startsWith("double_")
       ? `
         <div class="hb-inv-batches-list">
           ${batches.map((b, idx) => {
@@ -1534,195 +1695,162 @@
     }
   };
 
-  /* ------------------------------------------------------------------------
-     MỞ RƯƠNG MAY MẮN X1 / X10: CHẠM / BẤM SPAM TỤ LỰC — NHẢ RA MỚI KHAI MỞ
-     ------------------------------------------------------------------------ */
-  let activeChestReleaseTimer = null;
+  const chestTiers = rarityOrder().reverse();
 
-  async function executeChestReveal(mode, dlg, stage) {
-    if (!dlg || !stage || stage.dataset.opening === "1") return;
-    stage.dataset.opening = "1";
-
-    const chestBtn = stage.querySelector("#hbChestInteractiveBtn");
-    const statusLabel = stage.querySelector(".hb-chest-status-label");
-    const cancelBtn = stage.querySelector("#hbChestCancelBtn");
-    if (cancelBtn) cancelBtn.style.display = "none";
-    if (chestBtn) {
-      chestBtn.classList.remove("is-charging", "is-tap-bump");
-      chestBtn.classList.add("is-shaking");
-      chestBtn.disabled = true;
-    }
-    if (statusLabel) {
-      statusLabel.textContent = `Đang khai mở Rương may mắn (${mode === "x10" ? "x10" : "x1"})...`;
-    }
-
-    try {
-      const [res] = await Promise.all([
-        window.requestAPI("/api/handbook/chest/open", {
-          method: "POST",
-          body: JSON.stringify({ mode })
-        }),
-        new Promise((r) => setTimeout(r, 620))
-      ]);
-
-      if (chestBtn) {
-        chestBtn.classList.remove("is-shaking");
-        chestBtn.innerHTML = SVG_ICONS.chestOpen(142);
-        chestBtn.classList.add("is-open-reveal");
-      }
-      if (statusLabel) {
-        statusLabel.textContent = "Khai mở thành công!";
-      }
-      await new Promise((r) => setTimeout(r, 540));
-
-      const results = res?.results || [];
-      const isSingle = results.length <= 1;
-      const bestRarity = results.reduce((best, r) => {
-        const ranks = { common: 0, rare: 1, epic: 2, legendary: 3, mythic: 4 };
-        return (ranks[r.rarity] || 0) > (ranks[best] || 0) ? r.rarity : best;
-      }, "common");
-      const hasGoldOrRed = results.some((r) => r.rarity === "legendary" || r.rarity === "mythic");
-
-      const cardsHtml = results.map((r, idx) => {
-        const subTxt = r.isConverted
-          ? `Trùng: +${r.convertedPoints} điểm`
-          : r.awardedPoints > 0
-            ? `+${r.awardedPoints} điểm hoạt động`
-            : r.autoActivated
-              ? `Tự kích hoạt ${r.durationDays} ngày`
-              : `Nhận x${r.quantity || 1}`;
-        return `
-          <div class="hb-gacha-card rarity-${r.rarity || "common"} ${r.rarity === "legendary" ? "is-high-tier" : ""} ${r.rarity === "mythic" ? "is-top-tier" : ""}" style="animation-delay: ${idx * 65}ms;">
-            <div>${getItemIconSVG(r.itemKey, 36, r.level || 1)}</div>
-            <div class="hb-gacha-card-name">${escapeHtml(r.name)}</div>
-            <div class="hb-gacha-card-sub">${escapeHtml(subTxt)}</div>
-            ${r.isConverted ? `<span class="hb-gacha-converted">+${r.convertedPoints} quy đổi</span>` : ""}
-          </div>
-        `;
-      }).join("");
-
-      stage.innerHTML = `
-        <div class="hb-chest-aura ${hasGoldOrRed ? `is-${bestRarity}` : ""}" style="opacity:0.72;"></div>
-        ${hasGoldOrRed ? `<div class="hb-gacha-grand-flash is-${bestRarity}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>` : ""}
-        <div class="hb-chest-result-top ${hasGoldOrRed ? `is-${bestRarity}` : ""}">${SVG_ICONS.chestOpen(42)}<span>${bestRarity === "mythic" ? "CỰC PHẨM!" : bestRarity === "legendary" ? "SIÊU HIẾM!" : "Chúc mừng! Bạn nhận được"}</span></div>
-        <div class="hb-gacha-grid ${isSingle ? "is-single" : ""}">${cardsHtml}</div>
-        <div class="hb-chest-result-actions">
-          <button type="button" class="button button-primary" onclick="document.getElementById('handbookChestModal').close()">Nhận tất cả</button>
-        </div>
-      `;
-
-      hbState.suppressNextRewardNotice = true;
-      await loadHandbookState(true);
-      if (typeof window.hydrateServer === "function") window.hydrateServer();
-    } catch (e) {
-      if (dlg.open) dlg.close();
-      if (typeof window.toast === "function") window.toast(e.message || "Không thể mở rương lúc này.");
-    }
+  function chestPrize(r, size) {
+    const detail = r.awardedRP ? "Đã cộng vào ví" : r.convertedRP ? `Vật phẩm trùng · +${r.convertedRP} RP`
+      : r.isConverted ? `Trùng · +${r.convertedPoints} điểm`
+      : r.awardedPoints > 0 ? `+${r.awardedPoints} điểm hoạt động`
+      : r.autoActivated ? `Tự kích hoạt ${r.durationDays} ngày` : `×${r.quantity || 1}`;
+    return `<span class="loot-art">${getItemIconSVG(r.itemKey,size,r.level || 1)}</span>
+      <strong>${r.awardedRP ? rewardText(r.name) : escapeHtml(r.name)}</strong>
+      <span>${rewardText(detail)}</span>`;
   }
 
   window.hbOpenChest = function (mode) {
     const dlg = document.getElementById("handbookChestModal");
     const stage = document.getElementById("hbChestStage");
-    if (!dlg || !stage) return;
+    if (!stage || !dlg || dlg.open) return;
+    const count = mode === "x10" ? 10 : 1;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pause = ms => new Promise(resolve => setTimeout(resolve, reduced ? 0 : ms));
+    let rewards, rank = 0, index = 0, busy = false;
+    dlg.oncancel = e => {
+      if (busy || (rewards && stage.querySelector(".loot-tap"))) e.preventDefault();
+      else if (rewards && count > 1 && !stage.querySelector(".loot-grid")) {
+        e.preventDefault();
+        summary();
+      }
+    };
+    dlg.onclose = () => {
+      stage.onclick = null;
+      stage.replaceChildren();
+      dlg.oncancel = null;
+    };
+    dlg.setAttribute("aria-label","Mở rương may mắn");
+    dlg.showModal();
 
-    if (activeChestReleaseTimer) {
-      clearTimeout(activeChestReleaseTimer);
-      activeChestReleaseTimer = null;
+    function render(body, action, handler) {
+      stage.onclick = null;
+      stage.innerHTML = `<div class="loot-rays"></div>
+        <div class="loot-head">${rewards && count > 1 ? `<b>${index+1} / ${count}</b>` : ""}</div>
+        ${body}
+        <button class="loot-action" type="button">${action}</button>`;
+      stage.querySelector(".loot-action").onclick = handler;
+      stage.querySelector("button").focus({preventScroll:true});
+      stage.scrollTop = 0;
     }
 
-    const modeLabel = mode === "x10" ? "Mở x10 (9 chìa)" : "Mở x1 (1 chìa)";
-    stage.dataset.opening = "0";
-    stage.innerHTML = `
-      <div class="hb-chest-aura"></div>
-      <div style="font-size:12px;font-weight:800;color:#FDE68A;letter-spacing:0.04em;text-transform:uppercase;z-index:2;">${modeLabel}</div>
-      <button type="button" id="hbChestInteractiveBtn" class="hb-chest-hero-svg hb-chest-touch-btn" aria-label="Chạm để khai mở">
-        ${SVG_ICONS.chest(136)}
-      </button>
-      <div class="hb-chest-status-label" style="font-size:15px;font-weight:800;letter-spacing:0.02em;z-index:2;">Chạm để khai mở</div>
-      <button type="button" id="hbChestCancelBtn" class="button button-outline button-sm" style="z-index:2;color:#cbd5e1;border-color:rgba(148,163,184,0.35);" onclick="document.getElementById('handbookChestModal').close()">Đóng lại</button>
-    `;
+    function summary() {
+      stage.dataset.tier = chestTiers[rank];
+      index = count - 1;
+      render(`<h2>Phần thưởng của bạn</h2><div class="loot-grid">${rewards.map((r,i) =>
+        `<div data-tier="${r.rarity}" style="animation-delay:${i*45}ms"><small>${rarityLabel(r.rarity)}</small>${chestPrize(r,44)}</div>`
+      ).join("")}</div>`, "Hoàn tất", () => dlg.close());
+    }
 
-    try {
-      if (dlg.open) dlg.close();
-      dlg.showModal();
-    } catch (_) { }
-
-    const chestBtn = stage.querySelector("#hbChestInteractiveBtn");
-    const auraEl = stage.querySelector(".hb-chest-aura");
-
-    let pressDownAt = 0;
-    let isPressed = false;
-    let holdTick = null;
-    let chargePct = 0;
-
-    const updateAuraGlow = () => {
-      if (auraEl) auraEl.style.opacity = String(0.45 + (Math.min(100, chargePct) / 100) * 0.55);
-    };
-
-    const startPress = (ev) => {
-      if (ev && ev.cancelable) ev.preventDefault();
-      if (stage.dataset.opening === "1" || isPressed) return;
-      if (activeChestReleaseTimer) {
-        clearTimeout(activeChestReleaseTimer);
-        activeChestReleaseTimer = null;
+    function showPrize() {
+      const reward = rewards[index];
+      stage.dataset.tier = reward.rarity;
+      const last = index === count - 1;
+      const special = reward.rarity === "legendary" || reward.rarity === "mythic";
+      const advance = () => {
+        if (count === 1) dlg.close();
+        else if (last) summary();
+        else { index++; showPrize(); }
+      };
+      const halo = special ? `<div class="loot-halo" aria-hidden="true">
+        <i></i><i></i>${Array.from({length:12},(_,i) => `<b style="--a:${i*30}deg;--delay:${-i*.23}s"></b>`).join("")}
+      </div>` : "";
+      render(`<div class="loot-title">${rarityLabel(reward.rarity)}</div>
+        <div class="loot-prize" role="status">${halo}${chestPrize(reward,144)}</div>
+        <div class="loot-burst" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="--angle:${15*i}deg;--reach:${15+i%4*4}vmin"></i>`).join("")}</div>
+        ${count > 1 ? '<span class="loot-sr">Chạm để tiếp tục</span>' : ""}`,
+        count === 1 ? "Hoàn tất" : last ? "Xem 10 phần thưởng" : "Bỏ qua",
+        count === 1 ? advance : summary);
+      if (count > 1) {
+        // Keep the skip button separate from the single-item advance gesture.
+        stage.onclick = event => {
+          if (!event.target.closest("button") && !window.getSelection?.()?.toString()) advance();
+        };
       }
-      isPressed = true;
-      pressDownAt = Date.now();
-      chargePct = Math.min(100, chargePct + 24);
-      chestBtn.classList.remove("is-tap-bump");
-      void chestBtn.offsetWidth;
-      chestBtn.classList.add("is-charging", "is-tap-bump");
-      updateAuraGlow();
+    }
 
-      if (holdTick) clearInterval(holdTick);
-      holdTick = setInterval(() => {
-        if (!isPressed || stage.dataset.opening === "1") return;
-        chargePct = Math.min(100, chargePct + 8);
-        updateAuraGlow();
-      }, 45);
-    };
-
-    const finishPress = () => {
-      if (!isPressed) return;
-      isPressed = false;
-      if (holdTick) { clearInterval(holdTick); holdTick = null; }
-      chestBtn.classList.remove("is-charging");
-      if (stage.dataset.opening === "1") return;
-
-      const heldMs = Date.now() - pressDownAt;
-      // Giữ lâu (>= 450ms) thì nhả ra mở ngay; chạm nhanh cho phép bấm spam rồi nhả hẳn 380ms sau mới mở!
-      if (heldMs >= 450) {
-        chargePct = 100;
-        updateAuraGlow();
-        executeChestReveal(mode, dlg, stage);
-      } else {
-        activeChestReleaseTimer = setTimeout(() => {
-          activeChestReleaseTimer = null;
-          if (!dlg.open || isPressed) return;
-          chargePct = 100;
-          updateAuraGlow();
-          executeChestReveal(mode, dlg, stage);
-        }, 380);
-      }
-    };
-
-    chestBtn.addEventListener("pointerdown", startPress);
-    window.addEventListener("pointerup", finishPress, { passive: true });
-    window.addEventListener("pointercancel", finishPress, { passive: true });
-    chestBtn.addEventListener("keydown", (e) => {
-      if ((e.key === " " || e.key === "Enter") && !e.repeat) startPress(e);
-    });
-    chestBtn.addEventListener("keyup", (e) => {
-      if (e.key === " " || e.key === "Enter") finishPress();
-    });
-
-    const cleanupListeners = () => {
-      if (holdTick) { clearInterval(holdTick); holdTick = null; }
-      if (activeChestReleaseTimer) { clearTimeout(activeChestReleaseTimer); activeChestReleaseTimer = null; }
-      window.removeEventListener("pointerup", finishPress);
-      window.removeEventListener("pointercancel", finishPress);
-    };
-    dlg.addEventListener("close", cleanupListeners, { once: true });
+    function start() {
+      let taps = 0, extraTap = false;
+      stage.dataset.tier = "common";
+      render(`<div class="loot-title" aria-live="polite">Thường</div>
+        <button class="loot-tap" type="button" aria-label="Chạm để mở rương">
+          ${SVG_ICONS.chest(250)}
+          <span class="loot-steps" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="loot-hint">×${count} · ${count===10?9:1} ${SVG_ICONS.key(24)}<span class="loot-sr">chìa khóa</span></span>
+        </button>`, "Đóng", () => dlg.close());
+      const btn = stage.querySelector(".loot-tap");
+      const hint = btn.querySelector(".loot-hint");
+      const action = stage.querySelector(".loot-action");
+      btn.onclick = async () => {
+        if (busy || taps >= (extraTap ? 4 : 3)) return;
+        busy = true;
+        action.disabled = true;
+        btn.classList.remove("bounce", "bonus-ready");
+        void btn.offsetWidth;
+        btn.classList.add("bounce");
+        btn.querySelectorAll("i")[taps++].classList.add("lit");
+        if (!rewards) {
+          hint.textContent = "Đang mở rương…";
+          try {
+            const res = await window.requestAPI("/api/handbook/chest/open", {
+              method:"POST", body:JSON.stringify({mode})
+            });
+            if (res?.results?.length !== count) throw Error("Hãy kiểm tra lịch sử mở rương.");
+            rewards = res.results;
+            rank = Math.max(0, ...rewards.map(r => chestTiers.indexOf(r.rarity)));
+          } catch (error) {
+            busy = false;
+            dlg.close();
+            window.toast?.(error.message || "Không thể mở rương lúc này.");
+            return;
+          }
+          hbState.suppressNextRewardNotice = true;
+          loadHandbookState(true).then(() => window.hydrateServer?.()).catch(console.error);
+          action.style.visibility = "hidden";
+        }
+        const upgrade = tier => {
+          if (stage.dataset.tier === tier) return;
+          stage.dataset.tier = tier;
+          stage.querySelector(".loot-title").textContent = rarityLabel(tier);
+          const wave = document.createElement("div");
+          wave.className = "loot-wave";
+          stage.prepend(wave);
+          setTimeout(() => wave.remove(), 500);
+        };
+        upgrade(chestTiers[Math.min(rank,taps)]);
+        hint.textContent = "";
+        await pause(360);
+        if (taps === 3 && rank === 4) {
+          // Reveal the fourth step only after the gold chest has shaken.
+          btn.classList.add("bonus-shake");
+          await pause(820);
+          btn.classList.remove("bonus-shake");
+          btn.querySelector(".loot-steps").insertAdjacentHTML("beforeend", '<i class="bonus-step"></i>');
+          btn.classList.add("bonus-ready");
+          hint.textContent = "Chạm thêm một lần";
+          btn.setAttribute("aria-label", hint.textContent);
+          extraTap = true;
+        } else if (taps >= 3) {
+          await pause(taps === 4 ? 490 : 210);
+          btn.classList.add("unseal");
+          if (!reduced) {
+            await swingLid(btn);
+            await pause(230);
+          }
+          showPrize();
+        }
+        action.disabled = false;
+        busy = false;
+      };
+    }
+    start();
   };
 
   window.hbGrantTestKeys = async function () {
@@ -1751,52 +1879,82 @@
     }
   };
 
-  /* ------------------------------------------------------------------------
-     THEO DÕI NGẦM: HOẠT ĐỘNG 60 PHÚT, ĐỌC BÀI ĐĂNG 1 PHÚT & ĐỌC TÀI LIỆU 1 PHÚT
-     ------------------------------------------------------------------------ */
   function startSilentActivityObservers() {
     setInterval(() => {
       if (window.session && document.visibilityState === "visible") loadHandbookState(true);
     }, 30000);
 
-    setInterval(async () => {
-      if (!window.session) return;
+    let owner = null;
+    let sending = false;
+    let visible = !document.hidden;
+    function tickActivity(flush = false) {
       const now = Date.now();
-      const dtSec = Math.round((now - hbState.lastTickAt) / 1000);
+      const uid = window.session?.id;
+      const elapsed = Math.max(0, now - hbState.lastTickAt);
       hbState.lastTickAt = now;
-
-      if (document.visibilityState === "visible") {
-        hbState.visibleSecondsAcc += Math.min(20, Math.max(1, dtSec));
-      }
-
-      if (hbState.visibleSecondsAcc >= 15) {
-        const sendSec = hbState.visibleSecondsAcc;
+      const ready = uid && hbState.data?.authenticated && !hbState.data.locked;
+      if (!ready || owner !== uid) {
+        owner = ready ? uid : null;
         hbState.visibleSecondsAcc = 0;
-        try {
-          const res = await window.requestAPI("/api/handbook/heartbeat", {
-            method: "POST",
-            body: JSON.stringify({ visibleSeconds: sendSec })
-          });
-          if (res?.updates?.length) {
-            loadHandbookState(true);
-          }
-        } catch (_) { }
+      } else if (visible) {
+        hbState.visibleSecondsAcc = Math.min(90, hbState.visibleSecondsAcc + Math.min(90, elapsed / 1000));
       }
-    }, 15000);
+      visible = !document.hidden;
+      if (!ready || sending || hbState.visibleSecondsAcc < (flush ? 1 : 15)) return;
+      const seconds = Math.floor(hbState.visibleSecondsAcc);
+      hbState.visibleSecondsAcc -= seconds;
+      sending = true;
+      window.requestAPI("/api/handbook/heartbeat", {
+        method:"POST", keepalive:flush, body:JSON.stringify({visibleSeconds:seconds})
+      }).then(res => {
+        if (owner !== uid) return;
+        if (res.updates?.some(update => update.actionKey === "light_streak")) {
+          window.toast?.("Bạn đã thắp sáng chuỗi hôm nay!");
+          window.hydrateServer?.();
+        }
+        if (res.updates?.length || Math.floor(res.activeSecondsToday / 60) !== Math.floor((hbState.data?.activeSecondsToday || 0) / 60)) loadHandbookState(true);
+      }).catch(() => {
+        if (owner === uid) hbState.visibleSecondsAcc = Math.min(90,hbState.visibleSecondsAcc + seconds);
+      }).finally(() => { sending = false; });
+    }
+    window.hbTracksActivity = () => Boolean(window.session && hbState.data?.authenticated && !hbState.data.locked);
+    window.hbSyncActivity = tickActivity;
+    document.addEventListener("visibilitychange", () => tickActivity(true));
+    window.addEventListener("pagehide", () => { tickActivity(true); visible = false; });
+    window.addEventListener("pageshow", () => tickActivity(true));
+    setInterval(tickActivity,1000);
 
+    const resetReadClock = () => {
+      hbState.postReadTrack.last = 0;
+      hbState.docReadTrack.last = 0;
+    };
+    document.addEventListener("visibilitychange",resetReadClock);
+    const countReading = (track, now) => {
+      if (document.hidden || (track.last && now < track.last)) return;
+      if (track.last) track.ms += now - track.last;
+      track.last = now;
+    };
     setInterval(async () => {
       if (!window.session || document.visibilityState !== "visible") return;
 
+      const now = Date.now();
       const postPage = document.getElementById("postDetail");
       const detailModal = document.getElementById("detailModal");
       const activePostId = window.postReadActivePostId || null;
-      const viewingPost = Boolean((postPage && postPage.classList.contains("active-page")) || (detailModal && detailModal.open));
+      const viewingPost = !document.getElementById("documentViewerModal")?.open && Boolean((postPage && postPage.classList.contains("active-page")) || (detailModal && detailModal.open));
       if (viewingPost && activePostId) {
         if (hbState.postReadTrack.id !== activePostId) {
           hbState.postReadTrack.id = activePostId;
           hbState.postReadTrack.ms = 0;
+          hbState.postReadTrack.last = now;
+          if (window.rsJourney) {
+            hbState.postReadTrack.sentIds.delete(activePostId);
+            try {
+              await window.requestAPI("/api/handbook/heartbeat",{method:"POST",body:JSON.stringify({action:"start_post",refId:activePostId})});
+            } catch { hbState.postReadTrack.id=null; return; }
+          }
         }
-        hbState.postReadTrack.ms += 2000;
+        countReading(hbState.postReadTrack,now);
         if (hbState.postReadTrack.ms >= 60000 && !hbState.postReadTrack.sentIds.has(activePostId)) {
           hbState.postReadTrack.sentIds.add(activePostId);
           try {
@@ -1805,7 +1963,7 @@
               body: JSON.stringify({ visibleSeconds: 0, action: "read_post", refId: activePostId })
             });
             loadHandbookState(true);
-          } catch (_) { }
+          } catch (_) { hbState.postReadTrack.sentIds.delete(activePostId); }
         }
       } else {
         hbState.postReadTrack.id = null;
@@ -1813,13 +1971,20 @@
       }
 
       const docModal = document.getElementById("documentViewerModal");
-      const activeDocId = window.currentViewingDocId || null;
+      const activeDocId = window.currentViewingDocId || (typeof currentViewingDocId !== "undefined" ? currentViewingDocId : null);
       if (docModal && docModal.open && activeDocId) {
         if (hbState.docReadTrack.id !== activeDocId) {
           hbState.docReadTrack.id = activeDocId;
           hbState.docReadTrack.ms = 0;
+          hbState.docReadTrack.last = now;
+          if (window.rsJourney) {
+            hbState.docReadTrack.sentIds.delete(activeDocId);
+            try {
+              await window.requestAPI("/api/handbook/heartbeat",{method:"POST",body:JSON.stringify({action:"start_doc",refId:activeDocId})});
+            } catch { hbState.docReadTrack.id=null; return; }
+          }
         }
-        hbState.docReadTrack.ms += 2000;
+        countReading(hbState.docReadTrack,now);
         if (hbState.docReadTrack.ms >= 60000 && !hbState.docReadTrack.sentIds.has(activeDocId)) {
           hbState.docReadTrack.sentIds.add(activeDocId);
           try {
@@ -1828,7 +1993,7 @@
               body: JSON.stringify({ visibleSeconds: 0, action: "read_doc", refId: activeDocId })
             });
             loadHandbookState(true);
-          } catch (_) { }
+          } catch (_) { hbState.docReadTrack.sentIds.delete(activeDocId); }
         }
         if (hbState.docReadTrack.ms >= 300000 && !hbState.docReadTrack.specialSentIds.has(activeDocId)) {
           hbState.docReadTrack.specialSentIds.add(activeDocId);
@@ -1844,12 +2009,9 @@
         hbState.docReadTrack.id = null;
         hbState.docReadTrack.ms = 0;
       }
-    }, 2000);
+    }, 1000);
   }
 
-  /* ------------------------------------------------------------------------
-     ARENA SUPPORT ITEMS: TRANG BỊ TRƯỚC TRẬN & THANH VẬT PHẨM TRONG TRẬN
-     ------------------------------------------------------------------------ */
   window.hbResetArenaLoadout = function () {
     hbState.loadout.eyeInvId = null;
     hbState.loadout.cloakInvId = null;
@@ -2108,7 +2270,6 @@
     const inv = (window.compState.arenaInventory || []).filter((x) => !x.itemKey.startsWith("arena_eye") && !x.itemKey.startsWith("arena_cloak") && x.quantity > 0);
     const active = window.compState.activeItems || {};
 
-    // Nhóm 1 (cùng Mắt thần): Áo choàng tiên tri trang bị trước trận
     const cloakCap = Number(active.cloakLimit || active.cloakRemaining || 0);
     if (cloakEl) {
       if (cloakCap > 0 && !active.cloakUsed) {
@@ -2120,7 +2281,6 @@
       }
     }
 
-    // Nhóm 2: Các item còn lại (Búa thần + vật phẩm dùng trong trận)
     const pills = [];
     if (hbState.hammerActive) {
       pills.push(`<span class="arena-buff-pill" title="Búa thần đang bật">${SVG_ICONS.hammer(20)}</span>`);
@@ -2199,9 +2359,6 @@
     return false;
   };
 
-  /* ------------------------------------------------------------------------
-     XỬ LÝ KẾT QUẢ MẮT THẦN & ÁO CHOÀNG TIÊN TRI
-     ------------------------------------------------------------------------ */
   window.hbHandleArenaAnswerSpecial = function (res, chosenOption) {
     if (!res) return false;
 
@@ -2375,9 +2532,6 @@
     });
   };
 
-  /* ------------------------------------------------------------------------
-     KHỞI TẠO KHI TẢI TRANG
-     ------------------------------------------------------------------------ */
   document.addEventListener("DOMContentLoaded", () => {
     window.hbHydrateRuleItemIcons();
     startSilentActivityObservers();

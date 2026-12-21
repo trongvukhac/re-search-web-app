@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* RE:SEARCH local application server — Node.js 24+ (no third-party runtime). */
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -7,52 +6,41 @@ const crypto = require("node:crypto");
 const zlib = require("node:zlib");
 const { DatabaseSync } = require("node:sqlite");
 const NamecardGrid = require("./namecard-grid");
+const { APP_VERSION, FIND_CHANGELOG, changelogParameters, changelogText } = require("./app-version.cjs");
+const { computeAppBuildId } = require("./scripts/app-build.cjs");
+const { sha, randomToken, hashPassword, verifyPassword } = require("./auth-secrets.cjs");
+const { COVER_PATH, TREE_PHOTO_PATH, mediaInfo, makeUploadStorage } = require("./upload-storage.cjs");
 
 const ROOT = __dirname;
-if (fs.existsSync(path.join(ROOT, ".env"))) {
+const progress = require("./progression.cjs");
+if (!progress.enabled && fs.existsSync(path.join(ROOT, ".env"))) {
   try {
     process.loadEnvFile(path.join(ROOT, ".env"));
   } catch (err) {
     console.warn("Failed to load .env file:", err);
   }
 }
-const PORT = Number(process.env.PORT || 3000);
-const DATABASE_DIR = process.env.RESEARCH_DB_DIR || path.join(ROOT, "data");
-const DATABASE_PATH = process.env.RESEARCH_DB_PATH || path.join(DATABASE_DIR, "research.db");
+const PORT = progress.enabled ? Number(process.env.RESEARCH_TRIAL_PORT || 3100) : Number(process.env.PORT || 3000);
+const DATABASE_DIR = progress.enabled ? (process.env.RESEARCH_TRIAL_DIR || path.join(ROOT,"scratch","progression-trial")) : process.env.RESEARCH_DB_DIR || path.join(ROOT, "data");
+const DATABASE_PATH = progress.enabled ? path.join(DATABASE_DIR,"trial.db") : process.env.RESEARCH_DB_PATH || path.join(DATABASE_DIR, "research.db");
+const uploadStorage = makeUploadStorage(process.env.RESEARCH_UPLOAD_ORIGIN, process.env.RESEARCH_UPLOAD_TOKEN);
 const SESSION_AGE_SECONDS = 60 * 60 * 24 * 14;
 
-function computeAppBuildId() {
+function readAppBuildId() {
   try {
-    const h = crypto.createHash("md5");
-    h.update(fs.readFileSync(path.join(ROOT, "index.html")));
-    h.update(fs.readFileSync(path.join(ROOT, "app.js")));
-    h.update(fs.readFileSync(path.join(ROOT, "styles.css")));
-    h.update(fs.readFileSync(path.join(ROOT, "namecard-grid.js")));
-    return h.digest("hex").slice(0, 10);
+    return computeAppBuildId(progress.enabled);
   } catch (e) {
     return Date.now().toString(36);
   }
 }
-const APP_BUILD_ID = computeAppBuildId();
-const APP_VERSION = require("./package.json").version;
-const APP_CHANGELOGS = new Map([
-  ["5.2.3", "Tối ưu tải âm thanh và giảm chi phí vận hành Fly.io."],
-  ["5.2.4", [
-    "Namecard có lưới 12 ô tùy chỉnh ngay trên thẻ xem trước. Bạn có thể thêm lịch mini, bài viết đã ghim, gợi ý đọc, lượt Hữu ích, bộ sưu tập và thứ hạng Top 10 theo kỳ.",
-    "Lịch năng động trong Sổ tay khám phá có bốn mức màu theo theme chuỗi. Những ngày thắp chuỗi hoặc dùng khiên có dấu nghiêng ở góc."
-  ].join("\n\n")]
-]);
+const APP_BUILD_ID = readAppBuildId();
 
 function getAppChangelog(version) {
-  const releaseNotes = APP_CHANGELOGS.get(version);
   let changelog;
   try {
-    changelog = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(`app_changelog_${version}`)?.value;
-    if (!changelog && !releaseNotes && version === APP_VERSION) {
-      changelog = db.prepare("SELECT value FROM kv_store WHERE key = 'app_changelog'").get()?.value;
-    }
+    changelog = db.prepare(FIND_CHANGELOG).get(...changelogParameters(version))?.value;
   } catch (_) { }
-  return changelog || releaseNotes || "Nâng cao trải nghiệm người dùng";
+  return changelogText(version, changelog);
 }
 
 function isMaintenanceMode() {
@@ -168,9 +156,6 @@ function renderAdminMaintenanceLoginHtml() {
 </html>`;
 }
 
-// ============================================================
-// FEATURE FLAG & ROSTER: Kích hoạt tính năng RE:SEARCH ARENA & 2 Bảng thi (Lớp 06 & 07)
-// ============================================================
 const ARENA_ENABLED = true;
 const handbook = require("./handbook_system.js");
 const ARENA_ROSTER = require("./arena_roster.json");
@@ -183,7 +168,7 @@ function getArenaClassByStudentId(studentId) {
   if (!cleanId) return null;
   if (CLASS_06_STUDENT_IDS.has(cleanId)) return "06";
   if (CLASS_07_STUDENT_IDS.has(cleanId)) return "07";
-  return "TD"; // Bảng thi Tự do cho sinh viên Văn Lang ngoài 2 lớp 06 và 07
+  return "TD";
 }
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -466,7 +451,6 @@ try { db.exec("ALTER TABLE users ADD COLUMN custom_study_bg_last_changed INTEGER
 try { db.exec("ALTER TABLE users ADD COLUMN custom_cover_cooldown_days INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try { db.exec("ALTER TABLE users ADD COLUMN custom_study_bg_cooldown_days INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 
-// Flexible Study Spaces (Thư viện, Phòng họp, Buồng riêng tư)
 try {
   db.exec(`
     CREATE TABLE IF NOT EXISTS study_rooms (
@@ -627,7 +611,6 @@ try { db.exec("ALTER TABLE users ADD COLUMN cover_image TEXT;"); } catch (e) { }
 try { db.exec("ALTER TABLE users ADD COLUMN namecard_frame TEXT DEFAULT 'default';"); } catch (e) { }
 try { db.exec("ALTER TABLE users ADD COLUMN namecard_theme TEXT DEFAULT 'default';"); } catch (e) { }
 
-// Tự động đồng bộ mã lớp cho các sinh viên có MSSV trong danh sách lớp 06 hoặc 07
 try {
   for (const id of CLASS_06_STUDENT_IDS) {
     db.prepare("UPDATE users SET class_name = '261_71RESE30312_06' WHERE LOWER(TRIM(student_id)) = LOWER(?) AND (class_name IS NULL OR class_name != '261_71RESE30312_06')").run(id);
@@ -639,7 +622,6 @@ try {
   console.warn("Lỗi đồng bộ mã lớp tự động:", e.message);
 }
 
-// Cập nhật bộ khung và ảnh bìa Chinh phục bầu trời thành phần thưởng Đấu trường Arena mùa AS1 (2026)
 try {
   db.prepare("DELETE FROM user_limited_items WHERE item_id = 'chinh_phuc_bau_troi'").run();
   db.prepare("UPDATE users SET namecard_frame = 'none' WHERE namecard_frame = 'chinh_phuc_bau_troi' AND role NOT IN ('admin', 'ta')").run();
@@ -656,8 +638,7 @@ try {
     CREATE INDEX IF NOT EXISTS idx_study_logs_user_id ON study_logs(user_id);
   `);
 
-  // Tự động khôi phục / backfill study_logs từ các ca tự học đã hoàn thành trong contribution_events
-  const pastStudyEvents = db.prepare(`
+  const pastStudyEvents = progress.enabled ? [] : db.prepare(`
     SELECT user_id, reason, created_at 
     FROM contribution_events 
     WHERE event_type = 'study_session'
@@ -681,8 +662,6 @@ try {
 } catch (e) { }
 
 try {
-  // Dọn dẹp các bản ghi giữ chuỗi:
-  // 1. Xoá mọi lượt post_read / document_read trong các ngày mà người dùng đã có hoạt động 5 phút (web_active)
   db.exec(`
     DELETE FROM contribution_events 
     WHERE event_type IN ('post_read', 'document_read')
@@ -693,7 +672,6 @@ try {
           AND date(datetime(w.created_at, '+7 hours')) = date(datetime(contribution_events.created_at, '+7 hours'))
       );
   `);
-  // 2. Với các ngày chỉ có post_read / document_read mà chưa có web_active, chỉ giữ lại đúng 1 bản ghi đầu tiên
   db.exec(`
     DELETE FROM contribution_events 
     WHERE event_type IN ('post_read', 'document_read')
@@ -703,7 +681,6 @@ try {
         GROUP BY user_id, date(datetime(created_at, '+7 hours'))
       );
   `);
-  // 3. Với web_active, nếu có nhiều bản ghi trong cùng 1 ngày cũng chỉ giữ lại 1 bản ghi đầu tiên
   db.exec(`
     DELETE FROM contribution_events 
     WHERE event_type = 'web_active'
@@ -760,7 +737,6 @@ try {
     CREATE INDEX IF NOT EXISTS idx_shield_logs_user ON streak_shield_logs(user_id, created_at DESC);
   `);
 
-  // Khởi tạo nhật ký chào mừng cho người dùng hiện có chưa có log
   const usersWithoutLogs = db.prepare(`
     SELECT u.id, u.created_at, coalesce(s.shields, 1) as current_shields, coalesce(s.last_milestone_rewarded, 0) as last_milestone
     FROM users u
@@ -830,7 +806,6 @@ try {
   `);
 } catch (e) { }
 
-// --- BẢNG DỮ LIỆU CỘNG ĐỒNG HỌC THUẬT (COMMUNITIES / SUBREDDITS) ---
 try {
   db.exec(`
     CREATE TABLE IF NOT EXISTS communities (
@@ -880,7 +855,6 @@ try {
   console.warn("Lỗi khởi tạo bảng communities:", e.message);
 }
 
-// Migration cho database cũ nếu thiếu cột
 try {
   const commTableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='communities'").get()?.sql || "";
   if (commTableSql && !commTableSql.includes("'restricted'")) {
@@ -915,6 +889,9 @@ try {
   }
 } catch (e) { }
 
+for (const [column,type] of [["academic_subject","TEXT"],["accent_color","TEXT"],["base_color","TEXT"],["pinned_color","TEXT"]]) {
+  if (!db.prepare("PRAGMA table_info(communities)").all().some(row=>row.name===column)) db.exec(`ALTER TABLE communities ADD COLUMN ${column} ${type}`);
+}
 try { db.exec("ALTER TABLE communities ADD COLUMN rules TEXT DEFAULT NULL;"); } catch (e) { }
 try { db.exec("ALTER TABLE communities ADD COLUMN status TEXT NOT NULL DEFAULT 'active';"); } catch (e) { }
 try { db.exec("ALTER TABLE communities ADD COLUMN dissolved_at TEXT DEFAULT NULL;"); } catch (e) { }
@@ -924,7 +901,6 @@ try { db.exec("ALTER TABLE community_members ADD COLUMN status TEXT NOT NULL DEF
 try { db.exec("ALTER TABLE community_members ADD COLUMN can_post INTEGER NOT NULL DEFAULT 1;"); } catch (e) { }
 try { db.exec("ALTER TABLE community_members ADD COLUMN can_comment INTEGER NOT NULL DEFAULT 1;"); } catch (e) { }
 
-// Dọn dẹp các cộng đồng đã giải tán quá 30 ngày
 try {
   db.exec("DELETE FROM communities WHERE status = 'dissolving' AND delete_scheduled_at IS NOT NULL AND delete_scheduled_at <= CURRENT_TIMESTAMP;");
 } catch (e) { }
@@ -932,10 +908,9 @@ try {
 try { db.exec("ALTER TABLE posts ADD COLUMN community_id INTEGER REFERENCES communities(id) ON DELETE SET NULL;"); } catch (e) { }
 try { db.exec("CREATE INDEX IF NOT EXISTS idx_posts_comm_id ON posts(community_id);"); } catch (e) { }
 
-// Khởi tạo các cộng đồng mẫu nếu bảng communities trống
 try {
   const commCount = db.prepare("SELECT count(*) as count FROM communities").get()?.count || 0;
-  if (commCount === 0) {
+  if (commCount === 0 && db.prepare("SELECT 1 FROM users WHERE role='admin' OR id=1").get()) {
     const adminUser = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get() || { id: 1 };
     const adminId = adminUser.id;
     const initialCommunities = [
@@ -991,10 +966,9 @@ try {
   console.warn("Lỗi seed communities:", e.message);
 }
 
-// Khởi tạo hoạt động điểm gần đây nếu chưa có hoạt động trong 7 ngày
 try {
   const recentEventsCount = db.prepare("SELECT count(*) as count FROM contribution_events WHERE created_at >= datetime('now', '-7 days')").get()?.count || 0;
-  if (recentEventsCount === 0) {
+  if (!progress.enabled && recentEventsCount === 0) {
     const seedEvents = [
       { userId: 2, points: 28, hoursAgo: 5, reason: "Đóng góp bài viết nghiên cứu xuất sắc" },
       { userId: 51, points: 22, hoursAgo: 12, reason: "Phản hồi giải đáp học thuật chất lượng cao" },
@@ -1012,6 +986,7 @@ try {
       VALUES (?, 'seed_activity', ?, 'system', 0, ?, datetime('now', ?))
     `);
     for (const e of seedEvents) {
+      if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(e.userId)) continue;
       insEvent.run(e.userId, e.points, e.reason, `-${e.hoursAgo} hours`);
     }
   }
@@ -1019,7 +994,6 @@ try {
   console.warn("Lỗi seed recent contribution events:", e.message);
 }
 
-// --- BẢNG DỮ LIỆU HOẠT ĐỘNG THI ĐUA HÀNG TUẦN (WEEKLY COMPETITION) ---
 db.exec(`
   CREATE TABLE IF NOT EXISTS weekly_competitions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1126,7 +1100,6 @@ try { db.exec("ALTER TABLE competition_sessions ADD COLUMN is_on_time INTEGER NO
 try { db.exec("ALTER TABLE competition_sessions ADD COLUMN on_time_bonus INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try { db.exec("ALTER TABLE competition_sessions ADD COLUMN is_shuffled INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try { db.exec("ALTER TABLE competition_phase_results ADD COLUMN on_time_bonus INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
-// Cover the time and user lookups used by the leaderboard aggregates.
 try {
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_contrib_events_created_user_points ON contribution_events(created_at, user_id, points);
@@ -1139,7 +1112,6 @@ try {
 } catch (e) { console.warn("Leaderboard index setup failed:", e.message); }
 
 
-/** Enforce 1-attempt cap on Phases 1 & 2 during week 2026-11-23..2026-11-29 only. */
 function getArenaPhaseMaxAttempts(comp, phase) {
   if (comp && comp.start_date === "2026-11-23" && (Number(phase) === 1 || Number(phase) === 2)) {
     return 1;
@@ -1147,7 +1119,6 @@ function getArenaPhaseMaxAttempts(comp, phase) {
   return 2;
 }
 
-/** Idempotently strip attempt >= 2 in Phases 1 & 2 for week 2026-11-23 and recompute results from attempt 1. */
 function reconcileNov23WeekSingleAttempt() {
   try {
     const targetComps = db.prepare("SELECT id FROM weekly_competitions WHERE start_date = '2026-11-23'").all();
@@ -1189,7 +1160,6 @@ function reconcileNov23WeekSingleAttempt() {
 }
 reconcileNov23WeekSingleAttempt();
 
-/** Idempotently revoke mid-week Phase 1 & 2 activity points for week 2026-11-23 so Sunday concludes all 3 phases together. */
 function revokeNov23MidweekPhase12Rewards() {
   const migrationKey = "arena_nov23_revoke_midweek_p12_v1";
   try {
@@ -1258,7 +1228,6 @@ function revokeNov23MidweekPhase12Rewards() {
 }
 revokeNov23MidweekPhase12Rewards();
 
-/** Idempotently grant one-time +10 review_platform points to students who reviewed before the bug fix. */
 function backfillSiteReviewRewards() {
   const migrationKey = "site_reviews_backfill_reward_v1";
   try {
@@ -1294,9 +1263,8 @@ function backfillSiteReviewRewards() {
     console.error("[Migration Site Review Backfill]", err.message);
   }
 }
-backfillSiteReviewRewards();
+if (!progress.enabled && db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='site_reviews'").get()) backfillSiteReviewRewards();
 
-/** One-time: tặng 3 chìa khoá đền bù bảo trì cho tất cả tài khoản (28/11/2026). */
 function bulkMaintenanceGift20261128() {
   const GUARD = "bulk_gift_maintenance_2026_1128";
   try {
@@ -1337,7 +1305,7 @@ function bulkMaintenanceGift20261128() {
     console.error("[Maintenance Gift] Lỗi:", err.message);
   }
 }
-bulkMaintenanceGift20261128();
+if (!progress.enabled && db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_chest_wallet'").get()) bulkMaintenanceGift20261128();
 
 try { db.exec("ALTER TABLE posts ADD COLUMN deleted_at TEXT;"); } catch (e) { }
 try { db.exec("ALTER TABLE responses ADD COLUMN deleted_at TEXT;"); } catch (e) { }
@@ -1521,9 +1489,6 @@ try {
   console.error("[DB Schema christmas_tree_ornaments]", e);
 }
 
-// =========================================================================
-// NOTIFICATIONS SYSTEM (SCHEMA, HELPERS & SEEDING)
-// =========================================================================
 try {
   db.exec(`
     CREATE TABLE IF NOT EXISTS notifications (
@@ -1542,7 +1507,6 @@ try {
     CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, is_read);
   `);
 
-  // Migrate existing table if 'community' or 'handbook' category CHECK constraint fails
   try {
     const testInsert = db.prepare("INSERT INTO notifications (user_id, stream, category, title, content) VALUES (1, 'activity', 'handbook', '__test__', '__test__')");
     testInsert.run();
@@ -1578,7 +1542,6 @@ try {
 function createNotification(userId, stream, category, title, content, link = "", actorId = null) {
   try {
     if (!userId) return;
-    // Only deduplicate automated periodic reminders (study & arena) if already sent today
     if (category === "study" || category === "arena") {
       const existing = db.prepare(`
         SELECT id FROM notifications 
@@ -1587,7 +1550,6 @@ function createNotification(userId, stream, category, title, content, link = "",
       `).get(userId, category, title);
       if (existing) return;
     }
-    // Prevent immediate duplicate spam (same user, same actor, same category, same link within last 60 seconds)
     if (actorId && link) {
       const recentDup = db.prepare(`
         SELECT id FROM notifications
@@ -1625,7 +1587,6 @@ function broadcastNotification(title, content, link = "", actorId = null) {
   }
 }
 
-// Initial seed announcements if notifications table is empty
 try {
   const notifCount = db.prepare("SELECT count(*) as count FROM notifications").get()?.count || 0;
   if (notifCount === 0) {
@@ -1658,7 +1619,6 @@ try {
 
 function cleanupExpiredTrash() {
   try {
-    // Xóa vĩnh viễn các bài đăng trong thùng rác đã quá 7 ngày cùng toàn bộ nội dung liên quan
     const expiredPosts = db.prepare("SELECT id FROM posts WHERE status = 'deleted' AND deleted_at IS NOT NULL AND datetime(deleted_at) < datetime('now', '-7 days')").all();
     if (expiredPosts.length > 0) {
       const expiredPostIds = expiredPosts.map(p => p.id);
@@ -1670,7 +1630,6 @@ function cleanupExpiredTrash() {
       console.log(`[Trash Cleanup] Đã xóa vĩnh viễn ${deletedPosts.changes} bài đăng quá hạn 7 ngày.`);
     }
 
-    // Xóa các phản hồi lẻ trong thùng rác đã quá 7 ngày
     const deletedResponses = db.prepare("DELETE FROM responses WHERE status = 'deleted' AND deleted_at IS NOT NULL AND datetime(deleted_at) < datetime('now', '-7 days')").run();
     if (deletedResponses.changes > 0) {
       console.log(`[Trash Cleanup] Đã xóa vĩnh viễn ${deletedResponses.changes} phản hồi quá hạn 7 ngày.`);
@@ -1680,7 +1639,6 @@ function cleanupExpiredTrash() {
   }
 }
 
-// Auto-heal: Tự động khôi phục điểm thưởng đúng hạn (+50⭐) cho các bài thi Chặng 2 nộp trong ngày Thứ Năm (2026-10-22) trước 23:59:59
 try {
   const p2SessionsToHeal = db.prepare(`
     SELECT id, user_id, competition_id, phase, total_score 
@@ -1704,14 +1662,11 @@ try {
   console.error("[Auto-heal Error]", e);
 }
 
-// Migration: Thêm cột is_paused vào weekly_competitions
 try {
   db.exec("ALTER TABLE weekly_competitions ADD COLUMN is_paused INTEGER NOT NULL DEFAULT 0;");
 } catch (e) {
-  // Cột đã tồn tại
 }
 
-// Migration: Thêm các cột Bảng thi Tự do (free track) vào weekly_competitions
 try { db.exec("ALTER TABLE weekly_competitions ADD COLUMN free_week_number INTEGER NOT NULL DEFAULT 1;"); } catch (e) { }
 try { db.exec("ALTER TABLE weekly_competitions ADD COLUMN free_is_paused INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try { db.exec("ALTER TABLE weekly_competitions ADD COLUMN free_topic_name TEXT;"); } catch (e) { }
@@ -1719,7 +1674,6 @@ try { db.exec("ALTER TABLE weekly_competitions ADD COLUMN free_phase1_topic TEXT
 try { db.exec("ALTER TABLE weekly_competitions ADD COLUMN free_phase2_topic TEXT;"); } catch (e) { }
 try { db.exec("ALTER TABLE weekly_competitions ADD COLUMN free_phase3_topic TEXT;"); } catch (e) { }
 
-// Migration: Cập nhật bảng competition_questions hỗ trợ track ('main'/'free'), đáp án D (option_d, correct 'D') và hint
 try {
   const qTableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='competition_questions'").get()?.sql || "";
   if (qTableSql && (!qTableSql.includes("track") || !qTableSql.includes("'D'") || !qTableSql.includes("option_d") || !qTableSql.includes("hint"))) {
@@ -1772,7 +1726,6 @@ try {
   console.error("[Migration error competition_questions]", e);
 }
 
-// Migration: Cập nhật bảng users hỗ trợ role 'member' và quản lý không hoạt động
 try {
   const usersTableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get()?.sql || "";
   const needsUsersMigration = !usersTableSql.includes("'member'") || !usersTableSql.includes("last_active_at");
@@ -1836,10 +1789,9 @@ try {
     db.exec("ALTER TABLE users ADD COLUMN namecard_layout TEXT");
   }
 
-  // Khởi tạo bảng Sổ tay năng động, Túi đồ & Rương may mắn
   handbook.initHandbookTables(db);
+  if (progress.enabled) progress.init(db);
 
-  // Khôi phục một lần: (1) khiên vĩnh viễn bị hết hạn nhầm từ bản 28/11 và (2) chuỗi cao (>= 7 ngày) bị đứt từ 28/11
   try {
     const recoveryKey = "streak_shield_recovery_2026_12_02";
     const alreadyRecovered = db.prepare("SELECT 1 FROM kv_store WHERE key = ?").get(recoveryKey);
@@ -1872,13 +1824,11 @@ try {
           const resSet = new Set(ress);
           const combinedSet = new Set([...acts, ...ress]);
 
-          // 1. Tìm chuỗi cao (>= 7 ngày hoạt động thực) còn hoạt động từ 2026-11-28 trở đi nhưng bị gián đoạn trước hôm qua
           let anchorDate = null;
           let maxRunFrom28 = 0;
           let probe = "2026-11-28";
           while (probe <= yesterdayVN) {
             if (combinedSet.has(probe)) {
-              // Đếm ngược độ dài chuỗi tính đến ngày probe
               let runLen = 0;
               let back = probe;
               while (combinedSet.has(back)) {
@@ -1910,7 +1860,6 @@ try {
             }
           }
 
-          // 2. Khôi phục khiên bị mất do lỗi hết hạn 3 ngày (cấp lại Khiên Thường 7 ngày)
           const shieldRow = db.prepare("SELECT shields, shields_migrated FROM user_streak_shields WHERE user_id = ?").get(u.id);
           if (shieldRow && shieldRow.shields_migrated) {
             const currentInv = handbook.getInventoryShieldsCount(db, u.id);
@@ -1920,8 +1869,8 @@ try {
             const targetShields = Math.min(maxCap, expectedFromLog);
             if (targetShields > currentInv) {
               const missing = targetShields - currentInv;
-              const after = handbook.grantShieldWithCapacity(db, u.id, "shield_normal", 1, 7, "common", maxCap, missing);
-              logShieldTransaction(u.id, "add", missing, after, "Khôi phục khiên sau lỗi hết hạn hệ thống (hạn 7 ngày)");
+              const after = handbook.grantShieldWithCapacity(db, u.id, "shield_normal", 1, 7, "common", maxCap, missing, "Khôi phục khiên sau lỗi hết hạn hệ thống");
+              if (!progress.enabled) logShieldTransaction(u.id, "add", missing, after, "Khôi phục khiên sau lỗi hết hạn hệ thống (hạn 7 ngày)");
               restoredShieldsUsers++;
             }
           }
@@ -1940,7 +1889,6 @@ try {
     }
   } catch (e) { console.error("[Migration streak_shield_recovery_2026_12_02]", e); }
 
-  // Gửi thư đền bù 6 chìa khoá cho toàn bộ tài khoản sau sự cố khiên giữ chuỗi
   try {
     const compKey = "shield_compensation_mail_2026_12_02";
     const alreadySent = db.prepare("SELECT 1 FROM kv_store WHERE key = ?").get(compKey);
@@ -1978,8 +1926,6 @@ try {
     }
   } catch (e) { console.error("[Migration shield_compensation_mail_2026_12_02]", e); }
 
-  // Backfill quà cây thông cho người đã trang trí trước khi nhiệm vụ sự kiện được thêm.
-  // Marker duy nhất giúp không phát lại chìa khóa cho người đã nhận.
   try {
     const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
     if (todayVN <= "2026-12-24") {
@@ -2001,7 +1947,6 @@ try {
     }
   } catch (e) { console.error("[Migration Christmas tree reward backfill]", e); }
 
-  // Khởi tạo last_active_at cho người dùng chưa có
   const uninitializedUsers = db.prepare("SELECT id, created_at FROM users WHERE last_active_at IS NULL").all();
   for (const u of uninitializedUsers) {
     const lastAct = db.prepare("SELECT max(activity_date) as maxDate FROM activity_days WHERE user_id=?").get(u.id);
@@ -2015,7 +1960,6 @@ try {
     db.prepare("UPDATE users SET last_active_at = ? WHERE id = ?").run(ts, u.id);
   }
 
-  // Chuẩn hóa role = 'member' cho tài khoản không phải Van Lang email và không phải admin/ta/lecturer
   db.exec(`
     UPDATE users 
     SET role = 'member' 
@@ -2029,7 +1973,7 @@ try {
 
 function isVanLangDomain(email) {
   const e = (email || "").trim().toLowerCase();
-  return e.endsWith("@vanlanguni.vn") || e.endsWith("@vlu.edu.vn");
+  return (progress.enabled && e.endsWith("@trial.research.invalid")) || e.endsWith("@vanlanguni.vn") || e.endsWith("@vlu.edu.vn");
 }
 
 function recordUserActivity(userId) {
@@ -2058,42 +2002,35 @@ function checkInactivityWarning(user) {
 
 function deleteUserPermanently(userId) {
   if (!userId) return false;
-  const target = db.prepare("SELECT id, role, email FROM users WHERE id = ?").get(userId);
-  if (!target || target.role === 'admin') return false; // Không bao giờ xóa tài khoản quản trị
+  const target = db.prepare("SELECT id, role, email, cover_image FROM users WHERE id = ?").get(userId);
+  if (!target || target.role === 'admin') return false;
 
   db.exec("PRAGMA foreign_keys = OFF;");
   try {
-    // 1. Dọn sạch các phiên làm việc, thiết lập bảo mật và bài lưu
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM saved_posts WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM saved_documents WHERE user_id = ?").run(userId);
 
-    // 2. Dọn sạch chuỗi ngày, khiên, sự kiện đóng góp (đưa toàn bộ số liệu về 0)
     db.prepare("DELETE FROM activity_days WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM user_streak_shields WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM streak_shield_logs WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM streak_restores WHERE user_id = ?").run(userId);
+    if (progress.enabled) {
+      db.prepare("DELETE FROM trial_key_log WHERE user_id=?").run(userId);
+      db.prepare("DELETE FROM reward_log WHERE user_id=?").run(userId);
+      db.prepare("DELETE FROM trial_time WHERE user_id=?").run(userId);
+    }
     db.prepare("DELETE FROM contribution_events WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM user_limited_items WHERE user_id = ?").run(userId);
 
-    // 3. Dọn sạch số liệu phòng tự học & thi đua Arena (đưa toàn bộ số liệu về 0)
     db.prepare("DELETE FROM study_sessions WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM study_logs WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM competition_sessions WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM competition_phase_results WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM competition_weekly_rewards WHERE user_id = ?").run(userId);
 
-    // BẢO TỒN NỘI DUNG ĐÓNG GÓP HỌC THUẬT:
-    // - Bài đăng diễn đàn (posts) -> BẢO TỒN
-    // - Phản hồi thảo luận (responses) -> BẢO TỒN
-    // - Tài liệu học tập (documents) -> BẢO TỒN
-    // - Bình luận tài liệu (document_comments) -> BẢO TỒN
-    // - Đánh giá website (site_reviews) -> BẢO TỒN
-    // - Lượt bình chọn (votes) -> BẢO TỒN
 
-    // 4. Ẩn danh hóa thông tin cá nhân:
-    // Tên thành "Vô danh", icon thành 🥷, mail đã bị xoá, thông tin sinh viên bị mất, namecard về mặc định
     const anonymizedEmail = `deleted_${userId}_${Date.now()}@deleted.system`;
     const scrambledPassword = `ACCOUNT_DELETED_${userId}_${randomToken()}`;
     db.prepare(`
@@ -2119,6 +2056,7 @@ function deleteUserPermanently(userId) {
       WHERE id = ?
     `).run(anonymizedEmail, scrambledPassword, userId);
 
+    void discardStoredCover(target.cover_image);
     console.log(`[CLEANUP] Anonymized inactive user: ID ${userId} (was ${target.email}) -> 'Vô danh' 🥷`);
     return true;
   } finally {
@@ -2165,7 +2103,6 @@ function cleanupInactiveAccounts() {
   }
 }
 
-// Chạy dọn dẹp định kỳ 24h một lần
 cleanupInactiveAccounts();
 setInterval(cleanupInactiveAccounts, 24 * 60 * 60 * 1000);
 
@@ -2201,7 +2138,7 @@ const downvoteAttempts = new Map();
 function recordDownvoteAndCheckSpam(userId) {
   const now = Date.now();
   const history = downvoteAttempts.get(userId) || [];
-  const recent = history.filter(t => now - t < 10 * 60 * 1000); // 10 minutes
+  const recent = history.filter(t => now - t < 10 * 60 * 1000);
   recent.push(now);
   downvoteAttempts.set(userId, recent);
   return recent.length >= 5;
@@ -2228,23 +2165,6 @@ function canRecordRead(identifier, postId) {
     }
   }
   return true;
-}
-function sha(value) {
-  return crypto.createHash("sha256").update(value).digest("hex");
-}
-function randomToken() {
-  return crypto.randomBytes(32).toString("base64url");
-}
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const digest = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `scrypt$${salt}$${digest}`;
-}
-function verifyPassword(password, encoded) {
-  const [type, salt, digest] = encoded.split("$");
-  if (type !== "scrypt" || !salt || !digest) return false;
-  const calculated = crypto.scryptSync(password, salt, 64);
-  return crypto.timingSafeEqual(calculated, Buffer.from(digest, "hex"));
 }
 function parseCookies(request) {
   return Object.fromEntries(
@@ -2354,6 +2274,7 @@ function getStreakTier(streak) {
 }
 
 function logShieldTransaction(userId, changeType, amount, balanceAfter, reason, customCreatedAt) {
+  if (progress.enabled && changeType==="add") return progress.shieldEvent(db,userId,"shield_normal",amount,balanceAfter,reason);
   try {
     if (customCreatedAt) {
       db.prepare(`
@@ -2384,12 +2305,11 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
     };
   }
 
-  // Check if admin has set a custom test streak for this user
   try {
     const shieldRow = db.prepare("SELECT * FROM user_streak_shields WHERE user_id = ?").get(userId);
     if (shieldRow && shieldRow.custom_streak !== null && shieldRow.custom_streak !== undefined) {
       const s = Math.max(0, Number(shieldRow.custom_streak) || 0);
-      const maxSh = handbook.getMaxShieldsForStreak(s);
+      const maxSh = progress.enabled ? progress.shieldCapacity(progress.totals(db,userId).level) : handbook.getMaxShieldsForStreak(s);
       const synced = handbook.reconcileUserShields(db, userId, maxSh);
       return {
         streak: s,
@@ -2407,7 +2327,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
   }
 
   if (userId === 89) {
-    const maxSh = handbook.getMaxShieldsForStreak(31);
+    const maxSh = progress.enabled ? progress.shieldCapacity(progress.totals(db,userId).level) : handbook.getMaxShieldsForStreak(31);
     const synced = handbook.reconcileUserShields(db, userId, maxSh);
     return {
       streak: 31,
@@ -2422,7 +2342,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
 
   const uRow = db.prepare("SELECT role FROM users WHERE id = ?").get(userId);
   if (uRow && (uRow.role === "admin" || uRow.role === "ta")) {
-    const maxSh = handbook.getMaxShieldsForStreak(52);
+    const maxSh = progress.enabled ? progress.shieldCapacity(progress.totals(db,userId).level) : handbook.getMaxShieldsForStreak(52);
     const synced = handbook.reconcileUserShields(db, userId, maxSh);
     return {
       streak: 52,
@@ -2478,59 +2398,8 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
   const restoreMap = new Map();
   streakRestores.forEach(r => restoreMap.set(r.restored_date, r.created_at));
 
-  // Đồng bộ toàn bộ khiên vào user_inventory & dùng khiên sắp hết hạn nhất trước
   handbook.reconcileUserShields(db, userId, 8);
-  let autoShieldUsed = false;
-  const missingDates = [];
-  let priorStreakDate = null;
-  let probeDate = new Date(yesterdayDate);
-  // Tìm ngược qua các ngày bị lỡ cho tới ngày hoạt động/được khiên bảo vệ gần nhất.
-  // Giới hạn 32 ngày: số khiên tối đa thấp hơn nhiều, nên khoảng trống dài hơn chắc chắn sẽ đứt chuỗi.
-  for (let i = 0; i < 32; i++) {
-    const dateStr = formatYMD(probeDate);
-    if (activityMap.has(dateStr) || restoreMap.has(dateStr)) {
-      priorStreakDate = dateStr;
-      break;
-    }
-    missingDates.push(dateStr);
-    probeDate.setDate(probeDate.getDate() - 1);
-  }
-
-  if (priorStreakDate && missingDates.length > 0) {
-    missingDates.reverse();
-    // Một ngày đã được khiên cứu ngay trước khoảng trống đồng nghĩa người dùng đã dùng khiên
-    // ở ngày liền trước; ngày lỡ tiếp theo bắt buộc cần Khiên Long Lanh.
-    let requiresRadiant = restoreMap.has(priorStreakDate);
-
-    for (let i = 0; i < missingDates.length; i++) {
-      const restoreDate = missingDates[i];
-      let consumedInvShield;
-
-      if (requiresRadiant) {
-        consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId, { requiredItemKey: "shield_radiant" });
-      } else {
-        // Giữ Khiên Long Lanh làm lựa chọn cuối nếu có ngày bỏ lỡ liền sau đó.
-        const protectRadiantForNextMiss = i < missingDates.length - 1;
-        consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId, protectRadiantForNextMiss ? { excludedItemKey: "shield_radiant" } : {});
-        // Nếu chỉ còn Khiên Long Lanh thì vẫn dùng để bảo vệ ngày đầu tiên.
-        if (!consumedInvShield && protectRadiantForNextMiss) {
-          consumedInvShield = handbook.consumeSoonestInventoryShield(db, userId);
-        }
-      }
-
-      // Không có đúng loại khiên cần thiết: dừng tại ngày này để chuỗi đứt tại đây.
-      if (!consumedInvShield) break;
-
-      db.prepare("INSERT OR IGNORE INTO streak_restores(user_id, restored_date) VALUES (?,?)").run(userId, restoreDate);
-      restoreMap.set(restoreDate, new Date().toISOString());
-      autoShieldUsed = true;
-      const leftInv = handbook.getInventoryShieldsCount(db, userId);
-      const sLabel = handbook.ITEM_METADATA[consumedInvShield.item_key]?.name || "Khiên bảo vệ";
-      logShieldTransaction(userId, 'use', 1, leftInv, `Dùng ${sLabel} bảo vệ chuỗi ngày ${formatDMY(restoreDate)}`);
-      requiresRadiant = true;
-    }
-  }
-
+  const autoShieldUsed = false;
   let currentStreak = 0;
   let streakStartDate = null;
   let streakStartCreatedAt = null;
@@ -2556,8 +2425,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
     }
   }
 
-  // Check milestones and grant new shields via unified shield capacity
-  const maxShields = handbook.getMaxShieldsForStreak(currentStreak);
+  const maxShields = progress.enabled ? progress.shieldCapacity(progress.totals(db,userId).level) : handbook.getMaxShieldsForStreak(currentStreak);
 
   const milestones = [
     { streak: 7, reward: 1 },
@@ -2571,8 +2439,8 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
   for (const m of milestones) {
     if (currentStreak >= m.streak && highestPassed < m.streak) {
       if (m.streak > highestPassed) highestPassed = m.streak;
-      const balanceAfter = handbook.grantShieldWithCapacity(db, userId, "shield_milestone", 1, null, "rare", maxShields, m.reward);
-      logShieldTransaction(userId, 'add', m.reward, balanceAfter, `Thưởng đạt mốc chuỗi ${m.streak} ngày (+${m.reward} khiên)`);
+      const balanceAfter = handbook.grantShieldWithCapacity(db, userId, "shield_milestone", 1, null, "mythic", maxShields, m.reward, `Thưởng đạt mốc chuỗi ${m.streak} ngày`);
+      if (!progress.enabled) logShieldTransaction(userId, 'add', m.reward, balanceAfter, `Thưởng đạt mốc chuỗi ${m.streak} ngày (+${m.reward} khiên)`);
       earnedMilestone = true;
     }
   }
@@ -2631,9 +2499,7 @@ function getUserMaxStreak(userId) {
       if (isActivity) {
         currentRun++;
       }
-      // Ngày được khiên cứu (restored) chỉ giữ chuỗi không đứt, không cộng dồn thêm điểm ngày hoạt động
     } else {
-      // Bị gián đoạn chuỗi (khoảng cách > 1 ngày)
       currentRun = isActivity ? 1 : 0;
     }
 
@@ -2785,7 +2651,6 @@ function getNamecardExtraMetrics(userId, limitedItems, keys) {
     }
   }
   if (keys.includes("limited-wallpapers")) {
-    // This list is built from the user's unlocked limited study backgrounds.
     metrics["limited-wallpapers"] = new Set(limitedItems.studyBackgrounds).size;
   }
   return metrics;
@@ -2909,7 +2774,6 @@ function recordMeetingRoomQuestProgress(userId, roomId, action) {
     if (progress?.reward_claimed_at || Number(progress?.progress || 0) >= Number(cycle.target)) return;
 
     let result = handbook.recordSpecialQuestProgress(db, userId, "meeting", 1, `meeting:${action}:${roomId}`);
-    // Recover an orphaned idempotency marker left by a partial write on an older server build.
     if (result?.duplicate) {
       result = handbook.recordSpecialQuestProgress(db, userId, "meeting", 1, `meeting:${action}:${roomId}:retry:${Date.now()}`);
     }
@@ -2938,7 +2802,15 @@ function recordContribution(
   ).run(userId, today);
   recordUserActivity(userId);
 
-  // Giới hạn theo tổng điểm ngày (theo Sổ tay khám phá) cho post_created (+3, tối đa 6đ/ngày) & response_created (+2/+1, tối đa 4đ/ngày)
+  if (progress.enabled) {
+    const result = progress.contribution(db,userId,type,points,referenceType,referenceId,reason);
+    if (result.points > 0) {
+      try { handbook.recordSpecialQuestProgress(db,userId,"activity_points",result.points,"contribution:"+result.id); }
+      catch (e) { console.error(e.message); }
+    }
+    return result.points;
+  }
+
   const dailyPointLimits = { post_created: 6, response_created: 4 };
   if (dailyPointLimits[type] && points > 0) {
     const maxDailyPts = dailyPointLimits[type];
@@ -2955,7 +2827,6 @@ function recordContribution(
     }
   }
 
-  // Giới hạn theo số lượt ngày (2 lượt/ngày cho document_discussion) hoặc 24h trượt (5 lượt/24h cho document_approved)
   if (type === "document_discussion" && points > 0) {
     const countObj = db.prepare(
       "SELECT count(*) as c FROM contribution_events WHERE user_id = ? AND event_type = 'document_discussion' AND points > 0 AND date(datetime(created_at, '+7 hours')) = ?"
@@ -3115,11 +2986,7 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
-  <!--[if mso]>
-  <style type="text/css">
-    body, table, td, p, div, span { font-family: Arial, sans-serif !important; }
-  </style>
-  <![endif]-->
+
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap');
     body {
@@ -3138,28 +3005,28 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
   <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
     <tr>
       <td align="center">
-        <!-- Main Card Container -->
+
         <table role="presentation" width="100%" style="max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 18px; border: 1px solid #e2e8f0; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.06), 0 8px 10px -6px rgba(0,0,0,0.04); overflow: hidden;">
-          
-          <!-- Header Banner -->
+
+
           <tr>
             <td style="padding: 0; line-height: 0; background-color: #0b2920; border-top-left-radius: 18px; border-top-right-radius: 18px; overflow: hidden;">
               <img src="https://research.id.vn/public/assets/email-banner.webp" alt="RE:SEARCH" width="580" style="display: block; width: 100%; max-width: 580px; height: auto; border: 0; outline: none; text-decoration: none;" />
             </td>
           </tr>
 
-          <!-- Card Content -->
+
           <tr>
             <td style="padding: 32px 28px;">
               <p style="margin: 0 0 16px 0; font-size: 15.5px; color: #1e293b; line-height: 1.6;">
                 Chào <strong>${safeName}</strong>,
               </p>
-              
+
               <p style="margin: 0 0 22px 0; font-size: 14.5px; color: #475569; line-height: 1.6;">
                 RE:SEARCH đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Dưới đây là thông tin xác thực:
               </p>
-              
-              <!-- Mã xác thực Box -->
+
+
               <div style="margin: 0 0 16px 0; background-color: #f0fdf4; border: 2px dashed #123f31; border-radius: 14px; padding: 18px 20px; text-align: center;">
                 <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #166534; margin-bottom: 8px;">
                   Mã xác thực
@@ -3169,7 +3036,7 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
                 </div>
               </div>
 
-              <!-- Thời hạn sử dụng Box -->
+
               <div style="margin: 0 0 24px 0; background-color: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 14px; padding: 14px 20px; text-align: center;">
                 <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #64748b; margin-bottom: 6px;">
                   Thời hạn sử dụng
@@ -3183,7 +3050,7 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
                 Vui lòng nhập mã xác thực trên tại trang đặt lại mật khẩu để tiếp tục.
               </p>
 
-              <!-- Lưu ý Box -->
+
               <div style="margin: 0 0 20px 0; background-color: #fffbeb; border-left: 4px solid #f59e0b; border-radius: 6px; padding: 14px 16px;">
                 <p style="margin: 0 0 8px 0; font-size: 13.5px; font-weight: 700; color: #92400e;">
                   Lưu ý:
@@ -3204,7 +3071,7 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
             </td>
           </tr>
 
-          <!-- Subtle Footer in card -->
+
           <tr>
             <td style="background-color: #f8fafc; padding: 18px 24px; text-align: center; border-top: 1px solid #f1f5f9;">
               <p style="margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.5;">
@@ -3352,13 +3219,15 @@ function serializePost(row, viewer, preloadedDocs) {
     isAnonymous: Boolean(row.is_anonymous),
     author:
       row.is_anonymous && !isAdmin(viewer)
-        ? { displayName: "Sinh viên ẩn danh", initials: "?", streakTier: 0 }
+        ? { displayName: "Sinh viên ẩn danh", initials: "?", streakTier: 0, namecardFrame: "default", level: null }
         : {
           id: row.author_id,
           displayName: row.display_name,
           initials: row.avatar || getAvatarEmoji(row.display_name),
           role: row.role,
           streakTier: getAuthorStreakTier(row.author_id),
+          namecardFrame: row.namecard_frame || "default",
+          level: progress.enabled ? (() => { try { return progress.totals(db, row.author_id).level; } catch { return null; } })() : null,
         },
     createdAt: row.created_at.replace(' ', 'T') + 'Z',
     updatedAt: row.updated_at.replace(' ', 'T') + 'Z',
@@ -3374,7 +3243,7 @@ function serializePost(row, viewer, preloadedDocs) {
     status: row.status || 'visible',
   };
 }
-function listPosts(viewer, search = "", communityFilter = null) {
+function listPosts(viewer, search = "", communityFilter = null, page = null) {
   const needle = `%${search.trim()}%`;
   const viewerId = (viewer && viewer.id != null) ? Number(viewer.id) : null;
   const isAdminOrTa = Boolean(viewer && (viewer.role === 'admin' || viewer.role === 'ta'));
@@ -3388,6 +3257,10 @@ function listPosts(viewer, search = "", communityFilter = null) {
     params.push(cf, Number(cf) || 0);
   }
 
+  if (page?.topic) {
+    commFilterSql += " AND p.topic=? AND p.id<>?";
+    params.push(page.topic,page.exclude);
+  }
   const privacySql = `
     AND (
       p.community_id IS NULL
@@ -3404,10 +3277,16 @@ function listPosts(viewer, search = "", communityFilter = null) {
   `;
   params.push(isAdminOrTa ? 1 : 0, viewerId, viewerId, viewerId, viewerId);
 
+  const pinOrder = page ? "(p.is_pinned=1 AND p.community_id IS NULL)" : "p.is_pinned";
+  let cursorSql = "";
+  if (page?.before) {
+    cursorSql = ` AND (${pinOrder},p.created_at,p.id) < (?,?,?)`;
+    params.push(...page.before);
+  }
   const rows = db
     .prepare(
       `SELECT p.*,
-              u.display_name, u.avatar, u.role,
+              u.display_name, u.avatar, u.role, u.namecard_frame,
               doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
               comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
               (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
@@ -3420,7 +3299,7 @@ function listPosts(viewer, search = "", communityFilter = null) {
        WHERE p.status='visible' AND (p.title LIKE ? OR p.content LIKE ? OR p.topic LIKE ?)
        ${commFilterSql}
        ${privacySql}
-       ORDER BY p.is_pinned DESC, p.created_at DESC`,
+       ${cursorSql} ORDER BY ${pinOrder} DESC, p.created_at DESC, p.id DESC ${page ? "LIMIT 6" : ""}`,
     )
     .all(...params);
 
@@ -3473,18 +3352,29 @@ function bootstrapAdmin() {
   );
   console.log(`Đã tạo TA/Admin đầu tiên: ${email}`);
 }
-bootstrapAdmin();
+if (!progress.enabled) bootstrapAdmin();
+else {
+  progress.atomic(db,()=>{
+    const email = "guide@research.invalid";
+    const owner = db.prepare("SELECT id FROM users WHERE email=?").get(email);
+    const guide = owner?.id ?? db.prepare("INSERT INTO users(email,password_hash,display_name,role) VALUES(?,?,?,?)").run(email,hashPassword(crypto.randomUUID()),"RE:SEARCH","member").lastInsertRowid;
+    const url = "/public/assets/points/guide.html";
+    if (!db.prepare("SELECT 1 FROM documents WHERE source_url=?").get(url)) {
+      db.prepare("INSERT INTO documents(submitted_by,title,description,source_url,category,format,status) VALUES(?,?,?,?,?,?,?)")
+        .run(guide,"Mỗi lần đóng góp, bạn nhận được gì?","Tìm hiểu XP, RP và AP trong Sổ tay khám phá.",url,"reference","HTML","approved");
+    }
+    if (owner) return;
+    db.prepare("INSERT INTO posts(author_id,title,content,topic) VALUES(?,?,?,?)").run(guide,"Bắt đầu hành trình khám phá","<p>Trong bản thử nghiệm, hãy lưu bài viết này để quay lại từ Tài khoản. Đọc đủ một phút để hoàn thành nhiệm vụ đầu tiên trên diễn đàn.</p><p>Bạn có thể mở Sổ tay khám phá để xem XP, số dư RP và tiến độ đóng góp trong ngày. Mỗi AP hợp lệ tạo 5 RP. Khi đạt trần 15 AP, bạn vẫn có thể nhận XP và phần thưởng Arena.</p>","Thảo luận chung");
+  });
+}
 
-/* --- AUDIO ASSETS: redirect legacy clients to Cloudflare R2 audio gateway --- */
 const AUDIO_CDN_BASE = "https://research-audio.research-media.workers.dev";
 const AUDIO_TRACK_URLS = {
-  // 4 Âm thanh môi trường
   env_1: `${AUDIO_CDN_BASE}/env_1.mp3`,
   env_2: `${AUDIO_CDN_BASE}/env_2.mp3`,
   env_3: `${AUDIO_CDN_BASE}/env_3.mp3`,
   env_4: `${AUDIO_CDN_BASE}/env_4.mp3`,
 
-  // 9 Âm thanh phối hợp
   mix_1: `${AUDIO_CDN_BASE}/mix_1.mp3`,
   mix_2: `${AUDIO_CDN_BASE}/mix_2.mp3`,
   mix_3: `${AUDIO_CDN_BASE}/mix_3.mp3`,
@@ -3495,13 +3385,11 @@ const AUDIO_TRACK_URLS = {
   mix_8: `${AUDIO_CDN_BASE}/mix_8.mp3`,
   mix_9: `${AUDIO_CDN_BASE}/mix_9.mp3`,
 
-  // 4 Âm nhạc tập trung
   music_1: `${AUDIO_CDN_BASE}/music_1.mp3`,
   music_2: `${AUDIO_CDN_BASE}/music_2.mp3`,
   music_3: `${AUDIO_CDN_BASE}/music_3.mp3`,
   music_4: `${AUDIO_CDN_BASE}/music_4.mp3`,
 
-  // 3 nhạc nền Đấu trường Arena (GitHub Release v5.0-audio)
   arena_music_1: `${AUDIO_CDN_BASE}/arena_music_1.mp3`,
   arena_music_2: `${AUDIO_CDN_BASE}/arena_music_2.mp3`,
   arena_music_3: `${AUDIO_CDN_BASE}/arena_music_3.mp3`,
@@ -3515,8 +3403,6 @@ function streamAudioTrack(request, response, trackId) {
     return error(response, 404, "Không tìm thấy tệp âm thanh.");
   }
 
-  // Keep the legacy /api/audio route for older clients, but serve audio from
-  // Cloudflare so streams and byte-range requests never pass through Fly.
   response.writeHead(302, {
     Location: targetUrl,
     "Cache-Control": "public, max-age=86400",
@@ -3525,9 +3411,6 @@ function streamAudioTrack(request, response, trackId) {
   response.end();
 }
 
-// =========================================================================
-// HOẠT ĐỘNG THI ĐUA ĐỊNH KỲ HÀNG TUẦN (WEEKLY COMPETITION MODULE)
-// =========================================================================
 
 let simulatedTimeOffsetMs = 0;
 
@@ -3565,9 +3448,6 @@ function formatDMY(date) {
   return `${day}/${month}/${year}`;
 }
 
-// =========================================================================
-// KHUNG & ẢNH BÌA HOẠT ĐỘNG GIỚI HẠN (LIMITED EVENT ITEMS)
-// =========================================================================
 
 const CHRISTMAS_2026_START_YMD = "2026-11-11";
 const CHRISTMAS_2026_END_YMD = "2026-12-31";
@@ -3615,7 +3495,6 @@ function getEventLoginDaysCount(userId, eventId = "phep_mau_mua_dong") {
 const LIMITED_COVER_IDS = new Set(["ton_vinh_phai_dep", "bua_tiec_ma_mi", "chinh_phuc_bau_troi", "phep_mau_mua_dong", "thao_nguyen_ky_bi"]);
 const LIMITED_FRAME_IDS = new Set(["ton_vinh_phai_dep", "bua_tiec_ma_mi", "chinh_phuc_bau_troi", "phep_mau_mua_dong", "thao_nguyen_ky_bi"]);
 
-// Đặc quyền khung và ảnh bìa theo chuỗi (Mở khóa theo ngày, duy trì thì "Khả dụng", đứt chuỗi thì đếm ngược hạn giờ)
 const STREAK_PERK_ITEMS = [
   { minStreak: 3, graceDays: 3, frameId: "leaves", coverId: "khu_rung_tri_thuc" },
   { minStreak: 7, graceDays: 7, frameId: "sakura", coverId: "mua_anh_dao_no" },
@@ -3646,8 +3525,7 @@ const LIMITED_THEMES = [
     frameId: "ton_vinh_phai_dep",
     durationDays: 30,
     isEligible: (vnDate) => {
-      // 19-21/10 hoặc 7-9/3
-      const m = vnDate.getMonth() + 1; // 1-12
+      const m = vnDate.getMonth() + 1;
       const d = vnDate.getDate();
       if (m === 10 && d >= 19 && d <= 21) return true;
       if (m === 3 && d >= 7 && d <= 9) return true;
@@ -3661,7 +3539,6 @@ const LIMITED_THEMES = [
     frameId: "bua_tiec_ma_mi",
     durationDays: 30,
     isEligible: (vnDate) => {
-      // Tuần từ 26/10 đến 01/11
       const m = vnDate.getMonth() + 1;
       const d = vnDate.getDate();
       if (m === 10 && d >= 26 && d <= 31) return true;
@@ -3675,7 +3552,7 @@ const LIMITED_THEMES = [
     coverId: "chinh_phuc_bau_troi",
     frameId: "chinh_phuc_bau_troi",
     durationDays: 30,
-    isEligible: () => false, // Phần thưởng Đấu trường Arena mùa AS1 (2026)
+    isEligible: () => false,
     isSeasonReward: true
   },
   {
@@ -3694,10 +3571,16 @@ const LIMITED_THEMES = [
     name: "Thảo nguyên kỳ bí",
     coverId: "thao_nguyen_ky_bi",
     frameId: "thao_nguyen_ky_bi",
-    isEligible: () => false, // Mở khóa qua sự kiện đổi thưởng giới hạn (Nấm thần kỳ)
+    isEligible: () => false,
     isExchangeEvent: true
   }
 ];
+
+if (progress.enabled) {
+  LIMITED_FRAME_IDS.add("khoi_nguyen");
+  LIMITED_COVER_IDS.add("khoi_nguyen");
+  LIMITED_THEMES.push({id:"khoi_nguyen",name:"Khởi nguyên tri thức",coverId:"khoi_nguyen",frameId:"khoi_nguyen",isEligible:()=>false});
+}
 
 const ARENA_SEASONS = [
   {
@@ -3717,7 +3600,6 @@ function toSqlUtcDateTime(ms) {
 }
 
 function checkAndGrantArenaSkyLimitedItems(userId, vnNow) {
-  // Bộ khung và ảnh bìa Chinh phục bầu trời do cron cuối mùa tự động trao theo thứ hạng / tham gia Mùa AS1
   return;
 }
 
@@ -3733,7 +3615,6 @@ function syncUserStreakPerkItems(userId, vnNow = getVietnamNow()) {
 
   for (const perk of STREAK_PERK_ITEMS) {
     if (isPrivileged || curStreak >= perk.minStreak) {
-      // Đang duy trì chuỗi đạt mốc: Tự động duy trì gia hạn = now + perk.graceDays
       const expiresAt = new Date(nowMs + perk.graceDays * 24 * 60 * 60 * 1000).toISOString();
       const unlockedAt = vnNow.toISOString();
 
@@ -3746,6 +3627,7 @@ function syncUserStreakPerkItems(userId, vnNow = getVietnamNow()) {
       }
 
       for (const it of itemsToSync) {
+        if (progress.enabled && (it.type !== "frame" || it.id === "leaves")) continue;
         const existing = db.prepare(
           "SELECT expires_at FROM user_limited_items WHERE user_id=? AND item_type=? AND item_id=?"
         ).get(userId, it.type, it.id);
@@ -3772,7 +3654,6 @@ function checkAndRevertExpiredUserDecorations(userId) {
   const userRow = db.prepare("SELECT id, role, cover_image, namecard_frame FROM users WHERE id=?").get(userId);
   if (!userRow) return;
 
-  // Admin và TA có quyền sử dụng vĩnh viễn, không bao giờ bị thu hồi
   if (userRow.role === "admin" || userRow.role === "ta") return;
 
   const limitedStatus = getUserLimitedItemsStatus(userId);
@@ -3780,7 +3661,6 @@ function checkAndRevertExpiredUserDecorations(userId) {
   let newFrame = userRow.namecard_frame;
   let newCover = userRow.cover_image;
 
-  // Kiểm tra khung (sự kiện & chuỗi)
   if (LIMITED_FRAME_IDS.has(userRow.namecard_frame) || STREAK_FRAME_IDS.has(userRow.namecard_frame)) {
     const frameStatus = limitedStatus.frames[userRow.namecard_frame];
     if (!frameStatus || !frameStatus.isUnlocked) {
@@ -3789,7 +3669,6 @@ function checkAndRevertExpiredUserDecorations(userId) {
     }
   }
 
-  // Kiểm tra ảnh bìa (sự kiện, chuỗi, hoặc ảnh tải lên)
   if (LIMITED_COVER_IDS.has(userRow.cover_image) || STREAK_COVER_IDS.has(userRow.cover_image)) {
     const coverStatus = limitedStatus.covers[userRow.cover_image];
     if (!coverStatus || !coverStatus.isUnlocked) {
@@ -3806,6 +3685,7 @@ function checkAndRevertExpiredUserDecorations(userId) {
   if (updated) {
     db.prepare("UPDATE users SET namecard_frame=?, cover_image=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
       .run(newFrame, newCover, userId);
+    if (newCover !== userRow.cover_image) void discardStoredCover(userRow.cover_image);
   }
 }
 
@@ -3834,7 +3714,6 @@ function checkAndGrantLimitedItems(userId) {
   if (!userId) return;
   const vnNow = getVietnamNow();
 
-  // 1. Kiểm tra vật phẩm sự kiện thông thường
   for (const theme of LIMITED_THEMES) {
     if (typeof theme.isEligible === "function" && theme.isEligible(vnNow, userId)) {
       const expiresAt = theme.fixedExpiresAt
@@ -3870,20 +3749,16 @@ function checkAndGrantLimitedItems(userId) {
     }
   }
 
-  // 2. Kiểm tra cấp vật phẩm Đấu trường Chinh phục bầu trời (Top 10 khung, Top 3 ảnh bìa)
   checkAndGrantArenaSkyLimitedItems(userId, vnNow);
 
-  // 3. Đồng bộ đặc quyền chuỗi theo ngày (duy trì -> "Khả dụng", đứt chuỗi -> đếm ngược hạn giờ)
   syncUserStreakPerkItems(userId, vnNow);
 
-  // 4. Thu hồi tự động nếu vật phẩm đeo trên người đã hết hạn
   checkAndRevertExpiredUserDecorations(userId);
 }
 
 function getUserLimitedItemsStatus(userId) {
   if (!userId) return { frames: {}, covers: {}, canUploadCustomCover: false, customCoverRemainingDays: 0, customCoverMaintaining: false };
 
-  // Kiểm tra quyền Admin / TA: có quyền sử dụng vĩnh viễn
   const userRow = db.prepare("SELECT role, custom_cover_last_changed, custom_study_bg_last_changed, custom_cover_cooldown_days, custom_study_bg_cooldown_days FROM users WHERE id=?").get(userId);
   const isPrivileged = userRow && (userRow.role === "admin" || userRow.role === "ta");
 
@@ -3936,12 +3811,11 @@ function getUserLimitedItemsStatus(userId) {
     rowMap.set(`${r.item_type}:${r.item_id}`, r);
   }
 
-  // 1. Vật phẩm sự kiện giới hạn
   for (const theme of LIMITED_THEMES) {
     const isSeasonItem = theme.id === "chinh_phuc_bau_troi";
     const isFixedThemeExpired = Boolean(theme.fixedExpiresAt) && (new Date(theme.fixedExpiresAt).getTime() <= now);
     const frameRow = rowMap.get(`frame:${theme.frameId}`);
-    if (isPrivileged || (frameRow && (frameRow.expires_at === null || String(frameRow.expires_at).startsWith("2099-")))) {
+    if ((isPrivileged && theme.id!=="khoi_nguyen") || (frameRow && (frameRow.expires_at === null || String(frameRow.expires_at).startsWith("2099-")))) {
       res.frames[theme.frameId] = { isUnlocked: true, expiresAt: null, remainingDays: 9999, isPermanent: true, isMaintaining: false, ...(isSeasonItem ? { isSeasonReward: true } : {}) };
     } else if (frameRow && !isFixedThemeExpired) {
       const expTime = new Date(frameRow.expires_at).getTime();
@@ -3953,7 +3827,7 @@ function getUserLimitedItemsStatus(userId) {
     }
 
     const coverRow = rowMap.get(`cover:${theme.coverId}`);
-    if (isPrivileged || (coverRow && (coverRow.expires_at === null || String(coverRow.expires_at).startsWith("2099-")))) {
+    if ((isPrivileged && theme.id!=="khoi_nguyen") || (coverRow && (coverRow.expires_at === null || String(coverRow.expires_at).startsWith("2099-")))) {
       res.covers[theme.coverId] = { isUnlocked: true, expiresAt: null, remainingDays: 9999, isPermanent: true, isMaintaining: false, ...(isSeasonItem ? { isSeasonReward: true } : {}) };
     } else if (coverRow && !isFixedThemeExpired) {
       const expTime = new Date(coverRow.expires_at).getTime();
@@ -3965,11 +3839,9 @@ function getUserLimitedItemsStatus(userId) {
     }
   }
 
-  // 2. Vật phẩm đặc quyền chuỗi theo ngày (Khả dụng khi duy trì, đếm ngược khi đứt chuỗi)
   for (const perk of STREAK_PERK_ITEMS) {
     const isMaintaining = isPrivileged || curStreak >= perk.minStreak;
 
-    // Frame chuỗi
     const frameRow = rowMap.get(`frame:${perk.frameId}`);
     if (isPrivileged) {
       res.frames[perk.frameId] = { isUnlocked: true, expiresAt: null, remainingDays: 9999, isPermanent: true, isMaintaining: true, minDays: perk.minStreak, graceDays: perk.graceDays };
@@ -3984,7 +3856,6 @@ function getUserLimitedItemsStatus(userId) {
       res.frames[perk.frameId] = { isUnlocked: false, expiresAt: null, remainingDays: 0, isPermanent: false, isMaintaining: false, minDays: perk.minStreak, graceDays: perk.graceDays };
     }
 
-    // Cover chuỗi
     const coverRow = rowMap.get(`cover:${perk.coverId}`);
     if (isPrivileged) {
       res.covers[perk.coverId] = { isUnlocked: true, expiresAt: null, remainingDays: 9999, isPermanent: true, isMaintaining: true, minDays: perk.minStreak, graceDays: perk.graceDays };
@@ -3999,7 +3870,6 @@ function getUserLimitedItemsStatus(userId) {
       res.covers[perk.coverId] = { isUnlocked: false, expiresAt: null, remainingDays: 0, isPermanent: false, isMaintaining: false, minDays: perk.minStreak, graceDays: perk.graceDays };
     }
 
-    // Tải ảnh riêng (chuỗi 30+)
     if (perk.customCover) {
       const customRow = rowMap.get("custom_cover:custom_upload");
       if (isPrivileged) {
@@ -4020,6 +3890,16 @@ function getUserLimitedItemsStatus(userId) {
     }
   }
 
+  if (progress.enabled) {
+    const level = progress.totals(db,userId).level;
+    const highestAward = db.prepare("SELECT max(level) AS level FROM trial_level_awards WHERE user_id=?").get(userId).level || 1;
+    const graduate = progress.has(db,userId,"graduate");
+    const permanent = allowed => ({isUnlocked: allowed, isPermanent: allowed, isMaintaining: allowed});
+    res.frames.leaves = permanent(isPrivileged || graduate);
+    res.covers.khu_rung_tri_thuc = permanent(isPrivileged || graduate);
+    for (const [threshold,[id]] of Object.entries(progress.covers)) res.covers[id] = permanent(isPrivileged || Math.max(level,highestAward) >= Number(threshold));
+    res.canUploadCustomCover = isPrivileged || level >= 30;
+  }
   res.canChangeCustomCover = res.canUploadCustomCover && coverRemainingMs === 0;
 
   try {
@@ -4040,7 +3920,7 @@ function getUserLimitedItemsStatus(userId) {
 
 function getWeekRange(date) {
   const d = new Date(date);
-  const day = d.getDay(); // 0 = Sunday, 1 = Monday, ...
+  const day = d.getDay();
   const diffToMonday = day === 0 ? -6 : 1 - day;
   const monday = new Date(d);
   monday.setDate(d.getDate() + diffToMonday);
@@ -4050,7 +3930,6 @@ function getWeekRange(date) {
   sunday.setDate(monday.getDate() + 6);
   sunday.setHours(23, 59, 59, 999);
 
-  // ISO week calculation
   const target = new Date(monday.valueOf());
   const dayNr = (monday.getDay() + 6) % 7;
   target.setDate(target.getDate() - dayNr + 3);
@@ -4070,7 +3949,7 @@ function getPhaseForDayOfWeek(dayOfWeek, hours = 18) {
   if (dayOfWeek === 1 || dayOfWeek === 2 || (dayOfWeek === 3 && hours < 10)) return 1;
   if (dayOfWeek === 3 || dayOfWeek === 4 || (dayOfWeek === 5 && hours < 10)) return 2;
   if (dayOfWeek === 5 || dayOfWeek === 6 || (dayOfWeek === 0 && hours < 12)) return 3;
-  return 0; // Sunday >= 12:00 (Tổng kết & Luyện tập)
+  return 0;
 }
 
 function getArenaUnlockedAttempts(comp, phase, date) {
@@ -4099,7 +3978,6 @@ function isPhaseOnTimeWindow(comp, phase, vnDate) {
   const hours = vnDate.getHours();
 
   if (phase === 1) {
-    // Chặng 1: Thứ Hai 18:00 đến Thứ Tư 10:00 (Lượt 1: T2 18:00-T3 10:00, Lượt 2: T3 18:00-T4 10:00)
     if (dayOfWeek === 1) return hours >= 18;
     if (dayOfWeek === 2) return true;
     if (dayOfWeek === 3) return hours < 10;
@@ -4107,7 +3985,6 @@ function isPhaseOnTimeWindow(comp, phase, vnDate) {
   }
 
   if (phase === 2) {
-    // Chặng 2: Thứ Tư 18:00 đến Thứ Sáu 10:00 (Lượt 1: T4 18:00-T5 10:00, Lượt 2: T5 18:00-T6 10:00)
     if (dayOfWeek === 3) return hours >= 18;
     if (dayOfWeek === 4) return true;
     if (dayOfWeek === 5) return hours < 10;
@@ -4118,7 +3995,7 @@ function isPhaseOnTimeWindow(comp, phase, vnDate) {
 }
 
 const SAMPLE_COMPETITION_QUESTIONS = {
-  1: [ // Giai đoạn 1: Thứ Hai – Thứ Ba
+  1: [
     {
       index: 1,
       text: "Khoảng trống nghiên cứu (Research Gap) trong bài báo khoa học là gì?",
@@ -4210,7 +4087,7 @@ const SAMPLE_COMPETITION_QUESTIONS = {
       explanation: "Sự đồng thuận có hiểu biết (Informed Consent) là nguyên tắc đạo đức cốt lõi trong nghiên cứu với con người."
     }
   ],
-  2: [ // Giai đoạn 2: Thứ Tư – Thứ Năm
+  2: [
     {
       index: 1,
       text: "Trong kiểm định thống kê, giá trị p-value < 0.05 (mức ý nghĩa 5%) cho thấy điều gì?",
@@ -4302,7 +4179,7 @@ const SAMPLE_COMPETITION_QUESTIONS = {
       explanation: "Đa cộng tuyến xảy ra khi giữa các biến độc lập có tương quan cao, làm sai lệch ước lượng hệ số hồi quy."
     }
   ],
-  3: [ // Giai đoạn 3: Thứ Sáu – Thứ Bảy
+  3: [
     {
       index: 1,
       text: "Cấu trúc IMRaD phổ biến trong bài báo khoa học quốc tế gồm những phần cốt lõi nào?",
@@ -4424,9 +4301,6 @@ function seedSampleCompetitionQuestions(competitionId, track = "main") {
 
 const ARENA_POSITIONAL_OPTION_RE = /(?:cả\s+(?:a\s*(?:và|&|,)\s*b|hai\s+(?:đáp\s+án|phương\s+án|ý)\s+trên|2\s+(?:đáp\s+án|phương\s+án|ý)\s+trên)|tất\s+cả\s+(?:các\s+)?(?:đáp\s+án|phương\s+án|câu|ý)\s+trên|tất\s+cả\s+đều\s+đúng)/i;
 
-/**
- * Create a deterministic PRNG (sfc32) seeded from a SHA-256 digest of seedStr.
- */
 function createSeededRng(seedStr) {
   const hash = crypto.createHash("sha256").update(String(seedStr)).digest();
   let a = hash.readUInt32LE(0);
@@ -4447,9 +4321,6 @@ function createSeededRng(seedStr) {
   return next;
 }
 
-/**
- * Return a deterministically shuffled shallow copy of items using Fisher-Yates.
- */
 function deterministicShuffle(items, seedStr) {
   const arr = [...items];
   const rng = createSeededRng(seedStr);
@@ -4460,9 +4331,6 @@ function deterministicShuffle(items, seedStr) {
   return arr;
 }
 
-/**
- * Fetch canonical raw questions for a competition phase/track ordered by question_index.
- */
 function getCompetitionPhaseRawQuestions(competitionId, phase, track) {
   return db.prepare(
     "SELECT id, question_index, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, hint FROM competition_questions WHERE competition_id = ? AND phase = ? AND track = ? ORDER BY question_index ASC"
@@ -4545,9 +4413,6 @@ function getArenaResultPayload(userId, competitionId, phase, sessionId = null) {
 
 const ARENA_QUESTION_SECONDS = 60;
 
-/**
- * Format a normalized question object for the nextQuestion quiz response payload (blind mode: no answers/explanations).
- */
 function formatNextQuestionPayload(q) {
   if (!q) return null;
   return {
@@ -4561,14 +4426,52 @@ function formatNextQuestionPayload(q) {
   };
 }
 
-/**
- * Sync an unpaused per-question 60s competition session against elapsed server time.
- * Advances past timed-out questions (0 pts) and expires the whole session if all questions elapsed.
- */
+function arenaReview(session, shuffledQuestions, activeItems) {
+  const wrongRows = db.prepare("SELECT question_index, history_json FROM competition_answers WHERE session_id = ? AND is_correct = 0 ORDER BY question_index ASC").all(session.id);
+  const wrongIndices = wrongRows.map(r => r.question_index);
+  const wrongSelectedMap = new Map();
+  for (const r of wrongRows) {
+    let sel = null;
+    try {
+      const h = JSON.parse(r.history_json || "[]");
+      if (Array.isArray(h) && h.length > 0) {
+        const lastOpt = String(h[h.length - 1] || "").toUpperCase().trim();
+        if (["A", "B", "C", "D"].includes(lastOpt)) sel = lastOpt;
+      }
+    } catch (_) { }
+    wrongSelectedMap.set(r.question_index, sel);
+  }
+  if (wrongIndices.length > 0) {
+    const questionsSummary = shuffledQuestions.map(sq => ({
+      index: sq.questionIndex,
+      questionText: sq.questionText,
+      text: sq.questionText,
+      optionA: sq.optionA,
+      optionB: sq.optionB,
+      optionC: sq.optionC,
+      optionD: sq.optionD || null,
+      selectedOption: wrongSelectedMap.has(sq.questionIndex) ? wrongSelectedMap.get(sq.questionIndex) : null,
+      isWrong: wrongIndices.includes(sq.questionIndex)
+    }));
+
+    return {
+      cloakReview: true,
+      cloakLimit: Number(activeItems.cloakLimit),
+      wrongQuestionIndices: wrongIndices,
+      questionsSummary,
+      sessionCompleted: false,
+      isQuizCompleted: false
+    };
+  }
+  return null;
+}
+
 function syncUnpausedSessionTimeout(session, userId, nowMs, questionsOverride = null) {
   if (!session || session.status !== "in_progress") {
     return { expired: session?.status === "expired", session, remaining: 0 };
   }
+  const items = JSON.parse(session.active_items_json || "{}");
+  if (items.cloakPending) return {expired:false,session,remaining:1,review:true};
   if (session.is_paused) {
     return {
       expired: false,
@@ -4580,8 +4483,8 @@ function syncUnpausedSessionTimeout(session, userId, nowMs, questionsOverride = 
   const baseRem = Math.min(ARENA_QUESTION_SECONDS, Math.max(0, Number(session.remaining_seconds ?? ARENA_QUESTION_SECONDS)));
   const elapsed = Math.max(0, Math.floor((nowMs - session.server_start_timestamp_ms) / 1000));
   const rem = baseRem - elapsed - (session.accumulated_penalty_seconds || 0);
-  if (rem > 0) {
-    return { expired: false, session, remaining: Math.min(ARENA_QUESTION_SECONDS, rem) };
+  if (rem >= -2) {
+    return { expired: false, session, remaining: Math.max(1, Math.min(ARENA_QUESTION_SECONDS, rem)) };
   }
 
   let questions = questionsOverride;
@@ -4605,17 +4508,38 @@ function syncUnpausedSessionTimeout(session, userId, nowMs, questionsOverride = 
   const skippedCount = 1 + Math.floor(overdue / ARENA_QUESTION_SECONDS);
   const newIdx = currentIdx + skippedCount;
 
-  const insertSkipped = db.prepare(`
-    INSERT OR IGNORE INTO competition_answers (session_id, question_id, question_index, tries_count, is_correct, is_first_try, history_json, is_finalized)
-    VALUES (?, ?, ?, 1, 0, 0, '["TIMEOUT"]', 1)
-  `);
+  const effects = JSON.parse(session.item_effects_json || "{}");
+  const finishSkipped = db.prepare(`
+    INSERT INTO competition_answers(session_id,question_id,question_index,tries_count,is_correct,is_first_try,history_json,is_finalized)
+    VALUES(?,?,?,1,?,?,?,1)
+    ON CONFLICT(session_id,question_index) DO UPDATE SET tries_count=tries_count+1,
+      is_correct=excluded.is_correct,is_first_try=excluded.is_first_try,history_json=excluded.history_json,is_finalized=1
+    WHERE is_finalized=0`);
   const stopIdx = Math.min(totalQuestions, newIdx - 1);
-  for (let idx = currentIdx; idx <= stopIdx; idx++) {
-    const qObj = questions[idx - 1];
-    if (qObj) insertSkipped.run(session.id, qObj.id, idx);
+  for (let idx=currentIdx; idx<=stopIdx; idx++) {
+    const q = questions[idx-1];
+    if (!q) continue;
+    const option = effects["q_"+idx]?.savedOption || "TIMEOUT";
+    const correct = Number(option===q.correctOption);
+    const result = finishSkipped.run(session.id,q.id,idx,correct,correct,JSON.stringify([option]));
+    if (correct && result.changes) {
+      session.correct_count++;
+      session.first_try_correct_count++;
+      session.correct_points += session.phase===3 ? 90 : 60;
+      db.prepare("UPDATE competition_sessions SET correct_count=?,first_try_correct_count=?,correct_points=? WHERE id=?")
+        .run(session.correct_count,session.first_try_correct_count,session.correct_points,session.id);
+    }
   }
 
   if (newIdx > totalQuestions) {
+    if (items.cloakLimit && !items.cloakUsed && arenaReview(session,questions,items)) {
+      items.cloakPending = true;
+      session.active_items_json = JSON.stringify(items);
+      session.current_question_index = totalQuestions;
+      db.prepare("UPDATE competition_sessions SET current_question_index=?, active_items_json=? WHERE id=?")
+        .run(totalQuestions,session.active_items_json,session.id);
+      return {expired:false,session,remaining:1,review:true};
+    }
     const vnNow = getVietnamNow();
     const comp = db.prepare("SELECT * FROM weekly_competitions WHERE id = ?").get(session.competition_id);
     const isSessionOnTime = comp ? isPhaseOnTimeWindow(comp, session.phase, vnNow) : false;
@@ -4644,10 +4568,6 @@ function syncUnpausedSessionTimeout(session, userId, nowMs, questionsOverride = 
   return { expired: false, session: updated, remaining: nextRem };
 }
 
-/**
- * Fetch and normalize (and optionally deterministically shuffle per user account)
- * the official competition questions and their A/B/C answer options.
- */
 function getCompetitionQuestionsForUser(rawQuestions, { userId, competitionId, phase, track, isShuffled }) {
   const sorted = [...rawQuestions].sort((a, b) => (a.question_index - b.question_index) || (a.id - b.id));
   if (!isShuffled) {
@@ -4666,7 +4586,6 @@ function getCompetitionQuestionsForUser(rawQuestions, { userId, competitionId, p
     }));
   }
 
-  // Deterministic per-account shuffle so mid-quiz exits/resumes preserve exact order & options
   const orderedQuestions = deterministicShuffle(
     sorted,
     `arena:q_order:v1:user=${userId}:comp=${competitionId}:phase=${phase}:track=${track}`
@@ -4692,7 +4611,6 @@ function getCompetitionQuestionsForUser(rawQuestions, { userId, competitionId, p
     if (!aPositional && !bPositional && !cPositional) {
       shuffledOpts = deterministicShuffle(optEntries, optSeed);
     } else if (!aPositional && !bPositional && cPositional) {
-      // Preserve positional "all/both of the above" option C while still shuffling A & B
       const ab = deterministicShuffle([optEntries[0], optEntries[1]], optSeed);
       shuffledOpts = optEntries.length === 4 ? [ab[0], ab[1], optEntries[2], optEntries[3]] : [ab[0], ab[1], optEntries[2]];
     }
@@ -4783,14 +4701,13 @@ function getCompetitionTimeState(vnDate, comp, track = "main") {
     };
   }
 
-  const dayOfWeek = vnDate.getDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
+  const dayOfWeek = vnDate.getDay();
   const hours = vnDate.getHours();
   const minutes = vnDate.getMinutes();
   const seconds = vnDate.getSeconds();
   const timeInMinutes = hours * 60 + minutes;
   const secOfDay = (hours * 3600) + (minutes * 60) + seconds;
 
-  // Tổng kết từ 12:00 Chủ Nhật đến trước 10:00 Thứ Hai.
   if ((dayOfWeek === 0 && hours >= 12) || (dayOfWeek === 1 && hours < 10)) {
     const secondsUntilMon10 = (dayOfWeek === 0 ? 86400 : 0) + (10 * 3600) - secOfDay;
     return {
@@ -4837,14 +4754,12 @@ function getCompetitionTimeState(vnDate, comp, track = "main") {
     : (phase === 2 ? "18:00 T4 – 10:00 T6" : "18:00 T6 – 12:00 CN");
 
   if (dayOfWeek === 0 && hours < 12) {
-    // Chủ Nhật trước 12:00: Chặng 3 Lượt 2 vẫn mở đến 12:00
     state = "open";
     stateLabel = "ĐANG MỞ CỔNG";
     ctaText = "Tham gia ngay";
     secondsUntilNext = Math.max(0, (12 * 3600) - secOfDay);
     nextStateLabel = "Đóng cổng tuần thi đấu (Chủ Nhật 12:00)";
   } else if (dayOfWeek === 1) {
-    // Thứ Hai
     if (hours < 15) {
       state = "reviewing";
       stateLabel = "CHUẨN BỊ TUẦN MỚI";
@@ -4865,7 +4780,6 @@ function getCompetitionTimeState(vnDate, comp, track = "main") {
       nextStateLabel = "Đóng cổng Lượt 1 Chặng 1 (Thứ Ba 10:00)";
     }
   } else {
-    // Thứ Ba – Thứ Bảy
     if (hours < 10) {
       state = "open";
       stateLabel = "ĐANG MỞ CỔNG";
@@ -4965,7 +4879,6 @@ function awardCompetitionSundayRewards(competitionId) {
     const comp = db.prepare("SELECT * FROM weekly_competitions WHERE id = ?").get(competitionId);
     if (!comp) return { error: "Không tìm thấy tuần thi đấu." };
 
-    // Get all participants who have played at least 1 phase
     const participants = db.prepare(`
       SELECT 
         u.id as userId,
@@ -5006,7 +4919,6 @@ function awardCompetitionSundayRewards(competitionId) {
 
     db.exec("BEGIN");
     try {
-      // Trao điểm hoạt động diễn đàn phân theo từng Chặng (Chặng 1: 5-4-3-2-1, Chặng 2: 6-5-4-3-2, Chặng 3: 9-7-5-3-2 -> Tối đa 20đ)
       const p1Res = handbook.awardArenaPhasePoints(db, competitionId, 1);
       const p2Res = handbook.awardArenaPhasePoints(db, competitionId, 2);
       const p3Res = handbook.awardArenaPhasePoints(db, competitionId, 3);
@@ -5035,12 +4947,9 @@ function awardCompetitionSundayRewards(competitionId) {
           const p = classParts[i];
           const rank = i + 1;
 
-          // Check if already awarded
           const existing = db.prepare("SELECT id FROM competition_weekly_rewards WHERE competition_id = ? AND user_id = ?").get(competitionId, p.userId);
           if (existing) continue;
 
-          // Điểm hoạt động diễn đàn đã được trao theo từng Chặng qua handbook.awardArenaPhasePoints (tối đa 20đ Top 1)
-          // Thưởng Chìa khóa Rương may mắn toàn tuần (Top 1: 9, Top 2-3: 6, Top 4-10: 3, Còn lại: 1)
           const weeklyKeys = rank === 1 ? 9 : (rank <= 3 ? 6 : (rank <= 10 ? 3 : 1));
           if (weeklyKeys > 0) {
             db.prepare(`
@@ -5082,7 +4991,6 @@ function awardCompetitionSundayRewards(competitionId) {
 }
 
 const MAX_ANIMATED_COVER_BYTES = 150_000;
-const ANIMATED_COVER_ROUTE = /^\/api\/namecard-cover\/(\d+)\/([a-f0-9]{64})\.(gif|mp4)$/;
 
 function readMp4Boxes(bytes, start = 0, end = bytes.length) {
   const boxes = [];
@@ -5147,12 +5055,17 @@ function decodeAnimatedNamecardCover(value) {
     ? { bytes, extension: "gif" } : null;
 }
 
-function serveNamecardCover(request, response, url, extension) {
-  const asset = db.prepare("SELECT bytes FROM namecard_cover_media WHERE url = ?").get(url);
-  if (!asset) return error(response, 404, "Không tìm thấy bìa động.");
-  const size = asset.bytes.length;
+async function serveNamecardCover(request, response, url, match) {
+  const [, userId, , , thumbnail] = match;
+  const coverUrl = thumbnail ? url.slice(0, -6) : url;
+  const active = uploadStorage && db.prepare("SELECT 1 FROM users WHERE id=? AND cover_image=?").get(Number(userId), coverUrl);
+  const stored = active && await uploadStorage.read(url);
+  const legacy = stored ? null : db.prepare("SELECT bytes, thumbnail FROM namecard_cover_media WHERE url = ?").get(coverUrl);
+  const data = stored || (thumbnail ? legacy?.thumbnail : legacy?.bytes);
+  if (!data) return error(response, 404, thumbnail ? "Chưa có ảnh thu nhỏ. Vui lòng tải lại bìa." : "Không tìm thấy ảnh bìa.");
+  const size = data.length;
   const headers = {
-    "Content-Type": extension === "gif" ? "image/gif" : "video/mp4",
+    "Content-Type": mediaInfo(url).contentType,
     "Cache-Control": "public, max-age=86400, immutable",
     "X-Content-Type-Options": "nosniff",
     "Accept-Ranges": "bytes",
@@ -5175,21 +5088,56 @@ function serveNamecardCover(request, response, url, extension) {
   }
   headers["Content-Length"] = end - start + 1;
   response.writeHead(headers["Content-Range"] ? 206 : 200, headers);
-  return response.end(request.method === "HEAD" ? undefined : asset.bytes.subarray(start, end + 1));
+  return response.end(request.method === "HEAD" ? undefined : data.subarray(start, end + 1));
+}
+
+async function discardStoredUploads(paths) {
+  const results = await Promise.allSettled(paths.map(file => uploadStorage.remove(file)));
+  for (const result of results) {
+    if (result.status === "rejected") console.warn("Could not remove an unreferenced R2 upload:", result.reason.message);
+  }
+}
+
+async function discardStoredCover(url) {
+  if (uploadStorage && COVER_PATH.test(url || "")) {
+    await discardStoredUploads([url, `${url}/thumb`]);
+  }
 }
 
 async function api(request, response, url) {
   const pathName = url.pathname;
   const method = request.method;
-  if (method === "GET" && pathName.endsWith("/thumb") && ANIMATED_COVER_ROUTE.test(pathName.slice(0, -6))) {
-    const asset = db.prepare("SELECT thumbnail FROM namecard_cover_media WHERE url=?").get(pathName.slice(0, -6));
-    if (!asset?.thumbnail) return error(response, 404, "Chưa có ảnh thu nhỏ. Vui lòng tải lại bìa.");
-    response.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400", "Content-Length": asset.thumbnail.length });
-    return response.end(asset.thumbnail);
+  if(progress.enabled){
+    const feature = pathName.split("/")[2];
+    const stepKey = {documents:"doc", study:"study", competition:"arena"}[feature];
+    const gatedHandbook = feature==="handbook" && !["state","heartbeat","discover"].includes(pathName.split("/")[3]);
+    const giftClaim = method==="POST" && /^\/api\/handbook\/gifts\/\d+\/claim$/.test(pathName);
+    if(stepKey || (gatedHandbook && !giftClaim)){
+      const viewer=sessionFrom(request);
+      if(viewer){
+        const index = progress.steps.findIndex(step=>step.key===stepKey);
+        const locked = gatedHandbook ? !progress.has(db,viewer.id,"intro:explore") : !progress.has(db,viewer.id,"intro:"+stepKey) && progress.steps.slice(0,index).some(step=>!progress.has(db,viewer.id,"intro:"+step.key));
+        if(locked)return error(response,403,gatedHandbook?"Sổ tay khám phá mở ở cấp 10.":"Tính năng mở khi đến nhiệm vụ tương ứng.");
+      }
+    }
   }
-  const namecardCoverMedia = ANIMATED_COVER_ROUTE.exec(pathName);
+  if (progress.enabled && method==="POST" && pathName==="/api/trial/level-seen") {
+    const user = requireUser(request,response);
+    if (!user || !requireCsrf(request,response,user)) return;
+    const {level} = await readJSON(request);
+    db.prepare("UPDATE trial_level_awards SET seen=1 WHERE user_id=? AND level=?").run(user.id,Number(level));
+    return json(response,200,{ok:true});
+  }
+  if (progress.enabled && method==="POST" && pathName==="/api/trial/start") {
+    if (request.headers["x-research-trial"]!=="start" || sessionFrom(request)) return error(response,403,"Không thể mở phiên thử nghiệm.");
+    const id = db.prepare("INSERT INTO users(email,password_hash,display_name,role,last_active_at) VALUES(?,?,?,?,?)")
+      .run(crypto.randomUUID()+"@trial.research.invalid",hashPassword(crypto.randomUUID()),"Nhà khám phá","student",Date.now()).lastInsertRowid;
+    createSession(response,id,request,true);
+    return json(response,201,{ok:true});
+  }
+  const namecardCoverMedia = COVER_PATH.exec(pathName);
   if ((method === "GET" || method === "HEAD") && namecardCoverMedia) {
-    return serveNamecardCover(request, response, pathName, namecardCoverMedia[3]);
+    return serveNamecardCover(request, response, pathName, namecardCoverMedia);
   }
   const protectedPreviewMatch = pathName.match(/^\/api\/protected-media\/([a-z0-9][a-z0-9_-]{2,63})\/preview$/i);
   if (method === "GET" && protectedPreviewMatch) {
@@ -5409,6 +5357,7 @@ async function api(request, response, url) {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
 
+    const {shieldIds} = await readJSON(request).catch(() => ({})) || {};
     const preStreak = calculateUserStreak(user.id);
     if ((preStreak.shields || 0) < 1) {
       return error(response, 400, "Bạn không có đủ khiên bảo vệ để khôi phục chuỗi.");
@@ -5436,6 +5385,9 @@ async function api(request, response, url) {
       return error(response, 400, `Bạn cần ${missingDays.length} khiên để khôi phục chuỗi ngày bị nhỡ.`);
     }
 
+    if (!Array.isArray(shieldIds) || shieldIds.length !== missingDays.length || !shieldIds.every(id => Number.isSafeInteger(id) && id > 0)) {
+      return error(response,400,`Hãy chọn đúng ${missingDays.length} khiên để khôi phục chuỗi.`);
+    }
     db.exec("BEGIN TRANSACTION;");
     try {
       for (const d of missingDays) {
@@ -5443,10 +5395,14 @@ async function api(request, response, url) {
       }
 
       for (let k = 0; k < missingDays.length; k++) {
-        handbook.consumeSoonestInventoryShield(db, user.id);
+        const used = handbook.consumeSoonestInventoryShield(db, user.id, {inventoryId:shieldIds[k], reason: `Khôi phục thủ công chuỗi ngày ${formatDMY(missingDays[k])}`});
+        if (!used) {
+          db.exec("ROLLBACK");
+          return error(response,409,"Khiên đã hết hạn hoặc không còn đủ. Vui lòng chọn lại.");
+        }
       }
       const newShieldCount = handbook.reconcileUserShields(db, user.id, preStreak.maxShields || 3);
-      logShieldTransaction(user.id, 'use', missingDays.length, newShieldCount, `Khôi phục thủ công chuỗi ngày ${missingDays.map(formatDMY).join(', ')}`);
+      if (!progress.enabled) logShieldTransaction(user.id, 'use', missingDays.length, newShieldCount, `Khôi phục thủ công chuỗi ngày ${missingDays.map(formatDMY).join(', ')}`);
       db.exec("COMMIT;");
     } catch (err) {
       try { db.exec("ROLLBACK;"); } catch { }
@@ -5469,18 +5425,15 @@ async function api(request, response, url) {
 
     const body = await readJSON(request);
     const seconds = Number(body?.seconds || 0);
-    // Yêu cầu tối thiểu 5 phút (300 giây) hoạt động
-    if (seconds < 300) {
-      return json(response, 200, { success: true, eligible: false, message: "Chưa đủ 5 phút hoạt động." });
+    if (!Number.isFinite(seconds) || seconds < 60) {
+      return json(response, 200, { success: true, eligible: false, message: "Chưa đủ 1 phút hoạt động." });
     }
 
     const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
-    // Luôn ghi nhận ngày hoạt động để tính chuỗi và reset bộ đếm không hoạt động
     db.prepare("INSERT OR IGNORE INTO activity_days(user_id,activity_date) VALUES (?,?)").run(user.id, todayVN);
     recordUserActivity(user.id);
 
-    // Kiểm tra xem đã ghi nhận web_active hôm nay chưa
     const alreadyLoggedWebActive = db.prepare(`
       SELECT 1 FROM contribution_events 
       WHERE user_id = ? AND event_type = 'web_active' 
@@ -5492,11 +5445,10 @@ async function api(request, response, url) {
     if (!alreadyLoggedWebActive) {
       db.prepare(
         "INSERT INTO contribution_events(user_id,event_type,points,reference_type,reference_id,reason) VALUES (?,?,?,?,?,?)"
-      ).run(user.id, "web_active", 0, "web", 0, "Hoạt động sôi nổi trên web 5 phút để thắp sáng chuỗi");
+      ).run(user.id, "web_active", 0, "web", 0, "Hoạt động sôi nổi trên web 1 phút để thắp sáng chuỗi");
       isNewToday = true;
     }
 
-    // Khi người dùng đã giữ chuỗi bởi hoạt động 5 phút (web_active), xoá các lượt đọc bài/xem tài liệu trong ngày hôm nay để không gây rác mục đóng góp gần đây
     db.prepare(`
       DELETE FROM contribution_events
       WHERE user_id = ? AND event_type IN ('post_read', 'document_read')
@@ -5678,7 +5630,6 @@ async function api(request, response, url) {
       );
     }
 
-    // Kiểm tra xem đã có mã pending nào còn hạn (trong vòng 24h) của user này chưa
     const existing = db
       .prepare(
         "SELECT id, code, expires_at FROM password_resets WHERE user_id=? AND status='pending' AND datetime(expires_at) >= datetime('now') ORDER BY id DESC LIMIT 1",
@@ -5689,14 +5640,12 @@ async function api(request, response, url) {
     let expiresAt;
 
     if (existing) {
-      // Nếu đã có mã hợp lệ đang chờ xác thực từ Admin, giữ nguyên mã này để tránh vô hiệu hóa mã Admin đã/đang cấp cho SV
       code = existing.code;
       expiresAt = existing.expires_at;
       console.log(
         `[PASSWORD_RESET_REQUEST] User: ${user.display_name} (${user.email}) -> Tái sử dụng mã pending còn hạn: ${code} (Expires: ${expiresAt})`,
       );
     } else {
-      // Nếu chưa có hoặc mã cũ đã hết hạn, xóa các mã cũ và sinh mã mới
       db.prepare("DELETE FROM password_resets WHERE user_id=?").run(user.id);
 
       code = crypto.randomInt(100000, 1000000).toString();
@@ -5711,7 +5660,6 @@ async function api(request, response, url) {
       );
     }
 
-    // Tự động gửi email mã OTP qua Resend
     sendPasswordResetEmail(user.email, user.display_name, code, expiresAt).catch((err) => {
       console.error("[PASSWORD_RESET] Error in async email send:", err);
     });
@@ -5773,15 +5721,12 @@ async function api(request, response, url) {
       );
     }
 
-    // Cập nhật mật khẩu mới cho user
     db.prepare(
       "UPDATE users SET password_hash=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
     ).run(hashPassword(newPassword), resetReq.user_id);
 
-    // Lập tức xóa mã xác thực khỏi hệ thống ngay khi đã sử dụng thành công
     db.prepare("DELETE FROM password_resets WHERE id=?").run(resetReq.id);
 
-    // Xóa tất cả các phiên đăng nhập cũ để đảm bảo an toàn tuyệt đối
     db.prepare("DELETE FROM sessions WHERE user_id=?").run(resetReq.user_id);
 
     return json(response, 200, {
@@ -5831,8 +5776,32 @@ async function api(request, response, url) {
       return { creator: null, recent: [], total: 0 };
     }
   }
+  function getCommunityModerators(commId, creatorId) {
+    try {
+      return db.prepare(`
+        SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.namecard_frame as namecardFrame,
+               COALESCE(cm.role, CASE WHEN u.id = ? THEN 'admin' ELSE 'member' END) as commRole
+        FROM users u
+        LEFT JOIN community_members cm ON cm.user_id = u.id AND cm.community_id = ?
+        WHERE u.id = ? OR (cm.community_id = ? AND cm.role IN ('admin', 'moderator') AND (cm.status IS NULL OR cm.status = 'active'))
+        GROUP BY u.id
+        ORDER BY CASE WHEN u.id = ? THEN 0 WHEN cm.role = 'admin' THEN 1 ELSE 2 END, cm.created_at ASC
+        LIMIT 8
+      `).all(creatorId, commId, creatorId, commId, creatorId).map(m => ({
+        id: m.id,
+        displayName: m.displayName,
+        initials: m.avatar || getAvatarEmoji(m.displayName),
+        role: m.role,
+        commRole: m.id === creatorId ? "admin" : m.commRole,
+        isCreator: m.id === creatorId,
+        streakTier: getAuthorStreakTier(m.id),
+        namecardFrame: m.namecardFrame || "default",
+      }));
+    } catch {
+      return [];
+    }
+  }
 
-  // --- HỆ THỐNG CỘNG ĐỒNG HỌC THUẬT (COMMUNITIES / SUBREDDITS) ---
   if (method === "GET" && pathName === "/api/communities") {
     const viewer = sessionFrom(request);
     const viewerId = (viewer && viewer.id != null) ? Number(viewer.id) : null;
@@ -5840,7 +5809,7 @@ async function api(request, response, url) {
 
     const rows = db.prepare(`
       SELECT 
-        c.id, c.name, c.slug, c.description, c.cover_image as coverImage, c.avatar, c.privacy,
+        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent, c.base_color AS baseColor, c.pinned_color AS pinnedColor, c.cover_image as coverImage, c.avatar, c.privacy,
         c.rules, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
@@ -5868,7 +5837,10 @@ async function api(request, response, url) {
         name: r.name,
         slug: r.slug,
         description: r.description || "",
+        subject:r.subject || "", accent:r.accent || "",
+        keyColor: r.accent || "", baseColor: r.baseColor || "", pinnedColor: r.pinnedColor || "",
         coverImage: r.coverImage || "default",
+        createdAt: r.createdAt || null,
         avatar: r.avatar || "📚",
         privacy: r.privacy,
         rules: r.rules || "",
@@ -5890,7 +5862,8 @@ async function api(request, response, url) {
         canComment: isManager || (isMember && r.userCanComment !== 0),
         isMuted: Boolean(r.isMuted),
         canView: r.privacy !== "private" || isMember || isManager,
-        membersPreview: getCommunityMembersPreview(r.id, r.creatorId)
+        membersPreview: getCommunityMembersPreview(r.id, r.creatorId),
+        moderators: getCommunityModerators(r.id, r.creatorId)
       };
     });
 
@@ -5907,7 +5880,7 @@ async function api(request, response, url) {
 
     const comm = db.prepare(`
       SELECT 
-        c.id, c.name, c.slug, c.description, c.cover_image as coverImage, c.avatar, c.privacy,
+        c.id, c.name, c.slug, c.description, c.academic_subject AS subject,c.accent_color AS accent, c.base_color AS baseColor, c.pinned_color AS pinnedColor, c.cover_image as coverImage, c.avatar, c.privacy,
         c.rules, c.status, c.dissolved_at as dissolvedAt, c.delete_scheduled_at as deleteScheduledAt, c.last_edited_at as lastEditedAt,
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
@@ -5938,7 +5911,13 @@ async function api(request, response, url) {
         name: comm.name,
         slug: comm.slug,
         description: comm.description || "",
+        subject: comm.subject || "",
+        accent: comm.accent || "",
+        keyColor: comm.accent || "",
+        baseColor: comm.baseColor || "",
+        pinnedColor: comm.pinnedColor || "",
         coverImage: comm.coverImage || "default",
+        createdAt: comm.createdAt || null,
         avatar: comm.avatar || "📚",
         privacy: comm.privacy,
         rules: comm.rules || "",
@@ -5960,7 +5939,8 @@ async function api(request, response, url) {
         canComment: isManager || (isMember && comm.userCanComment !== 0),
         isMuted: Boolean(comm.isMuted),
         canView,
-        membersPreview: getCommunityMembersPreview(comm.id, comm.creatorId)
+        membersPreview: getCommunityMembersPreview(comm.id, comm.creatorId),
+        moderators: getCommunityModerators(comm.id, comm.creatorId)
       }
     });
   }
@@ -5969,15 +5949,14 @@ async function api(request, response, url) {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
 
-    // Quyền tạo mới cộng đồng chỉ dành cho thành viên chuỗi 50 trở lên hoặc Admin/TA
     const streakInfo = calculateUserStreak(user.id);
     const userStreak = Number(streakInfo.streak || 0);
-    const isEligible = user.role === "admin" || user.role === "ta" || userStreak >= 50;
+    const isEligible = user.role === "admin" || user.role === "ta" || (progress.enabled ? progress.totals(db,user.id).level >= 20 : userStreak >= 50);
     if (!isEligible) {
-      return error(response, 403, `Quyền tạo mới cộng đồng chỉ dành cho thành viên đạt chuỗi 50 ngày trở lên (Học giả uyên bác) hoặc Quản trị viên. Chuỗi hiện tại của bạn: ${userStreak} ngày.`);
+      return error(response, 403, progress.enabled ? "Tạo cộng đồng mở ở cấp 20." : `Quyền tạo mới cộng đồng chỉ dành cho thành viên đạt chuỗi 50 ngày trở lên (Học giả uyên bác) hoặc Quản trị viên. Chuỗi hiện tại của bạn: ${userStreak} ngày.`);
     }
 
-    const { name, description, coverImage, avatar, privacy, rules } = await readJSON(request);
+    const { name, description, coverImage, avatar, privacy, rules, subject, accent } = await readJSON(request);
     if (!name || typeof name !== "string" || name.trim().length < 3 || name.trim().length > 50) {
       return error(response, 400, "Tên cộng đồng phải từ 3 đến 50 ký tự.");
     }
@@ -6000,8 +5979,8 @@ async function api(request, response, url) {
     const defaultRules = typeof rules === "string" && rules.trim() ? rules.trim().slice(0, 2000) : "1. Tôn trọng và văn minh trong thảo luận học thuật.\n2. Không chia sẻ tài liệu vi phạm bản quyền hoặc thông tin sai lệch.\n3. Đăng bài đúng chủ đề và ghi rõ nguồn tham khảo.";
 
     const result = db.prepare(`
-      INSERT INTO communities (name, slug, description, cover_image, avatar, privacy, creator_id, rules, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')
+      INSERT INTO communities (name, slug, description, cover_image, avatar, privacy, creator_id, rules, academic_subject,accent_color,status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
     `).run(
       trimmedName,
       slug,
@@ -6010,7 +5989,7 @@ async function api(request, response, url) {
       typeof avatar === "string" && avatar.trim() ? avatar.trim() : "📚",
       cleanPrivacy,
       user.id,
-      defaultRules
+      defaultRules, String(subject || "").trim().slice(0,80), /^#[0-9a-f]{6}$/i.test(accent) ? accent : null
     );
 
     const newCommId = result.lastInsertRowid;
@@ -6112,7 +6091,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, message: `Đã rời cộng đồng "${comm.name}".`, isMember: false, membersCount });
   }
 
-  // GIẢI TÁN CỘNG ĐỒNG (Chỉ Quản trị viên hệ thống hoặc Người sáng lập)
   const dissolveMatch = pathName.match(/^\/api\/communities\/(\d+)\/dissolve$/);
   if (method === "POST" && dissolveMatch) {
     const user = requireUser(request, response);
@@ -6146,7 +6124,49 @@ async function api(request, response, url) {
     });
   }
 
-  // CHỈNH SỬA THÔNG TIN CỘNG ĐỒNG (14 ngày sửa 1 lần, người sáng lập hoặc admin)
+  const appearanceMatch = pathName.match(/^\/api\/communities\/(\d+)\/appearance$/);
+  if (method === "POST" && appearanceMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(appearanceMatch[1]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    const isCreatorOrAdmin = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id;
+    if (!isCreatorOrAdmin) {
+      return error(response, 403, "Chỉ Người sáng lập hoặc Quản trị viên mới có quyền tùy chỉnh giao diện cộng đồng.");
+    }
+    const { keyColor, baseColor, pinnedColor, coverImage } = await readJSON(request);
+    const hexOrNull = (val) => (typeof val === "string" && /^#[0-9a-f]{6}$/i.test(val.trim())) ? val.trim() : null;
+    const nextKey = keyColor === "" ? null : (hexOrNull(keyColor) ?? comm.accent_color);
+    const nextBase = baseColor === "" ? null : (hexOrNull(baseColor) ?? comm.base_color);
+    const nextPinned = pinnedColor === "" ? null : (hexOrNull(pinnedColor) ?? comm.pinned_color);
+    let nextCover = comm.cover_image || "default";
+    if (typeof coverImage === "string" && coverImage.trim()) {
+      const trimmedCover = coverImage.trim();
+      const userLevel = progress.enabled ? (() => { try { return progress.totals(db, user.id).level; } catch { return 1; } })() : 60;
+      const isPrivileged = user.role === "admin" || user.role === "ta";
+      const isPresetGradient = trimmedCover === "default" || trimmedCover.startsWith("linear-gradient(");
+      if (!isPresetGradient && !isPrivileged && userLevel < 60) {
+        return error(response, 403, "Ảnh bìa cộng đồng tùy chỉnh yêu cầu đạt cấp 60 trở lên.");
+      }
+      nextCover = trimmedCover.slice(0, 500);
+    }
+    db.prepare(`
+      UPDATE communities SET accent_color = ?, base_color = ?, pinned_color = ?, cover_image = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(nextKey, nextBase, nextPinned, nextCover, commId);
+    return json(response, 200, {
+      ok: true,
+      message: "Đã cập nhật giao diện cộng đồng!",
+      appearance: {
+        keyColor: nextKey || "",
+        baseColor: nextBase || "",
+        pinnedColor: nextPinned || "",
+        coverImage: nextCover,
+      }
+    });
+  }
+
   const editCommMatch = pathName.match(/^\/api\/communities\/(\d+)\/edit$/);
   if (method === "POST" && editCommMatch) {
     const user = requireUser(request, response);
@@ -6170,7 +6190,7 @@ async function api(request, response, url) {
       }
     }
 
-    const { name, description, coverImage, avatar, privacy, rules } = await readJSON(request);
+    const { name, description, coverImage, avatar, privacy, rules, subject, accent } = await readJSON(request);
     if (!name || typeof name !== "string" || name.trim().length < 3 || name.trim().length > 50) {
       return error(response, 400, "Tên cộng đồng phải từ 3 đến 50 ký tự.");
     }
@@ -6189,7 +6209,7 @@ async function api(request, response, url) {
         cover_image = ?,
         avatar = ?,
         privacy = ?,
-        rules = ?,
+        rules = ?, academic_subject=?, accent_color=?,
         last_edited_at = CURRENT_TIMESTAMP,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
@@ -6200,6 +6220,7 @@ async function api(request, response, url) {
       typeof avatar === "string" && avatar.trim() ? avatar.trim() : (comm.avatar || "📚"),
       cleanPrivacy,
       typeof rules === "string" ? rules.trim().slice(0, 2000) : (comm.rules || ""),
+      String(subject ?? comm.academic_subject ?? "").trim().slice(0,80), /^#[0-9a-f]{6}$/i.test(accent) ? accent : comm.accent_color,
       commId
     );
 
@@ -6220,7 +6241,6 @@ async function api(request, response, url) {
     });
   }
 
-  // DANH SÁCH THÀNH VIÊN CỘNG ĐỒNG
   const membersMatch = pathName.match(/^\/api\/communities\/(\d+)\/members$/);
   if (method === "GET" && membersMatch) {
     const viewer = sessionFrom(request);
@@ -6262,7 +6282,10 @@ async function api(request, response, url) {
         userId: r.userId,
         displayName: r.displayName,
         avatar: r.avatar || getAvatarEmoji(r.displayName),
+        subject:r.subject || "", accent:r.accent || "",
+        keyColor: r.accent || "", baseColor: r.baseColor || "", pinnedColor: r.pinnedColor || "",
         coverImage: r.coverImage || "default",
+        createdAt: r.createdAt || null,
         userRole: r.userRole,
         commRole: r.commRole,
         isCreator: r.userId === comm.creator_id,
@@ -6293,7 +6316,6 @@ async function api(request, response, url) {
     });
   }
 
-  // MỜI RỜI CỘNG ĐỒNG (KICK MEMBER)
   const kickMatch = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/kick$/);
   if (method === "POST" && kickMatch) {
     const user = requireUser(request, response);
@@ -6324,7 +6346,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, message: "Đã mời thành viên rời khỏi cộng đồng." });
   }
 
-  // PHÂN QUYỀN ĐĂNG BÀI / THẢO LUẬN
   const permMatch = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/permissions$/);
   if (method === "POST" && permMatch) {
     const user = requireUser(request, response);
@@ -6350,7 +6371,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, message: "Đã cập nhật quyền hạn thành viên thành công." });
   }
 
-  // DUYỆT THÀNH VIÊN GIA NHẬP (Nhóm riêng tư)
   const approveMatch = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/approve$/);
   if (method === "POST" && approveMatch) {
     const user = requireUser(request, response);
@@ -6387,7 +6407,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, message: "Đã duyệt thành viên gia nhập cộng đồng." });
   }
 
-  // TỪ CHỐI THÀNH VIÊN GIA NHẬP
   const rejectMatch = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/reject$/);
   if (method === "POST" && rejectMatch) {
     const user = requireUser(request, response);
@@ -6406,7 +6425,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, message: "Đã từ chối yêu cầu gia nhập." });
   }
 
-  // BẬT / TẮT THÔNG BÁO CỘNG ĐỒNG
   const notifyMatch = pathName.match(/^\/api\/communities\/(\d+)\/notifications$/);
   if (method === "POST" && notifyMatch) {
     const user = requireUser(request, response);
@@ -6431,6 +6449,32 @@ async function api(request, response, url) {
     });
   }
 
+  if (method === "GET" && pathName === "/api/feed") {
+    let before = null;
+    if (url.searchParams.has("before")) {
+      try { before = JSON.parse(url.searchParams.get("before")); } catch {}
+      if (!Array.isArray(before) || before.length !== 3 || ![0,1].includes(before[0]) || typeof before[1] !== "string" || before[1].length > 32 || !Number.isSafeInteger(before[2])) return error(response,400,"Mốc bài viết không hợp lệ.");
+    }
+    const rows = listPosts(sessionFrom(request),"",null,{before, topic: url.searchParams.get("topic"), exclude: 0});
+    const posts = rows.slice(0,5);
+    const last = posts.at(-1);
+    const next = rows.length > 5 ? [Number(last.isPinned && !last.community),last.createdAt.replace("T"," ").replace(/Z$/,""),last.id] : null;
+    return json(response,200,{posts,next});
+  }
+  if (method === "GET" && pathName === "/api/me/feed-activity") {
+    const user = requireUser(request,response);
+    if (!user) return;
+    const today = progress.day();
+    const monday = new Date(today+"T00:00:00Z");
+    monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+    const start=monday.toISOString().slice(0,10);
+    const days=db.prepare("SELECT activity_date AS day FROM activity_days WHERE user_id=? AND activity_date BETWEEN ? AND ? UNION SELECT restored_date FROM streak_restores WHERE user_id=? AND restored_date BETWEEN ? AND ?").all(user.id,start,today,user.id,start,today);
+    const minutes=db.prepare("SELECT coalesce(sum(duration_minutes),0) AS n FROM study_logs WHERE user_id=? AND date(completed_at,'+7 hours')=?").get(user.id,today).n;
+    const sessions=db.prepare("SELECT count(*) AS n FROM study_logs WHERE user_id=? AND date(completed_at,'+7 hours')=?").get(user.id,today).n;
+    const energy=db.prepare("SELECT total_energy FROM daily_energy_logs WHERE user_id=? AND date_key=?").get(user.id,today)?.total_energy || 0;
+    const {streak, streakTier, maxShields, shields} = calculateUserStreak(user.id);
+    return json(response,200,{start,today,streak,streakTier,maxShields,shields,days:days.map(row=>row.day),minutes,sessions,energy,ap:progress.todayAP(db,user.id)});
+  }
   if (method === "GET" && pathName === "/api/posts") {
     const viewer = sessionFrom(request);
     const searchQuery = url.searchParams.get("q") || "";
@@ -6544,13 +6588,11 @@ async function api(request, response, url) {
       newPostId,
       "Đăng bài thảo luận",
     );
-    // Tích hợp Sổ tay năng động: Đăng bài (+35 NL, +3đ tối đa 2 lần/ngày)
     const todayVNPost = handbook ? (new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date())) : "";
     if (todayVNPost) db.prepare("INSERT OR IGNORE INTO activity_days(user_id,activity_date) VALUES (?,?)").run(user.id, todayVNPost);
     recordUserActivity(user.id);
     handbook.recordDailyTaskProgress(db, user.id, "create_post", newPostId);
 
-    // Thông báo cho các thành viên trong cộng đồng khi có bài đăng mới
     if (validCommId) {
       try {
         const commInfo = db.prepare("SELECT name, slug FROM communities WHERE id = ?").get(validCommId);
@@ -6589,7 +6631,7 @@ async function api(request, response, url) {
     const post = db
       .prepare(
         `SELECT p.*,
-                u.display_name,u.avatar,u.role,
+                u.display_name,u.avatar,u.role,u.namecard_frame,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
                 comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
                 0 helpful_count,0 response_count
@@ -6609,7 +6651,7 @@ async function api(request, response, url) {
     const row = db
       .prepare(
         `SELECT p.*,
-                u.display_name,u.avatar,u.role,
+                u.display_name,u.avatar,u.role,u.namecard_frame,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
                 comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
                 (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
@@ -6625,9 +6667,8 @@ async function api(request, response, url) {
       .get(allowHidden, viewer?.id || null, Number(postIdMatch[1]), allowHidden);
     if (!row) return error(response, 404, "Không tìm thấy bài đăng.");
 
-    // Kiểm tra quyền riêng tư của bài đăng thuộc cộng đồng
     if (row.comm_privacy === "private") {
-      const isMember = viewer?.id ? db.prepare("SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?").get(row.comm_id, viewer.id) : null;
+      const isMember = viewer?.id ? db.prepare("SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ? AND coalesce(status,'active')='active'").get(row.comm_id, viewer.id) : null;
       const isAuthor = viewer && viewer.id === row.author_id;
       const isPrivileged = viewer && (viewer.role === "admin" || viewer.role === "ta");
       if (!isMember && !isAuthor && !isPrivileged) {
@@ -6665,7 +6706,18 @@ async function api(request, response, url) {
           },
         anonymous: Boolean(r.is_anonymous),
       }));
-    return json(response, 200, { post: serializePost(row, viewer), responses });
+    const authorStats = row.is_anonymous ? null : {
+      level:progress.enabled ? progress.totals(db,row.author_id).level : null,
+      streakTier: getAuthorStreakTier(row.author_id),
+      namecardFrame: row.namecard_frame || "default",
+      title:getStreakTitle(calculateUserStreak(row.author_id).streak),
+      ap:db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(row.author_id).n,
+      posts:db.prepare("SELECT count(*) n FROM posts WHERE author_id=? AND status='visible'").get(row.author_id).n,
+      helpful:db.prepare("SELECT count(*) n FROM votes v WHERE vote_value>0 AND ((target_type='post' AND EXISTS(SELECT 1 FROM posts p WHERE p.id=v.target_id AND p.author_id=? AND p.status='visible')) OR (target_type='response' AND EXISTS(SELECT 1 FROM responses r WHERE r.id=v.target_id AND r.author_id=? AND r.status='visible')))").get(row.author_id,row.author_id).n
+    };
+    const related=listPosts(viewer,"",null,{topic:row.topic,exclude:row.id}).slice(0,3).map(p=>({id:p.id,title:p.title}));
+    return json(response, 200, { post: serializePost(row, viewer), responses,authorStats,related });
+
   }
   const readMatch = pathName.match(/^\/api\/posts\/(\d+)\/read$/);
   if (method === "POST" && readMatch) {
@@ -6676,10 +6728,8 @@ async function api(request, response, url) {
     const identifier = viewer ? `u:${viewer.id}` : `ip:${getClientIp(request)}`;
     if (viewer) {
       const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
-      // Luôn ghi nhận ngày hoạt động để duy trì chuỗi
       db.prepare("INSERT OR IGNORE INTO activity_days(user_id,activity_date) VALUES (?,?)").run(viewer.id, todayVN);
 
-      // Nếu đã giữ chuỗi bởi hoạt động 5 phút (web_active), không ghi nhận đọc bài nữa
       const hasWebActiveToday = db.prepare(`
         SELECT 1 FROM contribution_events 
         WHERE user_id = ? AND event_type = 'web_active' 
@@ -6688,7 +6738,6 @@ async function api(request, response, url) {
       `).get(viewer.id, todayVN);
 
       if (!hasWebActiveToday) {
-        // Chỉ ghi lại 1 lượt đọc bài đầu tiên trong ngày để ghi nhận giữ chuỗi
         const hasReadToday = db.prepare(`
           SELECT 1 FROM contribution_events 
           WHERE user_id = ? AND event_type IN ('post_read', 'document_read') 
@@ -6722,6 +6771,7 @@ async function api(request, response, url) {
       return json(response, 200, { isSaved: false });
     } else {
       db.prepare("INSERT INTO saved_posts(user_id, post_id) VALUES (?,?)").run(user.id, postId);
+      if (progress.enabled) progress.discover(db,user.id,"save");
       return json(response, 200, { isSaved: true });
     }
   }
@@ -6805,7 +6855,6 @@ async function api(request, response, url) {
     recordUserActivity(user.id);
     handbook.recordDailyTaskProgress(db, user.id, "reply_post", result.lastInsertRowid);
 
-    // Notification Hooks for Responses
     try {
       const postAuthor = db.prepare("SELECT author_id, title, community_id FROM posts WHERE id = ?").get(post.id);
       if (postAuthor && postAuthor.author_id !== user.id) {
@@ -6867,7 +6916,7 @@ async function api(request, response, url) {
 
   const editMatch = pathName.match(/^\/api\/(posts|responses)\/(\d+)$/);
   if (method === "PATCH" && editMatch) {
-    const type = editMatch[1]; // 'posts' or 'responses'
+    const type = editMatch[1];
     const id = parseInt(editMatch[2], 10);
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
@@ -6888,7 +6937,6 @@ async function api(request, response, url) {
     if (row.status !== "visible") return error(response, 403, "Không thể chỉnh sửa nội dung đã bị ẩn.");
     if (row.author_id !== user.id) return error(response, 403, "Chỉ tác giả mới được phép chỉnh sửa.");
 
-    // Kiểm tra thời gian 30 phút (1800000 ms) - chỉ áp dụng cho sinh viên / thành viên thường
     if (!isAdmin(user)) {
       const createdAtTime = new Date(row.created_at.replace(' ', 'T') + 'Z').getTime();
       if (Date.now() - createdAtTime > 30 * 60 * 1000) {
@@ -7036,7 +7084,6 @@ async function api(request, response, url) {
   }
   function getLeaderboardPeriodRange(period, isPrevious = false, quarterMode = "calendar") {
     const now = new Date();
-    // Vietnam is UTC+7
     const vnTime = new Date(now.getTime() + (7 * 60 * 60 * 1000));
     const year = vnTime.getUTCFullYear();
     const month = vnTime.getUTCMonth();
@@ -7109,7 +7156,6 @@ async function api(request, response, url) {
           startDate = 1;
         }
       } else {
-        // Chu kỳ Quý dương lịch chuẩn (dùng cho Đại sứ tri thức & Ong chăm chỉ)
         const currentQMonth = Math.floor(month / 3) * 3;
         if (isPrevious) {
           const prevQDate = new Date(Date.UTC(year, currentQMonth - 3, 1));
@@ -7510,13 +7556,11 @@ async function api(request, response, url) {
     const now = Date.now();
     const lbCached = global._leaderboardCache.get(lbCacheKey);
     if (lbCached && now - lbCached.ts < leaderboardCacheTtl) {
-      // Refresh insertion order so bounded eviction favors recently used users.
       global._leaderboardCache.delete(lbCacheKey);
       global._leaderboardCache.set(lbCacheKey, lbCached);
       return json(response, 200, selectLeaderboardView(lbCached.data), { ETag: "auto", "Cache-Control": "private, no-cache" });
     }
 
-    // 1. TOP ĐÓNG GÓP (Không bao gồm admin, giảng viên, thành viên ngoài trường và tài khoản được miễn BXH)
     const allContribStudents = getCachedLeaderboardRows("alltime:contributions", () => db
       .prepare(`
         SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame, coalesce(sum(c.points), 0) as totalPoints
@@ -7542,7 +7586,6 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    // 2. TOP GIỮ CHUỖI (Bao gồm cả thành viên ngoài trường)
     const streakList = getCommunityStreakLeaderboardRows();
 
     const topStreakUsers = streakList.slice(0, 10).map((s, idx) => ({
@@ -7551,8 +7594,6 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    // 3. TOP THI ĐUA (ARENA) (Không bao gồm admin, giảng viên và thành viên ngoài trường)
-    // Xếp theo tổng điểm tất cả các tuần đã chốt gộp chung cả 2 bảng thi (chỉ cập nhật vào ngày Chủ Nhật khi c.status = 'concluded', không lấy tuần đang diễn ra)
     const arenaRows = getCachedLeaderboardRows("alltime:arena", () => db.prepare(`
       SELECT 
         u.id as userId,
@@ -7588,8 +7629,20 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    // 4. TOP HẤP DẪN (Đo số lượt tim thẻ tên của người dùng, không bao gồm ID 89)
-    // Nếu cùng số tim, xếp hạng theo người đạt được số tim đó sớm nhất (MAX(nl.created_at) ASC)
+    const explorers = !progress.enabled ? [] : getCachedLeaderboardRows("alltime:levels", () => db.prepare(`
+      SELECT u.id, u.display_name displayName, u.avatar, u.role, u.cover_image coverImage, u.namecard_frame namecardFrame,
+        sum(r.xp) xp, max(CASE WHEN r.xp>0 THEN r.id END) reached
+      FROM users u JOIN reward_log r ON r.user_id=u.id
+      WHERE u.id!=89 AND (u.role!='admin' OR u.id=2)
+      GROUP BY u.id HAVING sum(r.xp)>0 ORDER BY xp DESC, reached ASC, u.id ASC
+    `).all());
+    const explorerEntry = (row,index) => {
+      const level = progress.levelOf(row.xp).level;
+      return {id:row.id,userId:row.id,displayName:row.displayName,avatar:row.avatar,initials:row.avatar || getAvatarEmoji(row.displayName),
+        role:row.role,coverImage:row.coverImage || "default",namecardFrame:row.namecardFrame || "none",
+        rank:index+1,streakTier:getAuthorStreakTier(row.id),level,score:level};
+    };
+    const explorerIndex = user ? explorers.findIndex(row=>row.id===user.id) : -1;
     const allLikesUsers = getCommunityLikesLeaderboardRows();
 
     const topLikesUsers = allLikesUsers.slice(0, 10).map((u, idx) => ({
@@ -7607,7 +7660,6 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    // 5. TOP ONG CHĂM CHỈ (Xếp hạng theo số giờ tự học, chỉ hiển thị số giờ, nếu cùng giờ thì xếp theo phút, cùng phút thì ai đạt sớm hơn xếp cao hơn)
     const allStudyUsers = getCachedLeaderboardRows("alltime:study", () => db
       .prepare(`
         SELECT 
@@ -7645,7 +7697,6 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    // 6. THÔNG TIN XẾP HẠNG CỦA NGƯỜI DÙNG HIỆN TẠI
     let currentUserData = null;
     if (user) {
       const isMember = user.role === "member";
@@ -7764,7 +7815,6 @@ async function api(request, response, url) {
 
     const currentUserId = user ? user.id : null;
 
-    // 3 bảng có chu kỳ reset: Đại sứ tri thức (contributions), Tinh thông thần tốc (competition), Ong chăm chỉ (study)
     const contribWeek = getContributionsPeriodLeaderboard("week", currentUserId, false);
     const contribMonth = getContributionsPeriodLeaderboard("month", currentUserId, false);
     const contribQuarter = getContributionsPeriodLeaderboard("quarter", currentUserId, false);
@@ -7795,10 +7845,11 @@ async function api(request, response, url) {
       leaderboard: topUsers,
       streakLeaderboard: topStreakUsers,
       arenaLeaderboard: topArenaUsers,
+      levelLeaderboard: explorers.slice(0,10).map(explorerEntry),
+      levelCurrentUser: explorerIndex < 0 ? null : explorerEntry(explorers[explorerIndex],explorerIndex),
       likesLeaderboard: topLikesUsers,
       studyLeaderboard: topStudyUsers,
       currentUser: currentUserData,
-      // Bảng vinh danh học thuật mới tại Trang chủ (Home Grand Leaderboard)
       period: reqPeriod,
       cycle: reqCycle,
       top10: activePeriodData.top10,
@@ -7929,7 +7980,7 @@ async function api(request, response, url) {
     const streakInfo = calculateUserStreak(user.id, todayDate);
 
     let logs = db.prepare(`
-      SELECT id, change_type, amount, balance_after, reason, created_at
+      SELECT id, change_type, amount, balance_after, reason, created_at ${progress.enabled ? ",item_key" : ""}
       FROM streak_shield_logs
       WHERE user_id = ?
       ORDER BY id DESC
@@ -7950,7 +8001,7 @@ async function api(request, response, url) {
       } else {
         logShieldTransaction(user.id, 'add', 1, streakInfo.shields, 'Tặng 1 khiên khởi đầu chào đón thành viên mới');
         logs = db.prepare(`
-          SELECT id, change_type, amount, balance_after, reason, created_at
+          SELECT id, change_type, amount, balance_after, reason, created_at ${progress.enabled ? ",item_key" : ""}
           FROM streak_shield_logs
           WHERE user_id = ?
           ORDER BY id DESC
@@ -7994,12 +8045,20 @@ async function api(request, response, url) {
       logs: logs.map(l => ({
         id: l.id,
         changeType: l.change_type,
+        itemKey: l.item_key,
         amount: l.amount,
         balanceAfter: l.balance_after,
         reason: l.reason,
         createdAt: l.created_at
       }))
     });
+  }
+  if (progress.enabled && method === "GET" && pathName === "/api/me/points-history") {
+    const user = requireUser(request, response);
+    if (!user) return;
+    const page = progress.history(db, user.id, url.searchParams.get("kind"), Number(url.searchParams.get("before")), url.searchParams.get("flow") || "all");
+    if (!page) return json(response, 400, { error: "Loại giao dịch hoặc mốc thời gian không hợp lệ." });
+    return json(response, 200, page);
   }
   if (method === "GET" && pathName === "/api/me/history") {
     const user = requireUser(request, response);
@@ -8057,14 +8116,12 @@ async function api(request, response, url) {
     return json(response, 200, { success: true, user: publicUser(updated) });
   }
 
-  // --- NAMECARD ENDPOINT ---
   const namecardMatch = pathName.match(/^\/api\/users\/(\d+)\/namecard$/);
   if (method === "GET" && namecardMatch) {
     const targetUserId = Number(namecardMatch[1]);
     const targetUser = db.prepare("SELECT id, display_name, email, role, avatar, bio, cover_image, namecard_frame, namecard_theme, namecard_layout, student_id, real_name, class_name, created_at FROM users WHERE id = ?").get(targetUserId);
     if (!targetUser) return error(response, 404, "Không tìm thấy người dùng.");
 
-    // Cập nhật cấp vật phẩm và thu hồi tự động nếu trang bị đã hết hạn
     checkAndGrantLimitedItems(targetUser.id);
     checkAndRevertExpiredUserDecorations(targetUser.id);
     const refreshedTarget = db.prepare("SELECT cover_image, namecard_frame FROM users WHERE id = ?").get(targetUser.id);
@@ -8075,16 +8132,15 @@ async function api(request, response, url) {
 
     const viewer = sessionFrom(request);
     const isSelf = Boolean(viewer && viewer.id === targetUser.id);
+    if (isSelf && progress.enabled) progress.discover(db,viewer.id,"profile");
     const isPrivileged = Boolean(viewer && isSuperAdmin(viewer));
 
-    // Chuỗi & Cấp bậc
     const streakInfo = calculateUserStreak(targetUser.id);
     const currentStreak = streakInfo.streak || 0;
     const streakTier = streakInfo.streakTier || 0;
     const maxStreak = getUserMaxStreak(targetUser.id);
     const streakTitle = getStreakTitle(currentStreak, streakTier);
 
-    // Tính trạng thái 7 ngày trong tuần hiện tại (T2 - CN)
     const todayVN = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
     const todayDay = todayVN.getDay();
     const vnDayIndex = todayDay === 0 ? 6 : todayDay - 1;
@@ -8113,13 +8169,11 @@ async function api(request, response, url) {
       isPast: idx < vnDayIndex
     }));
 
-    // Khung Diễn đàn (chỉ tính bài viết và phản hồi hợp lệ đang hiển thị)
     const contribRow = db.prepare("SELECT coalesce(sum(points), 0) as total FROM contribution_events WHERE user_id = ?").get(targetUser.id);
     const postsCount = db.prepare("SELECT count(*) as c FROM posts WHERE author_id = ? AND status = 'visible'").get(targetUser.id).c;
     const responsesCount = db.prepare("SELECT count(*) as c FROM responses WHERE author_id = ? AND status = 'visible'").get(targetUser.id).c;
     const activeDaysCount = activeDaysRows.length;
 
-    // Khung Thành tích tự học (Tính đúng số ngày tự học thực tế duy nhất, không bị nhân đôi theo số ca học)
     const studyDaysRow = db.prepare(`
       SELECT count(DISTINCT study_date) as days FROM (
         SELECT date(datetime(completed_at, '+7 hours')) as study_date FROM study_logs WHERE user_id = ?
@@ -8132,7 +8186,6 @@ async function api(request, response, url) {
     const studyMinsRow = db.prepare("SELECT coalesce(sum(duration_minutes), 0) as totalMinutes FROM study_logs WHERE user_id = ?").get(targetUser.id);
     const totalStudyMinutes = Number(studyMinsRow?.totalMinutes || 0);
 
-    // Khung Thành tích thi đua
     const weeksParticipatedRow = db.prepare(`
       SELECT count(DISTINCT competition_id) as c FROM (
         SELECT competition_id FROM competition_sessions WHERE user_id = ? AND status = 'completed'
@@ -8152,7 +8205,6 @@ async function api(request, response, url) {
     `).get(targetUser.id);
     const bestWeekScore = bestWeekRow?.bestWeekScore || 0;
 
-    // Điểm tuần trước: Truy xuất đúng tuần thi đấu trước tuần hiện tại (start_date < ngày Thứ 2 tuần hiện tại)
     const { mondayStr: currentWeekMondayStr } = getArenaWeekRange(todayVN);
     const prevComp = db.prepare("SELECT id FROM weekly_competitions WHERE start_date < ? ORDER BY start_date DESC LIMIT 1").get(currentWeekMondayStr);
     let lastWeekScore = 0;
@@ -8161,7 +8213,6 @@ async function api(request, response, url) {
       lastWeekScore = prevRow?.s || 0;
     }
 
-    // Xếp hạng cao nhất: Chỉ tính khi đã chốt toàn tuần (khi chốt ở ngày Chủ Nhật, status = 'concluded')
     let bestRank = null;
     const bestRankRow = db.prepare(`
       SELECT min(r.rank) as r 
@@ -8184,7 +8235,6 @@ async function api(request, response, url) {
       bestRank = bestRank ? Math.min(bestRank, phaseRankRow.bestRank) : phaseRankRow.bestRank;
     }
 
-    // Trả lời hoàn hảo: Đếm số câu hỏi trả lời đúng ngay lần đầu tiên trong Arena (tries_count = 1 và is_correct = 1)
     const perfectRow = db.prepare(`
       SELECT count(DISTINCT a.question_id) as c 
       FROM competition_answers a 
@@ -8193,7 +8243,6 @@ async function api(request, response, url) {
     `).get(targetUser.id);
     const perfectCount = perfectRow?.c || 0;
 
-    // Kỷ lục hoàn thành
     const fastest10Row = db.prepare(`
       SELECT min(initial_seconds - remaining_seconds) as min_time 
       FROM competition_sessions 
@@ -8209,9 +8258,8 @@ async function api(request, response, url) {
       fastestSeconds = fastestAnyRow?.min_time || null;
     }
 
-    const canUploadCustomCover = Boolean(currentStreak >= 30 || maxStreak >= 30 || targetUser.role === "admin" || targetUser.role === "ta");
+    const canUploadCustomCover = progress.enabled ? getUserLimitedItemsStatus(targetUser.id).canUploadCustomCover : Boolean(currentStreak >= 30 || maxStreak >= 30 || targetUser.role === "admin" || targetUser.role === "ta");
 
-    // Lấy thông tin mở khóa khung/ảnh bìa giới hạn của người dùng
     checkAndGrantLimitedItems(targetUser.id);
     const limitedItems = getUserLimitedItemsStatus(targetUser.id);
 
@@ -8302,6 +8350,8 @@ async function api(request, response, url) {
     return json(response, 200, {
       showcase,
       user: {
+        level: progress.enabled ? progress.totals(db,targetUser.id).level : undefined,
+        graduated: progress.enabled ? progress.has(db,targetUser.id,"graduate") : undefined,
         id: targetUser.id,
         userCode: String(targetUser.id).padStart(5, '0'),
         displayName: targetUser.display_name,
@@ -8438,12 +8488,12 @@ async function api(request, response, url) {
       ["pha_le_hoang_gia", 365],
     ]);
 
-    // Cập nhật cấp vật phẩm giới hạn nếu đủ điều kiện
     checkAndGrantLimitedItems(user.id);
     const userLimited = getUserLimitedItemsStatus(user.id);
 
     let newCoverImage = currentUser.cover_image || "default";
     let animatedCover;
+    let storedCover;
     let customCoverLastChanged = Number(currentUser.custom_cover_last_changed || 0);
     let customCoverCooldownDays = Number(currentUser.custom_cover_cooldown_days || 0);
     if (typeof coverImage === "string") {
@@ -8456,7 +8506,7 @@ async function api(request, response, url) {
       } else if (isAnimatedUpload || trimmedCover.startsWith("data:image/")) {
         const canUpload = userLimited.canUploadCustomCover || isPrivileged;
         if (!canUpload) {
-          return error(response, 403, "Bạn cần đạt mốc chuỗi hoạt động 50 ngày để mở khóa tải ảnh bìa riêng.");
+          return error(response, 403, progress.enabled ? "Tải ảnh bìa cá nhân mở ở cấp 30." : "Bạn cần đạt mốc chuỗi hoạt động 50 ngày để mở khóa tải ảnh bìa riêng.");
         }
         if (trimmedCover !== (currentUser.cover_image || "default") && !isPrivileged) {
           const currentStreak = Number(streakInfo?.streak || 0);
@@ -8472,10 +8522,18 @@ async function api(request, response, url) {
           if (!animatedCover) {
             return error(response, 400, "Bìa động cần là GIF hoặc MP4 hợp lệ, tối đa 150 KB và 960 px mỗi cạnh. Video tối đa 5 giây.");
           }
-          const hash = crypto.createHash("sha256").update(animatedCover.bytes).digest("hex");
+          const hash = uploadStorage
+            ? sha(crypto.randomBytes(32))
+            : sha(animatedCover.bytes);
           newCoverImage = `/api/namecard-cover/${user.id}/${hash}.${animatedCover.extension}`;
+          if (uploadStorage) storedCover = animatedCover.bytes;
         } else if (trimmedCover.length > 250000) {
           return error(response, 400, "Dung lượng ảnh bìa quá lớn (tối đa ~150KB). Vui lòng nén hoặc chọn ảnh nhỏ hơn.");
+        } else if (uploadStorage && trimmedCover !== currentUser.cover_image) {
+          const photo = decodeTreeImageDataUrl(trimmedCover, 187_500);
+          if (!photo) return error(response, 400, "Ảnh bìa cần là PNG, JPG hoặc WebP hợp lệ.");
+          newCoverImage = `/api/namecard-cover/${user.id}/${sha(crypto.randomBytes(32))}.${photo.ext}`;
+          storedCover = photo.buf;
         } else {
           newCoverImage = trimmedCover;
         }
@@ -8548,6 +8606,7 @@ async function api(request, response, url) {
       const frameRequirement = allowedFrames.get(requestedFrame);
       if (frameRequirement === undefined) return error(response, 400, "Khung Namecard không hợp lệ.");
     }
+    if ((requestedFrame==="khoi_nguyen" || newCoverImage==="khoi_nguyen") && (!progress.enabled || !progress.has(db,user.id,"graduate"))) return error(response,403,"Hãy hoàn thành Nhiệm vụ Tân binh trước.");
     const newFrame = requestedFrame;
     const newTheme = typeof namecardTheme === "string" ? namecardTheme.trim() : (currentUser.namecard_theme || "default");
     let newStudentId = currentUser.student_id;
@@ -8568,7 +8627,6 @@ async function api(request, response, url) {
     }
     const newRealName = typeof realName === "string" ? realName.trim().slice(0, 80) : currentUser.real_name;
     let newClassName = typeof className === "string" ? className.trim().slice(0, 50) : currentUser.class_name;
-    // Tự động xếp sinh viên vào bảng thi của lớp tương ứng khi cập nhật mã số sinh viên hợp lệ
     if (newStudentId) {
       const matchedClass = getArenaClassByStudentId(newStudentId);
       if (matchedClass === "06") {
@@ -8584,8 +8642,27 @@ async function api(request, response, url) {
     }
 
     let savingCover = false;
+    let appliedCover = false;
+    const uploadedCoverPaths = [];
     try {
-      if (animatedCover && newCoverImage !== currentUser.cover_image) {
+      if (storedCover) {
+        uploadedCoverPaths.push(newCoverImage);
+        await uploadStorage.write(newCoverImage, storedCover);
+        const thumbnail = typeof coverThumbnail === "string" && coverThumbnail.length < 50_000
+          ? decodeTreeImageDataUrl(coverThumbnail, 37_500)
+          : null;
+        if (animatedCover && thumbnail?.ext === "webp") {
+          const thumbnailPath = `${newCoverImage}/thumb`;
+          uploadedCoverPaths.push(thumbnailPath);
+          await uploadStorage.write(thumbnailPath, thumbnail.buf);
+        }
+        const latest = db.prepare("SELECT cover_image FROM users WHERE id=?").get(user.id);
+        if (!latest || latest.cover_image !== currentUser.cover_image) {
+          await discardStoredUploads(uploadedCoverPaths);
+          return error(response, 409, "Ảnh bìa đã được cập nhật ở phiên khác. Vui lòng thử lại.");
+        }
+      }
+      if (!storedCover && animatedCover && newCoverImage !== currentUser.cover_image) {
         db.exec("BEGIN");
         savingCover = true;
       }
@@ -8619,12 +8696,15 @@ async function api(request, response, url) {
         db.exec("COMMIT");
         savingCover = false;
       }
+      appliedCover = true;
+      if (newCoverImage !== currentUser.cover_image) await discardStoredCover(currentUser.cover_image);
       if ((newCoverImage !== (currentUser.cover_image || "default") || newFrame !== (currentUser.namecard_frame || "default")) && handbook?.recordSpecialQuestProgress) {
         try { handbook.recordSpecialQuestProgress(db, user.id, "profile", 1, `profile:${Date.now()}`); } catch (_) { }
       }
       recordUserActivity(user.id);
     } catch (e) {
       if (savingCover) db.exec("ROLLBACK");
+      if (!appliedCover && uploadedCoverPaths.length) await discardStoredUploads(uploadedCoverPaths);
       if (e.message && (e.message.includes("UNIQUE") || e.message.includes("student_id"))) {
         return error(response, 400, "Mã số sinh viên đã có người sử dụng");
       }
@@ -8635,7 +8715,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, user: publicUser(updatedUser) });
   }
 
-  // --- NAMECARD LIKE ENDPOINT ---
   const likeNamecardMatch = pathName.match(/^\/api\/users\/(\d+)\/like-namecard$/);
   if (method === "POST" && likeNamecardMatch) {
     const user = requireUser(request, response);
@@ -8668,7 +8747,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, likesCount, hasLiked: true });
   }
 
-  // --- NAMECARD LIKES LIST (CHỈ CHÍNH CHỦ XEM ĐƯỢC) ---
   const namecardLikesListMatch = pathName.match(/^\/api\/users\/(\d+)\/namecard-likes$/);
   if (method === "GET" && namecardLikesListMatch) {
     const user = requireUser(request, response);
@@ -8950,9 +9028,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, message: "Đã xóa đánh giá thành công." });
   }
 
-  // =========================================================================
-  // SỰ KIỆN CỘNG ĐỒNG: CÂY THÔNG GIÁNG SINH 2026 (MỖI TÀI KHOẢN TỐI ĐA 2/4 LOẠI)
-  // =========================================================================
   const TREE_STREAK_TIER_REQUIREMENTS = [0, 3, 7, 14, 30, 50];
 
   const TREE_POLAROID_FRAMES = new Map([
@@ -9305,15 +9380,21 @@ async function api(request, response, url) {
     return { ext, buf };
   }
 
-  function writeTreePhotoFile(userId, suffix, ext, buf) {
-    fs.mkdirSync(TREE_PHOTO_DIR, { recursive: true });
+  async function writeTreePhotoFile(userId, suffix, ext, buf, pending) {
     const token = crypto.randomBytes(12).toString("hex");
     const filename = `u${Number(userId)}_${token}_${suffix}.${ext}`;
-    fs.writeFileSync(path.join(TREE_PHOTO_DIR, filename), buf);
-    return `${TREE_PHOTO_URL_PREFIX}${filename}`;
+    const url = `${TREE_PHOTO_URL_PREFIX}${filename}`;
+    if (uploadStorage) {
+      pending.push(url);
+      await uploadStorage.write(url, buf);
+    } else {
+      fs.mkdirSync(TREE_PHOTO_DIR, { recursive: true });
+      fs.writeFileSync(path.join(TREE_PHOTO_DIR, filename), buf);
+    }
+    return url;
   }
 
-  function cleanupOrphanedTreePhotoUrls(urls) {
+  async function cleanupOrphanedTreePhotoUrls(urls) {
     if (!Array.isArray(urls)) return;
     const seen = new Set();
     for (const url of urls) {
@@ -9323,6 +9404,7 @@ async function api(request, response, url) {
       if (!/^[a-zA-Z0-9_-]+\.(webp|png|jpe?g)$/.test(basename)) continue;
       const inUse = db.prepare("SELECT 1 FROM christmas_tree_ornaments WHERE photo_data = ? OR photo_full_data = ? LIMIT 1").get(url, url);
       if (inUse) continue;
+      if (uploadStorage) await discardStoredUploads([url]);
       try {
         const target = path.join(TREE_PHOTO_DIR, basename);
         if (fs.existsSync(target)) fs.unlinkSync(target);
@@ -9330,19 +9412,17 @@ async function api(request, response, url) {
     }
   }
 
-  const treePhotoServeMatch = pathName.match(/^\/api\/christmas-tree\/photos\/([a-zA-Z0-9_-]+\.(webp|png|jpe?g))$/);
+  const treePhotoServeMatch = TREE_PHOTO_PATH.exec(pathName);
   if (method === "GET" && treePhotoServeMatch) {
     const filename = treePhotoServeMatch[1];
-    const ext = treePhotoServeMatch[2].toLowerCase();
     const filePath = path.join(TREE_PHOTO_DIR, filename);
-    if (!fs.existsSync(filePath)) {
-      return error(response, 404, "Không tìm thấy ảnh Polaroid.");
-    }
     try {
-      const data = fs.readFileSync(filePath);
-      const mime = ext === "webp" ? "image/webp" : (ext === "png" ? "image/png" : "image/jpeg");
+      const referenced = uploadStorage && db.prepare("SELECT 1 FROM christmas_tree_ornaments WHERE photo_data = ? OR photo_full_data = ? LIMIT 1").get(pathName, pathName);
+      const stored = referenced && await uploadStorage.read(pathName);
+      const data = stored || (fs.existsSync(filePath) && fs.readFileSync(filePath));
+      if (!data) return error(response, 404, "Không tìm thấy ảnh Polaroid.");
       response.writeHead(200, {
-        "Content-Type": mime,
+        "Content-Type": mediaInfo(pathName).contentType,
         "Content-Length": data.length,
         "Cache-Control": "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff"
@@ -9371,6 +9451,8 @@ async function api(request, response, url) {
       return error(response, 403, "Sự kiện trang trí cây thông Giáng sinh 2026 đã kết thúc.");
     }
 
+    const pendingPhotos = [];
+    let savedPhotos = false;
     try {
       const body = await readJSON(request);
       const VALID_SLOTS = new Set(["polaroid", "card", "gift", "accessory"]);
@@ -9449,10 +9531,10 @@ async function api(request, response, url) {
               if (!decodedFull) {
                 return error(response, 400, "Ảnh Polaroid độ phân giải cao không hợp lệ hoặc vượt quá ~180KB.");
               }
-              photoData = writeTreePhotoFile(user.id, "t", decodedThumb.ext, decodedThumb.buf);
-              photoFullData = writeTreePhotoFile(user.id, "hd", decodedFull.ext, decodedFull.buf);
+              photoData = await writeTreePhotoFile(user.id, "t", decodedThumb.ext, decodedThumb.buf, pendingPhotos);
+              photoFullData = await writeTreePhotoFile(user.id, "hd", decodedFull.ext, decodedFull.buf, pendingPhotos);
             } else {
-              const url = writeTreePhotoFile(user.id, "hd", decodedThumb.ext, decodedThumb.buf);
+              const url = await writeTreePhotoFile(user.id, "hd", decodedThumb.ext, decodedThumb.buf, pendingPhotos);
               photoData = url;
               photoFullData = url;
             }
@@ -9524,6 +9606,14 @@ async function api(request, response, url) {
         spot = pickChristmasTreeSpot(slotKind, rawStyle, others);
       }
 
+      if (pendingPhotos.length) {
+        const latest = db.prepare("SELECT id, photo_data, photo_full_data FROM christmas_tree_ornaments WHERE user_id=? AND slot_kind=?").get(user.id, slotKind);
+        if (latest?.id !== existing?.id || latest?.photo_data !== existing?.photo_data || latest?.photo_full_data !== existing?.photo_full_data) {
+          await discardStoredUploads(pendingPhotos);
+          return error(response, 409, "Ảnh đã được cập nhật ở phiên khác. Vui lòng thử lại.");
+        }
+      }
+
       db.prepare(`
         INSERT INTO christmas_tree_ornaments (
           user_id, slot_kind, item_style, item_finish, message, photo_data, photo_full_data, card_name, card_year,
@@ -9561,6 +9651,7 @@ async function api(request, response, url) {
         isSealed
       );
 
+      savedPhotos = true;
       const todayVNTree = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
       if (!existing && todayVNTree <= "2026-12-24") {
         const oneTime = db.prepare("INSERT OR IGNORE INTO special_quest_events(user_id,event_key,reference_key) VALUES(?,?,?)")
@@ -9575,7 +9666,7 @@ async function api(request, response, url) {
         const replaced = [];
         if (existing.photo_data && existing.photo_data !== photoData) replaced.push(existing.photo_data);
         if (existing.photo_full_data && existing.photo_full_data !== photoFullData) replaced.push(existing.photo_full_data);
-        cleanupOrphanedTreePhotoUrls(replaced);
+        await cleanupOrphanedTreePhotoUrls(replaced);
       }
 
       return json(response, 200, {
@@ -9584,6 +9675,7 @@ async function api(request, response, url) {
         ...buildChristmasTreePayload(user)
       });
     } catch (e) {
+      if (!savedPhotos && pendingPhotos.length) await discardStoredUploads(pendingPhotos);
       if (e && e.message === "PAYLOAD_TOO_LARGE") {
         return error(response, 413, "Dữ liệu tải lên quá lớn.");
       }
@@ -9592,7 +9684,6 @@ async function api(request, response, url) {
     }
   }
 
-  // --- THẢ TIM TRANG TRÍ CÂY THÔNG (Cơ chế giống tim namecard + tối đa 5 lượt/ngày ngầm) ---
   const treeLikeMatch = pathName.match(/^\/api\/christmas-tree\/(\d+)\/like$/);
   if (method === "POST" && treeLikeMatch) {
     const user = requireUser(request, response);
@@ -9630,7 +9721,6 @@ async function api(request, response, url) {
     });
   }
 
-  // --- DANH SÁCH NGƯỜI ĐÃ THẢ TIM TRANG TRÍ (Chủ nhân hoặc Admin xem được) ---
   const treeLikesListMatch = pathName.match(/^\/api\/christmas-tree\/(\d+)\/likes$/);
   if (method === "GET" && treeLikesListMatch) {
     const user = requireUser(request, response);
@@ -9671,7 +9761,7 @@ async function api(request, response, url) {
     }
 
     db.prepare("DELETE FROM christmas_tree_ornaments WHERE id = ?").run(itemId);
-    cleanupOrphanedTreePhotoUrls([existing.photo_data, existing.photo_full_data]);
+    await cleanupOrphanedTreePhotoUrls([existing.photo_data, existing.photo_full_data]);
     return json(response, 200, {
       ok: true,
       message: "Đã gỡ khỏi cây thông Giáng sinh.",
@@ -9806,12 +9896,10 @@ async function api(request, response, url) {
     const doc = db.prepare("SELECT * FROM documents WHERE id=?").get(docId);
     if (!doc) return error(response, 404, "Không tìm thấy tài liệu.");
 
-    // Kiểm tra quyền: tác giả hoặc admin
     if (doc.submitted_by !== user.id && user.role !== "admin") {
       return error(response, 403, "Chỉ tác giả hoặc Admin mới có quyền chỉnh sửa tài liệu này.");
     }
 
-    // Kiểm tra thời hạn 30 phút: chỉ áp dụng cho sinh viên / thành viên thường
     if (!isAdmin(user)) {
       const createdAtTime = new Date(doc.created_at.replace(' ', 'T') + 'Z').getTime();
       if (Date.now() - createdAtTime > 30 * 60 * 1000) {
@@ -9908,10 +9996,8 @@ async function api(request, response, url) {
     const viewer = sessionFrom(request);
     if (viewer) {
       const todayVN = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
-      // Luôn ghi nhận ngày hoạt động để duy trì chuỗi
       db.prepare("INSERT OR IGNORE INTO activity_days(user_id,activity_date) VALUES (?,?)").run(viewer.id, todayVN);
 
-      // Nếu đã giữ chuỗi bởi hoạt động 5 phút (web_active), không ghi nhận đọc tài liệu nữa
       const hasWebActiveToday = db.prepare(`
         SELECT 1 FROM contribution_events 
         WHERE user_id = ? AND event_type = 'web_active' 
@@ -9920,7 +10006,6 @@ async function api(request, response, url) {
       `).get(viewer.id, todayVN);
 
       if (!hasWebActiveToday) {
-        // Chỉ ghi lại 1 lượt đọc bài/xem tài liệu đầu tiên trong ngày để giữ chuỗi
         const hasReadToday = db.prepare(`
           SELECT 1 FROM contribution_events 
           WHERE user_id = ? AND event_type IN ('post_read', 'document_read') 
@@ -9987,7 +10072,6 @@ async function api(request, response, url) {
     });
   }
 
-  // --- DOCUMENT DISCUSSION / COMMENTS ENDPOINTS ---
   const docCommentsMatch = pathName.match(/^\/api\/documents\/(\d+)\/comments$/);
   if (method === "GET" && docCommentsMatch) {
     const docId = Number(docCommentsMatch[1]);
@@ -10065,7 +10149,6 @@ async function api(request, response, url) {
       `Bạn đã thảo luận về tài liệu "${doc.title.trim()}"`
     );
 
-    // Notification Hooks for Document Comments
     try {
       const docOwner = db.prepare("SELECT submitted_by, title FROM documents WHERE id = ?").get(docId);
       if (docOwner && docOwner.submitted_by !== user.id) {
@@ -10147,7 +10230,6 @@ async function api(request, response, url) {
       return error(response, 403, "Chỉ tác giả mới được phép chỉnh sửa thảo luận.");
     }
 
-    // Kiểm tra thời hạn 30 phút - chỉ áp dụng cho sinh viên / thành viên thường
     if (!isAdmin(user)) {
       const createdAtTime = new Date(comment.created_at.replace(' ', 'T') + 'Z').getTime();
       if (Date.now() - createdAtTime > 30 * 60 * 1000) {
@@ -10180,7 +10262,6 @@ async function api(request, response, url) {
     const comment = db.prepare("SELECT * FROM document_comments WHERE id=?").get(commentId);
     if (!comment) return error(response, 404, "Không tìm thấy thảo luận.");
 
-    // Chỉ tác giả bình luận, Admin hoặc Giảng viên (và TA) mới có quyền xoá
     const isOwner = comment.user_id === user.id;
     const isPrivileged = user.role === "admin" || user.role === "lecturer" || user.role === "ta";
     if (!isOwner && !isPrivileged) {
@@ -10189,7 +10270,6 @@ async function api(request, response, url) {
 
     const doc = db.prepare("SELECT title FROM documents WHERE id=?").get(comment.document_id);
 
-    // Hoàn trả (trừ lại) đúng số điểm đã nhận của thảo luận bị xoá (mặc định -2đ hoặc 0 nếu vượt giới hạn ngày)
     const deductPts = resolveSymmetryPoints(
       comment.user_id,
       "document_comment",
@@ -10211,7 +10291,6 @@ async function api(request, response, url) {
     return json(response, 200, { success: true });
   }
 
-  // --- STUDY LOUNGE & FLEXIBLE SPACES ENDPOINTS ---
 
   if (method === "GET" && pathName === "/api/study/rooms") {
     const nowMs = Date.now();
@@ -10235,7 +10314,6 @@ async function api(request, response, url) {
       }
     });
 
-    // 1. Thư viện: 3 phòng tuần hoàn 24/7
     const libraryRooms = LIBRARY_ROOMS.map(lr => {
       const liveClock = getLibraryRoomLiveClock(lr.id, nowMs);
       return {
@@ -10252,7 +10330,6 @@ async function api(request, response, url) {
       };
     });
 
-    // 2. Phòng họp (Meeting rooms do người dùng tạo)
     const meetingRows = db.prepare(`
       SELECT r.*, u.display_name as host_name
       FROM study_rooms r
@@ -10313,7 +10390,6 @@ async function api(request, response, url) {
         return error(response, 400, "Vui lòng chỉ định phòng học.");
       }
 
-      // Trường hợp 1: Vào phòng học cá nhân
       if (roomId === 'private' || roomId.startsWith('private_')) {
         const podId = `private_${user.id}`;
         db.prepare(`
@@ -10339,7 +10415,6 @@ async function api(request, response, url) {
         });
       }
 
-      // Trường hợp 2: Vào 1 trong 3 phòng Thư viện
       const libRoom = LIBRARY_ROOMS.find(lr => lr.id === roomId);
       if (libRoom) {
         db.prepare(`
@@ -10367,7 +10442,6 @@ async function api(request, response, url) {
         });
       }
 
-      // Trường hợp 3: Vào Phòng học nhóm (mã 4 số)
       const room = db.prepare("SELECT * FROM study_rooms WHERE id = ?").get(roomId);
       if (!room) {
         return error(response, 404, "Không tìm thấy phòng học nhóm này. Vui lòng kiểm tra lại mã số 4 chữ số.");
@@ -10452,7 +10526,6 @@ async function api(request, response, url) {
       }
       if (!pinCode) pinCode = null;
 
-      // Sinh mã phòng 4 số ngẫu nhiên không trùng lặp
       let newId = "";
       for (let attempt = 0; attempt < 100; attempt++) {
         const candidate = Math.floor(1000 + Math.random() * 9000).toString();
@@ -10506,7 +10579,6 @@ async function api(request, response, url) {
         VALUES (?, ?, 'meeting', ?, 'users', 30, ?, ?, ?, ?, ?)
       `).run(newId, name, `Phòng họp học tập #${newId}`, pinCode, user.id, user.id, JSON.stringify(initialTimer), JSON.stringify(initialTasks));
 
-      // Đưa chủ phòng vào phòng họp ngay
       db.prepare(`
         INSERT INTO study_sessions (user_id, room_id, started_at_ms, last_ping_ms, started_at, last_ping)
         VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
@@ -10540,7 +10612,6 @@ async function api(request, response, url) {
     }
   }
 
-  // Đồng bộ trạng thái đồng hồ của Phòng học nhóm từ Chủ phòng
   if (method === "POST" && pathName === "/api/study/rooms/meeting/timer") {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
@@ -10799,7 +10870,6 @@ async function api(request, response, url) {
       }
     });
 
-    // 1. Thư viện 3 phòng
     const libraryRooms = LIBRARY_ROOMS.map(lr => {
       const liveClock = getLibraryRoomLiveClock(lr.id, nowMs);
       return {
@@ -10816,7 +10886,6 @@ async function api(request, response, url) {
       };
     });
 
-    // 2. Phòng họp
     const meetingRows = db.prepare(`
       SELECT r.*, u.display_name as host_name
       FROM study_rooms r
@@ -10845,7 +10914,6 @@ async function api(request, response, url) {
       };
     });
 
-    // Xác định thông tin currentRoom nếu user đang ở trong 1 phòng
     let currentRoom = null;
     let targetLearners = [];
 
@@ -10860,7 +10928,6 @@ async function api(request, response, url) {
           occupancy: 1,
           isHost: true
         };
-        // Trong phòng học cá nhân, chỉ hiện chính mình
         targetLearners = allActiveRows.filter(r => user && r.user_id === user.id);
       } else {
         const libRoom = LIBRARY_ROOMS.find(lr => lr.id === targetRoomId);
@@ -10905,7 +10972,6 @@ async function api(request, response, url) {
         }
       }
     } else {
-      // Khi ở sảnh chung / chưa vào phòng riêng, hiển thị danh sách người học chung ở sảnh
       targetLearners = allActiveRows.filter(r => !r.room_id || r.room_id === 'commons' || r.room_id === 'none');
     }
 
@@ -11039,8 +11105,6 @@ async function api(request, response, url) {
       }
 
       const existing = db.prepare("SELECT * FROM study_sessions WHERE user_id = ?").get(user.id);
-      // Room membership changes only through the explicit join/leave endpoints.
-      // Ignore a delayed timer-sync request carrying a stale room ID after exit.
       if (existing) {
         const persistedRoomId = existing.room_id && existing.room_id !== "none" ? existing.room_id : "commons";
         if (roomId !== persistedRoomId) roomId = persistedRoomId;
@@ -11067,6 +11131,11 @@ async function api(request, response, url) {
           last_ping = CURRENT_TIMESTAMP
       `).run(user.id, goal, mode, durationMinutes, remainingSeconds, targetEndMs, isRunning, startedAtMs, nowMs, cycleIndex, wallpaper, aura, roomId);
 
+      if (progress.enabled) {
+        const studying = Boolean(isRunning && !["shortbreak","longbreak"].includes(mode));
+        progress.clock(db,user.id,"focus",studying);
+        if (studying) progress.discover(db,user.id,"study");
+      }
       return json(response, 200, {
         success: true,
         mySession: {
@@ -11128,13 +11197,18 @@ async function api(request, response, url) {
   if (method === "POST" && pathName === "/api/study/leave") {
     const user = sessionFrom(request);
     if (user) {
+      if (progress.enabled) progress.clock(db,user.id,"focus",false,true);
       db.prepare("DELETE FROM study_sessions WHERE user_id = ?").run(user.id);
     }
     return json(response, 200, { success: true });
   }
 
-  // Helper ghi nhận ca học hoàn thành (đồng bộ giới hạn ngày với Sổ tay khám phá: +2đ/ngày khi >=25 phút)
   function recordCompletedStudySession(userId, minutes, cycles, goal) {
+    if (progress.enabled) {
+      const elapsed = progress.elapsed(db,userId,"focus");
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 240 || minutes*60000 > elapsed + 1500) throw Error("Chưa đủ thời gian học");
+      progress.clock(db,userId,"focus",false,true);
+    }
     const todayVNStudy = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
     if (minutes > 0) {
@@ -11159,7 +11233,7 @@ async function api(request, response, url) {
       }
     } catch (_) { }
 
-    const hasDailyStudyReward = db.prepare(`
+    const hasDailyStudyReward = !progress.enabled && db.prepare(`
       SELECT count(*) as c FROM contribution_events
       WHERE user_id = ? AND event_type IN ('study_session', 'handbook_study_25m') AND points > 0
         AND date(datetime(created_at, '+7 hours')) = ?
@@ -11169,17 +11243,21 @@ async function api(request, response, url) {
     let studyTaskRes = null;
 
     if (minutes >= 25 || totalTodayMinutes >= 25) {
-      studyTaskRes = handbook.recordDailyTaskProgress(db, userId, "study_25m", 0);
-      if (!hasDailyStudyReward) {
-        pointsAwarded = 2;
-        recordContribution(
+      const eligibleMinutes = progress.enabled ? db.prepare("SELECT coalesce(sum(duration_minutes),0) n FROM study_logs WHERE user_id=? AND date(completed_at,'+7 hours')=? AND id>coalesce((SELECT study_id FROM trial_handbook_unlock WHERE user_id=?),0)").get(userId,todayVNStudy,userId).n : totalTodayMinutes;
+      if(eligibleMinutes>=25) studyTaskRes = handbook.recordDailyTaskProgress(db, userId, "study_25m", Math.floor(eligibleMinutes/25));
+      if (progress.enabled) {
+        db.prepare("INSERT OR IGNORE INTO activity_days(user_id,activity_date) VALUES (?,?)").run(userId, todayVNStudy);
+        recordUserActivity(userId);
+        pointsAwarded = handbook.grantStudyBlocks(db,userId,totalTodayMinutes);
+      } else if (!hasDailyStudyReward) {
+        pointsAwarded = recordContribution(
           userId,
           "study_session",
           2,
           "study",
           0,
           `Hoàn thành ca tự học tập trung (${minutes >= 25 ? minutes : totalTodayMinutes} phút)`
-        );
+        ) ?? 2;
       } else {
         recordContribution(
           userId,
@@ -11205,7 +11283,7 @@ async function api(request, response, url) {
 
     const isTaskDone = minutes >= 25 || totalTodayMinutes >= 25;
     const toastMessage = isTaskDone
-      ? `Hoàn thành ${minutes >= 25 ? minutes : totalTodayMinutes} phút tự học!${pointsAwarded > 0 ? " (+2đ)" : ""}${studyTaskRes?.addedEnergy ? ` (+${studyTaskRes.addedEnergy} năng lượng)` : ""}`
+      ? `Hoàn thành ${minutes >= 25 ? minutes : totalTodayMinutes} phút tự học!${pointsAwarded > 0 ? ` (+${pointsAwarded}đ)` : ""}${studyTaskRes?.addedEnergy ? ` (+${studyTaskRes.addedEnergy} năng lượng)` : ""}`
       : `Hoàn tất ca học (${minutes} phút)! Hoạt động đã được ghi nhận.`;
     db.prepare("DELETE FROM study_sessions WHERE user_id = ?").run(userId);
 
@@ -11234,7 +11312,6 @@ async function api(request, response, url) {
     }
   }
 
-  // Cứu cánh số phút học dở dang khi tắt tab / tải lại trang (chạy ngầm qua navigator.sendBeacon)
   if (method === "POST" && pathName === "/api/study/complete-beacon") {
     const user = sessionFrom(request);
     if (!user) {
@@ -11260,8 +11337,8 @@ async function api(request, response, url) {
     if (!user || !requireCsrf(request, response, user)) return;
     try {
       const senderStreak = calculateUserStreak(user.id);
-      if ((senderStreak.streak || 0) < 3 && !isAdmin(user)) {
-        return error(response, 403, "Cần đạt chuỗi hoạt động từ 3 ngày để mở khóa tính năng cổ vũ.");
+      if ((progress.enabled ? progress.totals(db,user.id).level < 12 : (senderStreak.streak || 0) < 3) && !isAdmin(user)) {
+        return error(response, 403, progress.enabled ? "Cổ vũ mở ở cấp 12." : "Cần đạt chuỗi hoạt động từ 3 ngày để mở khóa tính năng cổ vũ.");
       }
       const body = await readJSON(request);
       const recipientId = Number(body.recipientId);
@@ -11271,7 +11348,6 @@ async function api(request, response, url) {
         return error(response, 400, "Người nhận không hợp lệ.");
       }
 
-      // Debounce cheer from same sender to same recipient within 2 seconds
       const now = Date.now();
       const recentDup = recentCheers.find(
         c => c.recipientId === recipientId && c.senderId === user.id && (now - c.timestamp) < 2000
@@ -11530,7 +11606,6 @@ async function api(request, response, url) {
         db.prepare("UPDATE posts SET status=?, deleted_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?").run(status, postId);
       }
 
-      // 1. Chuyển từ visible sang deleted (Xoá bài -> Thùng rác): trừ đúng số điểm đã nhận (+0 nếu từng tràn điểm)
       if (status === "deleted" && oldStatus === "visible") {
         const postDeduct = resolveSymmetryPoints(post.author_id, "post", postId, ["post_created", "post_unhidden", "post_restored"], 3, false);
         recordContribution(
@@ -11555,7 +11630,6 @@ async function api(request, response, url) {
           db.prepare("UPDATE responses SET status='deleted', deleted_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE id=?").run(r.id);
         }
 
-        // Notification Hook: Post deleted by admin
         try {
           if (post.author_id !== user.id) {
             createNotification(
@@ -11586,12 +11660,9 @@ async function api(request, response, url) {
           console.error("[Notif Hook Admin Delete Post]", e.message);
         }
       }
-      // 2. Chuyển từ hidden sang deleted (Chuyển bài đang ẩn vào thùng rác):
-      // Điểm đã bị trừ lúc ẩn, không trừ thêm. Chuyển các phản hồi đang ẩn sang deleted
       else if (status === "deleted" && oldStatus === "hidden") {
         db.prepare("UPDATE responses SET status='deleted', deleted_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP WHERE post_id=? AND status='hidden'").run(postId);
       }
-      // 3. Chuyển từ visible sang hidden (Ẩn bài): trừ đúng số điểm đã nhận (+0 nếu từng tràn điểm)
       else if (status === "hidden" && oldStatus === "visible") {
         const postDeduct = resolveSymmetryPoints(post.author_id, "post", postId, ["post_created", "post_unhidden", "post_restored"], 3, false);
         recordContribution(
@@ -11616,11 +11687,9 @@ async function api(request, response, url) {
           db.prepare("UPDATE responses SET status='hidden', deleted_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?").run(r.id);
         }
       }
-      // 4. Chuyển từ deleted sang hidden: giữ nguyên điểm đã trừ, huỷ thời hạn thùng rác
       else if (status === "hidden" && oldStatus === "deleted") {
         db.prepare("UPDATE responses SET status='hidden', deleted_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE post_id=? AND status='deleted'").run(postId);
       }
-      // 5. Chuyển từ hidden sang visible (HUỶ ẨN / MỞ LẠI BÀI): hoàn lại đúng số điểm đã trừ (+0 nếu trừ 0)
       else if (status === "visible" && oldStatus === "hidden") {
         const postRestore = resolveSymmetryPoints(post.author_id, "post", postId, ["post_hidden", "post_deleted"], 3, true);
         recordContribution(
@@ -11645,7 +11714,6 @@ async function api(request, response, url) {
           db.prepare("UPDATE responses SET status='visible', deleted_at=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=?").run(r.id);
         }
       }
-      // 6. Chuyển từ deleted sang visible (Khôi phục bài từ thùng rác): hoàn lại đúng số điểm đã trừ (+0 nếu trừ 0)
       else if (status === "visible" && oldStatus === "deleted") {
         const postRestore = resolveSymmetryPoints(post.author_id, "post", postId, ["post_deleted", "post_hidden"], 3, true);
         recordContribution(
@@ -11928,7 +11996,6 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true });
   }
 
-  // --- APP VERSION CHECK ---
   if (method === "GET" && pathName === "/api/app-version") {
     return json(response, 200, {
       ok: true,
@@ -11939,7 +12006,6 @@ async function api(request, response, url) {
     });
   }
 
-  // --- APP CHANGELOG ENDPOINTS ---
   if (method === "GET" && pathName === "/api/changelog") {
     const targetVersion = (url.searchParams.get("version") || APP_VERSION).trim();
     return json(response, 200, {
@@ -11990,7 +12056,6 @@ async function api(request, response, url) {
         ? error(response, 403, "Chỉ TA/Admin mới có quyền này.")
         : undefined;
 
-    // Tự động xóa các mã đã quá hạn hoặc không còn pending
     db.prepare(
       "DELETE FROM password_resets WHERE datetime(expires_at) < datetime('now') OR status != 'pending'",
     ).run();
@@ -12048,7 +12113,6 @@ async function api(request, response, url) {
     });
   }
 
-  // --- ADMIN HIDDEN CONTENT APIS (Bài viết & Bình luận bị ẩn) ---
   if (method === "GET" && pathName === "/api/admin/hidden") {
     const user = requireUser(request, response);
     if (!user || !isAdmin(user))
@@ -12105,7 +12169,6 @@ async function api(request, response, url) {
     });
   }
 
-  // Công cụ kiểm thử nhiệm vụ đặc biệt: chỉ admin, thay nhiệm vụ chung của chu kỳ hiện tại.
   if (method === "POST" && pathName === "/api/admin/handbook/special-quest/reroll") {
     const user = requireUser(request, response);
     if (!user) return;
@@ -12120,7 +12183,6 @@ async function api(request, response, url) {
     }
   }
 
-  // --- ADMIN TRASH APIS (Thùng rác lưu trữ 7 ngày) ---
   if (method === "GET" && pathName === "/api/admin/trash") {
     const user = requireUser(request, response);
     if (!user || !isAdmin(user))
@@ -12128,7 +12190,6 @@ async function api(request, response, url) {
         ? error(response, 403, "Chỉ TA/Admin mới có quyền này.")
         : undefined;
 
-    // Chạy dọn rác quá 7 ngày trước khi trả dữ liệu
     cleanupExpiredTrash();
 
     const deletedPosts = db.prepare(`
@@ -12207,7 +12268,6 @@ async function api(request, response, url) {
         targetId,
         'Admin khôi phục bài đăng từ thùng rác'
       );
-      // Cũng khôi phục các bình luận thuộc bài viết này nếu trước đó bị xóa cùng bài
       const relatedResponses = db.prepare("SELECT id, author_id, parent_id FROM responses WHERE post_id = ? AND status = 'deleted'").all(targetId);
       for (const r of relatedResponses) {
         db.prepare("UPDATE responses SET status = 'visible', deleted_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(r.id);
@@ -12233,7 +12293,6 @@ async function api(request, response, url) {
       const resp = db.prepare("SELECT * FROM responses WHERE id = ?").get(targetId);
       if (!resp) return error(response, 404, "Không tìm thấy phản hồi.");
 
-      // Kiểm tra xem bài đăng gốc có còn tồn tại không
       const parentPost = db.prepare("SELECT status FROM posts WHERE id = ?").get(resp.post_id);
       if (parentPost && parentPost.status === 'deleted') {
         return error(response, 400, "Không thể khôi phục bình luận vì bài đăng gốc đang nằm trong thùng rác. Vui lòng khôi phục bài đăng trước.");
@@ -12260,7 +12319,6 @@ async function api(request, response, url) {
     }
   }
 
-  // --- WEEKLY COMPETITION APIS ---
   if (method === "GET" && pathName === "/api/competition/status") {
     const user = sessionFrom(request);
     const vnNow = getVietnamNow();
@@ -12885,8 +12943,7 @@ async function api(request, response, url) {
       }
     }
 
-    // Ghi nhận nhiệm vụ Sổ tay năng động: Tham gia 1 lượt thi đấu trường (+20 năng lượng)
-    try { handbook.recordDailyTaskProgress(db, user.id, "arena_play", comp.id); } catch (_) { }
+    if (!progress.enabled) { try { handbook.recordDailyTaskProgress(db, user.id, "arena_play", comp.id); } catch (_) { } }
 
     const phase = sessionPhase;
     let rawQuestions = getCompetitionPhaseRawQuestions(comp.id, phase, track);
@@ -12929,7 +12986,6 @@ async function api(request, response, url) {
       const attemptNumber = completedCountForPhase + 1;
       const isOnTime = isPhaseOnTimeWindow(comp, phase, vnNow) ? 1 : 0;
 
-      // Xử lý vật phẩm cả trận (Mắt thần / Áo choàng tiên tri) — cho phép trang bị ở cả Lượt 1 & Lượt 2
       const loadoutItems = {};
       const eyeRow = eyeInvId > 0
         ? db.prepare("SELECT * FROM user_inventory WHERE id = ? AND user_id = ? AND item_key = 'arena_eye' AND quantity > 0").get(eyeInvId, user.id)
@@ -12963,9 +13019,10 @@ async function api(request, response, url) {
         INSERT INTO competition_sessions (
           session_token, user_id, competition_id, phase, attempt_number, server_start_timestamp_ms, initial_seconds, remaining_seconds, is_paused, exit_count, is_on_time, on_time_bonus, status, is_shuffled, active_items_json, item_effects_json
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 0, 'in_progress', 1, ?, '{}')
-      `).run(sessionToken, user.id, comp.id, phase, attemptNumber, nowMs, ARENA_QUESTION_SECONDS, ARENA_QUESTION_SECONDS, isOnTime, JSON.stringify(loadoutItems));
+      `).run(sessionToken, user.id, comp.id, phase, attemptNumber, nowMs + 5000, ARENA_QUESTION_SECONDS, ARENA_QUESTION_SECONDS, isOnTime, JSON.stringify(loadoutItems));
 
       activeSession = db.prepare("SELECT * FROM competition_sessions WHERE session_token = ?").get(sessionToken);
+      if (progress.enabled) handbook.recordDailyTaskProgress(db,user.id,"arena_play",activeSession.id);
     }
 
     const questions = getCompetitionQuestionsForUser(rawQuestions, {
@@ -13035,6 +13092,9 @@ async function api(request, response, url) {
       isPaused: false,
       allowArenaItems,
       activeItems: activeItemsObj,
+      review: activeItemsObj.cloakPending ? arenaReview(activeSession,questions,activeItemsObj) : null,
+      savedOption: curQEffects.savedOption || null,
+      selectionSequence: curQEffects.sequence || 0,
       currentQuestionEffects: {
         disabledOptions: curDisabledOpts,
         hammerActive: Boolean(curQEffects.hammerActive),
@@ -13133,7 +13193,8 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, ...effectResult, arenaInventory: updatedInv });
   }
 
-  if (method === "POST" && pathName === "/api/competition/session/answer") {
+  if (method === "POST" && ["/api/competition/session/answer", "/api/competition/session/selection"].includes(pathName)) {
+    const saveSelection = pathName.endsWith("/selection");
     const user = requireUser(request, response);
     if (!user) return;
     if (!requireCsrf(request, response, user)) return;
@@ -13149,6 +13210,9 @@ async function api(request, response, url) {
     const session = db.prepare("SELECT * FROM competition_sessions WHERE session_token = ? AND user_id = ?").get(sessionToken, user.id);
     if (!session) return error(response, 404, "Không tìm thấy phiên thi đấu.");
 
+    if (session.status==="in_progress" && !saveSelection && Number(questionIndex) < session.current_question_index) {
+      return json(response,200,{currentQuestionIndex:session.current_question_index,remainingSeconds:Math.max(0,session.remaining_seconds-Math.floor((getVietnamTimestampMs()-session.server_start_timestamp_ms)/1000)),questionTimeExpired:true});
+    }
     const currentExpectedIndex = session.current_question_index || 1;
     if (questionIndex !== undefined && questionIndex !== null && Number(questionIndex) !== currentExpectedIndex) {
       return error(response, 400, `Thứ tự câu hỏi không khớp. Phiên thi đang ở câu ${currentExpectedIndex}.`);
@@ -13182,7 +13246,7 @@ async function api(request, response, url) {
     const isWithinNetworkGrace = hammerActive || (elapsed <= (baseRemaining + 2));
 
     const isTimeoutRequest = (selectedOption === "TIMEOUT");
-    const normalizedOption = isTimeoutRequest ? "TIMEOUT" : String(selectedOption).toUpperCase().trim();
+    let normalizedOption = isTimeoutRequest ? "TIMEOUT" : String(selectedOption).toUpperCase().trim();
     if (!isTimeoutRequest && !["A", "B", "C", "D"].includes(normalizedOption)) {
       return error(response, 400, "Đáp án không hợp lệ.");
     }
@@ -13204,6 +13268,18 @@ async function api(request, response, url) {
       return error(response, 400, "Mã câu hỏi không khớp với câu hỏi hiện tại.");
     }
 
+    if (activeItems.cloakPending) return json(response,200,arenaReview(session,shuffledQuestions,activeItems));
+    if (saveSelection) {
+      if (isTimeoutRequest || !question["option"+normalizedOption] || session.is_paused || !effectiveRemaining) return json(response,200,{saved:false});
+      const sequence = Number(body.sequence);
+      if (!Number.isSafeInteger(sequence) || sequence <= (qEffect.sequence || 0)) return json(response,200,{saved:false});
+      itemEffects["q_"+questionIndex] = {...qEffect,savedOption:normalizedOption,sequence};
+      db.prepare("UPDATE competition_sessions SET item_effects_json=? WHERE id=?").run(JSON.stringify(itemEffects),session.id);
+      return json(response,200,{saved:true});
+    }
+    const expired = isTimeoutRequest || (!isWithinNetworkGrace && effectiveRemaining<=0);
+    if (expired) normalizedOption = qEffect.savedOption || "TIMEOUT";
+
     let answerRow = db.prepare(
       "SELECT * FROM competition_answers WHERE session_id = ? AND question_index = ?"
     ).get(session.id, questionIndex);
@@ -13220,13 +13296,12 @@ async function api(request, response, url) {
       return error(response, 400, "Câu hỏi này đã được chốt đáp án.");
     }
 
-    const isQuestionExpired = isTimeoutRequest || (!isWithinNetworkGrace && effectiveRemaining <= 0);
+    const isQuestionExpired = normalizedOption === "TIMEOUT";
     const isCorrect = !isQuestionExpired && (normalizedOption === question.correctOption);
 
-    // Mắt thần chỉ tiêu hao khi người chơi bật biểu tượng mắt cho lần xác nhận này.
     let eyeRevealUsed = false;
     let eyeRemainingNow = Number(activeItems.eyeRemaining || 0);
-    const useEye = body.useEye === true;
+    const useEye = !expired && body.useEye === true;
     if (!isQuestionExpired && useEye && eyeRemainingNow <= 0) {
       return error(response, 400, "Mắt thần đã hết lượt sử dụng.");
     }
@@ -13237,6 +13312,9 @@ async function api(request, response, url) {
       db.prepare("UPDATE competition_sessions SET active_items_json = ? WHERE id = ?").run(JSON.stringify(activeItems), session.id);
 
       if (!isCorrect) {
+        delete qEffect.savedOption;
+        itemEffects["q_"+questionIndex] = qEffect;
+        db.prepare("UPDATE competition_sessions SET item_effects_json=? WHERE id=?").run(JSON.stringify(itemEffects),session.id);
         let hist = [];
         try { hist = JSON.parse(answerRow.history_json || "[]"); } catch { hist = []; }
         if (!hist.includes(normalizedOption)) hist.push(normalizedOption);
@@ -13285,54 +13363,13 @@ async function api(request, response, url) {
 
     const nextQIndex = questionIndex + 1;
     if (nextQIndex > shuffledQuestions.length) {
-      // Áo choàng tiên tri: kiểm tra xem có kích hoạt và còn câu sai nào để sửa trước khi chốt bài không
       if (Number(activeItems.cloakLimit || 0) > 0 && !activeItems.cloakUsed) {
-        const wrongRows = db.prepare("SELECT question_index, history_json FROM competition_answers WHERE session_id = ? AND is_correct = 0 ORDER BY question_index ASC").all(session.id);
-        const wrongIndices = wrongRows.map(r => r.question_index);
-        const wrongSelectedMap = new Map();
-        for (const r of wrongRows) {
-          let sel = null;
-          try {
-            const h = JSON.parse(r.history_json || "[]");
-            if (Array.isArray(h) && h.length > 0) {
-              const lastOpt = String(h[h.length - 1] || "").toUpperCase().trim();
-              if (["A", "B", "C", "D"].includes(lastOpt)) sel = lastOpt;
-            }
-          } catch (_) { }
-          wrongSelectedMap.set(r.question_index, sel);
-        }
-        if (wrongIndices.length > 0) {
-          db.prepare(`
-            UPDATE competition_sessions
-            SET current_question_index = ?,
-                correct_count = ?,
-                first_try_correct_count = ?,
-                correct_points = ?,
-                first_try_bonus = ?,
-                time_points = ?
-            WHERE id = ?
-          `).run(shuffledQuestions.length, newCorrectCount, newFirstTryCount, newCorrectPoints, newFirstTryBonus, newTimePoints, session.id);
-
-          const questionsSummary = shuffledQuestions.map(sq => ({
-            index: sq.questionIndex,
-            questionText: sq.questionText,
-            text: sq.questionText,
-            optionA: sq.optionA,
-            optionB: sq.optionB,
-            optionC: sq.optionC,
-            optionD: sq.optionD || null,
-            selectedOption: wrongSelectedMap.has(sq.questionIndex) ? wrongSelectedMap.get(sq.questionIndex) : null,
-            isWrong: wrongIndices.includes(sq.questionIndex)
-          }));
-
-          return json(response, 200, {
-            cloakReview: true,
-            cloakLimit: Number(activeItems.cloakLimit),
-            wrongQuestionIndices: wrongIndices,
-            questionsSummary,
-            sessionCompleted: false,
-            isQuizCompleted: false
-          });
+        const review = arenaReview(session,shuffledQuestions,activeItems);
+        if (review) {
+          activeItems.cloakPending = true;
+          db.prepare("UPDATE competition_sessions SET current_question_index=?, correct_count=?, first_try_correct_count=?, correct_points=?, first_try_bonus=?, time_points=?, active_items_json=? WHERE id=?")
+            .run(shuffledQuestions.length,newCorrectCount,newFirstTryCount,newCorrectPoints,newFirstTryBonus,newTimePoints,JSON.stringify(activeItems),session.id);
+          return json(response,200,review);
         }
       }
 
@@ -13437,6 +13474,9 @@ async function api(request, response, url) {
       isShuffled: Boolean(session.is_shuffled)
     });
 
+    if (!shuffledQuestions.length || !shuffledQuestions.every(q=>db.prepare("SELECT 1 FROM competition_answers WHERE session_id=? AND question_index=? AND is_finalized=1").get(session.id,q.questionIndex))) {
+      return error(response,400,"Hãy hoàn thành tất cả câu hỏi trước khi sửa bài.");
+    }
     const list = Array.isArray(corrections) ? corrections.slice(0, cloakLimit) : [];
     let addCorrect = 0;
     let addCorrectPts = 0;
@@ -13460,6 +13500,7 @@ async function api(request, response, url) {
     }
 
     activeItems.cloakUsed = true;
+    activeItems.cloakPending = false;
     const newCorrectCount = (session.correct_count || 0) + addCorrect;
     const newCorrectPoints = (session.correct_points || 0) + addCorrectPts;
     const newFirstTryBonus = (session.first_try_bonus || 0) + addBonusPts;
@@ -13530,6 +13571,7 @@ async function api(request, response, url) {
 
     const nowMs = getVietnamTimestampMs();
     const syncState = syncUnpausedSessionTimeout(session, user.id, nowMs);
+    if (syncState.review) return json(response,200,{ok:true,review:true});
     const syncedSession = syncState.session;
     const serverRemaining = syncState.remaining;
 
@@ -13548,9 +13590,7 @@ async function api(request, response, url) {
       });
     }
 
-    // Check if this is the 3rd exit: LIMIT IS MAX 2 EXITS!
     if (newExitCount >= 3) {
-      // Dừng và tính điểm bài thi luôn
       const vnNow = getVietnamNow();
       const comp = db.prepare("SELECT * FROM weekly_competitions WHERE id = ?").get(syncedSession.competition_id);
       const isSessionOnTime = isPhaseOnTimeWindow(comp, syncedSession.phase, vnNow);
@@ -13583,7 +13623,6 @@ async function api(request, response, url) {
       });
     }
 
-    // Normal exit (lần 1 hoặc 2): Lưu tiến trình câu hiện tại và tạm dừng thời gian
     db.prepare(`
       UPDATE competition_sessions 
       SET remaining_seconds = ?,
@@ -13606,14 +13645,12 @@ async function api(request, response, url) {
     });
   }
 
-  // --- ADMIN COMPETITION APIS ---
   if (method === "GET" && pathName === "/api/admin/competition/overview") {
     const user = requireUser(request, response);
     if (!user || !isSuperAdmin(user)) return user ? error(response, 403, "Chỉ TA/Admin mới có quyền này.") : undefined;
 
     const vnNow = getVietnamNow();
     const comp = getOrCreateCurrentCompetition(vnNow);
-    // Pre-initialize next week and in two weeks so TA/Admin can setup questions and pause state in advance!
     const nextWeekDate = new Date(vnNow.getTime() + 7 * 24 * 3600 * 1000);
     const nextComp = getOrCreateCurrentCompetition(nextWeekDate);
     const inTwoWeeksDate = new Date(vnNow.getTime() + 14 * 24 * 3600 * 1000);
@@ -13757,7 +13794,6 @@ async function api(request, response, url) {
       explanation: q.explanation || "",
       hint: q.hint || "",
       track: q.track || track,
-      // Aliases for camelCase
       questionNumber: q.question_index,
       questionText: q.question_text,
       optionA: q.option_a,
@@ -13796,7 +13832,6 @@ async function api(request, response, url) {
 
     db.exec("BEGIN");
     try {
-      // 1. Delete dependent answers to prevent FOREIGN KEY constraint failed error
       db.prepare(`
         DELETE FROM competition_answers 
         WHERE question_id IN (
@@ -13804,7 +13839,6 @@ async function api(request, response, url) {
         )
       `).run(competitionId, phase, track);
 
-      // 2. Delete old questions for this phase and track
       db.prepare("DELETE FROM competition_questions WHERE competition_id = ? AND phase = ? AND track = ?").run(competitionId, phase, track);
 
       const insert = db.prepare(`
@@ -13846,7 +13880,6 @@ async function api(request, response, url) {
     if (!requireCsrf(request, response, user)) return;
 
     const body = await readJSON(request);
-    // competitionId optional - auto-resolve; accept weekTopic or topicName
     const vnNow = getVietnamNow();
     const currentComp = getOrCreateCurrentCompetition(vnNow);
     const competitionId = body.competitionId || currentComp.id;
@@ -13895,7 +13928,6 @@ async function api(request, response, url) {
     const comp = getOrCreateCurrentCompetition(vnNow);
     const compId = Number(body?.competitionId) || comp.id;
 
-    // Delete dependent answers and questions for this track and competitionId so re-seeding completely refreshes
     db.prepare(`
       DELETE FROM competition_answers 
       WHERE question_id IN (
@@ -13932,13 +13964,13 @@ async function api(request, response, url) {
     } else if (preset === "saturday_open" || preset === "sat_open" || preset === "sat_10:00") {
       const { monday } = getWeekRange(realVnNow);
       const target = new Date(monday);
-      target.setDate(target.getDate() + 5); // Saturday
+      target.setDate(target.getDate() + 5);
       target.setHours(10, 0, 0, 0);
       simulatedTimeOffsetMs = target.getTime() - realVnNow.getTime();
     } else if (preset === "saturday_upcoming" || preset === "sat_upcoming" || preset === "sat_07:00") {
       const { monday } = getWeekRange(realVnNow);
       const target = new Date(monday);
-      target.setDate(target.getDate() + 5); // Saturday
+      target.setDate(target.getDate() + 5);
       target.setHours(7, 0, 0, 0);
       simulatedTimeOffsetMs = target.getTime() - realVnNow.getTime();
     } else if (customIso) {
@@ -13981,9 +14013,6 @@ async function api(request, response, url) {
     return json(response, result.ok ? 200 : 400, result);
   }
 
-  // =========================================================================
-  // NOTIFICATIONS API
-  // =========================================================================
 
   if (method === "GET" && pathName === "/api/notifications") {
     const user = sessionFrom(request);
@@ -14005,7 +14034,6 @@ async function api(request, response, url) {
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "10", 10)));
     const offset = (page - 1) * limit;
 
-    // Thông báo tăng trưởng thành viên cộng đồng 7 ngày qua (không tự bắn thông báo Phòng tự học hay Arena lúc mở popover)
     try {
       const managedComms = db.prepare(`
         SELECT c.id, c.name, c.slug 
@@ -14200,14 +14228,12 @@ function serveStatic(request, response, url) {
   if (relative.includes("\0"))
     return error(response, 400, "Đường dẫn không hợp lệ.");
 
-  // Single Page App routing: Cho phép truy cập trực tiếp các deep link cộng đồng re/:slug
   if ((url.pathname.startsWith("/re/") || url.pathname === "/re") && !path.extname(url.pathname)) {
     relative = "/index.html";
   }
 
   const lowerRel = relative.toLowerCase();
 
-  // CHẶN BẢO MẬT TUYỆT ĐỐI: Cấm tải trực tiếp database, source code backend hoặc file cấu hình hệ thống
   if (
     lowerRel.startsWith("/data") ||
     lowerRel.includes("/data/") ||
@@ -14271,7 +14297,6 @@ function serveStatic(request, response, url) {
     return error(response, 404, "Không tìm thấy trang.");
   }
 
-  // Chỉ phục vụ các tệp JavaScript phía trình duyệt.
   if (extension === ".js" && relative !== "/app.js" && relative !== "/book-reader.js" && relative !== "/handbook_ui.js" && relative !== "/namecard-grid.js" && relative !== "/sw.js" && !relative.startsWith("/public/")) {
     return error(response, 404, "Không tìm thấy trang.");
   }
@@ -14286,7 +14311,9 @@ function serveStatic(request, response, url) {
     "X-App-Build": APP_BUILD_ID,
     "X-App-Version": APP_VERSION,
   };
-  if (relative === "/sw.js") {
+  if (progress.enabled) {
+    headers["Cache-Control"]="no-store";
+  } else if (relative === "/sw.js") {
     headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
     headers["Service-Worker-Allowed"] = "/";
   } else if (extension === ".html") {
@@ -14307,6 +14334,12 @@ function serveStatic(request, response, url) {
     headers["Vary"] = "Accept";
   }
 
+  if (progress.enabled && relative === "/index.html") {
+    const html = fs.readFileSync(file,"utf8").replace("</head>",'<link rel="stylesheet" href="/public/assets/points/journey.css?v='+APP_BUILD_ID+'"><script src="/public/assets/points/journey.js?v='+APP_BUILD_ID+'" defer></script></head>');
+    response.writeHead(200,headers);
+    response.end(request.method==="HEAD" ? undefined : html);
+    return;
+  }
   if (headers["ETag"] && request.headers["if-none-match"] === etag) {
     response.writeHead(304, headers);
     response.end();
@@ -14359,14 +14392,12 @@ function serveStatic(request, response, url) {
 }
 const server = http.createServer(async (request, response) => {
   try {
+    if (progress.enabled && !["127.0.0.1","localhost","127.0.0.1:"+PORT,"localhost:"+PORT].includes(request.headers.host)) return error(response,403,"Chỉ dùng bản thử nghiệm trên máy cục bộ.");
     const url = new URL(
       request.url,
       `http://${request.headers.host || "localhost"}`,
     );
 
-    // Use the apex domain as the single OAuth origin. Facebook and other
-    // referrers may share www.research.id.vn links, while Google GIS is only
-    // authorized for research.id.vn. Preserve the full path and query string.
     if (url.hostname.toLowerCase() === "www.research.id.vn") {
       response.writeHead(308, {
         Location: `https://research.id.vn${url.pathname}${url.search}`,
@@ -14376,9 +14407,6 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
-    // Keep Fly.io as the API origin, but serve the application shell and static
-    // assets from Cloudflare Pages to avoid paying Fly egress for every visit.
-    // This also preserves old bookmarks to the Fly hostname.
     if (url.hostname.toLowerCase() === "re-search.fly.dev" && !url.pathname.startsWith("/api/")) {
       response.writeHead(308, {
         Location: `https://research.id.vn${url.pathname}${url.search}`,
@@ -14451,86 +14479,14 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
-// --- Cron Job Thưởng Điểm Năng Động Tuần (+5 điểm) ---
 function checkAndAwardWeeklyRewards() {
   try {
-    const vnNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
-    const dayOfWeek = vnNow.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
-    const hours = vnNow.getHours();
-
-    const formatYMD = (d) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    };
-
-    const weeksToCheck = [];
-
-    // Nếu là tối Chủ Nhật từ 23h trở đi (gần kết thúc tuần), xét duyệt ngay cho tuần hiện tại
-    if (dayOfWeek === 0 && hours >= 23) {
-      const currentSunday = new Date(vnNow.getFullYear(), vnNow.getMonth(), vnNow.getDate());
-      const currentMonday = new Date(currentSunday);
-      currentMonday.setDate(currentSunday.getDate() - 6);
-      weeksToCheck.push({ monday: formatYMD(currentMonday), sunday: formatYMD(currentSunday) });
-    }
-
-    // Luôn kiểm tra tuần trước đó (kết thúc vào Chủ Nhật vừa qua) để tránh sót nếu server khởi động lại
-    const daysSinceLastSunday = dayOfWeek === 0 ? 7 : dayOfWeek;
-    const lastSunday = new Date(vnNow.getFullYear(), vnNow.getMonth(), vnNow.getDate() - daysSinceLastSunday);
-    const lastMonday = new Date(lastSunday);
-    lastMonday.setDate(lastSunday.getDate() - 6);
-    weeksToCheck.push({ monday: formatYMD(lastMonday), sunday: formatYMD(lastSunday) });
-
-    for (const week of weeksToCheck) {
-      const key = `weekly_active_reward_${week.sunday}`;
-      const kv = db.prepare("SELECT value FROM kv_store WHERE key = ?").get(key);
-      if (!kv) {
-        const users = db.prepare(`
-          SELECT user_id, count(DISTINCT activity_date) as activeDays 
-          FROM activity_days 
-          WHERE activity_date >= ? AND activity_date <= ?
-          GROUP BY user_id
-          HAVING activeDays >= 3
-        `).all(week.monday, week.sunday);
-
-        const insertEvent = db.prepare(
-          "INSERT INTO contribution_events(user_id,event_type,points,reference_type,reference_id,reason) VALUES (?,?,?,?,?,?)"
-        );
-
-        db.exec("BEGIN");
-        try {
-          for (const u of users) {
-            insertEvent.run(
-              u.user_id,
-              'weekly_active_reward',
-              5,
-              null,
-              null,
-              `Điểm năng động tuần (Thắp sáng ${u.activeDays}/7 ngày từ ${week.monday} đến ${week.sunday})`
-            );
-          }
-          db.prepare("INSERT INTO kv_store(key, value) VALUES (?, '1')").run(key);
-          db.exec("COMMIT");
-          console.log(`Cronjob: Điểm năng động tuần (+5đ) (${week.monday} -> ${week.sunday}) đã trao cho ${users.length} thành viên.`);
-        } catch (err) {
-          db.exec("ROLLBACK");
-          throw err;
-        }
-      }
-    }
+    if (progress.enabled) progress.awardWeeklyActivity(db);
   } catch (e) {
     console.error("Cronjob thưởng tuần lỗi:", e);
   }
 }
 
-// Dọn dẹp dữ liệu cũ nếu từng tồn tại sự kiện thưởng tuần +10đ trùng lặp
-try {
-  db.prepare("DELETE FROM contribution_events WHERE event_type = 'weekly_active_reward' AND (points = 10 OR reason = 'Thưởng điểm hoạt động tích cực tuần vừa rồi')").run();
-  db.prepare("DELETE FROM kv_store WHERE key LIKE 'reward_given_%'").run();
-} catch (e) { }
-
-// Chạy kiểm tra khi khởi động và định kỳ mỗi 1 phút (chốt & trao điểm cả 3 Chặng đồng loạt khi Tổng kết tuần Chủ Nhật >= 12:00)
 function checkAndAwardSundayCompetitionRewards() {
   try {
     const vnNow = getVietnamNow();
@@ -14542,7 +14498,6 @@ function checkAndAwardSundayCompetitionRewards() {
     };
     const todayStr = formatYMD(vnNow);
 
-    // Chốt bất kỳ tuần thi đấu nào trong quá khứ đã quá hạn kết thúc mà chưa chuyển concluded
     const pastUnconcluded = db.prepare("SELECT id FROM weekly_competitions WHERE end_date < ? AND status != 'concluded'").all(todayStr);
     for (const p of pastUnconcluded) {
       awardCompetitionSundayRewards(p.id);
@@ -14552,7 +14507,6 @@ function checkAndAwardSundayCompetitionRewards() {
     if (comp && comp.status !== 'concluded') {
       const day = vnNow.getDay();
       const h = vnNow.getHours();
-      // Chốt đồng loạt cả 3 Chặng & tổng kết tuần: Chủ Nhật từ 12:00 trở đi (bảo toàn quyền làm bù Chặng 1 & 2)
       if (day === 0 && h >= 12) {
         awardCompetitionSundayRewards(comp.id);
       }
@@ -14590,7 +14544,6 @@ function checkAndSendScheduledNotifications() {
     const d = String(vnNow.getDate()).padStart(2, "0");
     const todayStr = `${y}-${m}-${d}`;
 
-    // 1. Thông báo tự động lúc 00:00 mỗi ngày (theo giờ VN): Làm mới Sổ tay khám phá
     const handbookKey = `cron_notif_handbook_${todayStr}`;
     if (!db.prepare("SELECT 1 FROM kv_store WHERE key = ?").get(handbookKey)) {
       broadcastScheduledSystemNotif(
@@ -14603,7 +14556,6 @@ function checkAndSendScheduledNotifications() {
       db.prepare("INSERT OR IGNORE INTO kv_store (key, value) VALUES (?, '1')").run(handbookKey);
     }
 
-    // 2. Thông báo Arena tự động đúng lúc đến giờ mở cổng (18:00 các lượt thi trong tuần)
     const comp = getOrCreateCurrentCompetition(vnNow);
     if (comp && !comp.is_paused) {
       const timeState = getCompetitionTimeState(vnNow, comp, "main");
@@ -14786,7 +14738,7 @@ setInterval(checkAndSendScheduledNotifications, 60000);
 setInterval(sweepExpiredUserDecorations, 60000);
 setInterval(cleanupExpiredTrash, 60 * 60 * 1000);
 
-const HOST = process.env.HOST || "0.0.0.0";
+const HOST = progress.enabled ? "127.0.0.1" : process.env.HOST || "0.0.0.0";
 server.listen(PORT, HOST, () =>
   console.log(`RE:SEARCH đang chạy tại http://${HOST}:${PORT}`),
 );

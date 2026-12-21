@@ -1,0 +1,31 @@
+const { version: APP_VERSION } = require("./package.json");
+
+const APP_CHANGELOGS = new Map([
+  ["5.2.3", "Tối ưu tải âm thanh và giảm chi phí vận hành Fly.io."],
+  ["5.2.4", [
+    "Namecard có lưới 12 ô tùy chỉnh ngay trên thẻ xem trước. Bạn có thể thêm lịch mini, bài viết đã ghim, gợi ý đọc, lượt Hữu ích, bộ sưu tập và thứ hạng Top 10 theo kỳ.",
+    "Lịch năng động trong Sổ tay khám phá có bốn mức màu theo theme chuỗi. Những ngày thắp chuỗi hoặc dùng khiên có dấu nghiêng ở góc."
+  ].join("\n\n")]
+]);
+
+const FIND_CHANGELOG = `
+  SELECT value
+  FROM kv_store
+  WHERE value <> '' AND (key = ? OR key = ?)
+  ORDER BY key = ? DESC
+  LIMIT 1
+`;
+
+function changelogParameters(version) {
+  const versionKey = `app_changelog_${version}`;
+  const defaultKey = version === APP_VERSION && !APP_CHANGELOGS.has(version)
+    ? "app_changelog"
+    : null;
+  return [versionKey, defaultKey, versionKey];
+}
+
+function changelogText(version, saved) {
+  return saved || APP_CHANGELOGS.get(version) || "Nâng cao trải nghiệm người dùng";
+}
+
+module.exports = { APP_VERSION, FIND_CHANGELOG, changelogParameters, changelogText };

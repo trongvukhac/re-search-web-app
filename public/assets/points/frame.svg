@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 1520" width="1360" height="1520" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="jade" x2=".7" y2="1"><stop stop-color="#76f3c7"/><stop offset=".27" stop-color="#1d997e"/><stop offset=".56" stop-color="#03544d"/><stop offset=".83" stop-color="#24a784"/><stop offset="1" stop-color="#05392f"/></linearGradient>
+    <linearGradient id="g" x2=".7" y2="1"><stop stop-color="#fff5ae"/><stop offset=".5" stop-color="#cd9641"/><stop offset=".82" stop-color="#fff0a2"/><stop offset="1" stop-color="#d8a858"/></linearGradient>
+    <g id="leaf" stroke="url(#g)" stroke-width="5" fill="url(#jade)">
+      <path d="M15 290Q72 196 70 74Q-20 123 15 290Z"/><path d="M16 290Q80 210 174 178Q115 292 16 290Z"/>
+      <path d="M16 290Q70 183 16 5Q-26 201 16 290Z"/>
+    </g>
+    <path id="shine" fill="url(#g)" d="M0-58 15-14 54 0 15 14 0 58-15 14-54 0-15-14Z"/>
+  </defs>
+  <rect x="55" y="60" width="1250" height="1400" rx="120" stroke="url(#jade)" stroke-width="36" fill="none"/>
+  <rect x="37" y="42" width="1286" height="1436" rx="138" stroke="url(#g)" stroke-width="8" fill="none"/>
+  <rect x="74" y="78" width="1212" height="1364" rx="102" stroke="url(#g)" stroke-width="6" fill="none"/>
+  <use href="#leaf" transform="translate(59 1190) rotate(-13 16 290) scale(.9)"/>
+  <use href="#leaf" transform="translate(1301 1190) scale(-.9 .9)"/>
+  <use href="#shine" x="75" y="1354"/><use href="#shine" x="1284" y="1388"/>
+  <use href="#shine" x="106" y="104"/>
+  <path d="M492 1451Q636 1432 680 1390Q724 1432 868 1451Q706 1464 680 1509Q654 1464 492 1451" stroke="url(#g)" stroke-width="7" fill="#064b42"/>
+  <use href="#shine" transform="translate(680 1450) scale(.72)"/>
+</svg>

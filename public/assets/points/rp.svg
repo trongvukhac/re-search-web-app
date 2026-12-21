@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RP – Điểm RE:SEARCH">
+  <defs>
+    <linearGradient id="rp-rim" x2=".35" y2="1">
+      <stop stop-color="#fff7af"/><stop offset=".45" stop-color="#ffce52"/><stop offset="1" stop-color="#e88b18"/>
+    </linearGradient>
+    <linearGradient id="rp-face" x2=".4" y2="1">
+      <stop stop-color="#fffad0"/><stop offset="1" stop-color="#ffce5b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="33" r="30" fill="#ad5f13"/>
+  <circle cx="32" cy="31" r="29.5" fill="url(#rp-rim)" stroke="#db8a20" stroke-width="1.5"/>
+  <circle cx="32" cy="31" r="24" fill="url(#rp-face)" stroke="#cc7714" stroke-width="1.6"/>
+  <path d="M12 16A25 25 0 0 1 43 8.55M43 53.45A25 25 0 0 0 53 44.56" fill="none" stroke="#fff7bd" stroke-width="2.5" stroke-linecap="round"/>
+  <g transform="translate(7.3 6.65) scale(.095)" fill="#123d32">
+    <path d="M107 281V82Q107 79 110 79H280C349 79 401 127 401 193Q401 260 335 288L310 257C367 203 326 120 256 120C211 120 175 155 175 199S209 284 267 277Q298 273 317 300L417 432H306Q296 432 291 424L227 333Q213 312 182 303Z"/>
+    <path d="M107 287Q190 314 190 371V430Q190 432 188 432H134Q107 430 107 404ZM195 338Q225 359 225 392V432H207V382Q207 358 195 338Z"/>
+    <path d="M214 231V212Q214 205 221 205H227Q234 205 234 212V231ZM244 231V191Q244 184 251 184H257Q264 184 264 191V231ZM273 231V169Q273 162 280 162H286Q293 162 293 169V231Z"/>
+  </g>
+</svg>

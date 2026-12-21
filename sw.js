@@ -1,5 +1,4 @@
-/* RE:SEARCH — Progressive Web App Service Worker (v5.2.4) */
-const CACHE_NAME = "research-pwa-v5.2.4";
+const CACHE_NAME = "research-pwa-v5.3.0";
 
 const PRECACHE_ASSETS = [
   "/",
@@ -13,7 +12,6 @@ const PRECACHE_ASSETS = [
   "/public/assets/app-ios-512.png"
 ];
 
-// Install: Kích hoạt Service Worker và nạp cache bộ khung ứng dụng
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -24,7 +22,6 @@ self.addEventListener("install", (event) => {
   );
 });
 
-// Activate: Xóa các cache cũ khi có phiên bản mới
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -39,17 +36,14 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Fetch: Chiến lược Network-First bảo đảm luôn nhận phiên bản mới nhất
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // 1. Tuyệt đối không cache API requests, localhost dev, và phương thức không phải GET
   if (req.method !== "GET" || url.pathname.startsWith("/api/") || url.hostname === "localhost" || url.hostname === "127.0.0.1") {
     return;
   }
 
-  // 2. Với trang HTML (điều hướng): Network-First (ưu tiên mạng, mất mạng mới lấy cache)
   if (req.mode === "navigate" || req.headers.get("accept")?.includes("text/html")) {
     event.respondWith(
       fetch(req)
@@ -65,7 +59,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. Với tài nguyên tĩnh (CSS, JS, Fonts, Images): Network-First, fallback về Cache
   event.respondWith(
     fetch(req)
       .then((response) => {
