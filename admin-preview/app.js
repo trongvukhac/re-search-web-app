@@ -244,7 +244,7 @@ function isVLUEmail(user = (session || (typeof window !== "undefined" && window.
   if (!user) return false;
   if (user.role === "admin" || user.role === "ta") return true;
   const email = (user.email || "").toLowerCase();
-  return (Boolean(window.rsJourney) && email.endsWith("@trial.research.invalid")) || email.endsWith("@vanlanguni.vn") || email.endsWith("@vlu.edu.vn");
+  return email.endsWith("@vanlanguni.vn") || email.endsWith("@vlu.edu.vn");
 }
 window.isVLUEmail = isVLUEmail;
 
@@ -1994,7 +1994,7 @@ window.openStreakJourneyModal = function () {
             </div>
             <div class="milestone-perks-container">
               <div class="milestone-perk-row">
-                <span class="milestone-perk-tag perk-forum">Bảng tin</span>
+                <span class="milestone-perk-tag perk-forum">Diễn đàn</span>
                 <span class="milestone-perk-text">${m.forumDesc}</span>
               </div>
               <div class="milestone-perk-row">
@@ -2869,8 +2869,8 @@ async function hydrateServer(force = false) {
 
     const current = await sessionPromise;
     csrfToken = current.csrfToken;
-    if (current.user?.role==="admin") {
-      location.replace("/api/admin/preview"+location.search+location.hash);
+    if (current.user?.role!=="admin") {
+      location.replace("/"+location.hash);
       return;
     }
     applySession(current.user);
@@ -3414,6 +3414,14 @@ function getEditedIndicator(editedAt) {
   </span>`;
 }
 
+function renderAuthorLevelBadge(level) {
+  if (level == null || level === "") return "";
+  if (window.rsJourney && typeof window.rsJourney.badge === "function") {
+    return window.rsJourney.badge(level);
+  }
+  return `<span class="rs-author-lv-badge">Lv.${Number(level)}</span>`;
+}
+
 function renderAvatarWithFrame(initials, streakTier, anonymous, role, frameId, ncAttr = "", sizeClass = "avatar-sm") {
   const safeInitials = escapeHTML(initials || "?");
   const avatarCls = `avatar ${sizeClass} ${getAvatarClass(streakTier, anonymous, role)}`;
@@ -3421,15 +3429,7 @@ function renderAvatarWithFrame(initials, streakTier, anonymous, role, frameId, n
   if (!activeFrame) {
     return `<span class="${avatarCls}" ${ncAttr}>${safeInitials}</span>`;
   }
-  return `<span class="author-avatar-framed" ${ncAttr}><span class="${avatarCls}">${safeInitials}</span><span class="namecard-frame-layer" data-frame="${escapeHTML(activeFrame)}" aria-hidden="true"></span></span>`;
-}
-
-function renderAuthorLevelBadge(level) {
-  if (level == null || level === "") return "";
-  if (window.rsJourney && typeof window.rsJourney.badge === "function") {
-    return window.rsJourney.badge(level);
-  }
-  return `<span class="rs-author-lv-badge">Lv.${Number(level)}</span>`;
+  return `<span class="author-avatar-ring" data-frame-ring="${escapeHTML(activeFrame)}" ${ncAttr}><span class="${avatarCls}">${safeInitials}</span></span>`;
 }
 
 function postCard(post) {
@@ -3731,7 +3731,8 @@ async function loadFeed(reset = false) {
     more.hidden = !feedCursor;
     more.textContent = "Xem thêm bài đăng";
     if (currentActiveRoute === "home") {posts=feedRows;window.allGlobalPosts=posts;renderHome();}
-  } catch {
+  } catch (err) {
+    console.error("Feed:",err.stack);
     if (version === feedVersion) {more.hidden=false;more.textContent="Thử tải lại";}
   } finally {if (version === feedVersion) feedBusy=false;}
 }
@@ -3767,20 +3768,22 @@ async function refreshFeedActivity() {
     }).join("");
     const sessionGoal = Math.max(1, Number(studySettings.dailyGoalPomodoros) || 4);
     const sessionsDone = Number(data.sessions ?? Math.floor((data.minutes || 0) / (studySettings.focusMinutes || 25)));
+    const sessionMarks = Array.from({ length: sessionGoal }, (_, i) => i + 1);
     const meterItems = [
       {
         label: "Năng lượng",
         value: Math.min(data.energy || 0, 100),
         max: 100,
-        segments: 5,
+        milestones: [25, 50, 100],
         tone: "energy",
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
       },
       {
         label: "Tự học · phiên",
-        value: sessionsDone,
+        value: Math.min(sessionsDone, sessionGoal),
+        rawValue: sessionsDone,
         max: sessionGoal,
-        segments: Math.min(8, Math.max(2, sessionGoal)),
+        milestones: sessionMarks,
         tone: "study",
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
       },
@@ -3788,27 +3791,38 @@ async function refreshFeedActivity() {
         label: "Điểm hoạt động",
         value: Math.min(data.ap || 0, 15),
         max: 15,
-        segments: 5,
+        milestones: [5, 10, 15],
         tone: "ap",
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 8.3l6-.8Z"/></svg>',
       },
     ];
-    const r = 27, c = 2 * Math.PI * r;
+    const r = 28, cx = 36, cy = 36, startDeg = 215, sweepDeg = 290, gapDeg = 9;
+    const arcPath = (a0, a1) => {
+      if (a1 <= a0 + 0.2) return "";
+      const rad = (d) => (d - 90) * Math.PI / 180;
+      const x0 = cx + r * Math.cos(rad(a0)), y0 = cy + r * Math.sin(rad(a0));
+      const x1 = cx + r * Math.cos(rad(a1)), y1 = cy + r * Math.sin(rad(a1));
+      const large = (a1 - a0) > 180 ? 1 : 0;
+      return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+    };
     meters.innerHTML = meterItems.map((m) => {
-      const segCount = m.segments;
-      const gap = segCount > 6 ? 4 : 5;
-      const segLen = (c - segCount * gap) / segCount;
-      const filledCount = Math.min(segCount, Math.floor((Math.min(m.value, m.max) / Math.max(1, m.max)) * segCount + 1e-6));
-      const rings = Array.from({ length: segCount }, (_, idx) => {
-        const offset = -(idx * (segLen + gap));
-        const active = idx < filledCount ? "is-done" : "";
-        return `<circle class="meter-seg ${active}" cx="34" cy="34" r="${r}" stroke-dasharray="${segLen.toFixed(2)} ${(c - segLen).toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/>`;
+      const displayVal = m.rawValue ?? m.value;
+      let prev = 0;
+      const segs = m.milestones.map((mark, idx) => {
+        const a0 = startDeg + (prev / m.max) * sweepDeg + (idx === 0 ? 0 : gapDeg / 2);
+        const a1 = startDeg + (mark / m.max) * sweepDeg - (idx === m.milestones.length - 1 ? 0 : gapDeg / 2);
+        const frac = Math.max(0, Math.min(1, (m.value - prev) / Math.max(0.0001, mark - prev)));
+        const fillEnd = a0 + (a1 - a0) * frac;
+        const doneCls = m.value >= mark ? "is-done" : "";
+        prev = mark;
+        return `<path class="meter-track" d="${arcPath(a0, a1)}"/>${frac > 0 ? `<path class="meter-fill ${doneCls}" d="${arcPath(a0, fillEnd)}"/>` : ""}`;
       }).join("");
-      return `<div class="journal-meter meter-${m.tone}" title="${m.label}: ${m.value}/${m.max}">
+      const tip = `${m.label}: ${displayVal}/${m.max} (Mốc: ${m.milestones.join(" · ")})`;
+      return `<div class="journal-meter meter-${m.tone}" title="${tip}">
         <div class="meter-dial">
-          <svg viewBox="0 0 68 68" aria-hidden="true">${rings}</svg>
+          <svg viewBox="0 0 72 72" aria-hidden="true">${segs}</svg>
           <span class="meter-core">${m.icon}</span>
-          <strong class="meter-pill">${m.value}/${m.max}</strong>
+          <strong class="meter-pill">${displayVal}/${m.max}</strong>
         </div>
         <small>${m.label}</small>
       </div>`;
@@ -3820,28 +3834,7 @@ function renderHome() {
   if (typeof initHomeBannerStack === "function") initHomeBannerStack();
   if (typeof renderCurrentHomeLeaderboard === "function") renderCurrentHomeLeaderboard();
   else if (typeof loadAndRenderHomeLeaderboard === "function") loadAndRenderHomeLeaderboard();
-  const pool = (Array.isArray(window.allGlobalPosts) && window.allGlobalPosts.length > 0)
-    ? window.allGlobalPosts
-    : posts;
-  const visiblePosts = pool.filter((p) => p.status === "visible");
-  const unpinned = visiblePosts.filter((p) => !p.isPinned);
-  const homePosts = (unpinned.length > 0 ? unpinned : visiblePosts)
-    .sort((a, b) => (new Date(b.createdAt || 0) - new Date(a.createdAt || 0)) || (b.id - a.id))
-    .slice(0, 3);
-  const homeListEl = $("#homePostList");
-  if (homeListEl) {
-    if (homePosts.length === 0) {
-      homeListEl.innerHTML = `<div class="empty-state" style="padding: 24px; text-align: center; color: var(--muted, #64748b);">Chưa có thảo luận nào gần đây. Hãy là người đầu tiên đặt câu hỏi!</div>`;
-    } else {
-      homeListEl.innerHTML = homePosts.map(postCard).join("");
-      $$("#homePostList .post-card").forEach((el) =>
-        el.addEventListener("click", (e) => {
-          if (e.target.closest("[data-namecard-user-id]") || e.target.closest(".post-tag")) return;
-          openDetail(Number(el.dataset.postId));
-        }),
-      );
-    }
-  }
+  if (!serverMode) $("#homePostList").innerHTML = posts.slice(0,5).map(postCard).join("");
   const topicsHtml = topics
     .map((t) => `<button class="topic" data-topic="${escapeHTML(t)}">${escapeHTML(t)}</button>`)
     .join("");
@@ -3895,10 +3888,10 @@ function renderHome() {
   const globalRecent = $("#globalRecentContributions");
   if (globalRecent) {
     const contributionRow = (c) => {
-      const authorUserId = (!c.anonymous && c.authorId) ? c.authorId : "";
-      const ncAttr = authorUserId ? `data-namecard-user-id="${authorUserId}" style="cursor: pointer;" title="Xem thẻ tên"` : "";
-      const clickFn = c.type === "post" ? `openDetail(${c.id})` : `viewDocumentById(${c.id})`;
-      return `
+          const authorUserId = (!c.anonymous && c.authorId) ? c.authorId : "";
+          const ncAttr = authorUserId ? `data-namecard-user-id="${authorUserId}" style="cursor: pointer;" title="Xem thẻ tên"` : "";
+          const clickFn = c.type === "post" ? `openDetail(${c.id})` : `viewDocumentById(${c.id})`;
+          return `
       <li style="cursor: pointer;" onclick="if (!event.target.closest('[data-namecard-user-id]')) {document.querySelector('#feedRecentModal').close(); ${clickFn}}">
         <span class="avatar avatar-xs ${getAvatarClass(c.streakTier, c.anonymous, c.authorRole)}" ${ncAttr}>${c.initials}</span>
         <p class="global-contrib-text">
@@ -4284,6 +4277,7 @@ function go(rawRoute, scrollToTop = true) {
 
   const isSameRoute = (currentActiveRoute === baseRoute);
   currentActiveRoute = baseRoute;
+  window.syncStackRoute?.();
   if (["home","account"].includes(baseRoute)) window.rsJourney?.refresh();
 
   if (!isSameRoute) {
@@ -6581,9 +6575,8 @@ function refreshThemeCustomizerActiveStates() {
     if (badge) badge.textContent = isMatch ? "Đang dùng" : "Chọn";
   });
 
-  const isClassic = document.body.classList.contains("nav-style-classic") || document.documentElement.classList.contains("nav-style-classic");
   document.querySelectorAll('#themeNavOptionsGrid .theme-nav-card').forEach(c => {
-    const isMatch = isClassic ? c.dataset.navVal === "classic" : c.dataset.navVal === "glass";
+    const isMatch = c.dataset.navVal === selectedNavStyle();
     c.classList.toggle("active", isMatch);
     const badge = c.querySelector(".theme-card-status-badge");
     if (badge) badge.textContent = isMatch ? "Đang dùng" : "Chọn";
@@ -6616,8 +6609,7 @@ function requestThemeSwitch(type, val, label, minStreak = 0) {
     const curMode = isXmasActive ? "christmas" : "default";
     isCurrentlyActive = (curMode === val);
   } else if (type === "nav") {
-    const isClassic = document.body.classList.contains("nav-style-classic") || document.documentElement.classList.contains("nav-style-classic");
-    const curNav = isClassic ? "classic" : "glass";
+    const curNav = selectedNavStyle();
     isCurrentlyActive = (curNav === val);
   }
 
@@ -6694,7 +6686,11 @@ function initThemeCustomizerHandlers() {
       const isClassic = pending.val === "classic";
       document.body.classList.toggle("nav-style-classic", isClassic);
       document.documentElement.classList.toggle("nav-style-classic", isClassic);
-      try { localStorage.setItem("re_search_nav_style", pending.val); } catch (e) { }
+      try {
+        if (!["left","right"].includes(pending.val)) localStorage.setItem("re_search_nav_style", pending.val);
+        localStorage.setItem("research.navPosition", ["left","right"].includes(pending.val) ? pending.val : "top");
+      } catch (e) { }
+      updateNavigationPosition();
       const siteHeader = document.getElementById("siteHeader");
       if (isClassic) {
         siteHeader?.classList.remove("is-compact", "is-scrolled", "is-nav-peek");
@@ -6735,7 +6731,7 @@ function initThemeCustomizerHandlers() {
       }
     }
 
-    const savedNav = localStorage.getItem("re_search_nav_style");
+    const savedNav = selectedNavStyle();
     if (savedNav === "classic") {
       document.body.classList.add("nav-style-classic");
       document.documentElement.classList.add("nav-style-classic");
@@ -6776,6 +6772,7 @@ function updateQuickMenuUser(user = session) {
     }
   }
 
+  window.syncStackProfile?.();
   updateDarkModeUI(isDarkModeActive());
 }
 window.updateQuickMenuUser = updateQuickMenuUser;
@@ -10106,7 +10103,7 @@ window.openFullCoverViewer = function (explicitCoverVal) {
     imgEl.style.display = "none";
     imgEl.removeAttribute("src");
     bannerEl.style.display = "none";
-  } else if (coverVal.startsWith("data:image/") || coverVal.startsWith("http") || coverVal.startsWith("/api/namecard-cover/") || (foundPreset && foundPreset.type === "image")) {
+  } else if (coverVal.startsWith("data:image/") || coverVal.startsWith("http") || (foundPreset && foundPreset.type === "image")) {
     if (imgEl) {
       imgEl.src = (foundPreset && foundPreset.type === "image") ? foundPreset.value : coverVal;
       imgEl.style.display = "block";
@@ -10187,7 +10184,11 @@ window.filterForumByUser = function () {
   const modal = $("#namecardModal");
   if (modal && typeof modal.close === "function") modal.close();
   const userName = $("#namecardDisplayName")?.textContent?.trim() || "";
-  if (userName) openOmniSearch(userName);
+  go("forum");
+  if ($("#forumSearch") && userName) {
+    $("#forumSearch").value = userName;
+    renderPosts();
+  }
 };
 
 let currentNamecardLikesList = [];
@@ -11482,7 +11483,7 @@ function updateNamecardCoverUploadPreview() {
   const img = $("#coverUploadImg");
   const play = $("#btnPreviewAnimatedCover");
   const animated = Boolean(animatedCoverType(currentSelectedCover));
-  const image = !animated && /^(?:data:image\/|https?:|\/api\/namecard-cover\/)/.test(currentSelectedCover);
+  const image = !animated && /^(?:data:image\/|https?:)/.test(currentSelectedCover);
   box.style.display = animated || image ? "block" : "none";
   play.hidden = !animated;
   img.hidden = !image;
@@ -19621,6 +19622,10 @@ function initAdaptiveGlassHeader() {
     const postDetailPage = document.getElementById("postDetail");
     const topNav = document.getElementById("postDetailTopNav");
     if (!topNav) return;
+    if (document.body.classList.contains("has-stack")) {
+      topNav.classList.remove("is-header-docked", "is-peek-suppressed", "top-nav-hidden");
+      return;
+    }
     const isDetailActive = Boolean(postDetailPage && postDetailPage.classList.contains("active-page"));
     const isClassic = document.body.classList.contains("nav-style-classic") || document.documentElement.classList.contains("nav-style-classic");
     const y = window.scrollY || window.pageYOffset || 0;
@@ -31278,38 +31283,101 @@ function renderCommunityDirectory() {
   $("#directoryList").querySelectorAll(".directory-cover").forEach((cover, index) => {
     applyCommunityCover(cover, groups[index]);
   });
-  $("#verticalGroups").innerHTML=forumCommunitiesList.filter(c=>c.isMember).map(c=>`<button data-community="${escapeHTML(c.slug)}">${escapeHTML(c.name)}</button>`).join("") || "Chưa tham gia cộng đồng";
+  $("#verticalGroups").innerHTML = forumCommunitiesList.filter(c => c.isMember).map(c =>
+    `<button data-community="${escapeHTML(c.slug)}" title="${escapeHTML(c.name)}" aria-label="${escapeHTML(c.name)}">
+      <span class="stack-community">${escapeHTML(c.avatar || "📚")}</span><span class="stack-label">${escapeHTML(c.name)}</span>
+    </button>`).join("") || '<small class="stack-label">Chưa tham gia cộng đồng</small>';
+  window.syncStackRoute?.();
 }
 $("#directorySubject").onchange=renderCommunityDirectory;
 for (const id of ["directoryList","verticalGroups"]) $("#"+id).onclick=e=>{
   const btn=e.target.closest("[data-community]");
   if(btn){window.closeQuickUserMenu?.();selectForumCommunity(btn.dataset.community);}
 };
-const positionSelect = $("#feedNavPosition");
+function selectedNavStyle() {
+  const side = localStorage.getItem("research.navPosition");
+  return ["left","right"].includes(side) ? side : localStorage.getItem("re_search_nav_style") === "classic" ? "classic" : "glass";
+}
 const desktopSideNav = matchMedia("(min-width: 801px)");
-positionSelect.value = localStorage.getItem("research.navPosition") || "top";
+const rail = $("#sideNavigation");
+$("#stackHead").prepend($("#siteHeader .brand").cloneNode(true));
+$("#stackUser").onclick = () => $("#navProfileChip").click();
+window.syncStackProfile = () => {
+  const avatar = $("#quickMenuAvatar").cloneNode(true);
+  avatar.removeAttribute("id");
+  $("#stackAvatar").replaceChildren(avatar);
+  $("#stackName").textContent = $("#quickMenuName").textContent;
+  const level = window.rsJourney?.level;
+  $("#stackMeta").textContent = (level ? "Cấp " + level + " · " : "") + $("#quickMenuRole").textContent;
+  $("#stackUser").title = $("#stackName").textContent + " · " + $("#stackMeta").textContent;
+};
+if ($("#journeyAccount")) new MutationObserver(window.syncStackProfile).observe($("#journeyAccount"), {childList:true,subtree:true,characterData:true});
+window.syncStackProfile();
 const verticalLinks = Array.from(document.querySelectorAll("#desktopNavLinks a[data-route]"), link => {
   const item = document.createElement("button");
-  item.dataset.route = link.dataset.route;
-  item.append(link.querySelector(".nav-link-icon").cloneNode(true), link.querySelector(".nav-link-text").textContent);
+  item.dataset.stackRoute = link.dataset.route;
+  const label = link.querySelector(".nav-link-text").cloneNode(true);
+  label.className = "stack-label";
+  item.title = label.textContent.trim();
+  item.setAttribute("aria-label", item.title);
+  item.append(link.querySelector(".nav-link-icon").cloneNode(true), label);
   item.onclick = () => link.click();
   return item;
 });
 $("#verticalRoutes").replaceChildren(...verticalLinks);
-function updateNavigationPosition() {
-  const position = desktopSideNav.matches ? positionSelect.value : "top";
-  window.closeQuickUserMenu();
-  document.body.dataset.navPosition = position;
-  const container = position === "top" ? $("#quickUserMenuWrap") : $("#sideNavigation");
-  container.append($("#quickMenuDropdown"));
-  for (const button of verticalLinks) {
-    button.classList.toggle("active", button.dataset.route === (currentForumCommunitySlug ? "communities" : currentActiveRoute));
-  }
-}
-positionSelect.onchange = () => {
-  localStorage.setItem("research.navPosition", positionSelect.value);
-  updateNavigationPosition();
+window.syncStackRoute = () => {
+  const route = currentForumCommunitySlug ? "communities" : currentActiveRoute === "postDetail" ? "home" : currentActiveRoute;
+  for (const button of verticalLinks) button.classList.toggle("active", button.dataset.stackRoute === route);
+  for (const button of rail.querySelectorAll("[data-community]")) button.classList.toggle("active", button.dataset.community === currentForumCommunitySlug);
 };
+function stackAction(container, target, title, path) {
+  const button = document.createElement("button");
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  button.onclick = () => { showStackActions(false); $(target).click(); };
+  $(container).append(button);
+}
+stackAction("#stackTools","#openSearch","Tìm kiếm","M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6");
+stackAction("#stackTools","#quickMenuThemeCustomizerBtn","Tuỳ biến giao diện","M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0");
+stackAction("#stackActions","#mobileFabItemPost","Tạo bài đăng","M13 4H4v16h16v-9M9 15l1-4 9-9 3 3-9 9z");
+stackAction("#stackActions","#mobileFabItemDoc","Đề xuất tài liệu","M5 3h10l4 4v14H5zM14 3v5h5M9 14h6m-3-3v6");
+stackAction("#stackActions","#mobileFabXmasTreeBtn","Sự kiện Giáng sinh","M3 6h18v15H3zM3 10h18M7 3v5m10-5v5M9 15l2 2 4-4");
+stackAction("#stackActions","#mobileFabItemFeedback","Email phản hồi","M2 5h20v14H2zM2 6l10 8L22 6");
+function showStackActions(open) {
+  $("#stackAdd").setAttribute("aria-expanded", String(open));
+}
+$("#stackAdd").onclick = () => showStackActions($("#stackAdd").getAttribute("aria-expanded") !== "true");
+document.addEventListener("click", e => { if (!e.target.closest("#stackAdd")) showStackActions(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") showStackActions(false); });
+function setStackCompact(compact) {
+  document.body.classList.toggle("stack-compact",compact);
+  const toggle = $("#stackToggle");
+  $("#stackHead .brand").inert = compact;
+  toggle.title = compact ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
+  toggle.setAttribute("aria-label", toggle.title);
+  toggle.setAttribute("aria-expanded",String(!compact));
+  showStackActions(false);
+}
+$("#stackToggle").onclick = () => {
+  const compact = !document.body.classList.contains("stack-compact");
+  setStackCompact(compact);
+  localStorage.setItem("research.stackCompact", String(compact));
+};
+const stackControls = [$("#notificationTriggerWrap"), $("#quickUserMenuWrap")];
+const controlsHome = stackControls[0].parentElement;
+function updateNavigationPosition() {
+  const style = selectedNavStyle();
+  const stacked = desktopSideNav.matches && ["left","right"].includes(style);
+  window.closeQuickUserMenu();
+  document.body.dataset.navPosition = stacked ? style : "top";
+  document.body.classList.toggle("has-stack", stacked);
+  setStackCompact(stacked && localStorage.getItem("research.stackCompact") === "true");
+  const destination = stacked ? $("#stackTools") : controlsHome;
+  if (stackControls[0].parentElement !== destination) destination.append(...stackControls);
+  window.syncStackRoute();
+  window.syncPostDetailTopNavState?.();
+}
 desktopSideNav.addEventListener("change", updateNavigationPosition);
 updateNavigationPosition();
 function renderForumCommunitiesSidebar() {
@@ -31426,50 +31494,34 @@ function applyCommunityAppearanceTokens(comm) {
   forumPage.classList.toggle("has-comm-theme", Boolean(comm));
   forumPage.classList.toggle("has-comm-base", Boolean(baseColor));
   forumPage.style.setProperty("--comm-key", /^#[0-9a-f]{6}$/i.test(keyColor) ? keyColor : "var(--primary)");
-  if (/^#[0-9a-f]{6}$/i.test(baseColor)) {
-    forumPage.style.setProperty("--comm-base", baseColor);
-  } else {
-    forumPage.style.removeProperty("--comm-base");
-  }
+  if (/^#[0-9a-f]{6}$/i.test(baseColor)) forumPage.style.setProperty("--comm-base", baseColor);
+  else forumPage.style.removeProperty("--comm-base");
   forumPage.style.setProperty("--comm-pinned", /^#[0-9a-f]{6}$/i.test(pinnedColor) ? pinnedColor : "#d97706");
 }
 
 function renderCommunityDetailSidebar(comm) {
   const hasComm = Boolean(comm);
-  const topBar = $("#commTopBreadcrumb");
-  const aboutCard = $("#commAboutCard");
-  const rulesCard = $("#commRulesCard");
-  const modsCard = $("#commModsCard");
+  for (const [id, disp] of [["commTopBreadcrumb","flex"],["commAboutCard","block"],["commRulesCard","block"],["commModsCard","block"]]) {
+    const el = $("#" + id);
+    if (el) el.style.display = hasComm ? disp : "none";
+  }
   const commListCard = $("#forumCommunitiesCard");
-  if (topBar) topBar.style.display = hasComm ? "flex" : "none";
-  if (aboutCard) aboutCard.style.display = hasComm ? "block" : "none";
-  if (rulesCard) rulesCard.style.display = hasComm ? "block" : "none";
-  if (modsCard) modsCard.style.display = hasComm ? "block" : "none";
   if (commListCard) commListCard.style.display = hasComm ? "none" : "block";
   if (!comm) return;
 
-  const subjectEl = $("#commTopSubject");
-  if (subjectEl) subjectEl.textContent = comm.subject ? `Chủ đề: ${comm.subject}` : "Không gian học thuật";
-
-  const privacyText = comm.privacy === "private" ? "Riêng tư" : comm.privacy === "restricted" ? "Hạn chế" : "Công khai";
-  const aboutPriv = $("#commAboutPrivacy");
-  if (aboutPriv) aboutPriv.textContent = privacyText;
-  const aboutDesc = $("#commAboutDesc");
-  if (aboutDesc) aboutDesc.textContent = comm.description || "Không gian giao lưu, chia sẻ tài liệu và thảo luận học thuật chuyên sâu.";
-  const aboutCreated = $("#commAboutCreated");
-  if (aboutCreated) {
+  if ($("#commTopSubject")) $("#commTopSubject").textContent = comm.subject ? `Chủ đề: ${comm.subject}` : "Không gian học thuật";
+  if ($("#commAboutPrivacy")) $("#commAboutPrivacy").textContent = comm.privacy === "private" ? "Riêng tư" : comm.privacy === "restricted" ? "Hạn chế" : "Công khai";
+  if ($("#commAboutDesc")) $("#commAboutDesc").textContent = comm.description || "Không gian giao lưu, chia sẻ tài liệu và thảo luận học thuật chuyên sâu.";
+  if ($("#commAboutCreated")) {
     const dt = comm.createdAt ? new Date(comm.createdAt).toLocaleDateString("vi-VN", { month: "long", year: "numeric" }) : "";
-    aboutCreated.textContent = dt ? `Thành lập ${dt}` : "";
+    $("#commAboutCreated").textContent = dt ? `Thành lập ${dt}` : "";
   }
   if ($("#commAboutMembers")) $("#commAboutMembers").textContent = (comm.membersCount || 0).toLocaleString("vi-VN");
   if ($("#commAboutPosts")) $("#commAboutPosts").textContent = (comm.postsCount || 0).toLocaleString("vi-VN");
 
   const rulesEl = $("#commRulesAccordion");
   if (rulesEl) {
-    const lines = String(comm.rules || "")
-      .split(/\n+/)
-      .map(s => s.trim())
-      .filter(Boolean);
+    const lines = String(comm.rules || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
     rulesEl.innerHTML = lines.length
       ? lines.map((line, i) => {
           const clean = line.replace(/^\d+[\.\)]\s*/, "");
@@ -31478,7 +31530,7 @@ function renderCommunityDetailSidebar(comm) {
           const detail = parts.slice(1).join(": ");
           return `<details class="comm-rule-item" ${i === 0 ? "open" : ""}>
             <summary><span>${i + 1}. ${escapeHTML(title)}</span></summary>
-            ${detail ? `<p>${escapeHTML(detail)}</p>` : `<p>${escapeHTML(clean)}</p>`}
+            <p>${escapeHTML(detail || clean)}</p>
           </details>`;
         }).join("")
       : `<p class="comm-sidebar-empty">Chưa có nội quy riêng.</p>`;
@@ -31519,6 +31571,8 @@ function updateCommunityHeroBanner() {
   }
   applyCommunityAppearanceTokens(comm);
   renderCommunityDetailSidebar(comm);
+  const appBtn = $("#btnCommAppearanceHero");
+  if (appBtn) appBtn.style.display = (session && (session.id === comm.creatorId || comm.userRole === "admin" || session.role === "admin" || session.role === "ta")) ? "inline-flex" : "none";
 
   hero.style.display = "block";
   const coverEl = $("#commHeroCover");
@@ -31619,11 +31673,9 @@ function updateCommunityHeroBanner() {
     membersBtnText.textContent = "Thành viên";
   }
 
-  const isManager = Boolean(session && (session.id === comm.creatorId || comm.userRole === "admin" || session.role === "admin" || session.role === "ta"));
+  const isManager = Boolean(session && (session.id === comm.creatorId || comm.userRole === "admin"));
   const isMember = Boolean(comm.isMember || isManager);
 
-  const appBtn = $("#btnCommAppearanceHero");
-  if (appBtn) appBtn.style.display = isManager ? "inline-flex" : "none";
   if (editBtn) {
     editBtn.style.display = isManager ? "inline-flex" : "none";
   }
@@ -32237,10 +32289,7 @@ function syncCommColorStudio(prefix, hexValue, lightness) {
   if (!hexEl || !hueEl || !satEl || !prevEl) return;
   const cleanHex = /^#[0-9a-f]{6}$/i.test(hexValue) ? hexValue : hslToHex(Number(hueEl.value), Number(satEl.value), lightness);
   const { h, s } = hexToHs(cleanHex);
-  hueEl.value = h;
-  satEl.value = s;
-  hexEl.value = cleanHex;
-  prevEl.style.background = cleanHex;
+  hueEl.value = h; satEl.value = s; hexEl.value = cleanHex; prevEl.style.background = cleanHex;
 }
 
 function bindCommColorStudio(prefix, lightness) {
@@ -32249,28 +32298,20 @@ function bindCommColorStudio(prefix, lightness) {
   hexEl.dataset.bound = "1";
   const updateFromSliders = () => {
     const hex = hslToHex(Number(hueEl.value), Number(satEl.value), lightness);
-    hexEl.value = hex;
-    prevEl.style.background = hex;
+    hexEl.value = hex; prevEl.style.background = hex;
   };
   hueEl.oninput = updateFromSliders;
   satEl.oninput = updateFromSliders;
-  hexEl.oninput = () => {
-    if (/^#[0-9a-f]{6}$/i.test(hexEl.value.trim())) {
-      syncCommColorStudio(prefix, hexEl.value.trim(), lightness);
-    }
-  };
+  hexEl.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(hexEl.value.trim())) syncCommColorStudio(prefix, hexEl.value.trim(), lightness); };
 }
 
 function openCommunityAppearanceModal() {
   const comm = forumCommunitiesList.find(c => c.slug === currentForumCommunitySlug);
   if (!comm) return;
-  bindCommColorStudio("Key", 38);
-  bindCommColorStudio("Base", 94);
-  bindCommColorStudio("Pinned", 46);
+  bindCommColorStudio("Key", 38); bindCommColorStudio("Base", 94); bindCommColorStudio("Pinned", 46);
   syncCommColorStudio("Key", comm.keyColor || comm.accent || "#2f7a5b", 38);
   syncCommColorStudio("Base", comm.baseColor || "#eef5f1", 94);
   syncCommColorStudio("Pinned", comm.pinnedColor || "#d97706", 46);
-
   const coverVal = comm.coverImage || "default";
   $("#commAppCoverValue").value = coverVal;
   const customInput = $("#commAppCoverCustom");
@@ -32285,9 +32326,7 @@ function openCommunityAppearanceModal() {
     levelBadge.textContent = canCustomCover ? "Đã mở khóa ảnh bìa tùy chỉnh (Cấp 60+)" : `Cần Cấp 60 để dùng ảnh bìa tùy chỉnh (Hiện tại: Cấp ${userLevel})`;
     levelBadge.classList.toggle("is-unlocked", canCustomCover);
   }
-  $$("#commAppCoverPresets .cover-chip").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.cover === coverVal);
-  });
+  $$("#commAppCoverPresets .cover-chip").forEach(btn => btn.classList.toggle("active", btn.dataset.cover === coverVal));
   $("#communityAppearanceModal")?.showModal();
 }
 
@@ -32311,18 +32350,14 @@ async function handleCommunityAppearanceSubmit() {
   const comm = forumCommunitiesList.find(c => c.slug === currentForumCommunitySlug);
   if (!comm) return;
   const customCover = $("#commAppCoverCustom")?.value?.trim();
-  const coverImage = customCover || $("#commAppCoverValue").value || "default";
   const payload = {
     keyColor: $("#commKeyHex").value.trim(),
     baseColor: $("#commBaseHex").value.trim(),
     pinnedColor: $("#commPinnedHex").value.trim(),
-    coverImage,
+    coverImage: customCover || $("#commAppCoverValue").value || "default",
   };
   try {
-    const res = await requestAPI(`/api/communities/${comm.id}/appearance`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    const res = await requestAPI(`/api/communities/${comm.id}/appearance`, { method: "POST", body: JSON.stringify(payload) });
     Object.assign(comm, res.appearance);
     comm.accent = res.appearance.keyColor;
     updateCommunityHeroBanner();
