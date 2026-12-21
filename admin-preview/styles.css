@@ -49821,13 +49821,13 @@ body:not(.stack-compact) #stackHead {justify-content:flex-start;padding-inline:8
 .detail-comm-head small { display: block; font-size: 12px; color: var(--muted); }
 .detail-comm-meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
 
-/* Unified content width & top spacing across all feature pages */
+/* Unified narrow side margins & top spacing across all feature pages */
 :is(#home, #communities, #forum, #documents, #arena, #handbook, #account, #rankings, #postDetail, #christmasTreePage:not(.is-stage-fullscreen)).page.active-page,
 body:not(.study-zen-fullscreen) #study.page.active-page {
   width: 100%;
-  max-width: 1160px !important;
+  max-width: 1440px !important;
   margin-inline: auto !important;
-  padding: 12px 20px 56px !important;
+  padding: 12px 16px 48px !important;
   box-sizing: border-box;
 }
 #postDetail .post-detail-container {
