@@ -226,20 +226,24 @@
       }
     }
   }
-  function xpLabel(current, needed) {
+  function xpText(current, needed) {
     return (needed ? fmt(current) + " / " + fmt(needed) : fmt(data.xp)) + " XP";
+  }
+  function xpLabel(current, needed) {
+    return (needed ? fmt(current) + " / " + fmt(needed) : fmt(data.xp)) + " " + icon("xp", 15);
   }
   function xpTrack(current, needed, completed = false, level = data.level) {
     const [, , light, deep] = stones[ranks.findLastIndex(n => level >= n)];
     const colors = `--gem-base:${deep};--gem-light:${light}`;
     if (!needed && !completed) return `<span class="rs-track rs-total-xp" style="${colors}"><i style="width:100%"></i><span class="rs-track-text">${xpLabel(current,needed)}</span></span>`;
     const width = completed || !needed ? 100 : Math.min(100, Math.max(0,100 * current / needed));
-    const text = completed ? "Đã hoàn thành" : xpLabel(current,needed);
+    const htmlLabel = completed ? "Đã hoàn thành" : xpLabel(current,needed);
+    const plainText = completed ? "Đã hoàn thành" : xpText(current,needed);
     const total = "Tổng XP tích lũy · " + fmt(data.xp);
-    return `<span class="rs-track" style="${colors}" role="progressbar" aria-label="Kinh nghiệm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(width)}" aria-valuetext="${text}" title="${total}"><i style="width:${width}%"${width ? "" : " hidden"}></i><span class="rs-track-text">${text}</span></span>`;
+    return `<span class="rs-track" style="${colors}" role="progressbar" aria-label="Kinh nghiệm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(width)}" aria-valuetext="${plainText}" title="${total}"><i style="width:${width}%"${width ? "" : " hidden"}></i><span class="rs-track-text">${htmlLabel}</span></span>`;
   }
   function todayXP() {
-    return data.todayXP == null ? "" : `<span class="rs-earned">Hôm nay <strong>+${fmt(data.todayXP)} XP</strong></span>`;
+    return data.todayXP == null ? "" : `<span class="rs-earned">Hôm nay <strong>+${fmt(data.todayXP)} ${icon("xp", 15)}</strong></span>`;
   }
   function levelDial() {
     const {level,current,needed} = data;
@@ -289,7 +293,7 @@
       .join("")}</div>`;
   }
   function historyPanel() {
-    return `${balances()}<h3>Lịch sử biến động</h3>${kind === "xp" ? `<p class="rs-xp-total">Tổng XP tích lũy · <strong>${fmt(data.xp)} XP</strong></p>` : ""}<nav aria-label="Loại giao dịch">${Object.entries(labels)
+    return `${balances()}<h3>Lịch sử biến động</h3>${kind === "xp" ? `<p class="rs-xp-total">Tổng XP tích lũy · <strong>${fmt(data.xp)} ${icon("xp", 15)}</strong></p>` : ""}<nav aria-label="Loại giao dịch">${Object.entries(labels)
       .filter(([k]) => k !== "keys" || data.historyVersion >= 2)
       .map(
         ([key, label]) =>
@@ -446,7 +450,7 @@
     profile.hidden = !data;
     document.querySelector("#account")?.classList.toggle("rs-enabled", Boolean(data));
     if (data && changed) {
-      profile.innerHTML = `<button type="button" data-op="open" class="rs-account-level" title="${data.graduated ? "Thể lệ và lịch sử" : "Nhiệm vụ Tân binh"}" aria-label="Cấp ${data.level} · ${xpLabel(data.current,data.needed)} · Xem ${data.graduated ? "thể lệ và lịch sử" : "nhiệm vụ Tân binh"}">${meter()}</button>`;
+      profile.innerHTML = `<button type="button" data-op="open" class="rs-account-level" title="${data.graduated ? "Thể lệ và lịch sử" : "Nhiệm vụ Tân binh"}" aria-label="Cấp ${data.level} · ${xpText(data.current,data.needed)} · Xem ${data.graduated ? "thể lệ và lịch sử" : "nhiệm vụ Tân binh"}">${meter()}</button>`;
       attachLevel(document.querySelector("#demoNamecardDisplayName"), data.level);
     }
     if (!data) profile.replaceChildren();
@@ -529,7 +533,7 @@
         : tab === "week"
           ? `<p>Nhận quà trong 7 ngày đăng nhập, bắt đầu từ ngày tốt nghiệp. Nghỉ một ngày vẫn giữ tiến độ.</p>${week}`
           : tab === "rules" ? "" : quizPanel;
-    dialog.innerHTML = `${intro ? `<div class="rs-top">${close}<div class="rs-eyebrow">RE:SEARCH &nbsp; / &nbsp; TÂN BINH</div><h2>Nhiệm vụ Tân binh</h2>${meter()}</div>` : `<div class="rs-heading"><h2>${tab === "week" ? "Quà tặng Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : "Số dư và lịch sử"}</h2>${close}</div>`}<div class="rs-body">${intro && tab === "steps" ? award : ""}${switcher}${tab==="rules" ? `${levelDial()}<section class="rs-rules"><p>Cấp độ là hệ thống thể hiện hành trình khám phá của bạn trên RE:SEARCH.</p><p><strong>Tích lũy ${icon("xp", 16)} để lên cấp. Hoàn thành lần lượt 9 nhiệm vụ Tân binh để mở khoá toàn bộ các tính năng của RE:SEARCH.</strong></p><p><strong>Sau cấp 10, lượng ${icon("xp", 16)} cần để lên cấp tăng dần. Cấp tối đa hiện tại là 100.</strong></p><p>${icon("xp", 16)} đã nhận tuần này: <strong>${fmt(data.weekXP || 0)} / ${fmt(data.weekXPCap || 1000)}</strong> <small>(Giới hạn 1.000/tuần, tối đa 1.500/tuần khi bật thẻ x2 ${icon("xp", 14)})</small></p><p>${icon("rp", 16)} đã nhận tuần này: <strong>${fmt(data.weekRP || 0)} / ${fmt(data.weekRPCap || 850)}</strong> <small>(Giới hạn 850/tuần, tối đa 1.000/tuần khi bật thẻ x2 ${icon("rp", 14)})</small></p><p>Các đặc quyền sẽ được mở khoá dần theo từng cấp độ.</p><div>${ranks.map(level=>badge(level)).join("")}</div></section>` : ""}${content}</div>`;
+    dialog.innerHTML = `${intro ? `<div class="rs-top">${close}<div class="rs-eyebrow">RE:SEARCH &nbsp; / &nbsp; TÂN BINH</div><h2>Nhiệm vụ Tân binh</h2>${meter()}</div>` : `<div class="rs-heading"><h2>${tab === "week" ? "Quà tặng Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : "Số dư và lịch sử"}</h2>${close}</div>`}<div class="rs-body">${intro && tab === "steps" ? award : ""}${switcher}${tab==="rules" ? `${levelDial()}<section class="rs-rules"><p>Cấp độ là hệ thống thể hiện hành trình khám phá của bạn trên RE:SEARCH.</p><p><strong>Tích lũy XP để lên cấp. Hoàn thành lần lượt 9 nhiệm vụ Tân binh để mở khoá toàn bộ các tính năng của RE:SEARCH.</strong></p><p><strong>Sau cấp 10, lượng XP cần để lên cấp tăng dần. Cấp tối đa hiện tại là 100.</strong></p><p>${icon("xp", 16)} đã nhận tuần này: <strong>${fmt(data.weekXP || 0)} / ${fmt(data.weekXPCap || 1000)}</strong> <small>(Giới hạn 1.000/tuần, tối đa 1.500/tuần khi bật thẻ x2 ${icon("xp", 14)})</small></p><p>${icon("rp", 16)} đã nhận tuần này: <strong>${fmt(data.weekRP || 0)} / ${fmt(data.weekRPCap || 850)}</strong> <small>(Giới hạn 850/tuần, tối đa 1.000/tuần khi bật thẻ x2 ${icon("rp", 14)})</small></p><p>Các đặc quyền sẽ được mở khoá dần theo từng cấp độ.</p><div>${ranks.map(level=>badge(level)).join("")}</div></section>` : ""}${content}</div>`;
     const body = dialog.querySelector(".rs-body");
     body.scrollTop = 0;
     if (quiz) body.scrollTop = body.scrollHeight;
