@@ -3496,7 +3496,18 @@ function postCard(post) {
       </span>`
     : "";
 
-  return `<article class="post-card journal-entry ${post.isPinned ? "is-pinned-entry" : ""}" data-post-id="${post.id}">
+  const commMeta = post.community ? (forumCommunitiesList.find(c => c.id === post.community.id) || post.community) : null;
+  const commKey = commMeta?.keyColor || commMeta?.accent || "";
+  const commBase = commMeta?.baseColor || "";
+  const commPinned = commMeta?.pinnedColor || "";
+  const commStyleParts = [];
+  if (/^#[0-9a-f]{6}$/i.test(commKey)) commStyleParts.push(`--comm-key:${commKey}`);
+  if (/^#[0-9a-f]{6}$/i.test(commBase)) commStyleParts.push(`--comm-base:${commBase}`);
+  if (/^#[0-9a-f]{6}$/i.test(commPinned)) commStyleParts.push(`--comm-pinned:${commPinned}`);
+  const commCardClass = commStyleParts.length ? "has-comm-card-theme" : "";
+  const commCardStyle = commStyleParts.length ? `style="${commStyleParts.join(";")}"` : "";
+
+  return `<article class="post-card journal-entry ${post.isPinned ? "is-pinned-entry" : ""} ${commCardClass}" ${commCardStyle} data-post-id="${post.id}">
     <header><span class="journal-source">${commBadge || "RE:SEARCH"} <span> / </span> ${escapeHTML(post.topic || "Thảo luận")}</span>${post.isPinned ? '<span class="journal-pin">📌 Ghim bởi Ban điều hành</span>' : ""}</header>
     <div class="journal-byline">
       ${renderAvatarWithFrame(post.initials, post.streakTier, post.anonymous, post.authorRole, post.namecardFrame, ncAttr, "avatar-sm")}
@@ -3961,7 +3972,7 @@ function renderHome() {
     };
     const empty = "<li>Chưa có đóng góp gần đây.</li>";
     globalRecent.innerHTML = topRecent.map(contributionRow).join("") || empty;
-    $("#dialogRecentContributions").innerHTML = allContributions.map(dialogContributionRow).join("") || empty;
+    $("#dialogRecentContributions").innerHTML = allContributions.slice(0, 30).map(dialogContributionRow).join("") || empty;
   }
 }
 function renderDocuments() {
@@ -31109,6 +31120,20 @@ function renderFeedMiniLeaderboard(data) {
     }
     if (!top3.length) {
       listEl.innerHTML = `<p class="feed-ranking-empty">Chưa có dữ liệu cho bảng này.</p>`;
+    } else if (typeof buildArenaLeaderboardRowHtml === "function") {
+      const cfg = HOME_LB_CATEGORIES[active.key] || HOME_LB_CATEGORIES.contributions;
+      const opts = {
+        isHomeLb: true,
+        category: active.key,
+        scoreIconHtml: cfg.scoreIconHtml,
+        unit: cfg.unit,
+        useLikesCount: active.key === "likes",
+      };
+      listEl.innerHTML = top3.map((u, idx) => {
+        const rowUser = { ...u, rank: u.rank || (idx + 1), userId: u.userId || u.id, id: u.id || u.userId };
+        const isCurrent = Boolean(typeof session !== "undefined" && session && Number(session.id) === Number(rowUser.userId));
+        return buildArenaLeaderboardRowHtml(rowUser, isCurrent, opts);
+      }).join("");
     } else {
       listEl.innerHTML = top3.map((u, idx) => {
         const rank = u.rank || (idx + 1);
@@ -31127,7 +31152,7 @@ function renderFeedMiniLeaderboard(data) {
         </div>`;
       }).join("");
     }
-    if (hintEl) hintEl.textContent = `${(feedMiniLbBoardIndex % boards.length) + 1}/${boards.length} · Đổi mỗi 15s`;
+    if (hintEl) hintEl.textContent = "";
   };
 
   if (!card.dataset.boundMiniLb) {

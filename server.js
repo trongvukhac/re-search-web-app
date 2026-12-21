@@ -3204,7 +3204,10 @@ function serializePost(row, viewer, preloadedDocs) {
     name: row.comm_name || row.community_name || "",
     slug: row.comm_slug || row.community_slug || "",
     avatar: row.comm_avatar || row.community_avatar || "👥",
-    privacy: row.comm_privacy || row.community_privacy || "public"
+    privacy: row.comm_privacy || row.community_privacy || "public",
+    keyColor: row.comm_accent_color || "",
+    baseColor: row.comm_base_color || "",
+    pinnedColor: row.comm_pinned_color || ""
   } : null;
 
   return {
@@ -3290,7 +3293,7 @@ function listPosts(viewer, search = "", communityFilter = null, page = null) {
       `SELECT p.*,
               u.display_name, u.avatar, u.role, u.namecard_frame,
               doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
-              comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
+              comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy, comm.accent_color as comm_accent_color, comm.base_color as comm_base_color, comm.pinned_color as comm_pinned_color,
               (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
               (SELECT count(*) FROM responses r WHERE r.post_id=p.id AND r.status='visible') response_count,
               (SELECT count(*) FROM votes v JOIN users vu ON vu.id=v.user_id WHERE v.target_type='post' AND v.target_id=p.id AND v.vote_value > 0 AND vu.role='lecturer') lecturer_recommended
@@ -6738,7 +6741,7 @@ async function api(request, response, url) {
         `SELECT p.*,
                 u.display_name,u.avatar,u.role,u.namecard_frame,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
-                comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
+                comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy, comm.accent_color as comm_accent_color, comm.base_color as comm_base_color, comm.pinned_color as comm_pinned_color,
                 (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
                 (SELECT count(*) FROM responses r WHERE r.post_id=p.id AND (r.status='visible' OR (r.status='hidden' AND ?=1))) response_count,
                 (SELECT count(*) FROM votes v JOIN users vu ON vu.id=v.user_id WHERE v.target_type='post' AND v.target_id=p.id AND v.vote_value > 0 AND vu.role='lecturer') lecturer_recommended,

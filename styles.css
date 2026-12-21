@@ -49418,7 +49418,7 @@ body:has(:is(#home,#communities,#forum,#postDetail).active-page) {
   gap: 20px;
   padding: clamp(20px,4vw,50px);
   border-radius: 18px;
-  background: linear-gradient(90deg,#102f25f5,#123d30a6),url("/covers/khu-rung-tri-thuc.webp") center/cover;
+  background: linear-gradient(95deg, rgba(10, 18, 42, 0.88), rgba(16, 29, 66, 0.45)), url("/covers/tinh-tu-sao-troi.webp") center/cover;
 }
 #communities .forum-heading h1 { color: white; max-width: 16ch; }
 #communities .forum-heading em { color: #dbe7d7; }
@@ -49820,6 +49820,173 @@ body:not(.stack-compact) #stackHead {justify-content:flex-start;padding-inline:8
 .detail-comm-head strong { display: block; font-size: 14.5px; }
 .detail-comm-head small { display: block; font-size: 12px; color: var(--muted); }
 .detail-comm-meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+#arena .arena-hero-banner {
+  box-shadow: none !important;
+}
+#home .home-grid {
+  grid-template-columns: minmax(0, 1fr) 340px !important;
+  gap: 20px;
+}
+#home #feedRail {
+  width: 340px;
+  min-width: 340px;
+  max-width: 340px;
+}
+@media (max-width: 800px) {
+  #home .home-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  #home #feedRail { width: 100%; min-width: 0; max-width: none; }
+}
+#home #bannerStackCard,
+.banner-stack-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  aspect-ratio: 16 / 9 !important;
+  height: auto !important;
+  box-shadow: none !important;
+}
+#feedTopicsModal {
+  width: min(94vw, 560px);
+  padding: 0 !important;
+  overflow: hidden;
+}
+#feedTopicsModal > form {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+#feedTopicsModal > form h2 { margin: 0; font-size: 17px; }
+#feedTopicsModal > form button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-hover);
+  color: var(--ink);
+  font-size: 18px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+#feedTopicsModal #dialogTopicCloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 20px 22px;
+  margin: 0;
+  max-height: 65dvh;
+  overflow-y: auto;
+}
+#feedTopicsModal #dialogTopicCloud .topic {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-hover);
+  color: var(--ink);
+  font: 600 13px/1.3 var(--sans);
+  cursor: pointer;
+}
+#feedTopicsModal #dialogTopicCloud .topic:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+#home #feedRankingCard.feed-ranking-card {
+  background-color: var(--card-bg, #ffffff);
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(255,255,255,0.92)), url('/public/assets/lb-bg-desktop-light.webp');
+  background-size: cover;
+  background-position: center bottom;
+}
+:is([data-theme="dark"], body.dark-theme, html.dark-theme) #home #feedRankingCard.feed-ranking-card {
+  background-color: #0d151c;
+  background-image: linear-gradient(180deg, rgba(13,21,28,0.76), rgba(13,21,28,0.92)), url('/public/assets/lb-bg-desktop-dark.webp');
+}
+#feedRankingList .comp-lb-row {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 12px;
+  min-height: 0;
+}
+#feedRankingList .comp-lb-row .lb-rank-badge {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+#feedRankingList .comp-lb-row.rank-1 .lb-rank-badge { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+#feedRankingList .comp-lb-row.rank-2 .lb-rank-badge { background: #94a3b8; color: #fff; border-color: #94a3b8; }
+#feedRankingList .comp-lb-row.rank-3 .lb-rank-badge { background: #b45309; color: #fff; border-color: #b45309; }
+#feedRankingList .comp-lb-row .lb-name-text { font-size: 12.5px; }
+#feedRankingList .comp-lb-row .lb-score-val { font-size: 12px; }
+#homePostList .journal-entry.has-comm-card-theme {
+  border-left: 4px solid var(--comm-key, var(--primary));
+  background: color-mix(in srgb, var(--comm-base, var(--surface-card)) 24%, var(--journal-card));
+}
+#homePostList .journal-entry.has-comm-card-theme .post-comm-tag {
+  border-color: color-mix(in srgb, var(--comm-key, var(--primary)) 40%, var(--line));
+  background: color-mix(in srgb, var(--comm-key, var(--primary)) 12%, var(--surface-card));
+  color: var(--comm-key, var(--primary));
+}
+#homePostList .journal-entry.has-comm-card-theme.is-pinned-entry {
+  border-left-color: var(--comm-pinned, var(--comm-key, #d97706));
+}
+#sideNavigation .stack-scroll button,
+#sideNavigation #stackTools > button,
+#sideNavigation #stackActions button,
+#sideNavigation #stackAdd {
+  transition: background-color .18s ease, color .18s ease, transform .15s ease;
+}
+#sideNavigation .stack-scroll button:hover,
+#sideNavigation #stackTools > button:hover,
+#sideNavigation #stackActions button:hover {
+  transform: translateY(-1px);
+}
+body.has-stack.stack-compact #sideNavigation {
+  align-items: center;
+  padding-inline: 8px;
+}
+body.has-stack.stack-compact #sideNavigation .stack-scroll {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+body.has-stack.stack-compact #sideNavigation .stack-scroll button {
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  margin: 0 auto 4px;
+  padding: 0;
+  border-radius: 12px;
+  justify-content: center;
+}
+body.has-stack.stack-compact #sideNavigation #stackTools {
+  width: 46px;
+  padding: 5px;
+  gap: 6px;
+  border-radius: 14px;
+  align-items: center;
+}
+body.has-stack.stack-compact #sideNavigation #stackTools > button,
+body.has-stack.stack-compact #sideNavigation #stackAdd,
+body.has-stack.stack-compact #sideNavigation #stackActions button {
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 11px;
+  padding: 0;
+  justify-content: center;
+}
+body.has-stack.stack-compact #sideNavigation #stackAdd[aria-expanded=true] + #stackActions {
+  padding: 6px;
+  border-radius: 14px;
+  gap: 6px;
+}
 
 /* Unified narrow side margins & top spacing across all feature pages */
 :is(#home, #communities, #forum, #documents, #arena, #handbook, #account, #rankings, #postDetail, #christmasTreePage:not(.is-stage-fullscreen)).page.active-page,
