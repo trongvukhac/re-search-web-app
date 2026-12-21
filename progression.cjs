@@ -1,4 +1,11 @@
-const enabled = process.argv.includes("--trial");
+const trial = process.argv.includes("--trial");
+const enabled = true;
+function existingMember(db, uid) {
+  return Boolean(db.prepare("SELECT 1 FROM progression_existing_users WHERE user_id=? UNION ALL SELECT 1 FROM users WHERE id=? AND role='admin'").get(uid,uid));
+}
+function handbookOpen(db, uid) {
+  return existingMember(db, uid) || has(db, uid, "intro:explore");
+}
 const day = (now = Date.now()) => new Date(now + 25200000).toISOString().slice(0, 10);
 const rate = 5;
 const cap = 15;
@@ -116,6 +123,49 @@ function atomic(db, fn) {
     throw e;
   }
 }
+function rolloutAccess(db, uid) {
+  return db.prepare("SELECT streak, expires_at AS until FROM progression_grace WHERE user_id=? AND expires_at>?").get(uid, Date.now());
+}
+function hasPerk(db, uid, level, oldDays) {
+  return totals(db,uid).level >= level || rolloutAccess(db,uid)?.streak >= oldDays;
+}
+function captureAccess(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS progression_grace(
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      streak INTEGER NOT NULL, expires_at INTEGER NOT NULL
+    );
+  `);
+  if (db.prepare("SELECT 1 FROM kv_store WHERE key='progression_grace_v1'").get()) return;
+  const until = Date.now() + 30 * 86400000;
+  db.prepare(`
+    INSERT OR IGNORE INTO user_limited_items(user_id,item_type,item_id,expires_at)
+    SELECT id,'frame','leaves',? FROM users WHERE namecard_frame='leaves'
+    UNION ALL SELECT id,'cover',cover_image,? FROM users WHERE cover_image IN (SELECT value FROM json_each(?))
+    UNION ALL SELECT id,'custom_cover','custom_upload',? FROM users
+      WHERE cover_image LIKE 'data:image/%' OR cover_image LIKE '/api/namecard-cover/%' OR cover_image LIKE 'http%'
+  `).run(new Date(until).toISOString(),new Date(until).toISOString(),
+    JSON.stringify(["khu_rung_tri_thuc",...Object.values(covers).map(([id]) => id)]),new Date(until).toISOString());
+  const today = day();
+  const rows = db.prepare(`
+    WITH days AS (
+      SELECT user_id,activity_date AS d FROM activity_days WHERE activity_date<=?
+      UNION SELECT user_id,restored_date FROM streak_restores WHERE restored_date<=?
+    ), ranked AS (
+      SELECT user_id, julianday(max(d) OVER (PARTITION BY user_id))-julianday(d) AS gap,
+        row_number() OVER (PARTITION BY user_id ORDER BY d DESC)-1 AS pos,
+        max(d) OVER (PARTITION BY user_id) AS last_day FROM days
+    ), counts AS (
+      SELECT user_id,count(*) AS streak FROM ranked WHERE gap=pos AND last_day>=date(?,'-1 day') GROUP BY user_id
+    )
+    SELECT u.user_id,coalesce(s.custom_streak,c.streak,0) AS streak
+    FROM progression_existing_users u LEFT JOIN counts c USING(user_id)
+    LEFT JOIN user_streak_shields s USING(user_id)
+  `).all(today,today,today);
+  const insert = db.prepare("INSERT INTO progression_grace VALUES(?,?,?)");
+  for (const row of rows) insert.run(row.user_id,row.streak,until);
+  db.prepare("INSERT INTO kv_store(key,value) VALUES('progression_grace_v1',?)").run(String(until));
+}
 function init(db) {
   return atomic(db, () => {
     const old = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='reward_log'").get();
@@ -129,6 +179,14 @@ function init(db) {
     )
       db.exec("ALTER TABLE streak_shield_logs ADD COLUMN item_key TEXT");
     db.exec(`
+    CREATE TABLE IF NOT EXISTS progression_existing_users(
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+    );
+    INSERT OR IGNORE INTO progression_existing_users(user_id)
+      SELECT id FROM users WHERE NOT EXISTS (
+        SELECT 1 FROM kv_store WHERE key='progression_rollout_v1'
+      );
+    INSERT OR IGNORE INTO kv_store(key,value) VALUES('progression_rollout_v1',CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS reward_log(
       id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       source TEXT NOT NULL, label TEXT NOT NULL, day TEXT NOT NULL, xp INTEGER NOT NULL,
@@ -200,6 +258,7 @@ function init(db) {
     UPDATE admin_gift_claims SET item_key = replace(item_key,'double_pts_', 'double_rp_')
       WHERE item_key GLOB 'double_pts_[123]' AND claimed_at IS NULL;
   `);
+    captureAccess(db);
   });
 }
 function shieldEvent(db, uid, key, change, balance, reason) {
@@ -268,7 +327,7 @@ function credit(db, uid, source, label, xp, rp, double = false) {
         db.prepare("INSERT INTO user_chest_wallet(user_id,keys_count) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET keys_count=keys_count+excluded.keys_count").run(uid,reward.keys);
       }
     }
-    if (xp && totals(db,uid).level>=10) {
+    if (xp && !existingMember(db,uid) && totals(db,uid).level>=10) {
       db.prepare("INSERT OR IGNORE INTO trial_handbook_unlock SELECT ?, coalesce((SELECT max(id) FROM study_logs WHERE user_id=?),0), coalesce((SELECT max(id) FROM contribution_events WHERE user_id=?),0)").run(uid,uid,uid);
     }
     return true;
@@ -500,6 +559,8 @@ function snapshot(db, uid) {
       .get()?.id,
     uid,
     awards: db.prepare("SELECT a.level, r.rp FROM trial_level_awards a JOIN reward_log r ON r.user_id=a.user_id AND r.source='level:'||a.level WHERE a.user_id=? AND a.seen=0 ORDER BY a.level").all(uid).map(row => ({...levelReward(row.level),rp:row.rp})),
+    existingMember: existingMember(db, uid),
+    grace: rolloutAccess(db, uid),
     historyVersion: 2,
     ...totals(db, uid),
     ap: db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(uid).n,
@@ -537,6 +598,7 @@ function clock(db, uid, kind, running, reset = false) {
   return saved;
 }
 module.exports = {
+  trial, existingMember, handbookOpen, rolloutAccess, hasPerk,
   enabled,
   day,
   cap,

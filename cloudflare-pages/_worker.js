@@ -21,9 +21,19 @@ export default {
         init.body = request.body;
       }
 
-      return fetch(new Request(upstream, init));
+      const response = await fetch(new Request(upstream, init));
+      if (response.status === 101) return response;
+      const result = new Response(response.body, response);
+      result.headers.set("Cache-Control", "private, no-store");
+      return result;
     }
 
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    if (["/sw.js", "/web-build.json"].includes(incoming.pathname) || response.headers.get("content-type")?.includes("text/html")) {
+      const result = new Response(response.body, response);
+      result.headers.set("Cache-Control", "no-store");
+      return result;
+    }
+    return response;
   },
 };

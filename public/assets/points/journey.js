@@ -217,23 +217,19 @@
     if (level) name.insertAdjacentHTML("afterend", badge(level));
   }
   function xpLabel(current, needed) {
-    const next = data.xp - current + needed;
-    return fmt(data.xp) + (needed ? " / " + fmt(next) : "") + " XP";
-  }
-  function xpMarkup(current, needed) {
-    return xpLabel(current, needed).replace(/ XP$/, " " + icon("xp", 16));
+    return (needed ? fmt(current) + " / " + fmt(needed) : fmt(data.xp)) + " XP";
   }
   function xpTrack(current, needed, completed = false, level = data.level) {
     const [, , light, deep] = stones[ranks.findLastIndex(n => level >= n)];
     const colors = `--gem-base:${deep};--gem-light:${light}`;
-    if (!needed && !completed) return `<span class="rs-track rs-total-xp" style="${colors}"><i style="width:100%"></i><span class="rs-track-text">${xpMarkup(current,needed)}</span></span>`;
+    if (!needed && !completed) return `<span class="rs-track rs-total-xp" style="${colors}"><i style="width:100%"></i><span class="rs-track-text">${xpLabel(current,needed)}</span></span>`;
     const width = completed || !needed ? 100 : Math.min(100, Math.max(0,100 * current / needed));
     const text = completed ? "Đã hoàn thành" : xpLabel(current,needed);
-    const total = "Cấp " + level + " · " + fmt(current) + " / " + fmt(needed) + " XP";
-    return `<span class="rs-track" style="${colors}" role="progressbar" aria-label="Kinh nghiệm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(width)}" aria-valuetext="${text}" title="${total}"><i style="width:${width}%"${width ? "" : " hidden"}></i><span class="rs-track-text">${completed ? text : xpMarkup(current,needed)}</span></span>`;
+    const total = "Tổng XP tích lũy · " + fmt(data.xp);
+    return `<span class="rs-track" style="${colors}" role="progressbar" aria-label="Kinh nghiệm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(width)}" aria-valuetext="${text}" title="${total}"><i style="width:${width}%"${width ? "" : " hidden"}></i><span class="rs-track-text">${text}</span></span>`;
   }
   function todayXP() {
-    return data.todayXP == null ? "" : `<span class="rs-earned">Hôm nay <strong>+${fmt(data.todayXP)} ${icon("xp",16)}</strong></span>`;
+    return data.todayXP == null ? "" : `<span class="rs-earned">Hôm nay <strong>+${fmt(data.todayXP)} XP</strong></span>`;
   }
   function levelDial() {
     const {level,current,needed} = data;
@@ -259,7 +255,7 @@
         </svg>
         <span class="rs-dial-stone ${darkInk?"rs-ink":""}" data-sides="${sides}">${badge(level)}</span>
       </div>
-      <strong class="rs-dial-xp">${xpMarkup(current,needed)}</strong>${todayXP()}
+      <strong class="rs-dial-xp">${xpLabel(current,needed)}</strong>${todayXP()}
     </div>`;
   }
   function meter() {
@@ -458,7 +454,7 @@
     window.loadHandbookState?.(false);
   }
   function locked(route) {
-    if (!data) return false;
+    if (!data || data.existingMember) return false;
     if(route==="handbook")return data.level<10;
     const key={documents:"doc",study:"study",arena:"arena"}[route];
     const index=data.steps.findIndex(step=>step.key===key);
@@ -638,6 +634,9 @@
     badge,
     ranks,
     attachLevel,
+    get graceStreak() {
+      return data?.grace?.until > Date.now() ? data.grace.streak : 0;
+    },
     get level() {
       return data?.level;
     },

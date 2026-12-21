@@ -842,6 +842,7 @@ async function requestAPI(url, options = {}) {
     ...(options.headers || {}),
   };
   const response = await fetch(url, {
+    cache: "no-store",
     credentials: "same-origin",
     ...options,
     headers,
@@ -859,12 +860,38 @@ async function requestAPI(url, options = {}) {
 window.requestAPI = requestAPI;
 window.fetchJSON = requestAPI;
 
+const webBuild = document.querySelector('meta[name="rs-build"]')?.content;
+let checkingWebBuild = false;
+async function checkWebBuild() {
+  if (!webBuild || checkingWebBuild || document.hidden || isUpdatePromptShowing) return;
+  checkingWebBuild = true;
+  try {
+    const response = await fetch("/web-build.json", {cache:"no-store"});
+    if (!response.ok) return;
+    const {build} = await response.json();
+    if (/^[a-f0-9]{10}$/.test(build) && build !== webBuild) triggerAppUpdate(build, window.APP_VERSION);
+  } catch {} finally {
+    checkingWebBuild = false;
+  }
+}
+function reloadLatestWeb() {
+  const url = new URL(location.href);
+  url.searchParams.set("rs_refresh", String(Date.now()));
+  location.replace(url.href);
+}
+if (new URLSearchParams(location.search).has("rs_refresh")) {
+  const url = new URL(location.href);
+  url.searchParams.delete("rs_refresh");
+  history.replaceState(history.state, "", url.href);
+}
+window.addEventListener("pageshow", checkWebBuild);
 let clientAppBuildId = null;
 let targetUpdateVersion = null;
 let isUpdatePromptShowing = false;
 let lastVersionCheckTime = 0;
 
 function handleAppBuildVersion(serverBuildId, serverVersion) {
+  if (webBuild) return;
   if (serverVersion) {
     targetUpdateVersion = serverVersion;
   }
@@ -961,21 +988,22 @@ function triggerAppUpdate(newBuildId, newVersion) {
       <div style="font-weight: 700; color: #38bdf8; margin-bottom: 3px;">Cập nhật phiên bản v${displayVer}</div>
       <div style="font-size: 12px; color: #94a3b8; line-height: 1.4;">Tự động cập nhật sau <strong id="appUpdateSec" style="color: #fff; font-size: 13px;">${formatCountdown(countdown)}</strong> để nạp tính năng mới nhất...</div>
     </div>
-    <button type="button" class="button button-small" style="background: #0284c7; color: #fff; border:none; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap;" onclick="window.location.reload(true)">Làm mới ngay</button>
+    <button type="button" class="button button-small" style="background: #0284c7; color: #fff; border:none; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; white-space: nowrap;" onclick="reloadLatestWeb()">Làm mới ngay</button>
   `;
 
   const timer = setInterval(() => {
+    if (document.hidden || !navigator.onLine || isUserBusyWithCriticalTask() || /^#(study|arena|competition)/.test(location.hash)) return;
     countdown -= 1;
     const secEl = document.getElementById("appUpdateSec");
     if (secEl) secEl.textContent = formatCountdown(countdown);
     if (countdown <= 0) {
       clearInterval(timer);
-      window.location.reload(true);
+      reloadLatestWeb();
     }
   }, 1000);
 }
 
-window.APP_VERSION = "5.2.4";
+window.APP_VERSION = "5.3.2";
 
 function isVersionAfter(vCurrent, vTarget = "4.7.1") {
   if (!vCurrent) return false;
@@ -1103,6 +1131,7 @@ async function checkAppVersionInBackground() {
   const now = Date.now();
   if (now - lastVersionCheckTime < 45000) return;
   lastVersionCheckTime = now;
+  checkWebBuild();
   try {
     const res = await fetch("/api/app-version", { cache: "no-store", credentials: "same-origin" });
     const data = await res.json();
@@ -2261,7 +2290,7 @@ function applySession(user) {
   session = user || null;
   if (typeof window !== "undefined") {
     window.session = session;
-    if (!session) window.rsJourney?.update({trial:true});
+    if (!session) window.rsJourney?.update({authenticated:false});
     if (session && typeof window.loadHandbookState === "function") {
       setTimeout(() => window.loadHandbookState(true), 120);
     }
@@ -3779,7 +3808,28 @@ function renderHome() {
   if (typeof initHomeBannerStack === "function") initHomeBannerStack();
   if (typeof renderCurrentHomeLeaderboard === "function") renderCurrentHomeLeaderboard();
   else if (typeof loadAndRenderHomeLeaderboard === "function") loadAndRenderHomeLeaderboard();
-  if (!serverMode) $("#homePostList").innerHTML = posts.slice(0,5).map(postCard).join("");
+  const pool = (Array.isArray(window.allGlobalPosts) && window.allGlobalPosts.length > 0)
+    ? window.allGlobalPosts
+    : posts;
+  const visiblePosts = pool.filter((p) => p.status === "visible");
+  const unpinned = visiblePosts.filter((p) => !p.isPinned);
+  const homePosts = (unpinned.length > 0 ? unpinned : visiblePosts)
+    .sort((a, b) => (new Date(b.createdAt || 0) - new Date(a.createdAt || 0)) || (b.id - a.id))
+    .slice(0, 3);
+  const homeListEl = $("#homePostList");
+  if (homeListEl) {
+    if (homePosts.length === 0) {
+      homeListEl.innerHTML = `<div class="empty-state" style="padding: 24px; text-align: center; color: var(--muted, #64748b);">Chưa có thảo luận nào gần đây. Hãy là người đầu tiên đặt câu hỏi!</div>`;
+    } else {
+      homeListEl.innerHTML = homePosts.map(postCard).join("");
+      $$("#homePostList .post-card").forEach((el) =>
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("[data-namecard-user-id]") || e.target.closest(".post-tag")) return;
+          openDetail(Number(el.dataset.postId));
+        }),
+      );
+    }
+  }
   const topicsHtml = topics
     .map((t) => `<button class="topic" data-topic="${escapeHTML(t)}">${escapeHTML(t)}</button>`)
     .join("");
@@ -12458,9 +12508,9 @@ function rotateStudyQuote(animate = true) {
   }
 }
 
-function hasLevelPerk(level, streakEligible) {
+function hasLevelPerk(level, streakEligible, oldDays = {12:3,18:3,19:7,20:7,22:14,25:7,35:30}[level]) {
   if (!window.rsJourney) return streakEligible;
-  return ["admin","ta"].includes(session?.role) || Number(window.rsJourney.level || 1) >= level;
+  return ["admin","ta"].includes(session?.role) || Number(window.rsJourney.level || 1) >= level || window.rsJourney.graceStreak >= oldDays;
 }
 function getUserStudyStreak() {
   const curSession = session || (typeof window !== 'undefined' && window.session);
@@ -12602,7 +12652,7 @@ window.updateStudyStreakPerks = function () {
 
   const badgeMasterCustomLock = $("#badgeMasterCustomLock");
   if (badgeMasterCustomLock) {
-    if (hasLevelPerk(22, streak >= 50)) {
+    if (hasLevelPerk(22, streak >= 50, 50)) {
       badgeMasterCustomLock.style.display = "none";
     } else if (window.rsJourney) {
       badgeMasterCustomLock.textContent = "Cấp 22";
@@ -13076,7 +13126,7 @@ function renderStudyColorRoleSwatches() {
     cont.innerHTML = STUDY_SWATCH_PRESETS.map(s => {
       const isActive = (String(activeVal).toLowerCase() === s.color.toLowerCase());
       const isDefault = (s.color.toLowerCase() === '#10b981');
-      const isUnlocked = (isDefault || hasLevelPerk(22, streak >= 7));
+      const isUnlocked = (isDefault || hasLevelPerk(22, streak >= 7, 7));
       const clickAction = isUnlocked
         ? `updateStudyColorRole('${role}', '${s.color}')`
         : `notifyPerkLocked(7, 'Màu sắc đồng hồ')`;
@@ -13118,7 +13168,7 @@ window.updateStudyColorRole = function (role, colorHex) {
 
   if (!isDefault) {
     if (isPreset) {
-      if (!hasLevelPerk(22, streak >= 7)) {
+      if (!hasLevelPerk(22, streak >= 7, 7)) {
         notifyPerkLocked(7, "Màu sắc đồng hồ");
         return;
       }
@@ -17721,7 +17771,7 @@ function renderClockColorPicker() {
       const c = CLOCK_COLORS[idx];
       if (!c) return;
       const isSelected = (studySettings.clockColor || 'default') === c.id;
-      const isUnlocked = (c.id === 'default' || hasLevelPerk(22, streak >= 7));
+      const isUnlocked = (c.id === 'default' || hasLevelPerk(22, streak >= 7, 7));
       btn.classList.toggle("active", isSelected);
       btn.classList.toggle("locked", !isUnlocked);
       const clickAction = isUnlocked
@@ -17734,7 +17784,7 @@ function renderClockColorPicker() {
 
   cont.innerHTML = CLOCK_COLORS.map(c => {
     const isSelected = (studySettings.clockColor || 'default') === c.id;
-    const isUnlocked = (c.id === 'default' || hasLevelPerk(22, streak >= 7));
+    const isUnlocked = (c.id === 'default' || hasLevelPerk(22, streak >= 7, 7));
     const clickAction = isUnlocked
       ? `applyClockColor('${c.id}')`
       : `notifyPerkLocked(7, 'Màu sắc đồng hồ')`;
@@ -17749,7 +17799,7 @@ function applyClockColor(colorId) {
   const c = CLOCK_COLORS.find(x => x.id === colorId);
   if (!c) return;
   const streak = getUserStudyStreak();
-  if (c.id !== 'default' && !hasLevelPerk(22, streak >= 7)) {
+  if (c.id !== 'default' && !hasLevelPerk(22, streak >= 7, 7)) {
     notifyPerkLocked(7, "Màu sắc đồng hồ");
     return;
   }
@@ -18181,7 +18231,7 @@ function renderColorPalette() {
       const c = COLOR_AURAS[idx];
       if (!c) return;
       const isSelected = (studySettings.activeAura === c.id);
-      const isUnlocked = (idx === 0 || hasLevelPerk(22, streak >= 7));
+      const isUnlocked = (idx === 0 || hasLevelPerk(22, streak >= 7, 7));
       const reqDays = 7;
 
       btn.classList.toggle("active", isSelected);
@@ -18196,7 +18246,7 @@ function renderColorPalette() {
 
   cont.innerHTML = COLOR_AURAS.map((c, idx) => {
     const isSelected = (studySettings.activeAura === c.id);
-    const isUnlocked = (idx === 0 || hasLevelPerk(22, streak >= 7));
+    const isUnlocked = (idx === 0 || hasLevelPerk(22, streak >= 7, 7));
     const reqDays = 7;
 
     const clickAction = isUnlocked
@@ -18214,7 +18264,7 @@ function applyColorAura(auraId) {
   const c = idx !== -1 ? COLOR_AURAS[idx] : COLOR_AURAS[0];
   const streak = getUserStudyStreak();
 
-  if (idx !== 0 && !hasLevelPerk(22, streak >= 7)) {
+  if (idx !== 0 && !hasLevelPerk(22, streak >= 7, 7)) {
     notifyPerkLocked(7, `Phối màu ${c.name}`);
     return;
   }
@@ -31473,7 +31523,7 @@ function openCreateCommunityModal() {
   }
 
   const userStreak = Number(session.streak || 0);
-  const isEligible = session.role === "admin" || session.role === "ta" || hasLevelPerk(20, userStreak >= 50);
+  const isEligible = session.role === "admin" || session.role === "ta" || hasLevelPerk(20, userStreak >= 50, 50);
   if (!isEligible) {
     toast(window.rsJourney ? "Tạo cộng đồng mở ở cấp 20." : `Quyền tạo cộng đồng chỉ dành cho thành viên đạt chuỗi 50 ngày trở lên (Học giả uyên bác) hoặc Quản trị viên. Chuỗi hiện tại của bạn: ${userStreak} ngày.`);
     return;

@@ -10,20 +10,19 @@ const { APP_VERSION, FIND_CHANGELOG, changelogParameters, changelogText } = requ
 const { computeAppBuildId } = require("./scripts/app-build.cjs");
 const { sha, randomToken, hashPassword, verifyPassword } = require("./auth-secrets.cjs");
 const { COVER_PATH, TREE_PHOTO_PATH, mediaInfo, makeUploadStorage } = require("./upload-storage.cjs");
-
-const ROOT = __dirname;
 const progress = require("./progression.cjs");
-if (!progress.enabled && fs.existsSync(path.join(ROOT, ".env"))) {
+const ROOT = __dirname;
+const uploadStorage = makeUploadStorage(process.env.RESEARCH_UPLOAD_ORIGIN, process.env.RESEARCH_UPLOAD_TOKEN);
+if (fs.existsSync(path.join(ROOT, ".env"))) {
   try {
     process.loadEnvFile(path.join(ROOT, ".env"));
   } catch (err) {
     console.warn("Failed to load .env file:", err);
   }
 }
-const PORT = progress.enabled ? Number(process.env.RESEARCH_TRIAL_PORT || 3100) : Number(process.env.PORT || 3000);
-const DATABASE_DIR = progress.enabled ? (process.env.RESEARCH_TRIAL_DIR || path.join(ROOT,"scratch","progression-trial")) : process.env.RESEARCH_DB_DIR || path.join(ROOT, "data");
-const DATABASE_PATH = progress.enabled ? path.join(DATABASE_DIR,"trial.db") : process.env.RESEARCH_DB_PATH || path.join(DATABASE_DIR, "research.db");
-const uploadStorage = makeUploadStorage(process.env.RESEARCH_UPLOAD_ORIGIN, process.env.RESEARCH_UPLOAD_TOKEN);
+const PORT = progress.trial ? Number(process.env.RESEARCH_TRIAL_PORT || 3100) : Number(process.env.PORT || 3000);
+const DATABASE_DIR = progress.trial ? (process.env.RESEARCH_TRIAL_DIR || path.join(ROOT,"scratch","progression-trial")) : process.env.RESEARCH_DB_DIR || path.join(ROOT, "data");
+const DATABASE_PATH = progress.trial ? path.join(DATABASE_DIR,"trial.db") : process.env.RESEARCH_DB_PATH || path.join(DATABASE_DIR, "research.db");
 const SESSION_AGE_SECONDS = 60 * 60 * 24 * 14;
 
 function readAppBuildId() {
@@ -1973,7 +1972,7 @@ try {
 
 function isVanLangDomain(email) {
   const e = (email || "").trim().toLowerCase();
-  return (progress.enabled && e.endsWith("@trial.research.invalid")) || e.endsWith("@vanlanguni.vn") || e.endsWith("@vlu.edu.vn");
+  return (progress.trial && e.endsWith("@trial.research.invalid")) || e.endsWith("@vanlanguni.vn") || e.endsWith("@vlu.edu.vn");
 }
 
 function recordUserActivity(userId) {
@@ -2292,6 +2291,11 @@ function logShieldTransaction(userId, changeType, amount, balanceAfter, reason, 
   }
 }
 
+function levelShieldCapacity(userId) {
+  const previous = progress.rolloutAccess(db,userId)?.streak || 0;
+  return Math.max(progress.shieldCapacity(progress.totals(db,userId).level), handbook.getMaxShieldsForStreak(previous));
+}
+
 function calculateUserStreak(userId, todayDate, formatYMD) {
   if (!userId) {
     return {
@@ -2309,7 +2313,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
     const shieldRow = db.prepare("SELECT * FROM user_streak_shields WHERE user_id = ?").get(userId);
     if (shieldRow && shieldRow.custom_streak !== null && shieldRow.custom_streak !== undefined) {
       const s = Math.max(0, Number(shieldRow.custom_streak) || 0);
-      const maxSh = progress.enabled ? progress.shieldCapacity(progress.totals(db,userId).level) : handbook.getMaxShieldsForStreak(s);
+      const maxSh = progress.enabled ? levelShieldCapacity(userId) : handbook.getMaxShieldsForStreak(s);
       const synced = handbook.reconcileUserShields(db, userId, maxSh);
       return {
         streak: s,
@@ -2327,7 +2331,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
   }
 
   if (userId === 89) {
-    const maxSh = progress.enabled ? progress.shieldCapacity(progress.totals(db,userId).level) : handbook.getMaxShieldsForStreak(31);
+    const maxSh = progress.enabled ? levelShieldCapacity(userId) : handbook.getMaxShieldsForStreak(31);
     const synced = handbook.reconcileUserShields(db, userId, maxSh);
     return {
       streak: 31,
@@ -2342,7 +2346,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
 
   const uRow = db.prepare("SELECT role FROM users WHERE id = ?").get(userId);
   if (uRow && (uRow.role === "admin" || uRow.role === "ta")) {
-    const maxSh = progress.enabled ? progress.shieldCapacity(progress.totals(db,userId).level) : handbook.getMaxShieldsForStreak(52);
+    const maxSh = progress.enabled ? levelShieldCapacity(userId) : handbook.getMaxShieldsForStreak(52);
     const synced = handbook.reconcileUserShields(db, userId, maxSh);
     return {
       streak: 52,
@@ -2425,7 +2429,7 @@ function calculateUserStreak(userId, todayDate, formatYMD) {
     }
   }
 
-  const maxShields = progress.enabled ? progress.shieldCapacity(progress.totals(db,userId).level) : handbook.getMaxShieldsForStreak(currentStreak);
+  const maxShields = progress.enabled ? levelShieldCapacity(userId) : handbook.getMaxShieldsForStreak(currentStreak);
 
   const milestones = [
     { streak: 7, reward: 1 },
@@ -3352,7 +3356,7 @@ function bootstrapAdmin() {
   );
   console.log(`Đã tạo TA/Admin đầu tiên: ${email}`);
 }
-if (!progress.enabled) bootstrapAdmin();
+if (!progress.trial) bootstrapAdmin();
 else {
   progress.atomic(db,()=>{
     const email = "guide@research.invalid";
@@ -3894,11 +3898,30 @@ function getUserLimitedItemsStatus(userId) {
     const level = progress.totals(db,userId).level;
     const highestAward = db.prepare("SELECT max(level) AS level FROM trial_level_awards WHERE user_id=?").get(userId).level || 1;
     const graduate = progress.has(db,userId,"graduate");
-    const permanent = allowed => ({isUnlocked: allowed, isPermanent: allowed, isMaintaining: allowed});
-    res.frames.leaves = permanent(isPrivileged || graduate);
-    res.covers.khu_rung_tri_thuc = permanent(isPrivileged || graduate);
-    for (const [threshold,[id]] of Object.entries(progress.covers)) res.covers[id] = permanent(isPrivileged || Math.max(level,highestAward) >= Number(threshold));
-    res.canUploadCustomCover = isPrivileged || level >= 30;
+    const grace = progress.rolloutAccess(db,userId);
+    const access = (type, id, earned, oldDays) => {
+      const item = rowMap.get(type + ":" + id);
+      if (isPrivileged || earned || item?.expires_at?.startsWith("2099-")) {
+        return {isUnlocked:true, isPermanent:true, isMaintaining:true, remainingDays:9999};
+      }
+      const expiry = Date.parse(item?.expires_at) || 0;
+      const rollout = grace ? grace.until - 30 * 86400000 : 0;
+      const eligible = grace && (grace.streak >= oldDays || expiry > rollout);
+      const until = eligible ? Math.max(expiry, grace.until) : expiry;
+      const remainingDays = Math.max(0, Math.ceil((until - Date.now()) / 86400000));
+      return {isUnlocked:remainingDays > 0, remainingDays, isPermanent:false, isMaintaining:false,
+        expiresAt:until ? new Date(until).toISOString() : null};
+    };
+    res.frames.leaves = access("frame","leaves",graduate,3);
+    res.covers.khu_rung_tri_thuc = access("cover","khu_rung_tri_thuc",graduate,3);
+    for (const [threshold,[id]] of Object.entries(progress.covers)) {
+      const perk = STREAK_PERK_ITEMS.find(p => p.coverId === id);
+      res.covers[id] = access("cover",id,Math.max(level,highestAward) >= Number(threshold),perk.minStreak);
+    }
+    const upload = access("custom_cover","custom_upload",level >= 30,50);
+    res.canUploadCustomCover = upload.isUnlocked;
+    res.customCoverRemainingDays = upload.remainingDays;
+    res.customCoverMaintaining = upload.isPermanent;
   }
   res.canChangeCustomCover = res.canUploadCustomCover && coverRemainingMs === 0;
 
@@ -5114,12 +5137,32 @@ async function api(request, response, url) {
     const giftClaim = method==="POST" && /^\/api\/handbook\/gifts\/\d+\/claim$/.test(pathName);
     if(stepKey || (gatedHandbook && !giftClaim)){
       const viewer=sessionFrom(request);
-      if(viewer){
+      if(viewer && !progress.existingMember(db, viewer.id)){
         const index = progress.steps.findIndex(step=>step.key===stepKey);
         const locked = gatedHandbook ? !progress.has(db,viewer.id,"intro:explore") : !progress.has(db,viewer.id,"intro:"+stepKey) && progress.steps.slice(0,index).some(step=>!progress.has(db,viewer.id,"intro:"+step.key));
         if(locked)return error(response,403,gatedHandbook?"Sổ tay khám phá mở ở cấp 10.":"Tính năng mở khi đến nhiệm vụ tương ứng.");
       }
     }
+  }
+  if (progress.enabled && method==="POST" && pathName==="/api/trial/level-seen") {
+    const user = requireUser(request,response);
+    if (!user || !requireCsrf(request,response,user)) return;
+    const {level} = await readJSON(request);
+    db.prepare("UPDATE trial_level_awards SET seen=1 WHERE user_id=? AND level=?").run(user.id,Number(level));
+    return json(response,200,{ok:true});
+  }
+  if (progress.trial && method==="POST" && pathName==="/api/trial/start") {
+    if (request.headers["x-research-trial"]!=="start" || sessionFrom(request)) return error(response,403,"Không thể mở phiên thử nghiệm.");
+    const id = db.prepare("INSERT INTO users(email,password_hash,display_name,role,last_active_at) VALUES(?,?,?,?,?)")
+      .run(crypto.randomUUID()+"@trial.research.invalid",hashPassword(crypto.randomUUID()),"Nhà khám phá","student",Date.now()).lastInsertRowid;
+    createSession(response,id,request,true);
+    return json(response,201,{ok:true});
+  }
+  if (method === "GET" && pathName.endsWith("/thumb") && ANIMATED_COVER_ROUTE.test(pathName.slice(0, -6))) {
+    const asset = db.prepare("SELECT thumbnail FROM namecard_cover_media WHERE url=?").get(pathName.slice(0, -6));
+    if (!asset?.thumbnail) return error(response, 404, "Chưa có ảnh thu nhỏ. Vui lòng tải lại bìa.");
+    response.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400", "Content-Length": asset.thumbnail.length });
+    return response.end(asset.thumbnail);
   }
   if (progress.enabled && method==="POST" && pathName==="/api/trial/level-seen") {
     const user = requireUser(request,response);
@@ -5282,7 +5325,7 @@ async function api(request, response, url) {
     const origin = request.headers.origin;
     if (origin) {
       try {
-        if (new URL(origin).host !== request.headers.host) return error(response, 403, "Yêu cầu không hợp lệ.");
+        if (new URL(origin).host !== request.headers.host && origin !== "https://re-search-web-app.vercel.app") return error(response, 403, "Yêu cầu không hợp lệ.");
       } catch (_) { return error(response, 403, "Yêu cầu không hợp lệ."); }
     }
     const body = await readJSON(request, 1_800_000);
@@ -5951,7 +5994,7 @@ async function api(request, response, url) {
 
     const streakInfo = calculateUserStreak(user.id);
     const userStreak = Number(streakInfo.streak || 0);
-    const isEligible = user.role === "admin" || user.role === "ta" || (progress.enabled ? progress.totals(db,user.id).level >= 20 : userStreak >= 50);
+    const isEligible = user.role === "admin" || user.role === "ta" || (progress.enabled ? progress.hasPerk(db,user.id,20,50) : userStreak >= 50);
     if (!isEligible) {
       return error(response, 403, progress.enabled ? "Tạo cộng đồng mở ở cấp 20." : `Quyền tạo mới cộng đồng chỉ dành cho thành viên đạt chuỗi 50 ngày trở lên (Học giả uyên bác) hoặc Quản trị viên. Chuỗi hiện tại của bạn: ${userStreak} ngày.`);
     }
@@ -7629,11 +7672,10 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    const explorers = !progress.enabled ? [] : getCachedLeaderboardRows("alltime:levels", () => db.prepare(`
+    const explorers = getCachedLeaderboardRows("alltime:levels", () => db.prepare(`
       SELECT u.id, u.display_name displayName, u.avatar, u.role, u.cover_image coverImage, u.namecard_frame namecardFrame,
         sum(r.xp) xp, max(CASE WHEN r.xp>0 THEN r.id END) reached
-      FROM users u JOIN reward_log r ON r.user_id=u.id
-      WHERE u.id!=89 AND (u.role!='admin' OR u.id=2)
+      FROM users u JOIN reward_log r ON r.user_id=u.id WHERE u.id!=89
       GROUP BY u.id HAVING sum(r.xp)>0 ORDER BY xp DESC, reached ASC, u.id ASC
     `).all());
     const explorerEntry = (row,index) => {
@@ -11337,7 +11379,7 @@ async function api(request, response, url) {
     if (!user || !requireCsrf(request, response, user)) return;
     try {
       const senderStreak = calculateUserStreak(user.id);
-      if ((progress.enabled ? progress.totals(db,user.id).level < 12 : (senderStreak.streak || 0) < 3) && !isAdmin(user)) {
+      if ((progress.enabled ? !progress.hasPerk(db,user.id,12,3) : (senderStreak.streak || 0) < 3) && !isAdmin(user)) {
         return error(response, 403, progress.enabled ? "Cổ vũ mở ở cấp 12." : "Cần đạt chuỗi hoạt động từ 3 ngày để mở khóa tính năng cổ vũ.");
       }
       const body = await readJSON(request);
@@ -14311,7 +14353,7 @@ function serveStatic(request, response, url) {
     "X-App-Build": APP_BUILD_ID,
     "X-App-Version": APP_VERSION,
   };
-  if (progress.enabled) {
+  if (progress.trial) {
     headers["Cache-Control"]="no-store";
   } else if (relative === "/sw.js") {
     headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
@@ -14392,7 +14434,7 @@ function serveStatic(request, response, url) {
 }
 const server = http.createServer(async (request, response) => {
   try {
-    if (progress.enabled && !["127.0.0.1","localhost","127.0.0.1:"+PORT,"localhost:"+PORT].includes(request.headers.host)) return error(response,403,"Chỉ dùng bản thử nghiệm trên máy cục bộ.");
+    if (progress.trial && !["127.0.0.1","localhost","127.0.0.1:"+PORT,"localhost:"+PORT].includes(request.headers.host)) return error(response,403,"Chỉ dùng bản thử nghiệm trên máy cục bộ.");
     const url = new URL(
       request.url,
       `http://${request.headers.host || "localhost"}`,
@@ -14481,7 +14523,7 @@ const server = http.createServer(async (request, response) => {
 
 function checkAndAwardWeeklyRewards() {
   try {
-    if (progress.enabled) progress.awardWeeklyActivity(db);
+    progress.awardWeeklyActivity(db);
   } catch (e) {
     console.error("Cronjob thưởng tuần lỗi:", e);
   }
@@ -14738,7 +14780,7 @@ setInterval(checkAndSendScheduledNotifications, 60000);
 setInterval(sweepExpiredUserDecorations, 60000);
 setInterval(cleanupExpiredTrash, 60 * 60 * 1000);
 
-const HOST = progress.enabled ? "127.0.0.1" : process.env.HOST || "0.0.0.0";
+const HOST = progress.trial ? "127.0.0.1" : process.env.HOST || "0.0.0.0";
 server.listen(PORT, HOST, () =>
   console.log(`RE:SEARCH đang chạy tại http://${HOST}:${PORT}`),
 );

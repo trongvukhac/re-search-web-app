@@ -1,73 +1,33 @@
-const CACHE_NAME = "research-pwa-v5.3.0";
-
-const PRECACHE_ASSETS = [
-  "/",
-  "/manifest.json",
-  "/styles.css",
-  "/public/assets/logo.png",
-  "/public/assets/logodark.png",
-  "/public/assets/favicon-light.png",
-  "/public/assets/favicon-dark.png",
-  "/public/assets/app-ios-192.png",
-  "/public/assets/app-ios-512.png"
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-        console.warn("[PWA SW] Precache warning:", err);
-      });
-    }).then(() => self.skipWaiting())
-  );
+const cacheName = "research-pwa-5.3.2-web";
+self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    await self.clients.claim();
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith("research-pwa-") && key !== cacheName).map(key => caches.delete(key)));
+  })());
 });
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener("fetch", (event) => {
+self.addEventListener("fetch", event => {
   const req = event.request;
   const url = new URL(req.url);
-
-  if (req.method !== "GET" || url.pathname.startsWith("/api/") || url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+  if (req.method !== "GET" || url.origin !== self.location.origin || req.headers.has("range")) return;
+  if (url.pathname === "/api" || url.pathname.startsWith("/api/") || url.pathname === "/web-build.json") {
+    event.respondWith(fetch(req, {cache:"no-store"}));
     return;
   }
-
-  if (req.mode === "navigate" || req.headers.get("accept")?.includes("text/html")) {
-    event.respondWith(
-      fetch(req)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match("/")))
-    );
-    return;
-  }
-
-  event.respondWith(
-    fetch(req)
-      .then((response) => {
-        if (response && response.status === 200 && req.url.startsWith("http")) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-        }
-        return response;
-      })
-      .catch(() => caches.match(req))
-  );
+  const page = req.mode === "navigate";
+  if (!page && !["script","style","image","font","manifest"].includes(req.destination)) return;
+  const shell = page && ["/","/index.html"].includes(url.pathname);
+  const key = shell ? "/" : req;
+  const network = fetch(req, page ? {cache:"no-store"} : {cache:"no-cache"});
+  event.waitUntil(network.then(response => {
+    if (!response.ok || response.redirected || (page && !shell)) return;
+    if (!page && /no-store|private/i.test(response.headers.get("cache-control") || "")) return;
+    const copy = response.clone();
+    return caches.open(cacheName).then(cache => cache.put(key, copy));
+  }).catch(() => {}));
+  event.respondWith(network.catch(async () => {
+    const cache = await caches.open(cacheName);
+    return await cache.match(key) || (page && await cache.match("/")) || Response.error();
+  }));
 });

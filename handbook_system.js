@@ -20,7 +20,7 @@ function getVNMSTimestamp() {
   return Date.now();
 }
 
-const DAILY_TASKS_CONFIG = progression.enabled ? [
+const DAILY_TASKS_CONFIG = [
   { key: "login", label: "Đăng nhập", energy: 5, points: 1, maxEnergyPerDay: 5, space: "chung" },
   { key: "light_streak", label: "Thắp sáng chuỗi", energy: 10, points: 1, maxEnergyPerDay: 10, space: "chung" },
   { key: "read_post", label: "Đọc bài đăng (1 phút)", energy: 10, points: 1, maxEnergyPerDay: 10, space: "dien_dan" },
@@ -30,16 +30,6 @@ const DAILY_TASKS_CONFIG = progression.enabled ? [
   { key: "study_25m", label: "Tự học 25 phút", energy: 35, points: 2, maxEnergyPerDay: 35, contribEventType: "study_session", space: "tu_hoc" },
   { key: "arena_play", label: "Tham gia 1 lượt thi đấu trường", energy: 20, points: 2, maxEnergyPerDay: 20, space: "chung" },
   { key: "active_60m", label: "Hoạt động 60 phút", energy: 65, points: 4, maxEnergyPerDay: 65, space: "chung" }
-] : [
-  { key: "login", label: "Đăng nhập", energy: 5, points: 0, maxEnergyPerDay: 5, maxPointsPerDay: 0, space: "chung" },
-  { key: "light_streak", label: "Thắp sáng chuỗi", energy: 10, points: 0, maxEnergyPerDay: 10, maxPointsPerDay: 0, space: "chung" },
-  { key: "read_post", label: "Đọc bài đăng (1 phút)", energy: 10, points: 0, maxEnergyPerDay: 10, maxPointsPerDay: 0, space: "dien_dan" },
-  { key: "read_doc", label: "Đọc tài liệu (1 phút)", energy: 10, points: 0, maxEnergyPerDay: 10, maxPointsPerDay: 0, space: "dien_dan" },
-  { key: "create_post", label: "Đăng bài thảo luận", energy: 35, points: 3, maxEnergyPerDay: 35, maxPointsPerDay: 6, contribEventType: "post_created", space: "dien_dan" },
-  { key: "reply_post", label: "Phản hồi bài đăng", energy: 30, points: 2, maxEnergyPerDay: 30, maxPointsPerDay: 4, contribEventType: "response_created", space: "dien_dan" },
-  { key: "study_25m", label: "Tự học 25 phút", energy: 35, points: 2, maxEnergyPerDay: 35, maxPointsPerDay: 2, contribEventType: "study_session", space: "tu_hoc" },
-  { key: "arena_play", label: "Tham gia 1 lượt thi đấu trường", energy: 20, points: 0, maxEnergyPerDay: 20, maxPointsPerDay: 0, space: "chung" },
-  { key: "active_60m", label: "Hoạt động 60 phút", energy: 65, points: 0, maxEnergyPerDay: 65, maxPointsPerDay: 0, space: "chung" }
 ];
 
 const onceDaily = new Set(["login","light_streak","read_post","read_doc"]);
@@ -153,7 +143,7 @@ function rerollSpecialQuestCycle(db, now = new Date()) {
 }
 
 function recordSpecialQuestProgress(db, userId, eventKey, amount = 1, referenceKey = "", eventDetails = null) {
-  if(progression.enabled && (!progression.has(db,userId,"intro:explore") || progression.totals(db,userId).level < 15)) return {ok:false};
+  if(progression.enabled && (!progression.handbookOpen(db,userId) || !progression.hasPerk(db,userId,15,0))) return {ok:false};
   db.exec("SAVEPOINT special_quest_progress_event");
   try {
     const result = recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount, referenceKey, eventDetails);
@@ -965,7 +955,7 @@ function getGuaranteeStatus(db, userId, wallet = null) {
 }
 
 function recordDailyTaskProgress(db, userId, actionKey, refId = null) {
-  if(progression.enabled && !progression.has(db,userId,"intro:explore")) return {ok:false,addedEnergy:0,addedPoints:0};
+  if(progression.enabled && !progression.handbookOpen(db,userId)) return {ok:false,addedEnergy:0,addedPoints:0};
   if (progression.enabled) return progression.atomic(db,()=>recordTask(db,userId,actionKey,refId));
   return recordTask(db,userId,actionKey,refId);
 }
@@ -988,8 +978,7 @@ function recordTask(db,userId,actionKey,refId) {
   if ((onceDaily.has(actionKey) && previous) || target <= previous || !Number.isSafeInteger(target)) return complete;
   const prefix = "daily:" + dateKey + ":" + actionKey;
   let addedPoints = 0;
-  if (!progression.enabled && previous) return complete;
-  if (progression.enabled) for (let n = previous + 1; n <= target; n++) {
+  for (let n = previous + 1; n <= target; n++) {
     const source = timed ? prefix + (n === 1 ? "" : ":" + n)
       : onceDaily.has(actionKey) ? prefix : prefix + ":ref:" + (refId || 0);
     const amount = cfg.contribEventType ? 0 : Math.min(cfg.points, Math.max(0, progression.cap - progression.todayAP(db,userId)));
@@ -999,7 +988,6 @@ function recordTask(db,userId,actionKey,refId) {
     }
     cur.count = n;
   }
-  if (!progression.enabled) cur.count = 1;
   const addedEnergy = previous ? 0 : cfg.energy;
   cur.energyEarned = (cur.energyEarned || 0) + addedEnergy;
   cur.pointsEarned = (cur.pointsEarned || 0) + addedPoints;
@@ -1634,10 +1622,10 @@ function handleHandbookApi(ctx) {
   if (method === "GET" && pathName === "/api/handbook/state") {
     const user = sessionFrom(request);
     if (!user) {
-      if(progression.enabled)return json(response,200,{authenticated:false,trial:true,locked:true});
+      if(progression.enabled)return json(response,200,{authenticated:false,trial:progression.trial,locked:true});
       return json(response, 200, {
         authenticated: false,
-        trial: progression.enabled || undefined,
+        trial: progression.trial || undefined,
         tasksConfig: DAILY_TASKS_CONFIG,
         totalEnergy: 0,
         energyTarget: 100,
@@ -1651,9 +1639,9 @@ function handleHandbookApi(ctx) {
       });
     }
 
-    if(progression.enabled && !progression.has(db,user.id,"intro:explore")){
+    if(progression.enabled && !progression.handbookOpen(db,user.id)){
       progression.settle(db,user.id,trialTools(db,user.id));
-      if(!progression.has(db,user.id,"intro:explore")) return json(response,200,{authenticated:true,trial:true,locked:true,keysCount:getOrCreateChestWallet(db,user.id).keys_count,inventory:getFormattedUserInventory(db,user.id),progression:progression.snapshot(db,user.id)});
+      if(!progression.handbookOpen(db,user.id)) return json(response,200,{authenticated:true,trial:progression.trial,locked:true,keysCount:getOrCreateChestWallet(db,user.id).keys_count,inventory:getFormattedUserInventory(db,user.id),progression:progression.snapshot(db,user.id)});
     }
     recordDailyTaskProgress(db, user.id, "login", 0);
 
@@ -1713,8 +1701,8 @@ function handleHandbookApi(ctx) {
     const contribMap = new Map(dailyContribRows.map(r => [r.event_type, Number(r.pts || 0)]));
 
     const activeMinsToday = Math.floor(Number(todayLog.active_seconds || 0) / 60);
-    const apLeft = !progression.enabled ? 0 : Math.max(0, progression.cap - progression.todayAP(db,user.id));
-    const xpLeft = !progression.enabled ? 0 : progression.xpAvailable(db,user.id);
+    const apLeft = Math.max(0, progression.cap - progression.todayAP(db,user.id));
+    const xpLeft = progression.xpAvailable(db,user.id);
     const tasks = DAILY_TASKS_CONFIG.map(cfg => {
       const t = tasksState[cfg.key] || { energyEarned: 0, pointsEarned: 0, count: 0 };
       const syncedPts = cfg.contribEventType
@@ -1731,12 +1719,11 @@ function handleHandbookApi(ctx) {
       return {
         ...cfg,
         label: hourly ? "Hoạt động " + progressText : cfg.label.replace(" (1 phút)", ""),
-        ...(progression.enabled ? {
         points: isEnergyDone && onceDaily.has(cfg.key) ? 0 : Math.min(cfg.points, apLeft),
         xp: isEnergyDone && onceDaily.has(cfg.key) ? 0 : Math.min(progression.tasks[cfg.key][0], xpLeft),
         rp: hourly ? Math.min(cfg.points,apLeft) * progression.rate : isEnergyDone && onceDaily.has(cfg.key) ? 0 : progression.tasks[cfg.key][1],
         hasRP: progression.tasks[cfg.key][1] > 0,
-        maxPointsPerDay:null} : {}),
+        maxPointsPerDay:null,
         energyEarned: t.energyEarned || 0,
         pointsEarned: syncedPts,
         count: t.count || 0,
@@ -1750,7 +1737,7 @@ function handleHandbookApi(ctx) {
     });
 
     let specialQuest = null;
-    if (!progression.enabled || progression.totals(db,user.id).level >= 15) {
+    if (!progression.enabled || progression.hasPerk(db,user.id,15,0)) {
     specialQuest = getSpecialQuestCycle(db);
     db.prepare("INSERT OR IGNORE INTO user_special_quest_progress(user_id,cycle_key) VALUES(?,?)").run(user.id, specialQuest.cycle_key);
     let specialProgress = db.prepare("SELECT progress,completed_at,reward_claimed_at FROM user_special_quest_progress WHERE user_id=? AND cycle_key=?").get(user.id, specialQuest.cycle_key);
@@ -1867,7 +1854,7 @@ function handleHandbookApi(ctx) {
       const refId = Number(body.refId) || 0;
 
       const dateKey = getVNDateKey();
-      if(progression.enabled && !progression.has(db,user.id,"intro:explore")){
+      if(progression.enabled && !progression.handbookOpen(db,user.id)){
         const key=eventAction.split("_")[1];
         if(!["start_post","read_post","start_doc","read_doc"].includes(eventAction))return error(response,403,"Sổ tay mở ở cấp 10.");
         const clockKey=key+":"+refId;
@@ -1913,6 +1900,7 @@ function handleHandbookApi(ctx) {
 
       if (eventAction === "read_post" || eventAction === "read_doc") {
         if (progression.enabled && progression.elapsed(db,user.id,eventAction.slice(5)+":"+refId) < 60000) return error(response,400,"Bạn cần đọc đủ một phút.");
+        if (progression.enabled && eventAction === "read_post") progression.discover(db, user.id, "post");
         const resTask = recordDailyTaskProgress(db, user.id, eventAction, refId);
         if (resTask.addedEnergy > 0) updates.push(resTask);
       }

@@ -602,7 +602,7 @@
         window.rsJourney?.update(res);
         window.handbookUnlockedStudyBackgrounds = res.unlockedStudyBackgrounds || [];
         window.handbookStudyWallpaperCatalog = res.studyBackgroundsCatalog || [];
-        if(window.rsJourney && (!res.authenticated || res.locked || res.progression?.level<10)){
+        if(window.rsJourney && (!res.authenticated || res.locked)){
           document.getElementById("hbFloatingTracker")?.remove();
           hbState.visibleSecondsAcc=0;
           return res;
@@ -1781,9 +1781,9 @@
       stage.dataset.tier = "common";
       render(`<div class="loot-title" aria-live="polite">Thường</div>
         <button class="loot-tap" type="button" aria-label="Chạm để mở rương">
-          ${SVG_ICONS.chest(250)}
+          ${lootIcon(250)}
           <span class="loot-steps" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="loot-hint">×${count} · ${count===10?9:1} ${SVG_ICONS.key(24)}<span class="loot-sr">chìa khóa</span></span>
+          <span class="loot-hint">×${count} · ${count===10?9:1} ${lootIcon(24,true)}<span class="loot-sr">chìa khóa</span></span>
         </button>`, "Đóng", () => dlg.close());
       const btn = stage.querySelector(".loot-tap");
       const hint = btn.querySelector(".loot-hint");
