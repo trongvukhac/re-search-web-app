@@ -1,6 +1,12 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
+  ["5.4.0", [
+    "Bảng tin nâng cấp thanh đăng bài kiểu Facebook với câu gợi ý theo khung giờ, nút Tài liệu và Sự kiện cây thông; bổ sung nút Quay lại đầu trang từ đợt bài thứ 2 và tối ưu BXH mini.",
+    "Ra mắt trang đăng bài riêng /submit kiểu Reddit 2 cột: chọn cộng đồng qua modal, gắn tối đa 3 chủ đề, lưu bản nháp và xem nội quy cộng đồng trực tiếp.",
+    "Làm mới quy trình tạo cộng đồng 4 bước (tách riêng 12 chủ đề cộng đồng có cơ chế duyệt), trình chỉnh màu Hue/Saturation/Hex, thư viện & tải ảnh bìa (Cấp 60+), và trang Mod Tools 3 cột quản lý Thông tin chung, Hướng dẫn cộng đồng, Quyền riêng tư/hiển thị, Nội quy và Thành viên.",
+    "Trang cá nhân bổ sung Bộ sưu tập trang trí, sửa lỗi hiển thị Bài đăng của tôi, Bài đăng đã lưu và Kho tài liệu."
+  ].join("\n")],
   ["5.3.4", [
     "Ra mắt giao diện mới cho toàn bộ người dùng: Bảng tin 2 cột, Năng động hôm nay dạng đồng hồ checkpoint (25/50/100 và số phiên tự học), BXH mini Top 3 luân phiên mỗi 15 giây.",
     "Cộng đồng nâng cấp theo cấu trúc Reddit: lưới 3 cột, Giới thiệu/Nội quy/Ban điều hành, tùy chỉnh bộ màu trực quan và tải ảnh bìa từ thiết bị (mở khóa ở Cấp 60).",

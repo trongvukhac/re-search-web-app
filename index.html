@@ -129,7 +129,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.3.4" />
+  <link rel="stylesheet" href="styles.css?v=5.4.0" />
   <link rel="stylesheet" href="handbook.css?v=5.3.3-chest4" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="stylesheet" href="/public/assets/christmas-welcome.css?v=2" />
@@ -1342,17 +1342,7 @@
                     <span id="commMembersBtnText">Thành viên</span>
                   </button>
 
-                  <button type="button" class="button button-outline button-sm btn-comm-action" id="btnCommRulesHero"
-                    onclick="openCommunityRulesModal()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                      <polyline points="14 2 14 8 20 8"></polyline>
-                      <line x1="16" y1="13" x2="8" y2="13"></line>
-                      <line x1="16" y1="17" x2="8" y2="17"></line>
-                      <polyline points="10 9 9 9 8 9"></polyline>
-                    </svg>
-                    <span>Nội quy</span>
-                  </button>
+
                 </div>
 
                 <div class="comm-hero-right-actions">
@@ -1555,29 +1545,30 @@
             <span class="comm-mod-avatar" id="commModAvatar">📚</span>
             <div class="comm-mod-slug-wrap">
               <strong id="commModSlug">re/cong-dong</strong>
-              <span>Công cụ quản lý (Mod Tools)</span>
+              <span>Ban điều hành</span>
             </div>
           </div>
 
           <div class="comm-mod-nav-group">
             <p class="comm-mod-nav-label">THÔNG TIN</p>
-            <button type="button" class="comm-mod-nav-item active" data-mod-tab="general" onclick="switchCommModTab('general')">
+            <button type="button" class="comm-mod-nav-item active" data-mod-tab="general" onclick="switchCommModTab('general')"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h16v16H4z M8 9h8M8 14h5"/></svg>
               <span>Thông tin chung</span>
             </button>
-            <button type="button" class="comm-mod-nav-item" data-mod-tab="privacy" onclick="switchCommModTab('privacy')">
+            <button type="button" class="comm-mod-nav-item" data-mod-tab="privacy" onclick="switchCommModTab('privacy')"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10h14v11H5z M8 10V7a4 4 0 018 0v3"/></svg>
               <span>Quyền riêng tư</span>
             </button>
           </div>
 
           <div class="comm-mod-nav-group">
             <p class="comm-mod-nav-label">QUẢN LÝ</p>
-            <button type="button" class="comm-mod-nav-item" data-mod-tab="rules" onclick="switchCommModTab('rules')">
+            <button type="button" class="comm-mod-nav-item" data-mod-tab="rules" onclick="switchCommModTab('rules')"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h14v18H5z M9 8h6M9 12h6M9 16h4"/></svg>
               <span>Nội quy cộng đồng</span>
             </button>
-            <button type="button" class="comm-mod-nav-item" data-mod-tab="members" onclick="switchCommModTab('members')">
+            <button type="button" class="comm-mod-nav-item" data-mod-tab="members" onclick="switchCommModTab('members')"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M15 20v-2a6 6 0 00-12 0v2 M13 7a4 4 0 11-8 0 4 4 0 018 0M16 4q6 3 0 6M17 13q5 1 4 7"/></svg>
               <span>Thành viên</span>
             </button>
           </div>
+          <button class="comm-mod-back" onclick="shareCommunityLink()">Sao chép đường dẫn ↗</button>
         </aside>
 
         <!-- CỘT GIỮA: NỘI DUNG QUẢN LÝ -->
@@ -1600,7 +1591,7 @@
               <div class="rcw-field">
                 <label for="modGeneralGuide">Hướng dẫn cộng đồng</label>
                 <textarea id="modGeneralGuide" rows="5" maxlength="3000" placeholder="Lời chào và hướng dẫn tổng quan khi thành viên tham gia cộng đồng..." oninput="renderCommModPreview()"></textarea>
-                <small>Phân tách riêng với Nội quy cộng đồng. Dùng để định hướng cách đặt câu hỏi và chia sẻ tài liệu.</small>
+                <small>Thành viên có thể mở hướng dẫn từ trang cộng đồng.</small>
               </div>
               <div class="comm-mod-save-row">
                 <button type="button" class="rcw-btn-primary" onclick="saveCommModGeneral()">Lưu thông tin chung</button>
@@ -1611,7 +1602,7 @@
           <!-- TAB 2: QUYỀN RIÊNG TƯ -->
           <div class="comm-mod-panel" id="commModPanelPrivacy" hidden>
             <div class="comm-mod-header">
-              <h1>Quyền riêng tư &amp; Hiển thị</h1>
+              <h1>Quyền riêng tư</h1>
               <p>Kiểm soát ai có thể xem, tham gia và tìm thấy cộng đồng của bạn.</p>
             </div>
             <div class="comm-mod-form">
@@ -1645,7 +1636,7 @@
               <label class="comm-mod-switch-row">
                 <div>
                   <strong>Hiển thị trên danh sách cộng đồng</strong>
-                  <span>Khi tắt, cộng đồng sẽ ẩn khỏi trang Khám phá Cộng đồng và chỉ có thể truy cập qua đường dẫn trực tiếp (re/slug).</span>
+                  <span>Khi tắt, người khác cần đường dẫn trực tiếp để tìm cộng đồng.</span>
                 </div>
                 <input type="checkbox" id="modPrivacyVisible" checked onchange="renderCommModPreview()" />
               </label>
@@ -1661,7 +1652,7 @@
             <div class="comm-mod-header comm-mod-header-row">
               <div>
                 <h1>Nội quy cộng đồng</h1>
-                <p>Thiết lập các quy tắc rõ ràng giúp giữ chất lượng thảo luận học thuật.</p>
+                <p>Chỉ ban điều hành xem được nội quy này.</p>
               </div>
               <button type="button" class="rcw-btn-primary" onclick="addCommModRule()">+ Thêm nội quy</button>
             </div>
@@ -1678,8 +1669,9 @@
               <p>Quản lý thành viên, phê duyệt yêu cầu tham gia, cấp quyền đăng bài và danh sách hạn chế.</p>
             </div>
             <div class="comm-mod-subtabs">
-              <button type="button" class="comm-mod-subtab active" data-members-sub="all" onclick="switchCommModMembersSub('all')">Thành viên &amp; Cấp quyền</button>
-              <button type="button" class="comm-mod-subtab" data-members-sub="restricted" onclick="switchCommModMembersSub('restricted')">Thành viên bị hạn chế</button>
+              <button type="button" class="comm-mod-subtab active" data-members-sub="all" onclick="switchCommModMembersSub('all')">Tất cả</button>
+              <button type="button" class="comm-mod-subtab" data-members-sub="staff" onclick="switchCommModMembersSub('staff')">Điều hành</button><button type="button" class="comm-mod-subtab" data-members-sub="pending" onclick="switchCommModMembersSub('pending')">Chờ duyệt</button>
+              <button type="button" class="comm-mod-subtab" data-members-sub="restricted" onclick="switchCommModMembersSub('restricted')">Hạn chế</button>
             </div>
             <div class="comm-mod-member-search">
               <input type="search" id="modMembersSearch" placeholder="Tìm thành viên theo tên..." oninput="renderCommModMembers()" />
@@ -10973,7 +10965,7 @@
   <script defer src="/public/assets/three.min.js"></script>
   <script defer src="/public/assets/globe3d.js?v=4"></script>
   <script src="/public/assets/snowglobe.js?v=5" defer></script>
-  <script src="app.js?v=5.3.4" defer></script>
+  <script src="app.js?v=5.4.0" defer></script>
   <script src="/public/assets/christmas-welcome.js?v=2" defer></script>
   <script src="handbook_ui.js?v=5.3.3-chest4" defer></script>
   <dialog id="christmasWelcome" aria-labelledby="christmasWelcomeTitle" aria-describedby="christmasWelcomeTime">

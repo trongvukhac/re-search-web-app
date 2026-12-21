@@ -1,4 +1,4 @@
-const cacheName = "research-pwa-5.3.4-web";
+const cacheName = "research-pwa-5.4.0-web";
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
