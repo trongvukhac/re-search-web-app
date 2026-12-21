@@ -3263,8 +3263,9 @@ function listPosts(viewer, search = "", communityFilter = null, page = null) {
   }
 
   if (page?.topic) {
-    commFilterSql += " AND p.topic=? AND p.id<>?";
-    params.push(page.topic,page.exclude);
+    const firstTopic = String(page.topic).split(",")[0].trim();
+    commFilterSql += " AND (p.topic = ? OR instr(', ' || p.topic || ', ', ', ' || ? || ', ') > 0) AND p.id<>?";
+    params.push(page.topic, firstTopic, page.exclude);
   }
   const privacySql = `
     AND (
@@ -6567,7 +6568,11 @@ async function api(request, response, url) {
     const viewer = sessionFrom(request);
     const searchQuery = url.searchParams.get("q") || "";
     const commFilter = url.searchParams.get("community") || url.searchParams.get("community_id") || url.searchParams.get("community_slug") || null;
-    const postList = listPosts(viewer, searchQuery, commFilter);
+    const mineOnly = url.searchParams.get("mine") === "1";
+    let postList = listPosts(viewer, searchQuery, commFilter);
+    if (mineOnly) {
+      postList = viewer ? postList.filter(p => p.authorId === viewer.id) : [];
+    }
     const statsRow = db.prepare(`
       SELECT 
         count(*) as totalPosts,
@@ -6597,8 +6602,12 @@ async function api(request, response, url) {
         429,
         "Bạn đã đăng quá nhiều bài thảo luận trong một giờ.",
       );
-    const { title, content, topic, isAnonymous, documentId, documentIds, communityId } = await readJSON(request);
+    const { title, content, topic, topics, isAnonymous, documentId, documentIds, communityId } = await readJSON(request);
     const allowedTopics = db.prepare("SELECT name FROM topics WHERE status = 'approved'").all().map(t => t.name);
+    const rawTopics = Array.isArray(topics)
+      ? topics
+      : (typeof topic === "string" ? topic.split(",").map(s => s.trim()).filter(Boolean) : []);
+    const uniqueTopics = [...new Set(rawTopics.map(t => String(t).trim()).filter(Boolean))];
     if (
       typeof title !== "string" ||
       title.trim().length < 12 ||
@@ -6606,9 +6615,12 @@ async function api(request, response, url) {
       typeof content !== "string" ||
       content.trim().length < 25 ||
       content.trim().length > 10000 ||
-      !allowedTopics.includes(topic)
+      uniqueTopics.length < 1 ||
+      uniqueTopics.length > 3 ||
+      uniqueTopics.some(t => !allowedTopics.includes(t))
     )
-      return error(response, 400, "Nội dung bài đăng chưa hợp lệ.");
+      return error(response, 400, "Nội dung bài đăng hoặc chủ đề chưa hợp lệ (chọn tối đa 3 chủ đề).");
+    const topicStr = uniqueTopics.join(", ");
     const anonymous = isAdmin(user) ? 0 : isAnonymous ? 1 : 0;
 
     let validCommId = null;
@@ -6659,7 +6671,7 @@ async function api(request, response, url) {
       .prepare(
         "INSERT INTO posts(author_id,title,content,topic,is_anonymous,document_id,community_id) VALUES (?,?,?,?,?,?,?)",
       )
-      .run(user.id, title.trim(), content.trim(), topic, anonymous, primaryDocId, validCommId);
+      .run(user.id, title.trim(), content.trim(), topicStr, anonymous, primaryDocId, validCommId);
     const newPostId = result.lastInsertRowid;
     if (validDocIds.length > 0) {
       const insertPd = db.prepare("INSERT OR IGNORE INTO post_documents(post_id, document_id, sort_order) VALUES (?, ?, ?)");
@@ -14393,7 +14405,7 @@ function serveStatic(request, response, url) {
   if (relative.includes("\0"))
     return error(response, 400, "Đường dẫn không hợp lệ.");
 
-  if ((url.pathname.startsWith("/re/") || url.pathname === "/re") && !path.extname(url.pathname)) {
+  if ((url.pathname === "/submit" || url.pathname.startsWith("/re/") || url.pathname === "/re") && !path.extname(url.pathname)) {
     relative = "/index.html";
   }
 

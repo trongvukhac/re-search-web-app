@@ -68,11 +68,11 @@ await writeFile(join(output, "config.json"), JSON.stringify({
       continue: true,
     },
     {
-      src: "^/(?:index\\.html|re(?:/[^.]*)?)?$",
+      src: "^/(?:index\\.html|submit|re(?:/[^.]*)?)?$",
       headers: { "Cache-Control": "no-store" },
       continue: true,
     },
     { handle: "filesystem" },
-    { src: "^/(?:re(?:/[^.]*)?)?$", dest: "/index.html" },
+    { src: "^/(?:submit|re(?:/[^.]*)?)?$", dest: "/index.html" },
   ],
 }, null, 2) + "\n");

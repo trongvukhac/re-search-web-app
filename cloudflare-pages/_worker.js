@@ -169,6 +169,14 @@ export default {
       }
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    if (
+      assetRes.status === 404 &&
+      isHtmlNav &&
+      (incoming.pathname === "/submit" || incoming.pathname === "/re" || incoming.pathname.startsWith("/re/"))
+    ) {
+      return env.ASSETS.fetch(new Request(new URL("/index.html", incoming.origin), request));
+    }
+    return assetRes;
   },
 };
