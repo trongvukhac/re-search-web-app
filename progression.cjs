@@ -42,12 +42,12 @@ const steps = [
 ].map(([key, label, route], i) => ({ key, label, route, xp: key==="arena"?85:key==="explore"?0:(i+1)*5 }));
 const gifts = [
   "50 RP",
-  "2 chìa khóa",
+  "2 chìa khóa, 1 vé hộp thường",
   "Thẻ x2 XP II",
   "100 RP",
   "Thẻ x2 RP II",
-  "3 chìa khóa",
-  "200 RP · 5 chìa khóa · 1 vật phẩm Tím",
+  "3 chìa khóa, 2 vé hộp thường",
+  "200 RP, 5 chìa khóa, 3 vé hộp thường, 1 vật phẩm Tím",
 ];
 const explorationQuiz = [
   ["Bạn có thể nhận thưởng hằng ngày khi đạt bao nhiêu năng lượng?", ["50", "100", "200"], 1],
@@ -71,16 +71,28 @@ const questions = {
 const benefits = {
   10: ["Sổ tay khám phá và nhiệm vụ hằng ngày"],
   12: ["Tương tác trong Phòng tự học"],
+  14: ["Đồng hồ tối giản (Phòng tự học)"],
   15: ["Nhiệm vụ đặc biệt"],
+  16: ["Mở khóa Tầng kệ 2 miễn phí"],
   18: ["Âm thanh môi trường"],
   19: ["Âm thanh phối âm"],
   20: ["Âm nhạc trong Phòng tự học", "Tạo cộng đồng"],
   22: ["Hình nền, toàn bộ phối màu và màu đồng hồ"],
+  23: ["Đồng hồ lá lật (Phòng tự học)"],
   25: ["Gắn nhãn công việc trong Phòng tự học"],
+  28: ["Mở khóa Tầng kệ 3 miễn phí"],
   30: ["Tải ảnh bìa cá nhân"],
+  32: ["Đồng hồ cơ học (Phòng tự học)"],
   35: ["Tải âm thanh cá nhân"],
-  40: ["Sức chứa 4 khiên"], 50: ["Sức chứa 5 khiên"], 60: ["Sức chứa 6 khiên"],
-  80: ["Sức chứa 7 khiên"], 100: ["Sức chứa 8 khiên"]
+  38: ["Đồng hồ kỹ thuật số (Phòng tự học)"],
+  40: ["Sức chứa 4 khiên"],
+  45: ["Mở khóa Tầng kệ 4 miễn phí"],
+  48: ["Đồng hồ cát (Phòng tự học)"],
+  50: ["Sức chứa 5 khiên"],
+  60: ["Sức chứa 6 khiên"],
+  65: ["Mở khóa Tầng kệ 5 miễn phí"],
+  80: ["Sức chứa 7 khiên"],
+  100: ["Sức chứa 8 khiên"]
 };
 const covers = {
   20: ["mua_anh_dao_no", "Mùa anh đào nở"], 30: ["vuong_quoc_mua_dong", "Vương quốc mùa đông"],
@@ -356,8 +368,10 @@ function hasActiveDoubleCard(db, uid, kind) {
 }
 function weekEarned(db, uid, kind, today = day()) {
   const offset = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7;
-  return db.prepare(`SELECT coalesce(sum(${kind}),0) n FROM reward_log
-    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND source NOT IN ('admin:level90','curve:v2') AND source NOT GLOB 'intro:*' AND source NOT GLOB 'achievement:*' AND source NOT GLOB 'level:*' AND source NOT GLOB 'welcome:*'`)
+  // Spending changes the wallet only. It never restores weekly RP allowance.
+  const earned = kind === "rp" ? "CASE WHEN rp > 0 AND source NOT GLOB 'adjust:*' THEN rp ELSE 0 END" : "xp";
+  return db.prepare(`SELECT coalesce(sum(${earned}),0) n FROM reward_log
+    WHERE user_id=? AND day BETWEEN date(?,?) AND ? AND source NOT IN ('admin:level90','curve:v2') AND source NOT GLOB 'intro:*' AND source NOT GLOB 'achievement:*' AND source NOT GLOB 'level:*' AND source NOT GLOB 'welcome:*' AND source NOT GLOB 'membership_daily:*' AND source NOT GLOB 'red_rp_convert:*' AND source NOT GLOB 'shelf:*' AND source NOT GLOB 'energy:*'`)
     .get(uid, today, "-" + offset + " days", today).n;
 }
 function xpAvailable(db, uid, today = day()) {
@@ -373,9 +387,9 @@ function credit(db, uid, source, label, xp, rp, double = false) {
   if (![xp, rp].every(Number.isSafeInteger) || xp < 0 || rp < 0) throw Error("Giá trị thưởng không hợp lệ");
   return atomic(db, () => {
     if (has(db, uid, source)) return false;
-    const isExempt = source.startsWith("intro:") || source.startsWith("achievement:") || source.startsWith("level:");
+    const isExempt = source.startsWith("membership_daily:") || source.startsWith("red_rp_convert:") || source.startsWith("intro:") || source.startsWith("achievement:") || source.startsWith("level:") || source.startsWith("onboard:");
     const available = xp && !isExempt ? xpAvailable(db, uid) : xp * 2;
-    const availRP = rp && !isExempt ? rpAvailable(db, uid) : rp * 2;
+    const availRP = rp && !isExempt && !source.startsWith("adjust:") ? rpAvailable(db, uid) : rp * 2;
     xp = Math.min(xp, available);
     rp = Math.min(rp, availRP);
     const bx = double ? bonus(db, uid, "xp", Math.min(xp, available - xp)) : 0;
@@ -516,7 +530,10 @@ function dailyGifts(db, uid, tools) {
     !credit(db, uid, "welcome:" + day(), "Ngày " + (n + 1) + " · " + label, 0, [50, 0, 0, 100, 0, 0, 200][n])
   )
     return;
-  if (n === 1 || n === 5 || n === 6) keys(n === 1 ? 2 : n === 5 ? 3 : 5);
+  if (n === 1 || n === 5 || n === 6) {
+    keys(n === 1 ? 2 : n === 5 ? 3 : 5);
+    tools.tickets?.(n === 1 ? 1 : n === 5 ? 2 : 3);
+  }
   if (n === 2 || n === 4) item(n === 2 ? "double_xp_2" : "double_rp_2");
   if (epic) item(epic);
 }
@@ -530,6 +547,11 @@ function settle(db, uid, tools) {
       .prepare("SELECT count(*) n FROM reward_log WHERE user_id=? AND source GLOB 'intro:*'")
       .get(uid).n;
     if (count !== steps.length || totals(db, uid).level < 10) return;
+    const usesNewRookieChest = has(db, uid, "onboard:choice:rookie") || has(db, uid, "onboard:stage:1") || has(db, uid, "onboard:stage10:keys");
+    if (usesNewRookieChest) {
+      if (has(db, uid, "graduate")) dailyGifts(db, uid, tools);
+      return;
+    }
     if (credit(db, uid, "graduate", "Quà tốt nghiệp Tân binh", 0, 500)) {
       tools.keys(10);
       for (const key of ["double_xp_3", "double_rp_3"]) {
@@ -603,6 +625,150 @@ function history(db, uid, kind, before = 0, flow = "all") {
   }
   return { rows, before: more ? rows.at(-1).id : null };
 }
+function xpForLevel(targetLevel) {
+  let sum = 0;
+  for (let i = 1; i < Math.max(1, Math.min(100, targetLevel)); i++) sum += levelCost(i);
+  return sum;
+}
+function onboardingState(db, uid) {
+  const rows = new Set(
+    db
+      .prepare("SELECT source FROM reward_log WHERE user_id=? AND source GLOB 'onboard:*'")
+      .all(uid)
+      .map((r) => r.source),
+  );
+  const done = rows.has("onboard:done") || rows.has("onboard:choice:skip");
+  const choice = rows.has("onboard:choice:skip") ? "skip" : rows.has("onboard:choice:rookie") ? "rookie" : null;
+  let stage = 1;
+  for (let s = 1; s <= 10; s++) {
+    if (rows.has("onboard:stage:" + s)) stage = Math.min(10, s + 1);
+    else break;
+  }
+  return {
+    choice,
+    stage,
+    done,
+    keysGranted: rows.has("onboard:stage10:keys"),
+    chestOpened: rows.has("onboard:stage10:chest"),
+  };
+}
+function unlockIntroKeys(db, uid, keys) {
+  for (const key of keys) {
+    const step = steps.find((s) => s.key === key);
+    if (step) credit(db, uid, "intro:" + key, step.label, 0, 0);
+  }
+}
+function chooseOnboardingRookie(db, uid) {
+  return atomic(db, () => {
+    credit(db, uid, "onboard:choice:rookie", "Chọn hướng dẫn Tân binh", 0, 0);
+    return onboardingState(db, uid);
+  });
+}
+function skipOnboarding(db, uid) {
+  return atomic(db, () => {
+    credit(db, uid, "onboard:choice:skip", "Tự khám phá RE:SEARCH", 0, 0);
+    const cur = totals(db, uid);
+    const targetXP = xpForLevel(10);
+    const diff = Math.max(0, targetXP - cur.xp);
+    if (diff > 0) credit(db, uid, "onboard:skip:xp", "Lên cấp 10 (Tự khám phá)", diff, 0);
+    db.prepare("UPDATE trial_level_awards SET seen=1 WHERE user_id=? AND level<=10").run(uid);
+    unlockIntroKeys(db, uid, steps.map((s) => s.key));
+    credit(db, uid, "onboard:done", "Hoàn tất khởi đầu Tân binh", 0, 0);
+    return onboardingState(db, uid);
+  });
+}
+const STAGE_UNLOCKS = {
+  1: { feature: null, intros: ["profile"] },
+  2: { feature: null, intros: ["post", "save"] },
+  3: { feature: null, intros: ["style"] },
+  4: { feature: "Thư viện", intros: ["doc", "shelf"] },
+  5: { feature: null, intros: ["shelf"] },
+  6: { feature: "Cộng đồng", intros: [] },
+  7: { feature: "Phòng tự học", intros: ["study"] },
+  8: { feature: "Đấu trường", intros: ["arena"] },
+  9: { feature: "Sổ tay khám phá", intros: ["explore"] },
+};
+function completeOnboardingStage(db, uid, stageNum) {
+  const s = Number(stageNum);
+  if (!Number.isInteger(s) || s < 1 || s > 9) throw Error("Chặng không hợp lệ");
+  return atomic(db, () => {
+    const marker = "onboard:stage:" + s;
+    const targetLevel = s + 1;
+    const cur = totals(db, uid);
+    const targetXP = xpForLevel(targetLevel);
+    const diff = Math.max(0, targetXP - cur.xp);
+    credit(db, uid, marker, "Hoàn thành chặng Tân binh " + s, diff, 0);
+    db.prepare("UPDATE trial_level_awards SET seen=1 WHERE user_id=? AND level<=?").run(uid, targetLevel);
+    const meta = STAGE_UNLOCKS[s];
+    if (meta?.intros?.length) unlockIntroKeys(db, uid, meta.intros);
+    return {
+      stage: s,
+      level: totals(db, uid).level,
+      unlocked: meta?.feature || null,
+      onboarding: onboardingState(db, uid),
+    };
+  });
+}
+function grantOnboardingKeys(db, uid, tools) {
+  return atomic(db, () => {
+    if (credit(db, uid, "onboard:stage10:keys", "10 chìa khóa và 2 vé hộp thường Tân binh", 0, 0)) {
+      tools.keys(10);
+      tools.tickets?.(2);
+    }
+    return onboardingState(db, uid);
+  });
+}
+function openOnboardingChest(db, uid, tools) {
+  return atomic(db, () => {
+    if (has(db, uid, "onboard:stage10:chest")) {
+      return { alreadyOpened: true, rewards: [], onboarding: onboardingState(db, uid) };
+    }
+    const wallet = db.prepare("SELECT keys_count FROM user_chest_wallet WHERE user_id=?").get(uid);
+    const currentKeys = Number(wallet?.keys_count || 0);
+    if (currentKeys < 10) {
+      // Ensure keys are granted if user jumped straight to opening chest
+      if (credit(db, uid, "onboard:stage10:keys", "10 chìa khóa khám phá Tân binh", 0, 0)) {
+        tools.keys(10);
+      }
+    }
+    db.prepare("UPDATE user_chest_wallet SET keys_count=max(0, keys_count-10), updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(uid);
+    credit(db, uid, "onboard:stage10:chest", "Rương ×10 Tân binh", 0, 0);
+    credit(db, uid, "onboard:stage10:rp1", "Rương Tân binh · 150 RP", 0, 150);
+    credit(db, uid, "onboard:stage10:rp2", "Rương Tân binh · 150 RP", 0, 150);
+    credit(db, uid, "onboard:stage:10", "Hoàn thành chặng Tân binh 10", 0, 0);
+    credit(db, uid, "onboard:done", "Hoàn tất hành trình Tân binh", 0, 0);
+    credit(db, uid, "graduate", "Quà tốt nghiệp Tân binh", 0, 0);
+    tools.item("double_rp_3");
+    tools.item("double_rp_3");
+    tools.item("double_xp_3");
+    tools.item("double_xp_3");
+    for (let i = 1; i <= 2; i++) {
+      const sk = "shield:" + i;
+      if (!has(db, uid, sk) && tools.shield()) credit(db, uid, sk, "Khiên tốt nghiệp", 0, 0);
+    }
+    const permanentIso = "2099-12-31T23:59:59.000Z";
+    const nowIso = new Date().toISOString();
+    db.prepare(
+      "INSERT INTO user_limited_items (user_id, item_type, item_id, unlocked_at, expires_at) VALUES (?, 'frame', 'leaves', ?, ?) ON CONFLICT(user_id, item_type, item_id) DO UPDATE SET expires_at=excluded.expires_at",
+    ).run(uid, nowIso, permanentIso);
+    db.prepare(
+      "INSERT INTO user_limited_items (user_id, item_type, item_id, unlocked_at, expires_at) VALUES (?, 'cover', 'khu_rung_tri_thuc', ?, ?) ON CONFLICT(user_id, item_type, item_id) DO UPDATE SET expires_at=excluded.expires_at",
+    ).run(uid, nowIso, permanentIso);
+    const rewards = [
+      { itemKey: "pts_150", name: "150 RP", rarity: "rare", quantity: 1, awardedRP: 150 },
+      { itemKey: "pts_150", name: "150 RP", rarity: "rare", quantity: 1, awardedRP: 150 },
+      { itemKey: "shield_milestone", name: "Khiên Bền Bỉ (Vĩnh viễn)", rarity: "mythic", quantity: 1 },
+      { itemKey: "shield_milestone", name: "Khiên Bền Bỉ (Vĩnh viễn)", rarity: "mythic", quantity: 1 },
+      { itemKey: "double_rp_3", name: "Thẻ x2 RP", rarity: "epic", level: 3, quantity: 1 },
+      { itemKey: "double_rp_3", name: "Thẻ x2 RP", rarity: "epic", level: 3, quantity: 1 },
+      { itemKey: "double_xp_3", name: "Thẻ x2 XP", rarity: "epic", level: 3, quantity: 1 },
+      { itemKey: "double_xp_3", name: "Thẻ x2 XP", rarity: "epic", level: 3, quantity: 1 },
+      { itemKey: "mythic_frame", name: "Khung namecard Khu rừng tri thức (Vĩnh viễn)", rarity: "mythic", quantity: 1 },
+      { itemKey: "mythic_cover", name: "Ảnh bìa Khu rừng tri thức (Vĩnh viễn)", rarity: "mythic", quantity: 1 },
+    ];
+    return { alreadyOpened: false, rewards, onboarding: onboardingState(db, uid) };
+  });
+}
 function snapshot(db, uid) {
   const ids = new Set(
     db
@@ -649,6 +815,7 @@ function snapshot(db, uid) {
     })),
     gifts,
     days: [...ids].filter((k) => k.startsWith("welcome:")).length,
+    onboarding: onboardingState(db, uid),
   };
 }
 function elapsed(db, uid, kind, now = Date.now()) {
@@ -691,6 +858,13 @@ module.exports = {
   quiz,
   settle,
   snapshot,
+  xpForLevel,
+  onboardingState,
+  chooseOnboardingRookie,
+  skipOnboarding,
+  completeOnboardingStage,
+  grantOnboardingKeys,
+  openOnboardingChest,
   history,
   elapsed,
   clock,

@@ -1,6 +1,31 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
+  ["5.5.0", [
+    "Nội dung chính trong phiên bản 5.5.0",
+    "",
+    "Tiêu điểm chính",
+    "- Ra mắt Cửa hàng RE:SEARCH với kệ giảm giá hằng ngày, phiếu giảm giá RP vàng, khu trang trí Thẻ tên, Phòng học, Thư viện, quy đổi vé/chìa khóa và Thẻ thành viên.",
+    "- Ra mắt Rương báu giới hạn xoay tua theo chu kỳ 40 ngày với bộ trang trí mới Lưu thuỷ lấp lánh (viền avatar, khung thẻ tên, ảnh bìa thẻ tên, hình nền phòng tự học).",
+    "- Ra mắt Hộp mù thú cưng gồm dòng thường và dòng giới hạn theo kỳ, đi kèm Bộ sưu tập và trưng bày thú cưng trên Kệ sách cá nhân.",
+    "- Ra mắt hệ thống Cộng sự, Hòm thư nhận quà và chia sẻ Thẻ tên kèm mã QR: theo dõi hai chiều thành cộng sự, tặng 5 RP vàng mỗi ngày và mời cộng sự nhận thưởng theo mốc.",
+    "- Ra mắt Trò chơi luyện não hằng ngày ngay trong Sổ tay khám phá (Sudoku, Tango, Queens, Lines).",
+    "- Ra mắt Hướng dẫn Tân binh 10 chặng tương tác trực tiếp trên giao diện, thay thế hoàn toàn nhiệm vụ 9 bước cũ.",
+    "",
+    "Sự kiện và mở thưởng",
+    "- Rương báu giới hạn Lưu thuỷ lấp lánh mở từ 31/12/2026 đến 08/02/2027 với bộ banner mới tại Trang chủ, Sổ tay khám phá và trang Mở thưởng.",
+    "- Hộp mù giới hạn Mùi may mắn mở theo chu kỳ 40 ngày bắt đầu từ 07/01/2027.",
+    "- Bổ sung vé hộp thường vào Quà tặng Tân binh 7 ngày và quà chặng 10 của Hướng dẫn Tân binh.",
+    "",
+    "Cải thiện so với phiên bản 5.4.0",
+    "- Nâng cấp Kệ sách cá nhân 3D và trình đọc sách với nhiều tuỳ chọn gỗ, dải trang trí, chậu cây, vật để bàn và bookmark.",
+    "- Thêm hộp thoại xác nhận khi đổi thưởng trong Rương báu, thanh toán trên Cửa hàng, dùng RP vàng bù khi thiếu chìa khóa hoặc vé quay, và hủy theo dõi (phân biệt theo dõi một chiều và hủy theo dõi cộng sự); tách riêng nút Đổi tên gợi nhớ và Hủy theo dõi.",
+    "- Cố định thanh đăng bài trang chủ trên một dòng ở giao diện di động ngay cả khi câu gợi ý dài.",
+    "- Tăng cường bảo vệ ảnh bìa giới hạn và mốc chuỗi trước hành vi tải lên lại.",
+    "- Làm mới giao diện Nhật ký phiên bản rộng rãi hơn, phân mục rõ ràng và cho phép chọn xem lại các phiên bản trước.",
+    "",
+    "RE:SEARCH không ngừng cải tiến nhằm mang đến trải nghiệm học tập thuận tiện, trực quan và kết nối hơn cho sinh viên. Mỗi bản cập nhật đều hướng đến việc hoàn thiện nền tảng, bổ sung tính năng mới và nâng cao trải nghiệm sử dụng trong quá trình học tập, nghiên cứu."
+  ].join("\n")],
   ["5.4.0", [
     "Bảng tin nâng cấp thanh đăng bài kiểu Facebook với câu gợi ý theo khung giờ, nút Tài liệu và Sự kiện cây thông; bổ sung nút Quay lại đầu trang từ đợt bài thứ 2 và tối ưu BXH mini.",
     "Ra mắt trang đăng bài riêng /submit kiểu Reddit 2 cột: chọn cộng đồng qua modal, gắn tối đa 3 chủ đề, lưu bản nháp và xem nội quy cộng đồng trực tiếp.",

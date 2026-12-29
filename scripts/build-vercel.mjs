@@ -16,8 +16,8 @@ const appFiles = [
   "google75bc02f873ff80c6.html", "robots.txt", "sitemap.xml",
 ];
 const staticExtensions = new Set([
-  ".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg",
-  ".ico", ".mp3", ".m4a", ".wav", ".ogg", ".webm", ".woff2", ".ttf", ".txt", ".xml",
+  ".mesh", ".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg",
+  ".ico", ".mp3", ".m4a", ".wav", ".ogg", ".webm", ".woff2", ".ttf", ".txt", ".xml", ".pdf",
 ]);
 
 async function copyAsset(relative) {

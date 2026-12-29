@@ -103,12 +103,12 @@
   }
   </script>
   <base href="/" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Unbounded:wght@400;500;600;700;800;900&display=swap&subset=vietnamese"
-    rel="stylesheet" />
-
+  <style id="rsLocalFonts">
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url("/public/vendor/inter/inter-latin-wght-normal.woff2") format("woff2");}
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url("/public/vendor/inter/inter-vietnamese-wght-normal.woff2") format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;}
+@font-face{font-family:Unbounded;font-weight:200 900;font-display:swap;src:url("/public/vendor/unbounded/unbounded-latin-wght-normal.woff2") format("woff2");}
+@font-face{font-family:Unbounded;font-weight:200 900;font-display:swap;src:url("/public/vendor/unbounded/unbounded-vietnamese-wght-normal.woff2") format("woff2");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;}
+  </style>
   <!-- Google Search Favicon Standards (Multi-size & 48px multiples) -->
   <link rel="icon" type="image/png" sizes="192x192" href="https://research.id.vn/public/assets/app-ios-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="https://research.id.vn/public/assets/app-ios-512.png" />
@@ -116,8 +116,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="https://research.id.vn/public/assets/favicon-light.png" />
   <link rel="icon" type="image/png" href="https://research.id.vn/public/assets/favicon-light.png" />
   <link rel="shortcut icon" href="https://research.id.vn/favicon.ico" />
-  <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js" defer></script>
+  <link href="/public/vendor/quill-2.0.2/quill.snow.css" rel="stylesheet" />
+  <script src="/public/vendor/quill-2.0.2/quill.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <!-- iOS PWA Meta Tags -->
@@ -129,15 +129,12 @@
   <link rel="apple-touch-icon" sizes="192x192" href="public/assets/app-ios-192.png?v=4" />
   <link rel="apple-touch-icon" sizes="512x512" href="public/assets/app-ios-512.png?v=4" />
 
-  <link rel="stylesheet" href="styles.css?v=5.4.0" />
-  <link rel="stylesheet" href="handbook.css?v=5.3.3-chest4" />
+  <link rel="stylesheet" href="styles.css?v=5.7.22-b6" />
+  <link rel="stylesheet" href="handbook.css?v=5.7.22-b6" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <link rel="stylesheet" href="/public/assets/christmas-welcome.css?v=2" />
 </head>
 
 <body>
-  <canvas id="christmasTreeCanvas" class="christmas-tree-edge-canvas" aria-hidden="true"></canvas>
-  <canvas id="christmasSnowCanvas" class="christmas-snow-canvas" aria-hidden="true"></canvas>
   <dialog id="documentViewerModal" class="doc-viewer-dialog" style="
         position: fixed;
         inset: 0;
@@ -213,9 +210,9 @@
         <div class="doc-viewer-stage">
           <iframe id="viewerIframe" class="doc-viewer-iframe"></iframe>
           <div id="docPdfShelfHint" class="doc-pdf-shelf-popup" role="status" style="display: none;">
-            <span class="doc-pdf-shelf-popup-text">Tải về và đưa lên Kệ sách để có trải nghiệm đọc tốt hơn</span>
+            <span class="doc-pdf-shelf-popup-text">Tải về và đưa vào Thư viện của tôi để có trải nghiệm đọc sách tốt hơn</span>
             <button type="button" class="button button-primary button-sm doc-pdf-shelf-popup-btn"
-              onclick="openPersonalShelfFromViewer()">Mở Kệ sách</button>
+              onclick="openPersonalShelfFromViewer()">Mở Thư viện của tôi</button>
             <button type="button" class="doc-pdf-shelf-popup-close" onclick="dismissDocPdfShelfHint()"
               aria-label="Đóng gợi ý">✕</button>
           </div>
@@ -517,23 +514,11 @@
 
   <div class="toast" id="toast" popover="manual"></div>
   <header class="site-header" id="siteHeader">
-    <div class="christmas-header-garland" id="christmasHeaderGarland" aria-hidden="true"></div>
     <div class="site-header-inner">
       <a class="brand" href="#home" aria-label="RE:SEARCH Trang chủ">
         <span class="brand-mark">
           <img class="brand-logo-light" src="public/assets/logo.webp?v=4" alt="RE:SEARCH" />
           <img class="brand-logo-dark" src="public/assets/logodark.webp?v=4" alt="RE:SEARCH" />
-          <svg class="christmas-santa-hat" aria-hidden="true" viewBox="0 0 40 32" fill="none">
-            <path d="M7 22C8.5 10.5 17.5 3.5 28 6.5C32.5 7.8 35.5 11.2 35 16C30 13.5 23.5 14.5 19.5 20.5L7 22Z"
-              fill="#dc2626" />
-            <path d="M9 21.5C14 14.5 22 10 29.5 10.5C25 14 21 17 19.5 20.5L9 21.5Z" fill="#991b1b" opacity="0.55" />
-            <path d="M12.5 12.5C16.5 8.5 21.5 7.2 26 7.8" stroke="#fca5a5" stroke-width="1.3" stroke-linecap="round"
-              opacity="0.7" />
-            <rect x="4.5" y="19.5" width="22" height="6" rx="3" fill="#ffffff" />
-            <rect x="4.5" y="23" width="22" height="2.5" rx="1.25" fill="#e2e8f0" opacity="0.8" />
-            <circle cx="35" cy="16" r="4" fill="#ffffff" />
-            <circle cx="34.2" cy="15.2" r="1.4" fill="#f8fafc" />
-          </svg>
         </span>
         <span class="brand-text">RE<span class="brand-colon">:</span>SEARCH</span>
       </a>
@@ -565,15 +550,14 @@
                 </svg></span>
               <span class="nav-link-text">Cộng đồng</span>
             </a>
-            <a href="#documents" data-route="documents" class="nav-link" title="Tài liệu">
+            <a href="#documents" data-route="documents" class="nav-link" title="Thư viện">
               <span class="nav-link-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="16" y1="13" x2="8" y2="13" />
-                  <line x1="16" y1="17" x2="8" y2="17" />
+                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H10v20H6.5a2.5 2.5 0 0 1 0-5H10" />
+                  <rect x="10" y="4" width="4" height="18" rx="1" />
+                  <path d="m14 6 4-1 3 16-4 1z" />
                 </svg></span>
-              <span class="nav-link-text">Tài liệu</span>
+              <span class="nav-link-text">Thư viện</span>
             </a>
             <a href="#study" data-route="study" class="nav-link nav-link-study" id="navStudyDesktop"
               title="Phòng tự học">
@@ -622,6 +606,19 @@
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
         </button>
+
+        <!-- Mailbox Trigger (Tách riêng Hòm thư nhận vật phẩm) -->
+        <div class="mailbox-trigger-wrap" id="mailboxTriggerWrap">
+          <button type="button" class="icon-button nav-mailbox-btn" id="navMailboxBtn" aria-label="Hòm thư"
+            title="Hòm thư" onclick="openMailboxModal(event)">
+            <svg class="ui-icon nav-mailbox-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+            </svg>
+            <span class="notification-badge mailbox-badge" id="navMailboxBadge" style="display: none;">0</span>
+          </button>
+        </div>
 
         <!-- Notification Trigger & Popover -->
         <div class="notification-trigger-wrap" id="notificationTriggerWrap">
@@ -861,6 +858,31 @@
                   <span class="quick-menu-label">Thông báo</span>
                   <span class="quick-menu-notif-count" id="quickMenuNotifCount" style="display: none;">0</span>
                 </button>
+                <button type="button" class="quick-menu-item" onclick="closeQuickUserMenu(); openMailboxModal(event)"
+                  role="menuitem">
+                  <span class="quick-menu-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                    </svg>
+                  </span>
+                  <span class="quick-menu-label">Hòm thư</span>
+                  <span class="quick-menu-notif-count" id="quickMenuMailboxCount" style="display: none;">0</span>
+                </button>
+                <button type="button" class="quick-menu-item" onclick="closeQuickUserMenu(); focusInlinePartnersPanel()"
+                  role="menuitem">
+                  <span class="quick-menu-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="9" cy="7" r="4"></circle>
+                      <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                  </span>
+                  <span class="quick-menu-label">Cộng sự</span>
+                </button>
                 <div class="quick-menu-divider"></div>
               </div>
 
@@ -998,13 +1020,6 @@
               <button type="button" class="compose-icon-btn compose-icon-doc" id="homeComposeDocBtn" onclick="openDocumentModal()" title="Đề xuất tài liệu" aria-label="Đề xuất tài liệu">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
               </button>
-              <button type="button" class="compose-icon-btn compose-icon-event" id="homeComposeEventBtn" onclick="openActiveSeasonEvent()" title="Trang trí Cây thông Giáng sinh" aria-label="Trang trí Cây thông Giáng sinh">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2l3.5 5.5h-2.2l3.7 5.5h-2.4l4.4 6H5l4.4-6H7l3.7-5.5H8.5L12 2z"/>
-                  <path d="M12 19v3"/>
-                  <path d="M9.5 22h5"/>
-                </svg>
-              </button>
             </div>
           </section>
           <div id="pinnedNotificationContainer"></div>
@@ -1043,16 +1058,7 @@
                 <img src="public/assets/banner-personal-shelf.jpg?v=20261202_1" class="banner-image"
                   alt="Kệ sách cá nhân — Lưu trữ, đọc và ghi chú tài liệu PDF" />
               </div>
-              <div class="banner-slide" data-banner-id="xmas-tree-2026" data-index="2">
-                <img src="public/assets/banner-xmas-tree.webp?v=20261112_1" class="banner-image"
-                  alt="Trang trí Cây thông Giáng sinh Cộng đồng RE:SEARCH 2026" />
-              </div>
-              <div class="banner-slide no-action" data-banner-id="christmas-2026" data-index="2"
-                style="cursor: default;">
-                <img src="public/assets/banner-christmas-2026.webp?v=20261111_1" class="banner-image"
-                  alt="Giáng sinh an lành RE:SEARCH 2026" />
-              </div>
-              <div class="banner-slide" data-banner-id="community-forum" data-index="3">
+              <div class="banner-slide" data-banner-id="community-forum" data-index="2">
                 <img src="public/assets/banner-community-forum.webp?v=20261121_1" class="banner-image"
                   alt="Cộng đồng RE:SEARCH" />
               </div>
@@ -1119,6 +1125,11 @@
               </div>
               <button type="button" class="feed-ranking-all-btn" data-route="rankings">Xem tất cả →</button>
             </header>
+            <div class="rank-scope" role="group" aria-label="Phạm vi xếp hạng">
+              <button type="button" data-scope="community" aria-pressed="true" onclick="changeRankScope(this.dataset.scope)">Cộng đồng</button>
+              <button type="button" data-scope="partners" aria-pressed="false" onclick="changeRankScope(this.dataset.scope)">Cộng sự</button>
+              <button type="button" data-scope="class" aria-pressed="false" onclick="changeRankScope(this.dataset.scope)">Lớp</button>
+            </div>
             <div id="feedRankingList" class="feed-ranking-list">
               <p class="feed-ranking-empty">Đang tải bảng xếp hạng...</p>
             </div>
@@ -1180,7 +1191,12 @@
             <h2 class="home-lb-title">Bảng xếp hạng</h2>
           </div>
 
-          <div class="home-lb-cat-nav" role="tablist" aria-label="Danh mục xếp hạng">
+          <div class="rank-scope" role="group" aria-label="Phạm vi xếp hạng">
+              <button type="button" data-scope="community" aria-pressed="true" onclick="changeRankScope(this.dataset.scope)">Cộng đồng</button>
+              <button type="button" data-scope="partners" aria-pressed="false" onclick="changeRankScope(this.dataset.scope)">Cộng sự</button>
+              <button type="button" data-scope="class" aria-pressed="false" onclick="changeRankScope(this.dataset.scope)">Lớp</button>
+            </div>
+            <div class="home-lb-cat-nav" role="tablist" aria-label="Danh mục xếp hạng">
             <button type="button" class="home-lb-cat-btn active" data-category="contributions"
               onclick="switchHomeLeaderboardCategory('contributions')" role="tab" aria-selected="true">
               Đại sứ tri thức
@@ -1692,12 +1708,17 @@
               <button type="button" class="button button-outline button-sm submit-back-btn" id="submitBackBtn" onclick="closeSubmitPage()">
                 <span aria-hidden="true">←</span> Quay lại
               </button>
-              <h1 class="submit-page-title">Tạo bài đăng</h1>
+              <h1 class="submit-page-title" id="submitPageTitle">Tạo bài đăng</h1>
             </div>
             <button type="button" class="button button-quiet button-sm submit-drafts-btn" id="openSubmitDraftsBtn" onclick="openSubmitDraftsModal()">
               <span>Bản nháp</span>
               <span class="submit-draft-count" id="submitDraftCount" hidden>0</span>
             </button>
+          </div>
+
+          <div class="submit-mode-tabs" role="tablist" aria-label="Chọn loại đóng góp">
+            <button type="button" role="tab" aria-selected="true" class="submit-mode-tab is-active" id="submitTabPost" data-submit-tab="post" onclick="switchSubmitTab('post')">Đăng bài</button>
+            <button type="button" role="tab" aria-selected="false" class="submit-mode-tab" id="submitTabDoc" data-submit-tab="document" onclick="switchSubmitTab('document')">Đề xuất tài liệu</button>
           </div>
 
           <form id="submitPostForm" class="submit-form" onsubmit="event.preventDefault(); handleSubmitPagePost();">
@@ -1783,6 +1804,61 @@
               <button type="submit" class="button button-primary" id="submitPostBtn">Đăng bài</button>
             </div>
           </form>
+
+          <form id="documentForm" class="submit-form submit-doc-form" style="display: none;">
+            <div class="submit-doc-notice">
+              <strong>Hướng dẫn:</strong> Tải tệp lên
+              <a href="https://drive.google.com/drive/folders/18oJxTpSnUbXdtQfPAFYoVykgc9aO6IH-?usp=sharing" target="_blank" rel="noopener">Thư mục Drive lớp học</a>,
+              sau đó dán đường dẫn chia sẻ vào ô bên dưới.
+            </div>
+            <div class="submit-title-wrap">
+              <label class="submit-doc-label">Tên tài liệu
+                <input id="docTitle" class="submit-title-input" required minlength="3" maxlength="140" placeholder="Ví dụ: Sách hướng dẫn nghiên cứu APA" />
+              </label>
+            </div>
+            <div class="submit-title-wrap">
+              <label class="submit-doc-label">Tác giả &amp; năm xuất bản
+                <input id="docSubtitle" maxlength="160" placeholder="Ví dụ: GS. Nguyễn Văn A (2024)" />
+              </label>
+            </div>
+            <div class="submit-editor-card">
+              <div class="submit-editor-head">
+                <span>Mô tả ngắn</span>
+              </div>
+              <div id="docDescContainer" style="height: 120px; border-radius: 8px;"></div>
+              <input type="hidden" id="docDesc" />
+            </div>
+            <div class="submit-doc-grid">
+              <label class="submit-doc-label">Link Google Drive
+                <input id="docUrl" type="url" required placeholder="https://drive.google.com/..." />
+              </label>
+              <label class="submit-doc-label">Định dạng
+                <select id="docFormat">
+                  <option value="PDF">PDF (Tài liệu PDF)</option>
+                  <option value="Word">Word (DOC/DOCX)</option>
+                  <option value="Slide">Slide (PPT/PPTX)</option>
+                  <option value="Bảng tính">Bảng tính (Excel/CSV)</option>
+                  <option value="Hình ảnh">Hình ảnh</option>
+                  <option value="Video">Video</option>
+                  <option value="Audio">Audio</option>
+                  <option value="Mã nguồn">Mã nguồn</option>
+                  <option value="Tập dữ liệu">Tập dữ liệu</option>
+                  <option value="Ebook">Ebook</option>
+                  <option value="Khác">Khác</option>
+                </select>
+              </label>
+              <label class="submit-doc-label">Phân loại
+                <select id="docCategory">
+                  <option value="reference">Tài liệu tham khảo</option>
+                  <option value="course">Tài liệu môn học</option>
+                </select>
+              </label>
+            </div>
+            <div class="submit-actions-bar">
+              <button type="button" class="button button-outline" onclick="switchSubmitTab('post')">Hủy</button>
+              <button type="submit" class="button button-primary" id="submitDocument">Gửi đề xuất</button>
+            </div>
+          </form>
         </div>
 
         <aside class="submit-aside" id="submitAside">
@@ -1794,59 +1870,67 @@
     </section>
 
     <section id="documents" class="page" data-page="documents">
-      <div class="forum-heading docs-heading">
-        <div>
-          <p class="eyebrow">KHO TÀI LIỆU</p>
-          <h1>Đọc để hiểu,<br /><em>chia sẻ để cùng tiến bộ.</em></h1>
+      <div class="library-pillar-bar" role="group" aria-label="Chuyển đổi không gian thư viện">
+        <div class="library-pillar-spacer" aria-hidden="true"></div>
+        <div class="library-pillar-switch">
+          <button type="button" class="library-pillar-btn is-active" id="libraryPillarRepoBtn" data-library-pillar="repo" aria-pressed="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
+            <span class="library-pillar-copy">
+              <strong>Kho tài liệu</strong>
+            </span>
+          </button>
+          <button type="button" class="library-pillar-btn tab tab-shelf" id="libraryPillarShelfBtn" data-library-pillar="shelf" data-doc-filter="shelf" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H10v20H6.5a2.5 2.5 0 0 1 0-5H10" />
+              <rect x="10" y="4" width="4" height="18" rx="1" />
+              <path d="m14 6 4-1 3 16-4 1z" />
+            </svg>
+            <span class="library-pillar-copy">
+              <strong>Thư viện của tôi</strong>
+            </span>
+          </button>
         </div>
-        <button class="button button-primary" id="shareDocument">
-          <span>+</span> Đề xuất tài liệu
-        </button>
+        <div class="library-pillar-right">
+          <button type="button" class="library-guide-btn" id="roomSettingsBtn" aria-haspopup="dialog" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h4m4 0h10M3 18h10m4 0h4"/><circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="18" r="2.5"/></svg>
+            Thiết lập
+          </button>
+          <button type="button" class="library-guide-btn" id="libraryGuideBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>Hướng dẫn</span>
+          </button>
+        </div>
       </div>
-      <div class="document-tabs">
-        <button class="tab active" data-doc-filter="all">
-          Tất cả tài liệu</button><button class="tab" data-doc-filter="course">Tài liệu môn học</button><button
-          class="tab" data-doc-filter="reference">
-          Tài liệu tham khảo
-        </button><button class="tab tab-shelf" data-doc-filter="shelf">
-          Kệ sách của tôi
-        </button>
+
+      <div id="libraryRepoWorkspace" class="library-repo-workspace">
+        <div class="forum-heading docs-heading">
+          <div>
+            <h1>Đọc để hiểu,<br /><em>chia sẻ để cùng tiến bộ.</em></h1>
+          </div>
+          <button class="button button-primary" id="shareDocument">
+            <span>+</span> Đề xuất tài liệu
+          </button>
+        </div>
+        <div class="document-tabs">
+          <button type="button" class="tab active" data-doc-filter="all">Tất cả tài liệu</button>
+          <button type="button" class="tab" data-doc-filter="course">Tài liệu môn học</button>
+          <button type="button" class="tab" data-doc-filter="reference">Tài liệu tham khảo</button>
+        </div>
+        <div class="document-grid" id="documentGrid"></div>
       </div>
-      <div class="document-grid" id="documentGrid"></div>
 
       <div id="personalShelfView" class="personal-shelf-view" style="display: none;">
-        <div class="shelf-privacy-card">
-          <div class="shelf-privacy-copy">
-            <strong>Lưu trữ cục bộ trên trình duyệt</strong>
-            <span>File PDF, tiến độ đọc, bookmark và ghi chú cá nhân được lưu riêng trên thiết bị này, không tải lên máy
-              chủ RE:SEARCH.</span>
-          </div>
-          <label class="button button-primary shelf-upload-btn" for="shelfPdfInput">
-            <span>+ Thêm sách PDF</span>
-          </label>
-          <input type="file" id="shelfPdfInput" accept=".pdf,application/pdf" multiple hidden />
-        </div>
-
-        <div id="shelfContinueBar" class="shelf-continue-bar" style="display: none;"></div>
-
-        <div class="shelf-subtabs" role="tablist">
-          <button type="button" class="shelf-subtab active" data-shelf-subtab="books">Sách của tôi (<span
-              id="shelfBookCount">0</span>)</button>
-          <button type="button" class="shelf-subtab" data-shelf-subtab="quotes">Sổ tay Trích câu (<span
-              id="shelfQuoteCount">0</span>)</button>
-          <button type="button" class="shelf-subtab" data-shelf-subtab="notes">Ghi chú học tập (<span
-              id="shelfNoteCount">0</span>)</button>
-        </div>
-
-        <div id="shelfDropZone" class="shelf-dropzone" data-shelf-panel="books">
-          <div id="shelfBookGrid" class="shelf-book-grid"></div>
-        </div>
-        <div id="shelfQuotesPanel" class="shelf-notebook-panel" data-shelf-panel="quotes" style="display: none;">
-          <div id="shelfQuotesList" class="shelf-cards-list"></div>
-        </div>
-        <div id="shelfNotesPanel" class="shelf-notebook-panel" data-shelf-panel="notes" style="display: none;">
-          <div id="shelfNotesList" class="shelf-cards-list"></div>
-        </div>
+        <input type="file" id="shelfPdfInput" accept=".pdf,application/pdf" multiple hidden />
+        <div id="cozyLibraryApp" class="cozy-lib-app"></div>
       </div>
     </section>
 
@@ -1894,22 +1978,27 @@
               <span>Chuỗi:</span> <strong id="studyUserStreakVal">0</strong> ngày
             </button>
             <button type="button" class="study-action-btn icon-only" id="studyZenToggleBtn"
-              onclick="toggleStudyZenView()" title="Chế độ Tối giản">
-              <span id="studyZenIcon"><svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+              onclick="toggleStudyZenView()" title="Chế độ tối giản" aria-label="Chế độ tối giản">
+              <span id="studyZenIcon"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path
                     d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3">
                   </path>
                 </svg></span>
             </button>
-            <button type="button" class="study-action-btn icon-only" id="studySettingsBtn" title="Cài đặt Pomodoro"
+            <button type="button" class="study-action-btn icon-only" id="studySettingsBtn" title="Cài đặt" aria-label="Cài đặt"
               onclick="openStudySettingsModal()">
-              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3"></circle>
                 <path
                   d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
                 </path>
+              </svg>
+            </button>
+            <button type="button" class="study-action-btn icon-only" id="studyMiniBtn" title="Thu nhỏ" aria-label="Thu nhỏ">
+              <svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1.2" fill="currentColor"/>
               </svg>
             </button>
           </div>
@@ -1932,7 +2021,7 @@
                   dài</button>
               </div>
 
-              <!-- Flexible Clock Visual Display (6 Clock Styles: Dial, Flip, Minimal, Kitchen, Digital, Hourglass) -->
+              <!-- Clock faces share one session timer -->
               <div class="timer-visual-wrap" id="timerVisualWrap">
                 <!-- 1. Dial Watch Face (Mặc định) -->
                 <div class="clock-view clock-view-dial" id="clockViewDial">
@@ -1967,7 +2056,8 @@
                   <div class="flip-status-tag" id="flipStatusTag">TẬP TRUNG</div>
                   <div class="flip-board-wrap">
                     <div class="flip-card" id="flipCardMin">
-                      <span class="flip-digit-number" id="flipMinNum">25</span>
+                      <div class="flip-plate flip-plate-top"><span class="flip-digit-number" id="flipMinNum">25</span></div>
+                      <div class="flip-plate flip-plate-bottom"><span class="flip-digit-number" id="flipMinBottomNum">25</span></div>
                       <div class="flip-divider-slit"></div>
                       <div class="flip-notch flip-notch-left"></div>
                       <div class="flip-notch flip-notch-right"></div>
@@ -1977,7 +2067,8 @@
                       <span class="colon-dot"></span>
                     </div>
                     <div class="flip-card" id="flipCardSec">
-                      <span class="flip-digit-number" id="flipSecNum">00</span>
+                      <div class="flip-plate flip-plate-top"><span class="flip-digit-number" id="flipSecNum">00</span></div>
+                      <div class="flip-plate flip-plate-bottom"><span class="flip-digit-number" id="flipSecBottomNum">00</span></div>
                       <div class="flip-divider-slit"></div>
                       <div class="flip-notch flip-notch-left"></div>
                       <div class="flip-notch flip-notch-right"></div>
@@ -2175,37 +2266,55 @@
                         d="M 42 30 C 42 76 83 116 86 126 C 83 136 42 176 42 222 L 138 222 C 138 176 97 136 94 126 C 97 116 138 76 138 30 Z"
                         fill="url(#glassBodyGrad)" stroke="rgba(148, 163, 184, 0.45)" stroke-width="2.5" />
 
-                      <!-- 4. Top Sand Layer (Natural Funnel / Angle of Repose) -->
+                      <!-- 4. Top Sand Layer (3D Draining Vortex Crater) -->
                       <g clip-path="url(#topBulbClip)">
                         <path id="hourglassTopSand" fill="url(#sandGranularPattern)"
-                          d="M 40 40 Q 90 48 140 40 L 140 126 L 40 126 Z" />
+                          d="M 40 40 Q 90 52 140 40 L 140 126 L 40 126 Z" />
                         <path id="hourglassTopSandDepth" fill="url(#sandVolumeGrad)"
-                          d="M 40 40 Q 90 48 140 40 L 140 126 L 40 126 Z" />
+                          d="M 40 40 Q 90 52 140 40 L 140 126 L 40 126 Z" />
+                        <path id="hourglassTopMeniscus"
+                          d="M 42 40 Q 90 34 138 40 Q 90 52 42 40 Z"
+                          fill="#ffffff" opacity="0.22" />
                       </g>
 
-                      <!-- 5. Falling Sand Stream & Particles -->
-                      <polygon id="hourglassFunnel" points="86,122 94,122 91.5,126 88.5,126"
-                        fill="var(--study-color-secondary, #10b981)" opacity="0.9" />
+                      <!-- 5. Falling Sand Stream & Multi-Grain Column -->
+                      <polygon id="hourglassFunnel" points="86.2,121.5 93.8,121.5 91.2,126.2 88.8,126.2"
+                        fill="var(--study-color-secondary, #10b981)" opacity="0.92" />
 
-                      <line id="hourglassStream" x1="90" y1="126" x2="90" y2="210"
-                        stroke="var(--study-color-secondary, #10b981)" stroke-width="2.6" stroke-dasharray="3, 2.5"
-                        stroke-linecap="round" class="hourglass-stream-active" />
-
-                      <g id="hourglassParticles" style="opacity: 1;">
-                        <circle cx="89.3" cy="132" r="0.8" fill="#ffffff" class="falling-particle-1" />
-                        <circle cx="90.6" cy="140" r="0.9" fill="var(--study-color-secondary, #10b981)"
-                          class="falling-particle-2" />
-                        <circle cx="89.8" cy="148" r="0.75" fill="#fef08a" class="falling-particle-3" />
+                      <g id="hourglassStreamGroup">
+                        <line id="hourglassStreamGlow" x1="90" y1="125.5" x2="90" y2="210"
+                          stroke="var(--study-color-secondary, #10b981)" stroke-width="4.2" opacity="0.22"
+                          stroke-linecap="round" />
+                        <line id="hourglassStream" x1="90" y1="125.5" x2="90" y2="210"
+                          stroke="var(--study-color-secondary, #10b981)" stroke-width="1.5" opacity="0.88"
+                          stroke-linecap="round" class="hourglass-stream-active" />
+                        <line id="hourglassStreamGrainsA" x1="89.7" y1="126" x2="89.7" y2="210"
+                          stroke="#ffffff" stroke-width="1.15" stroke-dasharray="1.1 3.9" opacity="0.78"
+                          stroke-linecap="round" />
+                        <line id="hourglassStreamGrainsB" x1="90.35" y1="126" x2="90.35" y2="210"
+                          stroke="#fef08a" stroke-width="1.1" stroke-dasharray="0.9 4.6" opacity="0.72"
+                          stroke-linecap="round" />
                       </g>
 
-                      <!-- 6. Bottom Sand Mound (Curved Organic Dune Heap) -->
+                      <!-- 6. Bottom Sand Mound (3D Rising Cone + Cascading Avalanche Grains) -->
                       <g clip-path="url(#bottomBulbClip)">
                         <path id="hourglassBottomSand" fill="url(#sandGranularPattern)"
                           d="M 40 222 C 66 222 78 206 90 196 C 102 206 114 222 140 222 Z" />
                         <path id="hourglassBottomSandDepth" fill="url(#sandVolumeGrad)"
                           d="M 40 222 C 66 222 78 206 90 196 C 102 206 114 222 140 222 Z" />
-                        <ellipse id="sandImpactRipple" cx="90" cy="196" rx="5" ry="1.6"
-                          fill="var(--study-color-secondary, #10b981)" opacity="0.65" class="sand-impact-ripple" />
+                        <path id="hourglassBottomHighlight"
+                          d="M 46 222 C 68 222 79 206 90 196 L 90 222 Z"
+                          fill="#ffffff" opacity="0.14" />
+                        <ellipse id="sandImpactRipple" cx="90" cy="196" rx="4.5" ry="1.4"
+                          fill="#ffffff" opacity="0.5" class="sand-impact-ripple" />
+                        <g id="hourglassParticles" style="opacity: 1;">
+                          <circle class="hg-splash-grain" cx="88" cy="197" r="0.85" fill="#ffffff" opacity="0.85" />
+                          <circle class="hg-splash-grain" cx="92" cy="197" r="0.85" fill="#fef08a" opacity="0.8" />
+                          <circle class="hg-splash-grain" cx="85" cy="201" r="0.75" fill="#ffffff" opacity="0.7" />
+                          <circle class="hg-splash-grain" cx="95" cy="201" r="0.75" fill="var(--study-color-secondary, #10b981)" opacity="0.85" />
+                          <circle class="hg-splash-grain" cx="82" cy="206" r="0.7" fill="#fef08a" opacity="0.65" />
+                          <circle class="hg-splash-grain" cx="98" cy="206" r="0.7" fill="#ffffff" opacity="0.65" />
+                        </g>
                       </g>
 
                       <!-- 7. Glass Highlights & Specular Reflections -->
@@ -2222,6 +2331,15 @@
                     </svg>
                   </div>
                   <div class="hourglass-digital-readout" id="hourglassDigitalText">25:00</div>
+                </div>
+                <div class="clock-view studio-face orbit" id="clockViewOrbit" style="display:none">
+                  <div class="face-art"><small></small><strong></strong></div>
+                </div>
+                <div class="clock-view studio-face wave" id="clockViewWave" style="display:none">
+                  <div class="face-art"><small></small><strong></strong></div>
+                </div>
+                <div class="clock-view studio-face bars" id="clockViewBars" style="display:none">
+                  <div class="face-art"><small></small><strong></strong></div>
                 </div>
               </div>
 
@@ -2271,6 +2389,9 @@
                 <div class="meeting-guest-timer-notice" id="meetingGuestTimerNotice" style="display: none;"></div>
               </div>
 
+              <aside id="studyYoutube" hidden>
+                <button type="button" class="button button-sm button-outline">Dừng YouTube</button>
+              </aside>
               <!-- Flowtime Break Ratio Selector (Active when Flowtime mode is used) -->
               <div class="flowtime-ratio-bar" id="flowtimeRatioBar" style="display: none;">
                 <span class="flowtime-ratio-label">Tỷ lệ nghỉ Flowtime:</span>
@@ -3299,7 +3420,7 @@
                           <span class="arena-rule-item-cell">
                             <span class="arena-rule-item-icon" data-arena-rule-icon="arena_eye"
                               data-icon-size="22"></span>
-                            <span>Mắt thần <span class="arena-rule-item-rarity">(Hiếm / Siêu hiếm)</span></span>
+                            <span>Mắt thần <span class="arena-rule-item-rarity">(<b class="hb-rar-epic">Hiếm</b> / <b class="hb-rar-legendary">Cao cấp</b>)</span></span>
                           </span>
                         </td>
                         <td>Kiểm tra ngay đáp án vừa chọn đúng hay sai. Nếu sai, phương án bị gạch bỏ và người chơi được
@@ -3310,8 +3431,7 @@
                           <span class="arena-rule-item-cell">
                             <span class="arena-rule-item-icon" data-arena-rule-icon="arena_cloak"
                               data-icon-size="22"></span>
-                            <span>Áo choàng tiên tri <span class="arena-rule-item-rarity">(Hiếm / Siêu
-                                hiếm)</span></span>
+                            <span>Áo choàng tiên tri <span class="arena-rule-item-rarity">(<b class="hb-rar-epic">Hiếm</b> / <b class="hb-rar-legendary">Cao cấp</b>)</span></span>
                           </span>
                         </td>
                         <td>Sau câu cuối cùng, hiển thị các câu đang chọn sai và cho phép sửa đáp án trước khi nộp bài.
@@ -3338,8 +3458,7 @@
                           <span class="arena-rule-item-cell">
                             <span class="arena-rule-item-icon" data-arena-rule-icon="arena_loupe_1"
                               data-icon-size="22"></span>
-                            <span>Kính lúp thường <span class="arena-rule-item-rarity">(Thường / Phổ
-                                thông)</span></span>
+                            <span>Kính lúp thường <span class="arena-rule-item-rarity">(<b class="hb-rar-common">Thông thường</b> / <b class="hb-rar-rare">Đặc biệt</b>)</span></span>
                           </span>
                         </td>
                         <td>Loại bỏ ngẫu nhiên 01 phương án sai ở câu hiện tại. Tối đa 01 lần mỗi câu.</td>
@@ -3349,8 +3468,7 @@
                           <span class="arena-rule-item-cell">
                             <span class="arena-rule-item-icon" data-arena-rule-icon="arena_loupe_2"
                               data-icon-size="22"></span>
-                            <span>Kính lúp vạn năng <span class="arena-rule-item-rarity">(Phổ thông /
-                                Hiếm)</span></span>
+                            <span>Kính lúp vạn năng <span class="arena-rule-item-rarity">(<b class="hb-rar-rare">Đặc biệt</b> / <b class="hb-rar-epic">Hiếm</b>)</span></span>
                           </span>
                         </td>
                         <td>Loại bỏ ngẫu nhiên tối đa 02 phương án sai ở câu hiện tại.</td>
@@ -3360,8 +3478,7 @@
                           <span class="arena-rule-item-cell">
                             <span class="arena-rule-item-icon" data-arena-rule-icon="arena_hourglass"
                               data-icon-size="22"></span>
-                            <span>Đồng hồ cát <span class="arena-rule-item-rarity">(Thường / Phổ thông /
-                                Hiếm)</span></span>
+                            <span>Đồng hồ cát <span class="arena-rule-item-rarity">(<b class="hb-rar-common">Thông thường</b> / <b class="hb-rar-rare">Đặc biệt</b> / <b class="hb-rar-epic">Hiếm</b>)</span></span>
                           </span>
                         </td>
                         <td>Tạm dừng đồng hồ câu hỏi và cộng thêm 05, 10 hoặc 15 giây tương ứng với từng cấp.</td>
@@ -3371,7 +3488,7 @@
                           <span class="arena-rule-item-cell">
                             <span class="arena-rule-item-icon" data-arena-rule-icon="arena_lamp"
                               data-icon-size="22"></span>
-                            <span>Đèn thần <span class="arena-rule-item-rarity">(Thường / Phổ thông)</span></span>
+                            <span>Đèn thần <span class="arena-rule-item-rarity">(<b class="hb-rar-common">Thông thường</b> / <b class="hb-rar-rare">Đặc biệt</b>)</span></span>
                           </span>
                         </td>
                         <td>Mở gợi ý tư duy cho câu hỏi hiện tại.</td>
@@ -3381,8 +3498,7 @@
                           <span class="arena-rule-item-cell">
                             <span class="arena-rule-item-icon" data-arena-rule-icon="arena_hammer"
                               data-icon-size="22"></span>
-                            <span>Búa thần <span class="arena-rule-item-rarity">(Phổ thông / Hiếm / Siêu
-                                hiếm)</span></span>
+                            <span>Búa thần <span class="arena-rule-item-rarity">(<b class="hb-rar-rare">Đặc biệt</b> / <b class="hb-rar-epic">Hiếm</b> / <b class="hb-rar-legendary">Cao cấp</b>)</span></span>
                           </span>
                         </td>
                         <td>Phá bỏ giới hạn 60 giây ở câu hiện tại, chuyển đồng hồ sang trạng thái vô hạn và bảo toàn
@@ -3888,588 +4004,6 @@
         <div id="pinnedReplyContainer" class="pinned-reply post-detail-pinned-reply"></div>
       </div>
     </section>
-    <!-- TRANG SỰ KIỆN CỘNG ĐỒNG: TRANG TRÍ CÂY THÔNG GIÁNG SINH 2026 -->
-    <section id="christmasTreePage" class="page xmas-tree-page" data-page="christmas-tree"
-      aria-labelledby="christmasTreePageTitle">
-      <div class="xmas-tree-two-windows">
-        <!-- CỬA SỔ 1: CÂY THÔNG GIÁNG SINH 3D -->
-        <div class="xmas-tree-card-stage" id="xmasTreeStageCol">
-          <header class="xmas-tree-stage-header">
-            <div class="xmas-tree-stage-header-title">
-              <span class="xmas-tree-stage-badge">🎄 Cây thông 3D</span>
-            </div>
-            <div class="xmas-tree-stage-controls">
-              <button type="button" class="xmas-stage-ctrl-btn" id="xmasTreeRotateLeftBtn"
-                aria-label="Xoay cây sang trái" title="Xoay trái">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-                  <path d="M3 3v5h5"></path>
-                </svg>
-              </button>
-              <button type="button" class="xmas-stage-ctrl-btn" id="xmasTreeAutoSpinBtn" aria-pressed="true"
-                title="Tạm dừng / tiếp tục xoay tự động">
-                <svg class="xmas-spin-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="6" y="4" width="4" height="16"></rect>
-                  <rect x="14" y="4" width="4" height="16"></rect>
-                </svg>
-                <span class="xmas-spin-text">Tự xoay</span>
-              </button>
-              <button type="button" class="xmas-stage-ctrl-btn" id="xmasTreeRotateRightBtn"
-                aria-label="Xoay cây sang phải" title="Xoay phải">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path>
-                  <path d="M21 3v5h-5"></path>
-                </svg>
-              </button>
-              <button type="button" class="xmas-stage-ctrl-btn xmas-stage-fs-btn" id="xmasTreeFullscreenBtn"
-                aria-pressed="false" aria-label="Xem toàn màn hình cây thông" title="Xem toàn màn hình">
-                <svg class="xmas-fs-expand-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
-                  aria-hidden="true">
-                  <polyline points="15 3 21 3 21 9"></polyline>
-                  <polyline points="9 21 3 21 3 15"></polyline>
-                  <line x1="21" y1="3" x2="14" y2="10"></line>
-                  <line x1="3" y1="21" x2="10" y2="14"></line>
-                </svg>
-                <svg class="xmas-fs-compress-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
-                  aria-hidden="true">
-                  <polyline points="4 14 10 14 10 20"></polyline>
-                  <polyline points="20 10 14 10 14 4"></polyline>
-                  <line x1="14" y1="10" x2="21" y2="3"></line>
-                  <line x1="3" y1="21" x2="10" y2="14"></line>
-                </svg>
-              </button>
-            </div>
-          </header>
-          <div class="xmas-tree-stage-body">
-            <div class="xmas-tree-stage-wrap" id="xmasTreeStageWrap">
-              <button type="button" id="xmasShowcaseExit" aria-label="Rời cây thông Giáng sinh">← Quay lại</button>
-              <select id="xmasShowcaseGifts" aria-label="Xem quà Giáng sinh" hidden></select>
-              <canvas id="christmasTreeStudioCanvas" width="520" height="560"
-                style="touch-action:none" aria-label="Kéo ngang để xoay, kéo qua lại nhanh để lắc tuyết, kéo xuống để nhìn từ trên cao"></canvas>
-
-              <div class="xmas-tree-milestone-bar" id="xmasTreeMilestoneBar">
-                🎄 Cây thông khởi đầu · Mời bạn treo món đầu tiên
-              </div>
-
-              <!-- Card xem chi tiết trang trí khi chạm vào cây -->
-              <div class="xmas-tree-inspector" id="xmasTreeInspectorCard" hidden>
-                <button type="button" class="xmas-inspector-close" id="xmasInspectorCloseBtn"
-                  aria-label="Đóng chi tiết">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                  </svg>
-                </button>
-                <div class="xmas-inspector-body" id="xmasTreeInspectorBody"></div>
-              </div>
-            </div>
-            <p class="xmas-tree-stage-hint">Kéo trái/phải để xoay cây 360° · Bấm vào trang trí để xem chi tiết.</p>
-          </div>
-        </div>
-
-        <!-- CỬA SỔ 2: TUỲ CHỈNH TRANG TRÍ & BXH & XEM CÂY THÔNG -->
-        <div class="xmas-tree-card-panel xmas-tree-panel-col">
-          <header class="xmas-tree-page-header">
-            <div class="xmas-tree-header-left">
-              <div class="xmas-tree-header-copy">
-                <h1 id="christmasTreePageTitle" class="xmas-tree-title">🎄 Trang trí Cây thông</h1>
-                <p class="xmas-tree-header-sub" id="xmasTreeStatsSummary">Trang trí phụ kiện của bạn lên cây thông để
-                  cùng tạo nên mùa Giáng sinh ấm áp</p>
-              </div>
-            </div>
-            <div class="xmas-tree-header-actions">
-              <button type="button" class="xmas-tree-close-btn" id="xmasTreeCloseBtn"
-                aria-label="Đóng trang trí cây thông" title="Đóng">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
-          </header>
-
-          <div class="xmas-tree-panel-tabs" role="tablist" aria-label="Bảng điều khiển cây thông">
-            <button type="button" role="tab" class="xmas-panel-tab active" id="xmasTabDecorate" aria-selected="true"
-              aria-controls="xmasPanelDecorate">
-              Treo đồ của tôi (<span id="xmasMySlotCount">0</span>/2)
-            </button>
-            <button type="button" role="tab" class="xmas-panel-tab" id="xmasTabGallery" aria-selected="false"
-              aria-controls="xmasPanelGallery">
-              Tất cả trang trí (<span id="xmasGalleryCount">0</span>)
-            </button>
-            <button type="button" role="tab" class="xmas-panel-tab" id="xmasTabLeaderboard" aria-selected="false"
-              aria-controls="xmasPanelLeaderboard">
-              Bảng xếp hạng
-            </button>
-          </div>
-
-          <div class="xmas-tree-panel-body" id="xmasPanelDecorate" role="tabpanel" aria-labelledby="xmasTabDecorate">
-            <div class="xmas-countdown-bar" id="xmasCountdownBar" aria-live="off">
-              <div class="xmas-countdown-label">
-                <span aria-hidden="true">🎄</span>
-                <span id="xmasCountdownLabelText">Đếm ngược Giáng sinh</span>
-              </div>
-              <div class="xmas-countdown-clock" id="xmasCountdownTicker">-- ngày --:--:--</div>
-            </div>
-
-            <div class="xmas-tree-guest-box" id="xmasTreeGuestBox" hidden>
-              <p>Đăng nhập để chọn treo tối đa <strong>2 trong 4 loại</strong> trang trí (Polaroid, Thiệp, Hộp quà, Phụ
-                kiện) lên cây thông chung của RE:SEARCH.</p>
-              <button type="button" class="button button-primary button-sm" id="xmasTreeLoginBtn">Đăng nhập để trang
-                trí</button>
-            </div>
-
-            <div class="xmas-tree-forms-wrap" id="xmasTreeFormsWrap">
-              <div class="xmas-slot-quota-bar" id="xmasTierStatusStrip">
-                <span class="xmas-slot-quota-note" id="xmasSlotQuotaNote">Đã dùng 0/2 loại</span>
-              </div>
-
-              <div class="xmas-slot-switcher xmas-slot-switcher-4" role="tablist"
-                aria-label="Chọn loại trang trí (tối đa 2/4)">
-                <button type="button" class="xmas-slot-pill active" id="xmasSlotBtnPolaroid" data-slot="polaroid"
-                  role="tab" aria-selected="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                    <path d="m21 15-5-5L5 21"></path>
-                  </svg>
-                  <span>Polaroid</span>
-                </button>
-                <button type="button" class="xmas-slot-pill" id="xmasSlotBtnCard" data-slot="card" role="tab"
-                  aria-selected="false">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                  </svg>
-                  <span>Thiệp</span>
-                </button>
-                <button type="button" class="xmas-slot-pill" id="xmasSlotBtnGift" data-slot="gift" role="tab"
-                  aria-selected="false">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="20 12 20 22 4 22 4 12"></polyline>
-                    <rect x="2" y="7" width="20" height="5"></rect>
-                    <line x1="12" y1="22" x2="12" y2="7"></line>
-                    <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
-                    <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
-                  </svg>
-                  <span>Hộp quà</span>
-                </button>
-                <button type="button" class="xmas-slot-pill" id="xmasSlotBtnAccessory" data-slot="accessory" role="tab"
-                  aria-selected="false">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 2v3"></path>
-                    <circle cx="12" cy="14" r="7"></circle>
-                    <path d="M9 12a3 3 0 0 1 3-3"></path>
-                  </svg>
-                  <span>Phụ kiện</span>
-                </button>
-              </div>
-
-              <!-- FORM 1: POLAROID -->
-              <form id="xmasPolaroidForm" class="xmas-decorate-form">
-                <div class="xmas-polaroid-preview-row">
-                  <div class="xmas-mini-polaroid-preview" id="xmasPolaroidLivePreview">
-                    <div class="xmas-preview-seal-badge" id="xmasPreviewSealBadge" hidden>20:00 · 24/12</div>
-                    <div class="xmas-preview-photo-box" id="xmasPreviewPhotoBox"></div>
-                    <div class="xmas-preview-caption" id="xmasPreviewCaption">Kỷ niệm mùa đông...</div>
-                  </div>
-                  <div class="xmas-polaroid-upload-col">
-                    <div class="xmas-upload-head-row">
-                      <span class="xmas-field-label">Tải ảnh từ thiết bị</span>
-                      <span class="xmas-streak-req-tag" id="xmasPolaroidUploadBadge">Chuỗi ≥3 ngày</span>
-                    </div>
-                    <label for="xmasPolaroidFile" class="xmas-upload-dropzone" id="xmasPolaroidDropzone">
-                      <span class="xmas-upload-icon" id="xmasUploadIconWrap" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                          <polyline points="17 8 12 3 7 8"></polyline>
-                          <line x1="12" y1="3" x2="12" y2="15"></line>
-                        </svg>
-                      </span>
-                      <span class="xmas-upload-copy">
-                        <strong id="xmasPolaroidUploadTitle">Tải ảnh lên</strong>
-                        <small id="xmasPolaroidFileName">PNG, JPG, WEBP · Kéo thả hoặc bấm chọn</small>
-                      </span>
-                      <input type="file" id="xmasPolaroidFile" name="photoFile" accept="image/png,image/jpeg,image/webp"
-                        class="xmas-file-sr" />
-                    </label>
-                    <p class="xmas-upload-lock-note" id="xmasPolaroidLockNote" hidden>Đạt chuỗi hoạt động từ <strong>3
-                        ngày</strong> trở lên để tải ảnh cá nhân. Tranh minh họa bên dưới luôn mở cho mọi thành viên.
-                    </p>
-                  </div>
-                </div>
-
-                <fieldset class="xmas-fieldset">
-                  <legend>Hình ảnh mặc định</legend>
-                  <div class="xmas-preset-gallery" aria-label="Bộ sưu tập hình ảnh mặc định Giáng sinh">
-                    <button type="button" class="xmas-preset-card" data-photo-preset="preset:aurora">
-                      <span class="xmas-preset-thumb"></span>
-                      <span class="xmas-preset-name">Bắc cực quang</span>
-                    </button>
-                    <button type="button" class="xmas-preset-card" data-photo-preset="preset:fireplace">
-                      <span class="xmas-preset-thumb"></span>
-                      <span class="xmas-preset-name">Lò sưởi ấm</span>
-                    </button>
-                    <button type="button" class="xmas-preset-card" data-photo-preset="preset:snowman">
-                      <span class="xmas-preset-thumb"></span>
-                      <span class="xmas-preset-name">☃️ Người tuyết</span>
-                    </button>
-                    <button type="button" class="xmas-preset-card" data-photo-preset="preset:starlight">
-                      <span class="xmas-preset-thumb"></span>
-                      <span class="xmas-preset-name">Đêm sao rực rỡ</span>
-                    </button>
-                    <button type="button" class="xmas-preset-card" data-photo-preset="preset:cabin">
-                      <span class="xmas-preset-thumb"></span>
-                      <span class="xmas-preset-name">Nhà gỗ tuyết</span>
-                    </button>
-                    <button type="button" class="xmas-preset-card" data-photo-preset="preset:study_night">
-                      <span class="xmas-preset-thumb"></span>
-                      <span class="xmas-preset-name">Góc tự học Noel</span>
-                    </button>
-                  </div>
-                </fieldset>
-
-                <fieldset class="xmas-fieldset">
-                  <legend>Màu khung ảnh</legend>
-                  <div class="xmas-color-radio-row">
-                    <label class="xmas-color-radio"><input type="radio" name="polaroidStyle" value="classic"
-                        checked /><span class="xmas-swatch-dot" style="background:#FFFAF0;"></span><span>Kem
-                        sứ</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="polaroidStyle" value="warm_gold" /><span
-                        class="xmas-swatch-dot" style="background:#FEF3C7;"></span><span>Vàng ấm</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="polaroidStyle" value="blush" /><span
-                        class="xmas-swatch-dot" style="background:#FFE4E6;"></span><span>Hồng phấn</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="polaroidStyle" value="lavender" /><span
-                        class="xmas-swatch-dot" style="background:#EDE9FE;"></span><span>Oải hương</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="polaroidStyle" value="mint" /><span
-                        class="xmas-swatch-dot" style="background:#DCFCE7;"></span><span>Bạc hà</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="1"><input type="radio"
-                        name="polaroidStyle" value="grad_frost_sky" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#EFF6FF,#BAE6FD,#60A5FA);"></span><span>Băng
-                        Lam</span><span class="xmas-tier-chip">≥3d</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="2"><input type="radio"
-                        name="polaroidStyle" value="grad_champagne_gold" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#FFFBEB,#FDE047,#F59E0B);"></span><span>Ánh
-                        Kim</span><span class="xmas-tier-chip">≥7d</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="3"><input type="radio"
-                        name="polaroidStyle" value="grad_aurora_borealis" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#34D399,#38BDF8,#A855F7);"></span><span>Cực
-                        Quang</span><span class="xmas-tier-chip">≥14d</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="4"><input type="radio"
-                        name="polaroidStyle" value="grad_crimson_velvet" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#FFE4E6,#FB7185,#9F1239);"></span><span>Nhung
-                        Đỏ</span><span class="xmas-tier-chip">≥30d</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="5"><input type="radio"
-                        name="polaroidStyle" value="grad_mythic_prism" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#F43F5E,#F59E0B,#10B981,#3B82F6,#A855F7);"></span><span>Đa
-                        sắc</span><span class="xmas-tier-chip">≥50d</span></label>
-                  </div>
-                </fieldset>
-
-                <div class="xmas-field-group">
-                  <label for="xmasPolaroidMsg" class="xmas-field-label">Chú thích ngắn dưới ảnh (tùy chọn, tối đa 140 ký
-                    tự)</label>
-                  <textarea id="xmasPolaroidMsg" name="message" rows="2" maxlength="140"
-                    aria-describedby="xmasPolaroidHint" placeholder="Ví dụ: Đêm ôn thi cùng cả nhóm!"></textarea>
-                  <span id="xmasPolaroidHint" class="xmas-field-hint"><span id="xmasPolaroidCharCount">0</span>/140 ký
-                    tự</span>
-                </div>
-
-                <label class="xmas-checkbox-row">
-                  <input type="checkbox" id="xmasPolaroidShuffle" name="shufflePosition" />
-                  <span>Chọn ngẫu nhiên vị trí mới trên tán thông khi lưu</span>
-                </label>
-
-                <div class="xmas-form-actions xmas-form-actions-centered">
-                  <button type="submit" class="button button-primary xmas-hang-cta-btn" id="xmasPolaroidSubmitBtn">Treo
-                    lên cây</button>
-                  <button type="button" class="button button-quiet button-sm xmas-danger-btn" id="xmasPolaroidDeleteBtn"
-                    hidden>Gỡ Polaroid</button>
-                </div>
-              </form>
-
-              <!-- FORM 2: THIỆP GIÁNG SINH (Bỏ ảnh Polaroid, lời chúc dài, mẫu Figma & Santa Letter) -->
-              <form id="xmasCardForm" class="xmas-decorate-form" hidden>
-                <div class="xmas-card-designer-wrap">
-                  <div class="xmas-card-live-preview" id="xmasCardLivePreview"></div>
-                </div>
-
-                <fieldset class="xmas-fieldset">
-                  <legend>Chọn mẫu thiệp Giáng sinh</legend>
-                  <div class="xmas-card-template-grid" id="xmasCardTemplateGrid">
-                    <label class="xmas-card-tpl-opt"><input type="radio" name="cardStyle" value="card_sparkle"
-                        checked /><span class="xmas-tpl-swatch"
-                        style="background:linear-gradient(135deg,#FEF9C3,#DC2626);"></span><span>Lấp lánh</span></label>
-                    <label class="xmas-card-tpl-opt"><input type="radio" name="cardStyle" value="card_gift" /><span
-                        class="xmas-tpl-swatch"
-                        style="background:linear-gradient(135deg,#DCFCE7,#EF4444);"></span><span>Món quà Giáng
-                        sinh</span></label>
-                    <label class="xmas-card-tpl-opt"><input type="radio" name="cardStyle" value="card_ribbon" /><span
-                        class="xmas-tpl-swatch"
-                        style="background:linear-gradient(135deg,#FFFFFF,#16A34A,#DC2626);"></span><span>Nơ nhỏ
-                        nhắn</span></label>
-                    <label class="xmas-card-tpl-opt"><input type="radio" name="cardStyle" value="card_snowglobe" /><span
-                        class="xmas-tpl-swatch"
-                        style="background:linear-gradient(135deg,#BAE6FD,#DC2626);"></span><span>Quả cầu
-                        tuyết</span></label>
-                    <label class="xmas-card-tpl-opt"><input type="radio" name="cardStyle"
-                        value="card_santa_letter" /><span class="xmas-tpl-swatch"
-                        style="background:repeating-linear-gradient(135deg,#DC2626 0 4px,#FFFFFF 4px 8px);"></span><span>Thư
-                        gửi Ông già Noel</span></label>
-                    <label class="xmas-card-tpl-opt"><input type="radio" name="cardStyle" value="card_reindeer" /><span
-                        class="xmas-tpl-swatch"
-                        style="background:linear-gradient(135deg,#D1FAE5,#15803D);"></span><span>Tuần lộc</span></label>
-                  </div>
-                </fieldset>
-
-                <div class="xmas-field-group">
-                  <label for="xmasCardName" class="xmas-field-label">Tên trên thiệp</label>
-                  <input type="text" id="xmasCardName" name="cardName" maxlength="40"
-                    placeholder="Tên hoặc nhóm của bạn" />
-                </div>
-
-                <div class="xmas-field-group">
-                  <label for="xmasCardMsg" class="xmas-field-label">Lời chúc nhắn gửi trên thiệp (tối đa <span
-                      id="xmasCardMaxLabel">340</span> ký tự)</label>
-                  <textarea id="xmasCardMsg" name="message" rows="3" maxlength="340" aria-describedby="xmasCardHint"
-                    placeholder="Viết lời chúc hoặc tâm thư gửi đến mọi người..."></textarea>
-                  <span id="xmasCardHint" class="xmas-field-hint"><span id="xmasCardCharCount">0</span>/<span
-                      id="xmasCardLimitCount">340</span> ký tự</span>
-                </div>
-
-                <fieldset class="xmas-fieldset">
-                  <legend>Màu nền thiệp</legend>
-                  <div class="xmas-color-radio-row">
-                    <label class="xmas-color-radio"><input type="radio" name="cardFinish" value="pastel_white"
-                        checked /><span class="xmas-swatch-dot"
-                        style="background:#FFFFFF;"></span><span>Trắng</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="cardFinish" value="pastel_green" /><span
-                        class="xmas-swatch-dot" style="background:#DCFCE7;"></span><span>Xanh lá</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="cardFinish" value="pastel_cream" /><span
-                        class="xmas-swatch-dot" style="background:#FEF9E7;"></span><span>Kem vani</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="cardFinish" value="pastel_pink" /><span
-                        class="xmas-swatch-dot" style="background:#FFE4E6;"></span><span>Hồng phấn</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="cardFinish" value="pastel_sky" /><span
-                        class="xmas-swatch-dot" style="background:#E0F2FE;"></span><span>Xanh băng</span></label>
-                    <label class="xmas-color-radio"><input type="radio" name="cardFinish"
-                        value="pastel_lavender" /><span class="xmas-swatch-dot"
-                        style="background:#F3E8FF;"></span><span>Tím nhạt</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="1"><input type="radio"
-                        name="cardFinish" value="grad_frost_sky" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#E0F2FE,#DBEAFE,#F3E8FF);"></span><span>Băng
-                        Lam</span><span class="xmas-tier-chip">≥3d</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="2"><input type="radio"
-                        name="cardFinish" value="grad_champagne_gold" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#FFFBEB,#FEF3C7,#FDE68A);"></span><span>Ánh
-                        Kim</span><span class="xmas-tier-chip">≥7d</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="3"><input type="radio"
-                        name="cardFinish" value="grad_aurora_borealis" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#D1FAE5,#CCFBF1,#E0F2FE);"></span><span>Cực
-                        Quang</span><span class="xmas-tier-chip">≥14d</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="4"><input type="radio"
-                        name="cardFinish" value="grad_crimson_velvet" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#FFE4E6,#FECDD3,#FEF3C7);"></span><span>Hồng
-                        Ngọc</span><span class="xmas-tier-chip">≥30d</span></label>
-                    <label class="xmas-color-radio is-tier-option" data-min-tier="5"><input type="radio"
-                        name="cardFinish" value="grad_mythic_prism" /><span class="xmas-swatch-dot"
-                        style="background:linear-gradient(135deg,#F3E8FF,#FFE4E6,#DCFCE7);"></span><span>Đa
-                        sắc</span><span class="xmas-tier-chip">≥50d</span></label>
-                  </div>
-                </fieldset>
-
-                <label class="xmas-checkbox-row">
-                  <input type="checkbox" id="xmasCardShuffle" name="shufflePosition" />
-                  <span>Chọn ngẫu nhiên vị trí mới trên cây thông khi lưu</span>
-                </label>
-
-                <div class="xmas-form-actions xmas-form-actions-centered">
-                  <button type="submit" class="button button-primary xmas-hang-cta-btn" id="xmasCardSubmitBtn">Treo lên
-                    cây</button>
-                  <button type="button" class="button button-quiet button-sm xmas-danger-btn" id="xmasCardDeleteBtn"
-                    hidden>Gỡ thiệp</button>
-                </div>
-              </form>
-
-              <!-- FORM 3: HỘP QUÀ -->
-              <form id="xmasGiftForm" class="xmas-decorate-form" hidden>
-                <div class="xmas-acc-preview-strip" id="xmasGiftPreviewStrip">
-                  <span class="xmas-acc-preview-icon" id="xmasGiftPreviewIcon"></span>
-                  <div class="xmas-acc-preview-copy">
-                    <strong id="xmasGiftPreviewLabel">Hộp quà Đỏ Nơ Vàng</strong>
-                    <p id="xmasGiftPreviewWish">Món quà đặt dưới gốc thông</p>
-                  </div>
-                </div>
-
-                <fieldset class="xmas-fieldset">
-                  <legend>Chọn màu giấy gói quà</legend>
-                  <div class="xmas-acc-radio-grid">
-                    <label class="xmas-acc-card"><input type="radio" name="giftStyle" value="gift_red" checked /><span
-                        class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#ef4444,#b91c1c);"></span><span
-                        class="xmas-acc-card-name">Quà Đỏ nơ vàng</span></label>
-                    <label class="xmas-acc-card"><input type="radio" name="giftStyle" value="gift_blue" /><span
-                        class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);"></span><span
-                        class="xmas-acc-card-name">Quà Xanh lam</span></label>
-                    <label class="xmas-acc-card"><input type="radio" name="giftStyle" value="gift_gold" /><span
-                        class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#fbbf24,#d97706);"></span><span
-                        class="xmas-acc-card-name">Quà Vàng kim</span></label>
-                    <label class="xmas-acc-card"><input type="radio" name="giftStyle" value="gift_emerald" /><span
-                        class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#22c55e,#15803d);"></span><span
-                        class="xmas-acc-card-name">Quà Ngọc lục</span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="1"><input type="radio" name="giftStyle"
-                        value="gift_grad_glacier" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#0EA5E9,#2563EB,#93C5FD);"></span><span
-                        class="xmas-acc-card-name">Băng Giá <em class="xmas-tier-chip">≥3d</em></span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="2"><input type="radio" name="giftStyle"
-                        value="gift_grad_sunset_gold" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#FDE047,#F59E0B,#EA580C);"></span><span
-                        class="xmas-acc-card-name">Hoàng Kim <em class="xmas-tier-chip">≥7d</em></span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="3"><input type="radio" name="giftStyle"
-                        value="gift_grad_aurora" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#10B981,#06B6D4,#8B5CF6);"></span><span
-                        class="xmas-acc-card-name">Cực Quang <em class="xmas-tier-chip">≥14d</em></span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="4"><input type="radio" name="giftStyle"
-                        value="gift_grad_royal_ruby" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#9F1239,#DC2626,#F43F5E);"></span><span
-                        class="xmas-acc-card-name">Hồng Ngọc <em class="xmas-tier-chip">≥30d</em></span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="5"><input type="radio" name="giftStyle"
-                        value="gift_grad_prism" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#EC4899,#8B5CF6,#3B82F6,#10B981,#F59E0B);"></span><span
-                        class="xmas-acc-card-name">Đa Sắc <em class="xmas-tier-chip">≥50d</em></span></label>
-                  </div>
-                </fieldset>
-
-                <div class="xmas-field-group">
-                  <label for="xmasGiftMsg" class="xmas-field-label">Thông điệp trong hộp quà (tùy chọn, tối đa 200 ký
-                    tự)</label>
-                  <input type="text" id="xmasGiftMsg" name="message" maxlength="200"
-                    placeholder="Ví dụ: Gửi chút may mắn cho kỳ thi cuối năm!" />
-                </div>
-
-                <label class="xmas-checkbox-row">
-                  <input type="checkbox" id="xmasGiftShuffle" name="shufflePosition" />
-                  <span>Chọn lại vị trí dưới gốc cây khi lưu</span>
-                </label>
-
-                <div class="xmas-form-actions xmas-form-actions-centered">
-                  <button type="submit" class="button button-primary xmas-hang-cta-btn" id="xmasGiftSubmitBtn">Treo lên
-                    cây</button>
-                  <button type="button" class="button button-quiet button-sm xmas-danger-btn" id="xmasGiftDeleteBtn"
-                    hidden>Gỡ hộp quà</button>
-                </div>
-              </form>
-
-              <!-- FORM 4: PHỤ KIỆN (Chỉ hiện tên, không lời chúc, không giải thích, treo trực tiếp) -->
-              <form id="xmasAccessoryForm" class="xmas-decorate-form" hidden>
-                <div class="xmas-acc-preview-strip" id="xmasAccPreviewStrip">
-                  <span class="xmas-acc-preview-icon" id="xmasAccPreviewIcon"></span>
-                  <div class="xmas-acc-preview-copy">
-                    <strong id="xmasAccPreviewLabel">Trái châu Đỏ Ruby</strong>
-                  </div>
-                </div>
-
-                <fieldset class="xmas-fieldset">
-                  <legend>Chọn phụ kiện</legend>
-                  <div class="xmas-acc-radio-grid">
-                    <label class="xmas-acc-card"><input type="radio" name="accessoryStyle" value="bauble_ruby"
-                        checked /><span class="xmas-acc-card-emblem"
-                        style="background:radial-gradient(circle at 32% 30%,#fda4af,#e11d48);"></span><span
-                        class="xmas-acc-card-name">Trái châu Đỏ Ruby</span></label>
-                    <label class="xmas-acc-card"><input type="radio" name="accessoryStyle" value="bauble_gold" /><span
-                        class="xmas-acc-card-emblem"
-                        style="background:radial-gradient(circle at 32% 30%,#fef08a,#d97706);"></span><span
-                        class="xmas-acc-card-name">Trái châu Vàng Kim</span></label>
-                    <label class="xmas-acc-card"><input type="radio" name="accessoryStyle"
-                        value="bauble_sapphire" /><span class="xmas-acc-card-emblem"
-                        style="background:radial-gradient(circle at 32% 30%,#bfdbfe,#2563eb);"></span><span
-                        class="xmas-acc-card-name">Trái châu Sapphire</span></label>
-                    <label class="xmas-acc-card"><input type="radio" name="accessoryStyle"
-                        value="bauble_emerald" /><span class="xmas-acc-card-emblem"
-                        style="background:radial-gradient(circle at 32% 30%,#a7f3d0,#059669);"></span><span
-                        class="xmas-acc-card-name">Trái châu Lục Bảo</span></label>
-                    <label class="xmas-acc-card"><input type="radio" name="accessoryStyle" value="fairy_garland" /><span
-                        class="xmas-acc-card-emblem"
-                        style="background:radial-gradient(circle at center,#fef9c3,#38bdf8);"></span><span
-                        class="xmas-acc-card-name">Dây đèn Giáng sinh</span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="1"><input type="radio"
-                        name="accessoryStyle" value="bauble_grad_ice" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#E0F2FE,#38BDF8,#1D4ED8);"></span><span
-                        class="xmas-acc-card-name">Châu Băng Tuyết <em class="xmas-tier-chip">≥3d</em></span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="2"><input type="radio"
-                        name="accessoryStyle" value="star_grad_gold" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#FEF9C3,#FBBF24,#D97706);"></span><span
-                        class="xmas-acc-card-name">Ngôi sao Hoàng Kim <em class="xmas-tier-chip">≥7d</em></span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="3"><input type="radio"
-                        name="accessoryStyle" value="bauble_grad_aurora" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#34D399,#38BDF8,#A855F7);"></span><span
-                        class="xmas-acc-card-name">Châu Cực Quang <em class="xmas-tier-chip">≥14d</em></span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="4"><input type="radio"
-                        name="accessoryStyle" value="ribbon_grad_velvet" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#F43F5E,#BE123C,#FBBF24);"></span><span
-                        class="xmas-acc-card-name">Nơ Nhung Ruby <em class="xmas-tier-chip">≥30d</em></span></label>
-                    <label class="xmas-acc-card is-tier-option" data-min-tier="5"><input type="radio"
-                        name="accessoryStyle" value="prism_multi_garland" /><span class="xmas-acc-card-emblem"
-                        style="background:linear-gradient(135deg,#F43F5E,#F59E0B,#10B981,#38BDF8,#C084FC);"></span><span
-                        class="xmas-acc-card-name">Chuỗi Pha Lê Đa Sắc <em
-                          class="xmas-tier-chip">≥50d</em></span></label>
-                  </div>
-                </fieldset>
-
-                <label class="xmas-checkbox-row">
-                  <input type="checkbox" id="xmasAccShuffle" name="shufflePosition" />
-                  <span>Chọn lại vị trí trên tán cây khi lưu</span>
-                </label>
-
-                <div class="xmas-form-actions xmas-form-actions-centered">
-                  <button type="submit" class="button button-primary xmas-hang-cta-btn" id="xmasAccSubmitBtn">Treo lên
-                    cây</button>
-                  <button type="button" class="button button-quiet button-sm xmas-danger-btn" id="xmasAccDeleteBtn"
-                    hidden>Gỡ phụ kiện</button>
-                </div>
-              </form>
-
-              <div class="xmas-tree-status-banner" id="xmasTreeFormStatus" role="status" aria-live="polite"></div>
-            </div>
-          </div>
-
-          <div class="xmas-tree-panel-body" id="xmasPanelGallery" role="tabpanel" aria-labelledby="xmasTabGallery"
-            hidden>
-            <div class="xmas-tree-gallery-list" id="xmasTreeGalleryList"></div>
-          </div>
-
-          <div class="xmas-tree-panel-body" id="xmasPanelLeaderboard" role="tabpanel"
-            aria-labelledby="xmasTabLeaderboard" hidden>
-            <div class="lb-summary-notice xmas-lb-summary-notice" id="xmasTreeLbNotice">
-              Bảng xếp hạng lượt yêu thích trang trí (tính tổng tim từ tối đa 2 món)
-            </div>
-            <div class="comp-podium-wrap xmas-lb-podium-wrap" id="xmasTreeLbPodium"></div>
-            <div class="comp-lb-list-container xmas-lb-list-container" id="xmasTreeLbListWrap" hidden>
-              <div class="comp-lb-list-header">
-                <span>Thứ hạng &amp; Thành viên (Top 4 - 10)</span>
-                <span style="text-align: right;">Lượt tim</span>
-              </div>
-              <div class="comp-lb-list" id="xmasTreeLbList"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-      </div>
-    </section>
 
     <!-- ======================================================== -->
     <!-- TRANG XÁC THỰC / ĐĂNG NHẬP / ĐĂNG KÝ / QUÊN MẬT KHẨU (#LOGIN) -->
@@ -4634,8 +4168,8 @@
                         <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                       </svg>
                     </span>
-                    <input id="authPassword" type="password" required minlength="12" autocomplete="current-password"
-                      placeholder="Tối thiểu 12 ký tự" />
+                    <input id="authPassword" type="password" required autocomplete="current-password"
+                      placeholder="Nhập mật khẩu" />
                     <button type="button" class="password-toggle-btn" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"
                       onclick="togglePasswordVisibility(this)">
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -4895,54 +4429,90 @@
       <div class="handbook-bento-shell">
         <article class="hb-bento-card hb-area-streak" id="hbStreakCalendarBody"></article>
         <article class="hb-bento-card hb-area-tasks" id="hbTasksBody"></article>
+        <article class="hb-bento-card hb-area-brain-games" id="hbBrainGamesCard" aria-label="Trò chơi luyện não"></article>
         <div class="hb-right-top-stack">
-          <button type="button" class="hb-bento-card hb-exchange-banner-card" id="hbExchangeBannerCard"
-            onclick="hbOpenExchangeModal()" title="Mở Đổi thưởng giới hạn"></button>
-          <article class="hb-bento-card hb-area-character" id="hbCharacterEventBody"
-            aria-label="Không gian nhân vật đồng hành"></article>
-        </div>
-        <div class="hb-left-bottom-stack hb-area-chest">
-          <article class="hb-bento-card hb-chest-card" id="hbChestBody"></article>
-          <article class="hb-bento-card hb-inv-card" id="hbInventoryBody"></article>
-        </div>
-        <div id="weeklyCompetitionModule" class="weekly-competition-card hb-area-showcase"
-          onclick="if (window.handleHomeArenaClick) window.handleHomeArenaClick(event); else go('arena')">
-          <div class="xmas-card-bg-clip" aria-hidden="true">
-            <div class="comp-card-glow"></div>
-          </div>
-          <div class="comp-card-content">
-            <div class="comp-left">
-              <div class="comp-badge-row">
-                <span id="compStatusBadge" class="comp-status-badge">
-                  <span class="pulse-dot"></span>
-                  <span id="compStatusBadgeText">Mùa AS1: đã kết thúc</span>
-                </span>
-                <span class="comp-week-tag" id="compWeekTag">TUẦN 01</span>
-                <span class="arena-portal-tag">Đấu trường Arena</span>
-              </div>
-              <h3 id="compTopicTitle" class="comp-topic-title">Chinh phục bầu trời
-              </h3>
-              <p id="compPhaseSubtitle" class="comp-phase-subtitle">Mùa AS2 khởi tranh từ tháng 1/2027</p>
+          <div class="hb-bento-card hb-hub-banner hb-limited-banner-card" id="hbLimitedBannerCard"
+            role="button" tabindex="0" onclick="hbOpenCurrentRewardBanner()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();hbOpenCurrentRewardBanner()}" aria-label="Mở thưởng">
+            <div class="hb-lim-carousel-track" id="hbLimitedBannerTrack">
+              <div class="hb-lim-slide is-active" style="background-image:url('/public/assets/banners/luu-thuy-lap-lanh.webp')"></div>
             </div>
-            <div class="comp-right">
-              <div class="comp-timer-box">
-                <span class="comp-timer-label" id="compTimerLabel">Thời gian mở cổng còn lại:</span>
-                <div class="comp-countdown" id="compCountdownTicker">00:00:00</div>
+            <div class="hb-hub-banner-overlay"></div>
+            <div class="hb-hub-banner-inner">
+              <span class="hb-hub-pill is-limited" id="hbLimitedBannerPill">Mở thưởng</span>
+            </div>
+            <div class="hb-lim-carousel-foot">
+              <span class="hb-hub-chip is-timer" id="hbLimitedBannerTimer" style="display:none"></span>
+              <div class="hb-lim-carousel-dots" id="hbLimitedBannerDots" onclick="event.stopPropagation()"></div>
+            </div>
+          </div>
+          <div class="hb-right-actions-stack">
+            <button type="button" class="hb-bento-card hb-hub-banner hb-shop-banner-card" id="hbShopBannerCard"
+              onclick="hbOpenShopModal()" aria-label="Cửa hàng">
+              <div class="hb-hub-banner-overlay"></div>
+              <div class="hb-hub-banner-inner">
+                <h3 class="hb-hub-title">Cửa hàng</h3>
               </div>
-              <div class="comp-action-box">
-                <div class="comp-user-status" id="compUserStatusTeaser">
-                  <span id="compAttemptsTeaser" style="display: none;">Số lượt thi: 0/1</span>
-                  <span id="compBestScoreTeaser" class="comp-star-score" style="display: none;">0</span>
+              <div class="hb-hub-art hb-hub-art-shop" aria-hidden="true">
+                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
+              </div>
+            </button>
+            <button type="button" class="hb-bento-card hb-hub-banner hb-backpack-icon-btn" id="hbBackpackIconBtn"
+              onclick="hbOpenBackpackModal()" title="Kho vật phẩm" aria-label="Kho vật phẩm">
+              <div class="hb-hub-banner-overlay"></div>
+              <div class="hb-hub-banner-inner">
+                <h3 class="hb-hub-title">Kho vật phẩm</h3>
+              </div>
+              <span class="hb-backpack-badge" id="hbBackpackCountBadge">0</span>
+            </button>
+
+            <!-- KHUNG CỘNG SỰ MỞ TRỰC TIẾP TẠI CỘT PHẢI SỔ TAY -->
+            <article class="hb-bento-card hb-partners-inline-card" id="hbPartnersInlineCard" aria-labelledby="hbPartnersInlineTitle">
+              <button type="button" class="hb-mobile-return" onclick="go('handbook')">← Khám phá</button>
+              <div class="hb-pi-head" id="hbPartnersMainHead">
+                <div class="hb-pi-title-group">
+                  <h3 id="hbPartnersInlineTitle">Cộng sự</h3>
+                  <span class="hb-pi-count-pill" id="hbPartnersCountBadge">0</span>
                 </div>
-                <button type="button" class="comp-cta-button" id="compCtaBtn"
-                  onclick="event.stopPropagation(); handleCompetitionCtaClick()">
-                  <span id="compCtaText">Xem tổng kết</span>
+                <div class="hb-pi-head-tools">
+                  <button type="button" class="hb-pi-tool-btn" onclick="togglePartnersInlineGuide()" id="hbPartnersGuideBtn" title="Hướng dẫn" aria-label="Hướng dẫn">?</button>
+                  <button type="button" class="hb-pi-tool-btn" onclick="openMailboxModal(event)" title="Hòm thư" aria-label="Hòm thư">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                    </svg>
+                    <span class="rs-mini-badge" id="partnersMailboxMiniBadge" style="display: none;">0</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="hb-pi-tabs" id="hbPartnersTabsBar" role="tablist" aria-label="Danh mục cộng sự">
+                <button type="button" class="hb-pi-tab active" data-ptab="partners" onclick="switchPartnersTab('partners')" role="tab" aria-selected="true">
+                  <span>Cộng sự</span>
+                  <b id="ptabCountPartners">0</b>
+                </button>
+                <button type="button" class="hb-pi-tab" data-ptab="following" onclick="switchPartnersTab('following')" role="tab" aria-selected="false">
+                  <span>Đang theo dõi</span>
+                  <b id="ptabCountFollowing">0</b>
+                </button>
+                <button type="button" class="hb-pi-tab" data-ptab="followers" onclick="switchPartnersTab('followers')" role="tab" aria-selected="false">
+                  <span>Người theo dõi</span>
+                  <b id="ptabCountFollowers">0</b>
                 </button>
               </div>
-            </div>
+
+              <div class="hb-pi-body" id="partnersBodyContainer"></div>
+            </article>
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="shopPage" class="page game-fullscreen-page" data-page="shop">
+      <div id="hbShopBody" class="game-world-root"></div>
+    </section>
+
+    <section id="limitedPage" class="page game-fullscreen-page" data-page="limited">
+      <div id="hbLimitedBody" class="game-world-root"></div>
     </section>
   </main>
   <button type="button" id="homeBackToTopBtn" class="home-back-to-top" aria-label="Quay lại đầu trang" hidden>
@@ -4996,16 +4566,14 @@
       </svg>
       <span class="mobile-nav-label">Cộng đồng</span>
     </a>
-    <a href="#documents" data-route="documents" class="mobile-link" title="Tài liệu">
+    <a href="#documents" data-route="documents" class="mobile-link" title="Thư viện">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <polyline points="14 2 14 8 20 8" />
-        <line x1="16" y1="13" x2="8" y2="13" />
-        <line x1="16" y1="17" x2="8" y2="17" />
-        <polyline points="10 9 9 9 8 9" />
+        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H10v20H6.5a2.5 2.5 0 0 1 0-5H10" />
+        <rect x="10" y="4" width="4" height="18" rx="1" />
+        <path d="m14 6 4-1 3 16-4 1z" />
       </svg>
-      <span class="mobile-nav-label">Tài liệu</span>
+      <span class="mobile-nav-label">Thư viện</span>
     </a>
     <a href="#study" data-route="study" class="mobile-link" id="navStudyMobile" title="Phòng tự học">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -5096,65 +4664,8 @@
           </div>
         </button>
 
-        <!-- 3. Sự kiện Giáng sinh -->
-        <div class="mobile-fab-accordion-group" id="mobileFabXmasGroup">
-          <button type="button" class="mobile-fab-action-btn" id="mobileFabItemXmas" role="menuitem"
-            aria-expanded="false">
-            <span class="mobile-fab-action-icon fab-icon-xmas">🎄</span>
-            <div class="mobile-fab-action-info">
-              <strong class="mobile-fab-action-name">Sự kiện Giáng sinh</strong>
-              <span class="mobile-fab-action-desc">Nhạc nền, tuyết rơi &amp; cây thông 3D</span>
-            </div>
-            <span class="mobile-fab-arrow" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </span>
-          </button>
-          <div class="mobile-fab-sub-tray" id="mobileFabXmasTray" hidden>
-            <!-- 1. Bật/tắt Nhạc Giáng sinh -->
-            <button type="button" class="mobile-fab-sub-pill" id="mobileFabXmasMusicBtn" role="switch"
-              aria-checked="false" title="Nhạc Giáng sinh">
-              <div class="sub-pill-left">
-                <span class="sub-icon">🎵</span>
-                <span class="sub-label" id="mobileFabMusicStatus">Nhạc Giáng sinh</span>
-              </div>
-              <div class="theme-toggle-switch" id="mobileFabMusicToggle" aria-hidden="true">
-                <span class="theme-switch-slider">
-                  <span class="theme-switch-thumb"></span>
-                </span>
-              </div>
-            </button>
-
-            <!-- 2. Bật/tắt Giao diện Giáng sinh -->
-            <button type="button" class="mobile-fab-sub-pill is-active" id="mobileFabXmasSnowBtn" role="switch"
-              aria-checked="true" title="Giao diện Giáng sinh">
-              <div class="sub-pill-left">
-                <span class="sub-icon">❄️</span>
-                <span class="sub-label" id="mobileFabSnowStatus">Giao diện Giáng sinh</span>
-              </div>
-              <div class="theme-toggle-switch active" id="mobileFabSnowToggle" aria-hidden="true">
-                <span class="theme-switch-slider">
-                  <span class="theme-switch-thumb"></span>
-                </span>
-              </div>
-            </button>
-
-            <!-- 3. Mở Cây thông Giáng sinh 3D -->
-            <button type="button" class="mobile-fab-sub-pill sub-pill-action" id="mobileFabXmasTreeBtn"
-              title="Mở phòng trang trí Cây thông Giáng sinh">
-              <div class="sub-pill-left">
-                <span class="sub-icon">🎄</span>
-                <span class="sub-label">Trang trí Cây thông 3D</span>
-              </div>
-              <span class="sub-pill-arrow">→</span>
-            </button>
-          </div>
-        </div>
-
         <button type="button" class="mobile-fab-action-btn" id="mobileFabItemFeedback" role="menuitem">
-          <span class="mobile-fab-action-icon fab-icon-feedback" aria-hidden="true">✉</span>
+          <span class="mobile-fab-action-icon fab-icon-feedback" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H3l2-4a8 8 0 1 1 16-4Z"/><path d="M9 10h8m-8 4h5"/></svg></span>
           <div class="mobile-fab-action-info">
             <strong class="mobile-fab-action-name">Góp ý / Báo lỗi</strong>
             <span class="mobile-fab-action-desc">Gửi phản hồi trực tiếp cho RE:SEARCH</span>
@@ -6106,67 +5617,7 @@
     </form>
   </dialog>
 
-  <dialog id="documentModal" class="modal">
-    <form method="dialog" id="documentForm">
-      <div class="modal-head">
-        <div>
-          <p class="eyebrow">TÀI LIỆU MỚI</p>
-          <h2>Đề xuất tài liệu tham khảo</h2>
-        </div>
-        <button class="close-modal" type="button" onclick="this.closest('dialog').close()" aria-label="Đóng">
-          <svg class="ui-icon modal-close-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-      <div style="
-            background: var(--sage-2);
-            padding: 12px;
-            border-radius: 6px;
-            margin-bottom: 16px;
-            font-size: 13px;
-          ">
-        <strong>Hướng dẫn:</strong> Vui lòng tải file tài liệu của bạn lên
-        <a href="https://drive.google.com/drive/folders/18oJxTpSnUbXdtQfPAFYoVykgc9aO6IH-?usp=sharing" target="_blank"
-          style="color: var(--green); text-decoration: underline">Thư mục Drive lớp học</a>, sau đó sao chép link chia
-        sẻ và dán vào ô bên dưới.
-      </div>
-      <label>Tên tài liệu<input id="docTitle" required minlength="3" maxlength="140"
-          placeholder="Ví dụ: Sách Hướng dẫn nghiên cứu APA" /></label>
-      <label>Tác giả &amp; Năm xuất bản (Trích nguồn)<input id="docSubtitle" maxlength="160"
-          placeholder="Ví dụ: GS. Nguyễn Văn A (2024) hoặc Creswell &amp; Creswell (2018)" /></label>
-      <label style="display:block; margin-bottom:4px; font-weight: 600;">Mô tả ngắn</label>
-      <div id="docDescContainer" style="height: 100px; border-radius: 8px;"></div>
-      <input type="hidden" id="docDesc" />
-      <label>Link Google Drive<input id="docUrl" type="url" required
-          placeholder="https://drive.google.com/..." /></label>
-      <label>Định dạng<select id="docFormat">
-          <option value="PDF">PDF (Tài liệu PDF)</option>
-          <option value="Word">Word (DOC/DOCX - Đề cương, mẫu báo cáo)</option>
-          <option value="Slide">Slide (PPT/PPTX - Bài giảng, trình chiếu)</option>
-          <option value="Bảng tính">Bảng tính (Excel/CSV - Bảng tính, số liệu)</option>
-          <option value="Hình ảnh">Hình ảnh (Sơ đồ, infographic, tư liệu)</option>
-          <option value="Video">Video (Bài giảng ghi hình, hội thảo)</option>
-          <option value="Audio">Audio (Podcast, ghi âm bài giảng, phỏng vấn)</option>
-          <option value="Mã nguồn">Mã nguồn (Code Python, R, Jupyter Notebook)</option>
-          <option value="Tập dữ liệu">Tập dữ liệu (Dataset khảo sát, dữ liệu thô)</option>
-          <option value="Ebook">Ebook (Sách điện tử, giáo trình toàn văn)</option>
-          <option value="Khác">Khác (Liên kết web, tư liệu khác)</option>
-        </select></label>
-      <label>Phân loại<select id="docCategory">
-          <option value="reference">Tài liệu tham khảo</option>
-          <option value="course">Tài liệu môn học</option>
-        </select></label>
-      <div class="modal-actions">
-        <button class="button button-quiet" type="button" onclick="this.closest('dialog').close()">
-          Hủy</button><button class="button button-primary" id="submitDocument" value="default">
-          Gửi đề xuất <span>→</span>
-        </button>
-      </div>
-    </form>
-  </dialog>
+  <dialog id="documentModal" class="modal" hidden aria-hidden="true"></dialog>
 
   <dialog id="authModal" class="modal auth-modal" style="display:none"></dialog>
   <!-- MODAL NAMECARD (THẺ TÊN CÁ NHÂN) -->
@@ -6197,6 +5648,30 @@
                     <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; flex: 1;">
                       <h2 class="namecard-display-name" id="namecardDisplayName" style="margin: 0;">Tên người dùng</h2>
                     </div>
+                  <div class="nc-action-line">
+                    <div class="namecard-social-bar" id="namecardSocialBar" style="display: none;">
+                      <div class="nc-follow-anchor">
+                      <button type="button" class="nc-social-btn nc-follow-btn" id="namecardFollowBtn" style="display: none;">
+                        <span class="nc-follow-icon" id="namecardFollowIcon" aria-hidden="true"></span>
+                        <span id="namecardFollowText">Theo dõi</span>
+                      </button>
+                      <span class="nc-stat-count" id="namecardFollowerCount" title="Người theo dõi">0</span>
+                      </div>
+                      <button type="button" class="nc-social-btn nc-notify-btn" id="namecardNotifyBtn" style="display: none;"
+                        aria-label="Thông báo bài đăng" title="Bật thông báo khi đăng bài">
+                        <svg id="namecardNotifyIconOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                        </svg>
+                        <svg id="namecardNotifyIconOff" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: none;">
+                          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                          <path d="M18.63 13A17.89 17.89 0 0 1 18 8"></path>
+                          <path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"></path>
+                          <path d="M18 8a6 6 0 0 0-9.33-5"></path>
+                          <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
+                      </button>
+                    </div>
                     <div class="namecard-like-anchor">
                       <button type="button" class="namecard-like-btn" id="namecardLikeBtn" title="Yêu thích thẻ tên"
                         data-streak-tier="0">
@@ -6206,8 +5681,8 @@
                             d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z">
                           </path>
                         </svg>
-                        <span class="nc-like-count" id="namecardLikeCount">0</span>
                       </button>
+                      <span class="nc-stat-count" id="namecardLikeCount" title="Lượt yêu thích">0</span>
 
                       <!-- POPOVER CỬA SỔ NHỎ NẢY RA (XEM DEMO) -->
                       <div class="namecard-likes-popover" id="namecardLikesPopover" style="display: none;" role="dialog"
@@ -6251,6 +5726,7 @@
                         </div>
                       </div>
                     </div>
+                  </div>
                   </div>
                   <div class="namecard-badges">
                     <span class="namecard-role-badge" id="namecardRoleBadge">
@@ -6420,6 +5896,17 @@
             <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
           </svg><span>Sửa Namecard</span>
         </button>
+        <button type="button" class="namecard-share-cover-btn" id="namecardShareBtn"
+          onclick="openProfileShareModalFromNamecard()" title="Chia sẻ hồ sơ">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg><span>Chia sẻ</span>
+        </button>
       </div>
     </div>
   </dialog>
@@ -6506,27 +5993,6 @@
       <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
       </svg>
   </template>
-
-  <!-- MODAL: CẢNH BÁO THIẾT BỊ NÓNG / LAG KHI BẬT THEME NOEL -->
-  <dialog id="xmasLagWarningModal" class="modal xmas-lag-warning-modal" aria-labelledby="xmasLagWarningTitle">
-    <div class="xmas-lag-card">
-      <div class="xmas-lag-icon-wrap" aria-hidden="true">
-        <span class="xmas-lag-icon">⚠️</span>
-      </div>
-      <h3 id="xmasLagWarningTitle" class="xmas-lag-title">Thiết bị của bạn có thể chạy chậm và nóng</h3>
-      <p class="xmas-lag-desc">Giao diện Giáng sinh với hiệu ứng tuyết rơi động và cây thông 3D có thể tiêu tốn nhiều
-        tài nguyên của thiết bị. <strong>RE:SEARCH</strong> đề xuất bạn tắt tạm thời giao diện Giáng sinh để đảm bảo
-        trải nghiệm ổn định và mượt mà nhất.</p>
-      <div class="xmas-lag-actions">
-        <button type="button" class="button button-primary xmas-lag-turnoff-btn" id="btnDisableXmasFromLag">
-          Tắt tạm thời giao diện Giáng sinh
-        </button>
-        <button type="button" class="button button-outline button-quiet" id="btnDismissXmasLagWarning">
-          Để sau
-        </button>
-      </div>
-    </div>
-  </dialog>
 
   <!-- MODAL: TUỲ BIẾN GIAO DIỆN CHUNG & THANH ĐIỀU HƯỚNG -->
   <dialog id="themeCustomizerModal" class="modal theme-customizer-modal" aria-labelledby="themeCustomizerTitle">
@@ -6671,20 +6137,6 @@
                 <strong class="theme-card-name">Mặc định</strong>
               </div>
               <span class="theme-card-status-badge">Đang dùng</span>
-            </div>
-
-            <!-- Lễ hội Giáng sinh -->
-            <div class="theme-card" data-theme-val="christmas"
-              onclick="requestThemeSwitch('mode', 'christmas', 'Lễ hội Giáng sinh', 0)">
-              <div class="theme-demo-preview preview-christmas" aria-hidden="true">
-                <div class="demo-mock-bar mock-xmas-garland"></div>
-                <div class="demo-mock-content"><span class="mock-line"></span><span
-                    class="mock-btn mock-btn-xmas">🎄</span></div>
-              </div>
-              <div class="theme-card-info">
-                <strong class="theme-card-name">Lễ hội Giáng sinh</strong>
-              </div>
-              <span class="theme-card-status-badge">Chọn</span>
             </div>
           </div>
         </section>
@@ -6838,6 +6290,17 @@
             <span>Khung</span>
           </button>
 
+          <button type="button" class="studio-nav-btn" role="tab" id="studioTabBtnAvatarFrame" aria-selected="false"
+            aria-controls="studioPanelAvatarFrame" data-tab="avatar-frame"
+            aria-label="Viền avatar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="5" stroke-dasharray="2.5 2"></circle>
+            </svg>
+            <span>Viền avatar</span>
+          </button>
+
           <button type="button" class="studio-nav-btn" role="tab" id="studioTabBtnCover" aria-selected="false"
             aria-controls="studioPanelCover" data-tab="cover"
             aria-label="Ảnh bìa cá nhân">
@@ -6900,39 +6363,54 @@
               <div id="ncSettingsNav" class="nc-settings-nav" role="group" aria-label="Chọn phần chỉnh sửa">
                 <button type="button" data-nc-settings="metrics" aria-controls="ncStudioMetrics" aria-pressed="true">Bố cục</button>
                 <button type="button" data-nc-settings="title" aria-controls="ncStudioTitle" aria-pressed="false">Danh hiệu</button>
-                <button type="button" data-nc-settings="posts" aria-controls="ncStudioPosts" aria-pressed="false">Bài đã ghim</button>
-                <button type="button" data-nc-settings="calendar" aria-controls="ncStudioCalendar" aria-pressed="false">Kệ sách</button>
+                <button type="button" data-nc-settings="posts" aria-controls="ncStudioPosts" aria-pressed="false">Bài ghim</button>
+                <button type="button" data-nc-settings="pets" aria-controls="ncStudioPets" aria-pressed="false">Thú cưng</button>
+                <button type="button" data-nc-settings="calendar" aria-controls="ncStudioCalendar" aria-pressed="false">Gợi ý đọc</button>
               </div>
               <section class="nc-studio-section nc-studio-metrics" id="ncStudioMetrics" data-nc-settings-panel="metrics" aria-labelledby="ncStudioMetricsTitle">
-                <h3 id="ncStudioMetricsTitle">Bố cục Namecard</h3>
-                <details class="nc-studio-guide" id="ncStudioGuide">
-                  <summary>Hướng dẫn tùy chỉnh</summary>
-                  <ol>
-                    <li>Chọn ô trên thẻ xem trước rồi bấm vào nội dung muốn thêm. Trên máy tính, bạn cũng có thể kéo nội dung vào ô hoặc kéo các ô để đổi chỗ.</li>
-                    <li>Lịch năng động, Bài viết đã ghim và Gợi ý đọc cần hai ô liền nhau trong cùng hàng.</li>
-                    <li>Dùng <strong>Màu của ô</strong> để đổi màu hoặc <strong>Để trống ô</strong> để gỡ nội dung. Các mục <strong>Danh hiệu</strong>, <strong>Bài đã ghim</strong> và <strong>Kệ sách</strong> có phần chỉnh riêng.</li>
-                    <li>Bấm <strong>Lưu thay đổi</strong> để cập nhật Namecard.</li>
-                  </ol>
-                </details>
+                <div class="nc-section-top-row">
+                  <h3 id="ncStudioMetricsTitle">Bố cục 6 ô thẻ tên</h3>
+                  <details class="nc-studio-guide" id="ncStudioGuide">
+                    <summary>Hướng dẫn</summary>
+                    <ol>
+                      <li>Chạm vào một ô trên thẻ Xem trước bên phải rồi chọn chỉ số bên dưới (hoặc kéo thả trực tiếp trên máy tính).</li>
+                      <li>Các mục Lịch năng động, Bài ghim và Gợi ý đọc chiếm 2 ô ngang liền kề.</li>
+                      <li>Nhấn <strong>Lưu thay đổi</strong> sau khi sắp xếp xong.</li>
+                    </ol>
+                  </details>
+                </div>
                 <p id="ncGridStatus" class="nc-studio-help" role="status" hidden></p>
-                <div class="nc-metric-color-row">
-                  <h4 id="ncMetricColorLabel">Màu ô 1</h4>
-                  <div id="ncMetricColorChoices" role="group" aria-labelledby="ncMetricColorLabel">
-                    <button type="button" data-nc-color="plain" aria-pressed="true">Không màu</button>
-                    <button type="button" data-nc-color="accent" aria-pressed="false"><span aria-hidden="true"></span>Màu của ô</button>
+                <div class="nc-slot-inspector">
+                  <div class="nc-slot-inspector-head">
+                    <h4 id="ncMetricChoiceLabel" aria-live="polite">Chọn nội dung cho ô 1</h4>
+                    <span id="ncMetricColorLabel" class="sr-only">Màu ô đang chọn</span>
+                  </div>
+                  <div class="nc-slot-inspector-tools">
+                    <div id="ncMetricColorChoices" role="group" aria-labelledby="ncMetricColorLabel">
+                      <button type="button" data-nc-color="plain" aria-pressed="true">Không màu</button>
+                      <button type="button" data-nc-color="accent" aria-pressed="false"><span aria-hidden="true"></span>Màu của ô</button>
+                    </div>
+                    <button type="button" id="ncClearMetricBtn">Để trống ô</button>
                   </div>
                 </div>
                 <div id="ncMetricPicker">
-                  <div class="nc-studio-picker-head">
-                    <h4 id="ncMetricChoiceLabel" aria-live="polite">Chọn nội dung cho ô 1</h4>
-                    <button type="button" id="ncClearMetricBtn">Để trống ô</button>
+                  <div class="nc-metric-filter-bar" id="ncMetricFilterBar" role="group" aria-label="Lọc nhóm chỉ số">
+                    <button type="button" class="is-active" data-nc-mcat="all">Tất cả</button>
+                    <button type="button" data-nc-mcat="stats">Chỉ số</button>
+                    <button type="button" data-nc-mcat="share">Chia sẻ</button>
+                    <button type="button" data-nc-mcat="games">Trò chơi</button>
+                    <button type="button" data-nc-mcat="rank">Xếp hạng</button>
                   </div>
                   <div id="ncMetricChoices" role="group" aria-labelledby="ncMetricChoiceLabel"></div>
                 </div>
               </section>
 
               <section class="nc-studio-section" id="ncStudioTitle" data-nc-settings-panel="title" aria-labelledby="ncTitleChoiceLabel" hidden>
-                <h3 id="ncTitleChoiceLabel">Danh hiệu</h3>
+                <h3 id="ncTitleChoiceLabel">Danh hiệu hiển thị</h3>
+                <div class="nc-title-toolbar">
+                  <input type="search" id="ncTitleSearchInput" placeholder="Tìm danh hiệu..." aria-label="Tìm danh hiệu" />
+                  <button type="button" id="ncTitleUnlockedBtn" class="button button-outline" aria-pressed="false">Tất cả</button>
+                </div>
                 <div id="ncTitleChoices" role="radiogroup" aria-labelledby="ncTitleChoiceLabel"></div>
               </section>
 
@@ -6949,6 +6427,15 @@
                 <div id="ncPostInputs" class="nc-studio-posts" role="group" aria-labelledby="ncPostListLabel"></div>
               </section>
 
+              <section class="nc-studio-section" id="ncStudioPets" data-nc-settings-panel="pets" aria-labelledby="ncPetsHeading" hidden>
+                <h3 id="ncPetsHeading">Trưng bày thú cưng <small id="ncPetCount"></small></h3>
+                <div id="ncPetSelection"></div>
+                <div class="nc-share-actions">
+                  <button type="button" class="button button-outline button-sm" data-nc-share="pets" disabled>Hiện trên Namecard</button>
+                  <span class="nc-studio-help" id="ncPetStatus" role="status"></span>
+                </div>
+                <div id="ncPetChoices" aria-label="Pet đã sở hữu"></div>
+              </section>
               <section class="nc-studio-section" id="ncStudioCalendar" data-nc-settings-panel="calendar" aria-labelledby="ncStudioExtrasTitle" hidden>
                 <h3 id="ncStudioExtrasTitle">Gợi ý đọc</h3>
                 <p class="nc-studio-help">Chọn sách hoặc nhập tên để chia sẻ gợi ý đọc khi lưu Namecard.</p>
@@ -7007,6 +6494,37 @@
               <div class="frame-selection-grid" id="profileLimitedFramesPicker">
                 <!-- Render limited event frames -->
               </div>
+            </div>
+          </div>
+
+          <!-- PANEL: VIỀN AVATAR -->
+          <div class="studio-panel" id="studioPanelAvatarFrame" role="tabpanel" aria-labelledby="studioTabBtnAvatarFrame" hidden>
+            <div class="sub-tab-pill-group">
+              <button type="button" class="sub-tab-pill active" data-subtab="default-avatar-frames">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:4px;">
+                  <circle cx="12" cy="12" r="9" />
+                </svg>Hệ thống
+              </button>
+              <button type="button" class="sub-tab-pill" data-subtab="limited-avatar-frames">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:4px;">
+                  <polygon
+                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>Giới hạn
+              </button>
+            </div>
+
+            <div class="studio-section-notice" id="avatarFrameNotice">Tận dụng các khung hiện có của hệ thống</div>
+
+            <!-- Mục Hệ thống -->
+            <div class="studio-sub-panel active" id="subPanelDefaultAvatarFrames">
+              <div class="frame-selection-grid" id="profileDefaultAvatarFramesPicker"></div>
+            </div>
+
+            <!-- Mục Giới hạn -->
+            <div class="studio-sub-panel" id="subPanelLimitedAvatarFrames" hidden>
+              <div class="frame-selection-grid" id="profileLimitedAvatarFramesPicker"></div>
             </div>
           </div>
 
@@ -7335,12 +6853,11 @@
             <circle cx="12" cy="12" r="10"></circle>
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
-          <span id="inactivityCountdownText">Thời gian còn lại: <strong>30 ngày</strong> trước khi bị xoá hoàn
+          <span id="inactivityCountdownText">Thời gian còn lại: <strong>90 ngày</strong> trước khi bị xoá hoàn
             toàn</span>
         </div>
         <p style="font-size: 12px; color: var(--muted); margin: 6px 0 0 0;">
-          Nếu không bấm xác nhận duy trì tài khoản, trong 30 ngày kế tiếp đó tài khoản sẽ bị xoá vĩnh viễn. Bấm xác nhận
-          sẽ bắt đầu chu kỳ 60 ngày tiếp theo.
+          Sau 180 ngày không hoạt động, bạn có 90 ngày để xác nhận duy trì tài khoản. Nếu chưa xác nhận khi hết hạn, tài khoản sẽ bị xoá.
         </p>
       </div>
     </div>
@@ -7406,8 +6923,8 @@
               <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
             </svg>
           </div>
-          <div class="journey-banner-title">Thử thách học tập bền bỉ cùng &ldquo;RE:SEARCH&rdquo;</div>
-          <div class="journey-banner-subtitle">Hoạt động sôi nổi mỗi ngày để thắp sáng chuỗi</div>
+          <div class="journey-banner-title">Hành trình duy trì chuỗi học tập trên RE:SEARCH</div>
+          <div class="journey-banner-subtitle">Hoạt động mỗi ngày (tự học, thảo luận, thi Đấu trường hoặc thắp sáng chuỗi) để nâng bậc ngọn lửa, mở khóa viền avatar động, khung thẻ tên, tông màu giao diện và thưởng Khiên Bền Bỉ.</div>
         </div>
       </div>
       <div id="adminStreakTestBar" class="admin-streak-test-bar" style="display: none;"></div>
@@ -7476,7 +6993,7 @@
               style="margin-right: 8px; flex-shrink: 0;">
               <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" />
             </svg>
-            <span><strong>Khôi phục chuỗi</strong> · Trong lịch Sổ tay, chọn Khôi phục chuỗi và chọn một khiên cho mỗi ngày bỏ lỡ, tối đa hai ngày liên tiếp.</span>
+            <span><strong>Khôi phục chuỗi:</strong> Trong lịch Sổ tay khám phá, bấm Khôi phục chuỗi để bù tối đa 2 ngày bị lỡ liên tiếp (1 khiên cho mỗi ngày).</span>
           </li>
           <li>
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -7486,7 +7003,7 @@
               <polyline points="1 20 1 14 7 14"></polyline>
               <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
             </svg>
-            <span><strong>Sức chứa khiên</strong> · Ban đầu bạn giữ được 3 khiên. Mỗi mốc cấp 40, 50, 60, 80 và 100 tăng thêm một chỗ, tối đa 8 khiên.</span>
+            <span><strong>Sức chứa khiên:</strong> Mặc định lưu trữ tối đa 3 khiên. Đạt các mốc cấp độ 40, 50, 60, 80 và 100 sẽ mở thêm mỗi mốc 1 ô (tối đa 8 khiên).</span>
           </li>
           <li>
             <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -7498,9 +7015,7 @@
               <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
               <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
             </svg>
-            <span><strong>Cách nhận thêm khiên:</strong> Tặng 1 khiên chào mừng khi tạo tài khoản; Đạt mốc chuỗi 7, 14
-              ngày (+1 khiên), 30, 50 ngày (+2 khiên); Mở <strong>Rương may mắn</strong> trong Sổ tay khám phá (Khiên
-              Thường 7 ngày, Khiên Lấp Lánh 14 ngày, Siêu hiếm Khiên Long Lanh 30 ngày).</span>
+            <span><strong>Cách nhận thêm khiên:</strong> Tặng 1 khiên khởi đầu khi tạo tài khoản; thưởng <strong>Khiên Bền Bỉ</strong> (vĩnh viễn) khi đạt mốc chuỗi 7, 14 ngày (+1 khiên) và 30, 50 ngày (+2 khiên); hoặc mở <strong>Rương báu</strong> (Khiên Thường 7 ngày, Khiên Lấp Lánh 14 ngày, Khiên Long Lanh 30 ngày).</span>
           </li>
         </ul>
       </div>
@@ -8519,6 +8034,18 @@
               </div>
               <span class="clock-style-name">Đồng hồ cát</span>
             </div>
+            <button type="button" class="clock-style-card orbit" data-clock-style="orbit" onclick="selectClockStyle('orbit')">
+              <span class="face-art"><strong>25:00</strong></span>
+              <span class="clock-style-name">Vũ trụ huyền ảo</span>
+            </button>
+            <button type="button" class="clock-style-card wave" data-clock-style="wave" onclick="selectClockStyle('wave')">
+              <span class="face-art"><strong>25:00</strong></span>
+              <span class="clock-style-name">Thủy triều</span>
+            </button>
+            <button type="button" class="clock-style-card bars" data-clock-style="bars" onclick="selectClockStyle('bars')">
+              <span class="face-art"><strong>25:00</strong></span>
+              <span class="clock-style-name">Nhịp điệu</span>
+            </button>
           </div>
         </div>
 
@@ -8863,6 +8390,35 @@
 
           <!-- Tab Content: Âm thanh môi trường -->
           <div class="sound-tab-pane active" id="paneEnvAudio">
+            <section class="personal-audio" id="customEnvSection">
+              <h4>Âm thanh cá nhân</h4>
+              <div class="source-switch" role="group" aria-label="Nguồn âm thanh">
+                <button type="button" aria-pressed="true" aria-controls="linksEnv">
+                  <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>Dán liên kết
+                </button>
+                <button type="button" aria-pressed="false" aria-controls="filesEnv">
+                  <svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Tải lên
+                </button>
+              </div>
+              <form class="study-link" id="linksEnv" data-channel="Env">
+                <div class="link-entry">
+                  <svg viewBox="0 0 24 18" aria-hidden="true"><rect width="24" height="18" rx="5" fill="#ed3345"/><path d="M10 5v8l6-4z" fill="white"/></svg>
+                  <input id="youtubeEnv" aria-label="Liên kết YouTube" placeholder="Liên kết YouTube" inputmode="url" required autocomplete="off">
+                  <button type="submit">Phát</button>
+                </div>
+                <select aria-label="Lịch sử liên kết YouTube" hidden></select>
+              </form>
+              <div id="filesEnv" hidden>
+                <div class="file-actions">
+                  <button type="button" class="button button-sm button-outline" id="btnUploadEnvAudio"
+                    onclick="triggerUploadEnvAudio()">Chọn tệp</button>
+                  <span class="perk-badge" id="badgeCustomEnvLock">🔒 30d</span>
+                  <span class="custom-audio-limit-badge" id="badgeCustomEnvLimit">Tối đa 3 tệp</span>
+                </div>
+                <input type="file" id="customEnvAudioInput" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
+                <div id="customEnvAudioList" class="custom-audio-list"></div>
+              </div>
+            </section>
             <div class="perk-locked-banner" id="bannerEnvLocked" style="display: none;">
               <span class="lock-icon">🔒</span>
               <div>
@@ -8874,25 +8430,6 @@
               <span class="ambient-sub">Âm thanh môi trường hỗn hợp. Có thể phát cùng âm thanh phối hợp.</span>
             </div>
             <div class="ambient-grid" id="envAudioGrid"></div>
-            <div class="custom-audio-section" id="customEnvSection">
-              <div class="custom-audio-head">
-                <div>
-                  <h4>🌿 Âm thanh môi trường của bạn</h4>
-                  <p class="custom-audio-sub">Tự tải lên các âm thanh ưa thích của bạn (không đồng bộ với thiết bị khác)
-                  </p>
-                </div>
-                <div class="custom-audio-head-right">
-                  <span class="perk-badge" id="badgeCustomEnvLock">🔒 30d</span>
-                  <span class="custom-audio-limit-badge" id="badgeCustomEnvLimit">Tối đa 3 tệp</span>
-                  <button type="button" class="button button-sm button-outline" id="btnUploadEnvAudio"
-                    onclick="triggerUploadEnvAudio()">
-                    ➕ Tải lên
-                  </button>
-                </div>
-              </div>
-              <input type="file" id="customEnvAudioInput" accept="audio/*,.mp3,.m4a,.wav,.ogg" style="display: none;" />
-              <div id="customEnvAudioList" class="custom-audio-list"></div>
-            </div>
           </div>
 
           <!-- Tab Content: Âm thanh phối hợp -->
@@ -8930,6 +8467,35 @@
 
           <!-- Tab Content: Âm nhạc -->
           <div class="sound-tab-pane" id="paneMusicAudio" style="display: none;">
+            <section class="personal-audio" id="customMusicSection">
+              <h4>Âm thanh cá nhân</h4>
+              <div class="source-switch" role="group" aria-label="Nguồn âm thanh">
+                <button type="button" aria-pressed="true" aria-controls="linksMusic">
+                  <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>Dán liên kết
+                </button>
+                <button type="button" aria-pressed="false" aria-controls="filesMusic">
+                  <svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Tải lên
+                </button>
+              </div>
+              <form class="study-link" id="linksMusic" data-channel="Music">
+                <div class="link-entry">
+                  <svg viewBox="0 0 24 18" aria-hidden="true"><rect width="24" height="18" rx="5" fill="#ed3345"/><path d="M10 5v8l6-4z" fill="white"/></svg>
+                  <input id="youtubeMusic" aria-label="Liên kết YouTube" placeholder="Liên kết YouTube" inputmode="url" required autocomplete="off">
+                  <button type="submit">Phát</button>
+                </div>
+                <select aria-label="Lịch sử liên kết YouTube" hidden></select>
+              </form>
+              <div id="filesMusic" hidden>
+                <div class="file-actions">
+                  <button type="button" class="button button-sm button-outline" id="btnUploadMusicAudio"
+                    onclick="triggerUploadMusicAudio()">Chọn tệp</button>
+                  <span class="perk-badge" id="badgeCustomMusicLock">🔒 30d</span>
+                  <span class="custom-audio-limit-badge" id="badgeCustomMusicLimit">Tối đa 3 tệp</span>
+                </div>
+                <input type="file" id="customMusicAudioInput" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
+                <div id="customMusicAudioList" class="custom-audio-list"></div>
+              </div>
+            </section>
             <div class="perk-locked-banner" id="bannerMusicLocked" style="display: none;">
               <span class="lock-icon">🔒</span>
               <div>
@@ -8941,26 +8507,6 @@
               <span class="ambient-sub">Playlist nhạc theo gu khác nhau. Có thể phát cùng âm thanh phối hợp.</span>
             </div>
             <div class="ambient-grid" id="musicAudioGrid"></div>
-            <div class="custom-audio-section" id="customMusicSection">
-              <div class="custom-audio-head">
-                <div>
-                  <h4>🎵 Âm nhạc của bạn</h4>
-                  <p class="custom-audio-sub">Tải lên các bản nhạc ưa thích của bạn (không đồng bộ với thiết bị khác).
-                  </p>
-                </div>
-                <div class="custom-audio-head-right">
-                  <span class="perk-badge" id="badgeCustomMusicLock">🔒 30d</span>
-                  <span class="custom-audio-limit-badge" id="badgeCustomMusicLimit">Tối đa 3 tệp</span>
-                  <button type="button" class="button button-sm button-outline" id="btnUploadMusicAudio"
-                    onclick="triggerUploadMusicAudio()">
-                    ➕ Tải lên
-                  </button>
-                </div>
-              </div>
-              <input type="file" id="customMusicAudioInput" accept="audio/*,.mp3,.m4a,.wav,.ogg"
-                style="display: none;" />
-              <div id="customMusicAudioList" class="custom-audio-list"></div>
-            </div>
           </div>
         </div>
       </div>
@@ -9005,9 +8551,6 @@
                 <h4 style="margin: 0; font-size: 13.5px; font-weight: 700;">Màu sắc đồng hồ</h4>
               </div>
               <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
-                <button type="button" id="btnChristmasThemePreset"
-                  class="button button-xs button-outline xmas-seasonal-control" onclick="applyChristmasStudyColors()"
-                  title="Áp dụng bộ màu Giáng sinh">🎄 Giáng sinh</button>
                 <button type="button" class="button button-xs button-ghost" onclick="resetStudyColorRoles()"
                   title="Khôi phục mặc định">Mặc định</button>
               </div>
@@ -10259,91 +9802,6 @@
     </div>
   </dialog>
 
-  <!-- CỬA SỔ XÁC NHẬN GIỮ MÓN QUÀ ĐẾN GIÁNG SINH (render top-layer độc lập trên Studio) -->
-  <dialog id="xmasConfirmHangModal" class="xmas-confirm-modal" closedby="any" aria-labelledby="xmasConfirmHangTitle">
-    <div class="xmas-confirm-card">
-      <div class="xmas-confirm-hero" aria-hidden="true">🎄 ☃️</div>
-      <h3 id="xmasConfirmHangTitle">Bạn có muốn giữ món quà này đến Giáng sinh?</h3>
-      <p class="xmas-confirm-desc" id="xmasConfirmHangDesc">
-        Nếu chọn giữ bí mật, món quà và lời chúc sẽ hiển thị <strong>“Chờ tới Giáng sinh để mở quà nhé!”</strong> cho
-        tới <strong>20:00 ngày 24/12/2026</strong>, sau đó tự động mở đến hết sự kiện.
-      </p>
-      <div class="xmas-confirm-choices">
-        <button type="button" class="xmas-confirm-choice-btn is-seal" id="xmasConfirmChoiceSealBtn">
-          <strong id="xmasConfirmSealLabel">Ẩn ảnh</strong>
-          <span>Mở vào 20:00 · 24/12</span>
-        </button>
-        <button type="button" class="xmas-confirm-choice-btn is-open" id="xmasConfirmChoiceOpenBtn">
-          <strong id="xmasConfirmOpenLabel">Hiện ảnh</strong>
-          <span>Công khai ngay trên cây</span>
-        </button>
-      </div>
-      <button type="button" class="xmas-confirm-cancel-btn" id="xmasConfirmCancelBtn">Quay lại chỉnh sửa</button>
-    </div>
-  </dialog>
-
-  <!-- CỬA SỔ XEM TOÀN MÀN HÌNH: THIỆP / POLAROID / MỞ HỘP QUÀ -->
-  <dialog id="xmasItemViewerModal" class="modal xmas-item-viewer-modal" closedby="any"
-    aria-labelledby="xmasItemViewerTitle">
-    <div class="xmas-item-viewer-shell">
-      <header class="xmas-item-viewer-header">
-        <div class="xmas-item-viewer-meta">
-          <h3 id="xmasItemViewerTitle">Xem trang trí</h3>
-          <p class="xmas-item-viewer-sub" id="xmasItemViewerSub"></p>
-        </div>
-        <div class="xmas-item-viewer-head-actions">
-          <span id="xmasItemViewerLikeSlot"></span>
-          <button type="button" class="xmas-tree-close-btn" id="xmasItemViewerCloseBtn" aria-label="Đóng xem chi tiết">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-      </header>
-      <div class="xmas-item-viewer-body" id="xmasItemViewerBody"></div>
-      <div class="xmas-item-viewer-likes-list" id="xmasItemViewerLikesPopover" hidden></div>
-    </div>
-  </dialog>
-
-  <!-- Bộ điều khiển Nhạc nền & Không khí Giáng sinh toàn web -->
-  <div class="christmas-floating-widget xmas-seasonal-control" id="christmasMusicWidget" role="region"
-    aria-label="Điều khiển không khí và nhạc nền Giáng sinh">
-    <button type="button" class="xmas-widget-music-btn" id="christmasMusicToggleBtn" aria-pressed="false"
-      aria-label="Nhạc nền Giáng sinh: Ikson - Christmas" title="Bật hoặc tắt nhạc nền Giáng sinh (Ikson - Christmas)">
-      <span class="xmas-music-icon" aria-hidden="true">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18V5l12-2v13"></path>
-          <circle cx="6" cy="18" r="3"></circle>
-          <circle cx="18" cy="16" r="3"></circle>
-        </svg>
-      </span>
-      <span class="xmas-music-eq" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="xmas-widget-label" id="christmasMusicStatusText">Nhạc nền Giáng sinh</span>
-    </button>
-    <span class="xmas-widget-sep" aria-hidden="true"></span>
-    <button type="button" class="xmas-widget-snow-btn active" id="christmasSnowToggleBtn" aria-pressed="true"
-      aria-label="Không khí Giáng sinh" title="Không khí Giáng sinh">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="12" y1="2" x2="12" y2="22"></line>
-        <path d="m17 5-5 5-5-5"></path>
-        <path d="m17 19-5-5-5 5"></path>
-        <line x1="2" y1="12" x2="22" y2="12"></line>
-        <path d="m5 7 5 5-5 5"></path>
-        <path d="m19 7-5 5 5 5"></path>
-      </svg>
-    </button>
-    <span class="xmas-widget-sep" aria-hidden="true"></span>
-    <button type="button" class="xmas-widget-tree-btn" id="christmasTreeOpenBtn" onclick="openChristmasTreeModal(event)"
-      aria-label="Mở sự kiện trang trí cây thông Giáng sinh chung"
-      title="Sự kiện cộng đồng: Xem & trang trí cây thông Noel">
-      <span aria-hidden="true">🎄</span>
-    </button>
-  </div>
-
   <!-- Modal Soạn Thông Báo Toàn Hệ Thống (Dành cho Admin) -->
   <div class="modal" id="adminBroadcastModal" style="display: none;" role="dialog" aria-modal="true"
     aria-labelledby="adminBroadcastTitle">
@@ -10400,37 +9858,39 @@
   <!-- Modal Xem Nhật Ký Phiên Bản (Chỉ mở kể từ sau bản 4.7.1) -->
   <div class="modal" id="versionChangelogModal" style="display: none;" role="dialog" aria-modal="true"
     aria-labelledby="versionChangelogTitle">
-    <div class="modal-card" style="max-width: 500px; border-radius: 16px;">
-      <div class="modal-header">
-        <h3 id="versionChangelogTitle"
-          style="font-size: 16px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px;">
-          <span>🚀</span>
-          <span id="versionChangelogHeaderTitle">Nhật ký phiên bản v5.3.3</span>
-        </h3>
-        <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
+    <div class="modal-card vc-modal-card">
+      <div class="modal-header vc-header">
+        <div class="vc-header-main">
+          <h3 id="versionChangelogTitle">
+            <span id="versionChangelogHeaderTitle">Nhật ký phiên bản</span>
+          </h3>
+          <span class="vc-version-badge" id="versionChangelogBadge">v5.5.0</span>
+        </div>
+        <div class="vc-header-tools">
+          <select id="versionChangelogSelect" class="vc-version-select" aria-label="Chọn phiên bản"
+            onchange="handleFooterVersionClick(this.value)">
+            <option value="5.5.0">v5.5.0</option>
+            <option value="5.4.0">v5.4.0</option>
+            <option value="5.3.4">v5.3.4</option>
+            <option value="5.3.3">v5.3.3</option>
+            <option value="5.3.2">v5.3.2</option>
+            <option value="5.3.1">v5.3.1</option>
+            <option value="5.3.0">v5.3.0</option>
+          </select>
+          <button type="button" class="modal-close" onclick="closeVersionChangelogModal()" aria-label="Đóng">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
       </div>
-      <div style="padding: 18px 22px;">
-        <div
-          style="background: var(--surface-2, #f8fafc); border: 1px solid var(--border, #e2e8f0); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;">
-          <div
-            style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted, #64748b); font-weight: 700; margin-bottom: 6px;">
-            Nội dung cập nhật
-          </div>
-          <div id="versionChangelogContentText"
-            style="font-size: 13.5px; line-height: 1.6; color: var(--ink, #0f172a); white-space: pre-wrap;">
-            Nâng cao trải nghiệm người dùng
-          </div>
-        </div>
-        <div style="display: flex; justify-content: flex-end;">
-          <button type="button" class="button button-primary button-sm" onclick="closeVersionChangelogModal()">Đã
-            hiểu</button>
-        </div>
+      <div class="vc-scroll-body" id="versionChangelogBody">
+        <div id="versionChangelogContentText" class="vc-content"></div>
+      </div>
+      <div class="vc-modal-footer">
+        <button type="button" class="button button-primary button-sm" onclick="closeVersionChangelogModal()">Đã hiểu</button>
       </div>
     </div>
   </div>
@@ -10665,8 +10125,11 @@
   <dialog id="handbookChestRatesModal" class="hb-dialog hb-rates-dialog">
     <div id="hbChestRatesBody"></div>
   </dialog>
-  <dialog id="handbookExchangeModal" class="hb-dialog hb-exchange-dialog">
-    <div id="hbExchangeBody"></div>
+  <dialog id="handbookBackpackModal" class="hb-dialog hb-backpack-dialog">
+    <div id="hbBackpackBody"></div>
+  </dialog>
+  <dialog id="handbookChestHistoryModal" class="hb-dialog hb-history-dialog">
+    <div id="hbChestHistoryBody"></div>
   </dialog>
 
   <!-- RE:SEARCH Book Reader Dialog (Local PDF Book Experience) -->
@@ -10692,13 +10155,19 @@
             <button type="button" class="br-icon-btn" id="brNextBtn" title="Trang sau (→)">›</button>
           </div>
 
-          <div class="br-control-group" aria-label="Thu phóng">
+          <div class="br-control-group" id="brZoomGroup" aria-label="Thu phóng">
             <button type="button" class="br-icon-btn" id="brZoomOutBtn" title="Thu nhỏ">−</button>
             <span id="brZoomVal" class="br-zoom-val">100%</span>
             <button type="button" class="br-icon-btn" id="brZoomInBtn" title="Phóng to">+</button>
           </div>
 
-          <div class="br-control-group br-mode-group" role="group" aria-label="Chế độ hiển thị">
+          <div class="br-control-group" id="brFontGroup" aria-label="Cỡ chữ trang đọc" style="display: none;">
+            <button type="button" class="br-icon-btn" id="brFontDownBtn" title="Giảm cỡ chữ">A−</button>
+            <span id="brFontVal" class="br-zoom-val">18px</span>
+            <button type="button" class="br-icon-btn" id="brFontUpBtn" title="Tăng cỡ chữ">A+</button>
+          </div>
+
+          <div class="br-control-group br-mode-group" id="brModeGroup" role="group" aria-label="Chế độ hiển thị">
             <button type="button" class="br-mode-btn active" data-br-mode="spread" title="Đọc 2 mặt như sách"><span>2
                 mặt</span></button>
             <button type="button" class="br-mode-btn" data-br-mode="scroll" title="Cuộn dọc 1 mặt"><span>Cuộn
@@ -10711,20 +10180,27 @@
               title="Giấy ngà (dịu mắt)"></button>
             <button type="button" class="br-paper-swatch" data-br-paper="night" title="Đọc đêm (chữ trắng)"></button>
           </div>
+
+          <div class="br-control-group br-ambient-group" role="group" aria-label="Đồng hồ đọc sách">
+            <button type="button" class="br-mode-btn" id="brFocusTimerBtn" title="Đồng hồ tập trung đọc sách">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+              <span id="brFocusTimerVal">00:00</span>
+            </button>
+          </div>
         </div>
 
         <div class="br-topbar-right">
-          <button type="button" class="br-btn br-btn-outline" id="brBookmarkBtn" title="Đánh dấu trang hiện tại">
+          <button type="button" class="br-btn br-btn-outline" id="brBookmarkBtn" title="Chọn mẫu bookmark">
             <span>Bookmark</span>
           </button>
-          <button type="button" class="br-btn br-btn-outline" id="brQuoteBtn" title="Trích câu hay từ trang này">
+          <button type="button" class="br-btn br-btn-outline" id="brQuoteBtn" title="Trích câu từ trang này">
             <span>Trích câu</span>
           </button>
-          <button type="button" class="br-btn br-btn-outline" id="brNoteBtn" title="Ghi chú &amp; Highlight trang này">
+          <button type="button" class="br-btn br-btn-outline" id="brNoteBtn" title="Ghi chú trang này">
             <span>Ghi chú</span>
           </button>
           <button type="button" class="br-btn br-btn-outline" id="brDrawerToggleBtn"
-            title="Mở danh sách Ghi chú &amp; Bookmark">
+            title="Mở sổ tay">
             <span>Sổ tay</span> <span id="brDrawerBadge">0</span>
           </button>
         </div>
@@ -10758,14 +10234,7 @@
                   title="Kéo thả để đặt bookmark ở bất kỳ vị trí nào · Bấm đúp để gỡ" aria-label="Bookmark trang phải"
                   style="display: none;"></button>
               </div>
-              <div id="brFlipOverlay" class="br-flip-overlay" aria-hidden="true">
-                <div class="br-flip-face br-flip-front">
-                  <canvas id="brFlipCanvas"></canvas>
-                </div>
-                <div class="br-flip-face br-flip-back">
-                  <canvas id="brFlipBackCanvas"></canvas>
-                </div>
-              </div>
+              <canvas id="brFlipOverlay" class="br-flip-overlay" aria-hidden="true"></canvas>
             </div>
             <button type="button" class="br-turn-btn br-turn-next" id="brSpreadNext"
               aria-label="Lật trang sau">›</button>
@@ -10773,13 +10242,12 @@
 
           <!-- 1-Page Vertical Scroll View -->
           <div id="brScrollView" class="br-scroll-view" style="display: none;"></div>
-        </main>
-  <button type="button" id="homeBackToTopBtn" class="home-back-to-top" aria-label="Quay lại đầu trang" hidden>
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
-    <span>Quay lại đầu trang</span>
-  </button>
 
-        <!-- Side Drawer for Bookmarks & Notes (Does not cover book in desktop flex) -->
+          <!-- Built-in Literary Text / Journal View (for books without PDF attached yet) -->
+          <div id="brTextView" class="br-text-view" style="display: none;"></div>
+        </main>
+
+        <!-- Side Drawer for Notes & Bookmarked Pages -->
         <aside id="brSideDrawer" class="br-side-drawer" style="display: none;">
           <div class="br-drawer-head">
             <div class="br-drawer-tabs">
@@ -10788,7 +10256,7 @@
               <button type="button" class="br-drawer-tab" data-br-drawer-tab="bookmarks">Bookmark (<span
                   id="brDrawerBmCount">0</span>)</button>
             </div>
-            <button type="button" class="br-icon-btn" id="brDrawerCloseBtn" aria-label="Đóng ngăn kéo">✕</button>
+            <button type="button" class="br-icon-btn" id="brDrawerCloseBtn" aria-label="Đóng sổ tay">✕</button>
           </div>
           <div class="br-drawer-body" id="brDrawerList"></div>
         </aside>
@@ -10943,10 +10411,13 @@
     </div>
   </dialog>
 
-  <script src="book-reader.js?v=5.3.3" defer></script>
-  <script src="namecard-grid.js?v=5.2.5-namecard-grid" defer></script>
-  <link rel="stylesheet" href="/public/assets/points/journey.css?v=5.3.3" />
+  <script src="/public/assets/bookshelf/cozy-art.js?v=5.7.22-pets" defer></script>
+  <script src="book-reader.js?v=5.7.22-pose" defer></script>
+  <script src="namecard-grid.js?v=5.7.22-pets" defer></script>
+  <link rel="stylesheet" href="/public/assets/points/journey.css?v=5.7.22" />
+  <link rel="stylesheet" href="/public/assets/games/brain-games.css?v=5.7.23-b3" />
   <script src="/public/assets/points/journey.js?v=5.3.3-postguide" defer></script>
+  <script src="/public/assets/points/onboarding-tour.js?v=5.5.0" defer></script>
   <dialog id="achDialog" class="modal admin-modal" aria-labelledby="achHeading">
     <div class="modal-head"><div><p class="eyebrow">TRANG CÁ NHÂN</p><h2 id="achHeading">Thành tựu</h2><div class="ach-wallet" id="achTotal" role="group" aria-label="Đá đã nhận"></div></div>
       <button class="close-modal" id="achClose" aria-label="Đóng"><svg class="ui-icon modal-close-icon" width="18"
@@ -10968,25 +10439,116 @@
     <div id="achNote" role="status"></div>
     <div id="achList"></div>
   </dialog>
-  <script src="/public/assets/titles/ui.js?v=5.3.3-earned" defer></script>
-  <script defer src="/public/assets/three.min.js"></script>
-  <script defer src="/public/assets/globe3d.js?v=4"></script>
-  <script src="/public/assets/snowglobe.js?v=5" defer></script>
-  <script src="app.js?v=5.4.0" defer></script>
-  <script src="/public/assets/christmas-welcome.js?v=2" defer></script>
-  <script src="handbook_ui.js?v=5.3.3-chest4" defer></script>
-  <dialog id="christmasWelcome" aria-labelledby="christmasWelcomeTitle" aria-describedby="christmasWelcomeTime">
-    <canvas aria-hidden="true"></canvas>
-    <header>
-      <h2 id="christmasWelcomeTitle">Cùng RE:SEARCH đếm ngược <span>Giáng sinh</span></h2>
-      <p id="christmasWelcomeTime" role="timer">Còn <b></b> ngày <b></b> giờ <b></b> phút <b></b> giây</p>
-    </header>
-    <form method="dialog">
-      <button type="submit" aria-label="Đóng" autofocus>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
+
+  <!-- MODAL HÒM THƯ NHẬN VẬT PHẨM -->
+  <dialog id="mailboxModal" class="modal rs-mailbox-modal" aria-labelledby="mailboxModalTitle" closedby="any">
+    <div class="rs-social-modal-head">
+      <div class="rs-social-head-title-wrap">
+        <span class="rs-social-head-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
+        </span>
+        <h2 id="mailboxModalTitle">Hòm thư</h2>
+        <span class="rs-social-count-pill" id="mailboxUnclaimedPill" style="display: none;">0</span>
+      </div>
+      <div class="rs-social-head-actions">
+        <button type="button" class="rs-social-action-btn is-primary" id="mailboxClaimAllBtn" onclick="claimAllMailboxItems()">Nhận tất cả</button>
+        <button type="button" class="rs-social-action-btn" id="mailboxCleanBtn" onclick="deleteClaimedMailboxItems()">Dọn thư</button>
+        <button type="button" class="rs-social-close-btn" onclick="document.getElementById('mailboxModal').close()" aria-label="Đóng hòm thư">✕</button>
+      </div>
+    </div>
+    <div class="rs-mailbox-list" id="mailboxListContainer"></div>
+  </dialog>
+
+  <!-- MODAL TRÒ CHƠI LUYỆN NÃO (KHUNG NỀN LỚN + 4 NÚT ĐỒ HOẠ 2.5D & BÀN CHƠI) -->
+  <dialog id="brainGamesModal" class="modal rs-brain-modal" aria-labelledby="bgModalHeaderTitle" closedby="any">
+    <div class="bg-modal-head">
+      <div class="bg-modal-head-left">
+        <div id="bgModalHeaderLeft"></div>
+        <h2 class="bg-modal-title" id="bgModalHeaderTitle">Trò chơi luyện não</h2>
+      </div>
+      <div class="bg-modal-head-right" id="bgModalHeaderRight">
+        <button type="button" class="bg-icon-btn" onclick="document.getElementById('brainGamesModal').close()" aria-label="Đóng">✕</button>
+      </div>
+    </div>
+    <div class="bg-modal-scroll" id="bgModalBody"></div>
+  </dialog>
+
+  <!-- MODAL CHIA SẺ HỒ SƠ & TẠO ẢNH NAMECARD KÈM QR -->
+  <dialog id="partnerOptions" class="modal" aria-labelledby="partnerOptionTitle">
+    <form id="partnerOptionForm">
+      <strong id="partnerOptionTitle"></strong>
+      <label for="partnerNickname">Tên gợi nhớ</label>
+      <input id="partnerNickname" maxlength="40" placeholder="Chỉ bạn nhìn thấy" autocomplete="off">
+      <div><button type="button" onclick="this.closest('dialog').close()">Đóng</button><button type="submit">Lưu</button></div>
     </form>
   </dialog>
+  <dialog id="rsActionConfirmModal" class="modal rs-confirm-modal" aria-labelledby="rsActionConfirmTitle">
+    <div class="rs-confirm-body">
+      <h3 id="rsActionConfirmTitle">Xác nhận</h3>
+      <p id="rsActionConfirmMessage"></p>
+      <div class="rs-confirm-actions">
+        <button type="button" class="rs-equal-btn is-outline" id="rsActionConfirmCancel">Hủy</button>
+        <button type="button" class="rs-equal-btn is-primary" id="rsActionConfirmOk">Xác nhận</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="profileShareModal" class="modal rs-profile-share-modal" aria-labelledby="profileShareModalTitle" closedby="any">
+    <div class="rs-social-modal-head">
+      <div class="rs-social-head-title-wrap">
+        <h2 id="profileShareModalTitle">Chia sẻ hồ sơ</h2>
+      </div>
+      <div class="rs-social-head-actions">
+        <button type="button" class="rs-social-close-btn" onclick="document.getElementById('profileShareModal').close()" aria-label="Đóng chia sẻ hồ sơ">✕</button>
+      </div>
+    </div>
+    <div class="rs-share-modal-body">
+      <div class="rs-share-poster-stage">
+        <canvas id="profileShareCanvas" width="900" height="1160" aria-label="Ảnh chia sẻ thẻ tên kèm mã QR"></canvas>
+      </div>
+      <div class="rs-share-controls">
+        <div class="rs-share-field-group">
+          <label for="profileShareCodeInput">Mã định danh</label>
+          <div class="rs-equal-row">
+            <input type="text" class="rs-equal-input is-mono" id="profileShareCodeInput" readonly />
+            <button type="button" class="rs-equal-btn" onclick="copyProfileShareField('profileShareCodeInput', 'Đã sao chép mã định danh!')">Sao chép mã</button>
+          </div>
+        </div>
+        <div class="rs-share-field-group">
+          <label for="profileShareLinkInput">Liên kết hồ sơ</label>
+          <div class="rs-equal-row">
+            <input type="text" class="rs-equal-input" id="profileShareLinkInput" readonly />
+            <button type="button" class="rs-equal-btn" onclick="copyProfileShareField('profileShareLinkInput', 'Đã sao chép liên kết hồ sơ!')">Sao chép liên kết</button>
+          </div>
+        </div>
+        <div class="rs-share-qr-inline-card">
+          <div class="rs-share-qr-svg-box" id="profileShareQrPreviewBox" aria-hidden="true"></div>
+          <div class="rs-share-qr-meta">
+            <strong id="profileShareOwnerLabel">RE:SEARCH</strong>
+            <span id="profileShareIdSubLabel">ID 00000</span>
+          </div>
+        </div>
+        <div class="rs-share-bottom-actions">
+          <button type="button" class="rs-equal-btn is-primary" id="profileShareDownloadBtn" onclick="downloadProfileSharePoster()">Tải ảnh</button>
+          <button type="button" class="rs-equal-btn is-outline" id="profileShareNativeBtn" onclick="triggerNativeProfileShare()">Chia sẻ</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <script src="/public/assets/titles/tide.js?v=7" defer></script>
+  <script src="/public/assets/titles/ui.js?v=5.7.22-grades" defer></script>
+  <script defer src="/public/assets/three.min.js"></script>
+  <script defer src="/public/assets/globe3d.js?v=4"></script>
+  <script src="/public/assets/snowglobe.js?v=7" defer></script>
+  <script src="/public/vendor/html-to-image/html-to-image.js" defer></script>
+  <script src="app.js?v=5.7.22-b6" defer></script>
+  <script src="handbook_ui.js?v=5.7.22-b5" defer></script>
+  <script src="/public/assets/games/arcade-core.js?v=5.7.23-b1" defer></script>
+  <script src="/public/assets/games/arcade.js?v=5.7.23-b1" defer></script>
+  <script src="/public/assets/games/brain-core.js?v=5.7.22-b5" defer></script>
+  <script src="/public/assets/games/brain-games.js?v=5.7.23-b3" defer></script>
 </body>
 
 </html>

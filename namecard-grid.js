@@ -3,7 +3,7 @@
 
   const columns = 4;
   const size = 12;
-  const wideTiles = new Set(["calendar", "pinned-posts", "reading"]);
+  const wideTiles = new Set(["calendar", "pinned-posts", "reading", "pets"]);
   const span = key => wideTiles.has(key) ? 2 : 1;
 
   function fits(tiles, index, key) {

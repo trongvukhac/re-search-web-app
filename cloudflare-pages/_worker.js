@@ -138,6 +138,9 @@ function adminLoginResponse() {
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
+    if (request.headers.get("sec-fetch-dest") === "document" && /^\/(covers|public\/assets\/wallpapers)\//i.test(incoming.pathname)) {
+      return new Response("Hãy xem ảnh trong RE:SEARCH.", {status:403});
+    }
 
     if (incoming.pathname === "/api" || incoming.pathname.startsWith("/api/")) {
       return proxyApi(request, incoming);

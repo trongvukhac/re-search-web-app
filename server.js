@@ -10,6 +10,7 @@ const { APP_VERSION, FIND_CHANGELOG, changelogParameters, changelogText } = requ
 const { computeAppBuildId } = require("./scripts/app-build.cjs");
 const { sha, randomToken, hashPassword, verifyPassword } = require("./auth-secrets.cjs");
 const { COVER_PATH, TREE_PHOTO_PATH, mediaInfo, makeUploadStorage } = require("./upload-storage.cjs");
+const { checkProtectedCoverDataUrl } = require("./cover-guard.cjs");
 const progress = require("./progression.cjs");
 const ROOT = __dirname;
 const uploadStorage = makeUploadStorage(process.env.RESEARCH_UPLOAD_ORIGIN, process.env.RESEARCH_UPLOAD_TOKEN);
@@ -187,6 +188,7 @@ const MIME = {
   ".txt": "text/plain; charset=utf-8",
   ".xml": "application/xml; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".pdf": "application/pdf",
 };
 
 fs.mkdirSync(DATABASE_DIR, { recursive: true });
@@ -615,6 +617,7 @@ try { setInterval(cleanupEmptyMeetingRooms, 60000); } catch (e) { }
 try { db.exec("ALTER TABLE users ADD COLUMN bio TEXT;"); } catch (e) { }
 try { db.exec("ALTER TABLE users ADD COLUMN cover_image TEXT;"); } catch (e) { }
 try { db.exec("ALTER TABLE users ADD COLUMN namecard_frame TEXT DEFAULT 'default';"); } catch (e) { }
+try { db.exec("ALTER TABLE users ADD COLUMN avatar_frame TEXT DEFAULT 'default';"); } catch (e) { }
 try { db.exec("ALTER TABLE users ADD COLUMN namecard_theme TEXT DEFAULT 'default';"); } catch (e) { }
 
 try {
@@ -1362,6 +1365,338 @@ try {
 }
 
 try {
+  if (!db.prepare("PRAGMA table_info(users)").all().some(col => col.name === "invite_code")) {
+    db.exec("ALTER TABLE users ADD COLUMN invite_code TEXT;");
+  }
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS user_follows (
+      follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      followee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      notify_posts INTEGER NOT NULL DEFAULT 1 CHECK(notify_posts IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (follower_id, followee_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_follows_followee ON user_follows(followee_id, notify_posts);
+
+    CREATE TABLE IF NOT EXISTS user_referrals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      inviter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      invitee_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      milestone_slot INTEGER,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_referrals_inviter ON user_referrals(inviter_id);
+
+    CREATE TABLE IF NOT EXISTS partner_daily_coins (
+      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      receiver_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day_key TEXT NOT NULL,
+      mail_id INTEGER,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (sender_id, receiver_id, day_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_partner_daily_coins_receiver_day ON partner_daily_coins(receiver_id, day_key);
+  `);
+  if (!db.prepare("PRAGMA table_info(user_follows)").all().some(col => col.name === "nickname")) {
+    db.exec("ALTER TABLE user_follows ADD COLUMN nickname TEXT NOT NULL DEFAULT ''");
+  }
+} catch (e) {
+  console.error("[DB Schema partners]", e);
+}
+
+try {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS user_arcade_records (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      game_key TEXT NOT NULL, size INTEGER NOT NULL, score INTEGER NOT NULL,
+      PRIMARY KEY(user_id,game_key,size)
+    );
+    CREATE TABLE IF NOT EXISTS user_brain_game_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      game_key TEXT NOT NULL CHECK(game_key IN ('sudoku', 'tango', 'queens', 'lines')),
+      day_key TEXT NOT NULL,
+      is_daily INTEGER NOT NULL DEFAULT 1 CHECK(is_daily IN (0, 1)),
+      solve_seconds INTEGER NOT NULL,
+      hints_used INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_brain_game_daily_unique
+      ON user_brain_game_runs(user_id, game_key, day_key) WHERE is_daily = 1;
+    CREATE INDEX IF NOT EXISTS idx_brain_game_user_game
+      ON user_brain_game_runs(user_id, game_key, day_key);
+  `);
+} catch (e) {
+  console.error("[DB Schema brain_games]", e);
+}
+
+const arcadeCore = require("./public/assets/games/arcade-core.js");
+const brainCore = require("./public/assets/games/brain-core.js");
+const brainBoards = new Map();
+const BRAIN_GAME_KEYS = ["sudoku", "tango", "queens", "lines"];
+const BRAIN_GAME_LABELS = {
+  sudoku: "Mini Sudoku - Con số độc nhất",
+  tango: "Cân bằng xu",
+  queens: "Sắp xếp linh thú",
+  lines: "Con đường dẫn lối"
+};
+const BRAIN_DAILY_SINGLE_RP = 5;
+
+function shiftIsoDayKey(ymd, deltaDays) {
+  const [y, m, d] = String(ymd || "2026-12-28").split("-").map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+function buildBrainGamesUserState(userId) {
+  const todayKey = progress.day();
+  const epochStartMs = Date.parse("2026-09-01T00:00:00Z");
+  const todayMs = Date.parse(`${todayKey}T00:00:00Z`);
+  const puzzleNumber = Math.max(1, Math.floor((todayMs - epochStartMs) / 86400000) + 1);
+
+  const games = {};
+  let dailySolvedCount = 0;
+
+  for (const key of BRAIN_GAME_KEYS) {
+    if (!userId) {
+      games[key] = {
+        plays: 0,
+        winRate: 100,
+        bestSeconds: null,
+        currentStreak: 0,
+        maxStreak: 0,
+        solvedToday: false,
+        todaySeconds: null,
+        todayHints: 0
+      };
+      continue;
+    }
+
+    const agg = db.prepare(`
+      SELECT COUNT(*) AS plays, MIN(solve_seconds) AS bestSeconds
+      FROM user_brain_game_runs
+      WHERE user_id = ? AND game_key = ?
+    `).get(userId, key);
+
+    const todayRow = db.prepare(`
+      SELECT solve_seconds, hints_used
+      FROM user_brain_game_runs
+      WHERE user_id = ? AND game_key = ? AND day_key = ? AND is_daily = 1
+    `).get(userId, key, todayKey);
+
+    const dailyDays = db.prepare(`
+      SELECT DISTINCT day_key
+      FROM user_brain_game_runs
+      WHERE user_id = ? AND game_key = ? AND is_daily = 1
+      ORDER BY day_key ASC
+    `).all(userId, key).map(r => r.day_key);
+
+    let maxStreak = 0;
+    let run = 0;
+    let prevDay = null;
+    for (const dk of dailyDays) {
+      if (prevDay && shiftIsoDayKey(prevDay, 1) === dk) {
+        run += 1;
+      } else {
+        run = 1;
+      }
+      if (run > maxStreak) maxStreak = run;
+      prevDay = dk;
+    }
+
+    const daySet = new Set(dailyDays);
+    let currentStreak = 0;
+    const yesterdayKey = shiftIsoDayKey(todayKey, -1);
+    let cursor = daySet.has(todayKey) ? todayKey : (daySet.has(yesterdayKey) ? yesterdayKey : null);
+    while (cursor && daySet.has(cursor)) {
+      currentStreak += 1;
+      cursor = shiftIsoDayKey(cursor, -1);
+    }
+
+    const solvedToday = Boolean(todayRow);
+    if (solvedToday) dailySolvedCount += 1;
+
+    games[key] = {
+      plays: Number(agg?.plays || 0),
+      winRate: 100,
+      bestSeconds: agg?.bestSeconds != null ? Number(agg.bestSeconds) : null,
+      currentStreak,
+      maxStreak,
+      solvedToday,
+      todaySeconds: todayRow ? Number(todayRow.solve_seconds) : null,
+      todayHints: todayRow ? Number(todayRow.hints_used || 0) : 0
+    };
+  }
+
+  const arcade = {
+    merge: { bestScore: 0, bestSize: 4, bySize: {} },
+    blocks: { bestScore: 0, bestSize: 8, bySize: {} }
+  };
+  if (userId) {
+    const arcRows = db.prepare(
+      "SELECT game_key, size, score FROM user_arcade_records WHERE user_id = ? ORDER BY score DESC, size DESC"
+    ).all(userId);
+    for (const r of arcRows) {
+      const bucket = arcade[r.game_key];
+      if (!bucket) continue;
+      const sc = Number(r.score || 0);
+      const sz = Number(r.size || 0);
+      bucket.bySize[sz] = sc;
+      if (sc > bucket.bestScore) {
+        bucket.bestScore = sc;
+        bucket.bestSize = sz;
+      }
+    }
+  }
+
+  return {
+    todayKey,
+    puzzleNumber,
+    dailySolvedCount,
+    dailyTotalCount: BRAIN_GAME_KEYS.length,
+    singleRewardRp: BRAIN_DAILY_SINGLE_RP,
+    games,
+    arcade
+  };
+}
+
+const PARTNER_INVITE_CHARSET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const PARTNER_DAILY_COIN_AMOUNT = 5;
+const PARTNER_INVITE_MILESTONES = [
+  { slot: 1, label: "200 RP vàng", shortLabel: "200 RP", rewardKind: "rp", rpAmount: 200, quantity: 200, iconType: "rp" },
+  { slot: 2, label: "5 Chìa khoá", shortLabel: "x5 Khoá", rewardKind: "keys", itemKey: "keys", quantity: 5, iconType: "keys" },
+  { slot: 3, label: "4 Vé hộp thường", shortLabel: "x4 Vé thường", rewardKind: "item", itemKey: "blind_ticket", quantity: 4, iconType: "blind_ticket" },
+  { slot: 4, label: "10 Chìa khoá", shortLabel: "x10 Khoá", rewardKind: "keys", itemKey: "keys", quantity: 10, iconType: "keys" },
+  { slot: 5, label: "5 Vé hộp độc bản", shortLabel: "x5 Vé độc bản", rewardKind: "item", itemKey: "limited_ticket", quantity: 5, iconType: "limited_ticket" },
+];
+
+function ensureUserInviteCode(userId) {
+  if (!userId) return "";
+  const existing = db.prepare("SELECT invite_code FROM users WHERE id = ?").get(userId);
+  if (!existing) return "";
+  if (existing.invite_code) return existing.invite_code;
+  for (let attempt = 0; attempt < 16; attempt++) {
+    let suffix = "";
+    const bytes = crypto.randomBytes(5);
+    for (let i = 0; i < 5; i++) {
+      suffix += PARTNER_INVITE_CHARSET[bytes[i] % PARTNER_INVITE_CHARSET.length];
+    }
+    const candidate = `RS${suffix}`;
+    try {
+      const res = db.prepare("UPDATE users SET invite_code = ? WHERE id = ? AND invite_code IS NULL").run(candidate, userId);
+      if (res.changes > 0) return candidate;
+      const recheck = db.prepare("SELECT invite_code FROM users WHERE id = ?").get(userId);
+      if (recheck && recheck.invite_code) return recheck.invite_code;
+    } catch (_) { }
+  }
+  return `RS${String(userId).padStart(5, "0")}`;
+}
+
+function resolvePartnerTargetUser(rawQuery) {
+  if (rawQuery == null) return null;
+  const cleaned = String(rawQuery).trim();
+  if (!cleaned) return null;
+  const upper = cleaned.toUpperCase().replace(/^[@#]+/, "").replace(/^ID\s+/i, "").trim();
+  let row = null;
+  if (/^\d+$/.test(upper)) {
+    row = db.prepare("SELECT * FROM users WHERE id = ?").get(Number(upper));
+  } else {
+    row = db.prepare("SELECT * FROM users WHERE upper(invite_code) = ?").get(upper);
+    if (!row && /^RS0*\d+$/.test(upper)) {
+      const numId = Number(upper.slice(2));
+      if (numId > 0) row = db.prepare("SELECT * FROM users WHERE id = ?").get(numId);
+    }
+  }
+  if (!row) return null;
+  if (row.display_name === "Vô danh" || (row.email && row.email.startsWith("deleted_"))) return null;
+  return row;
+}
+
+function applyPartnerInviteCode(inviteeId, rawCode) {
+  const invitee = db.prepare("SELECT id, display_name, created_at FROM users WHERE id = ?").get(inviteeId);
+  if (!invitee) throw new Error("Không tìm thấy tài khoản.");
+  const inviter = resolvePartnerTargetUser(rawCode);
+  if (!inviter || inviter.invite_code !== String(rawCode).trim().toUpperCase()) throw new Error("Mã mời cộng sự không tồn tại.");
+  if (inviter.id === invitee.id) throw new Error("Bạn không thể tự nhập mã mời của chính mình.");
+
+  const alreadyBound = db.prepare("SELECT inviter_id FROM user_referrals WHERE invitee_id = ?").get(invitee.id);
+  if (alreadyBound) throw new Error("Tài khoản của bạn đã liên kết lời mời cộng sự trước đó.");
+
+  const circular = db.prepare("SELECT 1 FROM user_referrals WHERE inviter_id = ? AND invitee_id = ?").get(invitee.id, inviter.id);
+  if (circular) throw new Error("Không thể nhập mã mời chéo giữa hai tài khoản.");
+
+  if (invitee.created_at) {
+    const createdStr = invitee.created_at.endsWith("Z") ? invitee.created_at : invitee.created_at.replace(" ", "T") + "Z";
+    const createdMs = Date.parse(createdStr);
+    if (Number.isFinite(createdMs) && Date.now() - createdMs > 7 * 24 * 60 * 60 * 1000) {
+      throw new Error("Mã mời cộng sự mới chỉ áp dụng cho tài khoản đăng ký trong vòng 7 ngày.");
+    }
+  }
+
+  let grantedMilestone = null;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const currentCount = db.prepare("SELECT COUNT(*) AS count FROM user_referrals WHERE inviter_id = ?").get(inviter.id)?.count || 0;
+    const slot = currentCount < 5 ? (currentCount + 1) : null;
+    db.prepare("INSERT INTO user_referrals (inviter_id, invitee_id, milestone_slot) VALUES (?, ?, ?)").run(inviter.id, invitee.id, slot);
+
+    // Tự động theo dõi hai chiều để trở thành Cộng sự ngay lập tức
+    db.prepare("INSERT OR IGNORE INTO user_follows (follower_id, followee_id, notify_posts) VALUES (?, ?, 1)").run(inviter.id, invitee.id);
+    db.prepare("INSERT OR IGNORE INTO user_follows (follower_id, followee_id, notify_posts) VALUES (?, ?, 1)").run(invitee.id, inviter.id);
+
+    // Thưởng chào mừng cộng sự mới
+    handbook.createHandbookGiftClaim(db, {
+      targetUserId: invitee.id,
+      actorId: inviter.id,
+      rewardKind: "rp",
+      rpAmount: 100,
+      mailTitle: "Quà chào mừng cộng sự mới",
+      mailBody: `Chào mừng bạn kết nối cộng sự cùng ${inviter.display_name}. Nhận 100 RP vàng khởi đầu tại đây.`,
+      mailSource: "invite_welcome"
+    });
+
+    if (slot) {
+      const m = PARTNER_INVITE_MILESTONES.find(x => x.slot === slot);
+      if (m) {
+        grantedMilestone = m;
+        handbook.createHandbookGiftClaim(db, {
+          targetUserId: inviter.id,
+          actorId: invitee.id,
+          rewardKind: m.rewardKind,
+          itemKey: m.itemKey || null,
+          quantity: m.quantity || 1,
+          rpAmount: m.rpAmount || 0,
+          mailTitle: `Thưởng mời cộng sự mốc ${slot}/5`,
+          mailBody: `${invitee.display_name} đã tham gia qua lời mời của bạn. Phần thưởng mốc ${slot}/5 đã sẵn sàng.`,
+          mailSource: "invite_reward"
+        });
+      }
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    try { db.exec("ROLLBACK"); } catch (_) { }
+    throw err;
+  }
+
+  createNotification(
+    inviter.id,
+    "activity",
+    "community",
+    "Cộng sự mới từ lời mời",
+    `${invitee.display_name} đã chấp nhận lời mời và trở thành cộng sự của bạn.`,
+    `#namecard/${invitee.id}`,
+    invitee.id
+  );
+
+  return {
+    inviter: { id: inviter.id, displayName: inviter.display_name },
+    grantedMilestone
+  };
+}
+
+try {
   db.exec(`
     CREATE TABLE IF NOT EXISTS christmas_tree_ornaments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1754,6 +2089,7 @@ try {
         custom_study_bg_last_changed INTEGER NOT NULL DEFAULT 0,
         custom_study_bg_cooldown_days INTEGER NOT NULL DEFAULT 0,
         namecard_frame TEXT DEFAULT 'default',
+        avatar_frame TEXT DEFAULT 'default',
         namecard_theme TEXT DEFAULT 'default',
         avatar_last_changed INTEGER,
         email_changed INTEGER NOT NULL DEFAULT 0,
@@ -1766,14 +2102,14 @@ try {
       INSERT INTO users_v2 (
         id, email, password_hash, display_name, role, created_at, updated_at,
         student_id, real_name, class_name, avatar, avatar_changed, locked_until,
-        bio, cover_image, namecard_frame, namecard_theme, avatar_last_changed, email_changed,
+        bio, cover_image, namecard_frame, avatar_frame, namecard_theme, avatar_last_changed, email_changed,
         custom_cover_last_changed, custom_cover_cooldown_days,
         custom_study_bg_last_changed, custom_study_bg_cooldown_days
       )
       SELECT 
         id, email, password_hash, display_name, role, created_at, updated_at,
         student_id, real_name, class_name, avatar, avatar_changed, locked_until,
-        bio, cover_image, namecard_frame, namecard_theme, avatar_last_changed, email_changed,
+        bio, cover_image, namecard_frame, 'default', namecard_theme, avatar_last_changed, email_changed,
         custom_cover_last_changed, custom_cover_cooldown_days,
         custom_study_bg_last_changed, custom_study_bg_cooldown_days
       FROM users;
@@ -1789,6 +2125,10 @@ try {
   if (!db.prepare("PRAGMA table_info(users)").all().some(column => column.name === "namecard_layout")) {
     db.exec("ALTER TABLE users ADD COLUMN namecard_layout TEXT");
   }
+  if (!db.prepare("PRAGMA table_info(users)").all().some(column => column.name === "invite_code")) {
+    db.exec("ALTER TABLE users ADD COLUMN invite_code TEXT");
+  }
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL");
 
   handbook.initHandbookTables(db);
   if (progress.enabled) progress.init(db);
@@ -1903,16 +2243,17 @@ try {
       db.exec("BEGIN IMMEDIATE");
       try {
         for (const u of allUsers) {
-          const claim = handbook.createHandbookGiftClaim(db, {
+          handbook.createHandbookGiftClaim(db, {
             targetUserId: u.id,
             actorId,
             rewardKind: "keys",
             itemKey: "keys",
             level: 1,
-            quantity: 6
+            quantity: 6,
+            mailTitle,
+            mailBody: mailContent,
+            mailSource: "admin"
           });
-          const giftLink = `#gift-claim/${claim.id}?cta=${encodeURIComponent(claim.ctaLabel)}`;
-          createNotification(u.id, "activity", "handbook", mailTitle, mailContent, giftLink, actorId);
         }
         db.prepare("INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?)").run(
           compKey,
@@ -1945,16 +2286,17 @@ try {
       try {
         for (const u of allUsers) {
           for (const g of giftSpecs) {
-            const claim = handbook.createHandbookGiftClaim(db, {
+            handbook.createHandbookGiftClaim(db, {
               targetUserId: u.id,
               actorId,
               rewardKind: g.rewardKind,
               itemKey: g.itemKey,
               level: g.level,
               quantity: g.quantity,
+              mailTitle: g.title,
+              mailBody,
+              mailSource: "admin"
             });
-            const giftLink = `#gift-claim/${claim.id}?cta=${encodeURIComponent(claim.ctaLabel)}`;
-            createNotification(u.id, "activity", "handbook", g.title, mailBody, giftLink, actorId);
           }
         }
         db.prepare("INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?)").run(
@@ -2020,10 +2362,21 @@ function isVanLangDomain(email) {
   return (progress.trial && e.endsWith("@trial.research.invalid")) || e.endsWith("@vanlanguni.vn") || e.endsWith("@vlu.edu.vn");
 }
 
+const inactivityDay = 86400000;
+const warningAfterDays = 180;
+const removalAfterDays = warningAfterDays + 90;
+function accountExpired(user) {
+  return !["admin","lecturer","ta"].includes(user.role) && user.last_active_at != null &&
+    Number(user.last_active_at) <= Date.now() - removalAfterDays * inactivityDay;
+}
+
 function recordUserActivity(userId) {
   if (!userId) return;
   try {
-    db.prepare("UPDATE users SET last_active_at = ? WHERE id = ?").run(Date.now(), userId);
+    const now = Date.now();
+    db.prepare(`UPDATE users SET last_active_at = ? WHERE id = ? AND
+      (last_active_at IS NULL OR last_active_at > ? OR role IN ('admin','lecturer','ta'))`)
+      .run(now, userId, now - warningAfterDays * inactivityDay);
   } catch (e) { }
 }
 
@@ -2032,8 +2385,8 @@ function checkInactivityWarning(user) {
   const now = Date.now();
   const lastActive = Number(user.last_active_at) || (user.created_at ? Date.parse(user.created_at) : now) || now;
   const inactiveDays = Math.floor((now - lastActive) / (24 * 60 * 60 * 1000));
-  if (inactiveDays >= 60 && inactiveDays < 90) {
-    const daysRemaining = Math.max(1, 90 - inactiveDays);
+  if (inactiveDays >= warningAfterDays && inactiveDays < removalAfterDays) {
+    const daysRemaining = Math.max(1, removalAfterDays - inactiveDays);
     return {
       isWarning: true,
       inactiveDays,
@@ -2103,6 +2456,9 @@ function deleteUserPermanently(userId) {
       WHERE id = ?
     `).run(anonymizedEmail, scrambledPassword, userId);
 
+    global._leaderboardCache?.clear();
+    global._leaderboardRowsCache?.clear();
+    global._leaderboardStreakSnapshot = null;
     void discardStoredCover(target.cover_image);
     console.log(`[CLEANUP] Anonymized inactive user: ID ${userId} (was ${target.email}) -> 'Vô danh' 🥷`);
     return true;
@@ -2130,8 +2486,7 @@ try { db.exec("ALTER TABLE namecard_cover_media ADD COLUMN thumbnail BLOB"); } c
 function cleanupInactiveAccounts() {
   try {
     const now = Date.now();
-    const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-    const cutoff = now - ninetyDaysMs;
+    const cutoff = now - removalAfterDays * inactivityDay;
     const inactiveUsers = db.prepare(`
       SELECT id, email, role 
       FROM users 
@@ -2314,10 +2669,10 @@ function sessionFrom(request) {
   if (!token) return null;
   const row = db
     .prepare(
-      `SELECT s.csrf_token, s.expires_at, u.id, u.email, u.email_changed, u.display_name, u.role, u.student_id, u.real_name, u.class_name, u.bio, u.avatar, u.avatar_changed, u.avatar_last_changed, u.cover_image, u.namecard_frame, u.namecard_theme, u.locked_until, u.last_active_at, u.inactivity_confirmed_at, u.created_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?`,
+      `SELECT s.csrf_token, s.expires_at, u.id, u.email, u.email_changed, u.display_name, u.role, u.student_id, u.real_name, u.class_name, u.bio, u.avatar, u.avatar_changed, u.avatar_last_changed, u.cover_image, u.namecard_frame, u.avatar_frame, u.namecard_theme, u.locked_until, u.last_active_at, u.inactivity_confirmed_at, u.created_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?`,
     )
     .get(sha(token));
-  if (!row || Date.parse(row.expires_at) < Date.now()) return null;
+  if (!row || accountExpired(row) || Date.parse(row.expires_at) < Date.now()) return null;
   return row;
 }
 const ANIMAL_EMOJIS = ["🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐧", "🦉", "🐢", "🦖", "🐳", "🐙", "🦄", "🐝", "🦋", "🐞"];
@@ -2651,9 +3006,10 @@ function getAuthorStreakTier(userId) {
 
 const NAMECARD_COMMUNITY_METRICS = ["rank-contributions", "rank-competition", "rank-study", "rank-streak", "rank-likes"];
 const NAMECARD_METRICS = new Set([
+  ...[...BRAIN_GAME_KEYS,"merge","blocks"].map(k=>"game-"+k),
   "contribution", "posts", "streak", "max-streak", "active-days", "study-time", "study-days",
   "arena-weeks", "arena-score", "arena-last", "arena-rank", "arena-perfect", "arena-speed",
-  "helpful", "limited-covers", "limited-frames", "limited-wallpapers", "calendar", "pinned-posts", "reading",
+  "helpful", "limited-covers", "limited-frames", "limited-wallpapers", "calendar", "pinned-posts", "reading", "pets",
   ...NAMECARD_COMMUNITY_METRICS
 ]);
 const DEFAULT_NAMECARD_TILES = [
@@ -2696,6 +3052,7 @@ function normalizeNamecardLayout(value, titles) {
     title: titles.some(title => title.id === value?.title) ? value.title : "auto",
     tiles: NamecardGrid.normalize(tiles, key => NAMECARD_METRICS.has(key)),
     postIds,
+    petIds: [...new Set(Array.isArray(value?.petIds) ? value.petIds.filter(Number.isSafeInteger) : [])].slice(0,3),
     reading: {
       title: typeof value?.reading?.title === "string" ? value.reading.title.trim().slice(0, 100) : "",
       note: typeof value?.reading?.note === "string" ? value.reading.note.trim().slice(0, 120) : ""
@@ -2749,10 +3106,11 @@ function publicUser(user, streakInfo = null) {
   if (user.id && !isAnonymized) {
     checkAndGrantLimitedItems(user.id);
     checkAndRevertExpiredUserDecorations(user.id);
-    const refreshed = db.prepare("SELECT cover_image, namecard_frame FROM users WHERE id=?").get(user.id);
+    const refreshed = db.prepare("SELECT cover_image, namecard_frame, avatar_frame FROM users WHERE id=?").get(user.id);
     if (refreshed) {
       user.cover_image = refreshed.cover_image;
       user.namecard_frame = refreshed.namecard_frame;
+      user.avatar_frame = refreshed.avatar_frame;
     }
   }
   const info = isAnonymized ? { streak: 0, streakTier: 0, shields: 0 } : (streakInfo || (user.id ? calculateUserStreak(user.id) : { streak: 0, streakTier: 0, shields: 0 }));
@@ -2767,6 +3125,8 @@ function publicUser(user, streakInfo = null) {
 
   return {
     id: user.id,
+    userCode: user.id ? String(user.id).padStart(5, "0") : "",
+    inviteCode: (!isAnonymized && user.id) ? ensureUserInviteCode(user.id) : "",
     email: isAnonymized ? "Đã bị xoá" : user.email,
     displayName: isAnonymized ? "Vô danh" : user.display_name,
     initials: isAnonymized ? "🥷" : (user.avatar || getAvatarEmoji(user.display_name)),
@@ -2788,6 +3148,7 @@ function publicUser(user, streakInfo = null) {
     bio: isAnonymized ? "" : (user.bio || ""),
     coverImage: isAnonymized ? "default" : (user.cover_image || "default"),
     namecardFrame: isAnonymized ? "none" : ((user.namecard_frame && user.namecard_frame !== "default") ? user.namecard_frame : "none"),
+    avatarFrame: isAnonymized ? "none" : ((user.avatar_frame && user.avatar_frame !== "default") ? user.avatar_frame : "default"),
     namecardTheme: isAnonymized ? "default" : (user.namecard_theme || "default"),
     streak: isAnonymized ? 0 : (info.streak || 0),
     maxStreak: isAnonymized ? 0 : (user.id ? getUserMaxStreak(user.id) : 0),
@@ -3041,6 +3402,21 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
   }
   const formattedExpiresAt = formatExpirationVN(expiresAt);
   const safeName = escapeEmailHtml(displayName || "bạn");
+  const plainName = String(displayName || "bạn").trim();
+  const textBody = [
+    `Chào ${plainName},`,
+    "",
+    "RE:SEARCH đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.",
+    `Mã xác thực: ${code}`,
+    `Thời hạn sử dụng: ${formattedExpiresAt}`,
+    "",
+    "Vui lòng nhập mã xác thực trên tại trang đặt lại mật khẩu để tiếp tục.",
+    "Không chia sẻ mã xác thực với bất kỳ ai.",
+    "Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.",
+    "",
+    "Cảm ơn bạn đã sử dụng RE:SEARCH!",
+    "https://research.id.vn",
+  ].join("\n");
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -3052,32 +3428,29 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
       body: JSON.stringify({
         from: "RE:SEARCH <noreply@research.id.vn>",
         to: [toEmail],
-        subject: `[RE:SEARCH] Mã xác thực đặt lại mật khẩu: ${code}`,
+        reply_to: "support@research.id.vn",
+        subject: "[RE:SEARCH] Mã xác thực đặt lại mật khẩu",
+        text: textBody,
         html: `<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mã xác thực đặt lại mật khẩu - RE:SEARCH</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
-
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap');
     body {
       margin: 0;
       padding: 0;
       background-color: #f1f5f9;
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-    .unbounded-font {
-      font-family: 'Unbounded', 'Trebuchet MS', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    .code-font {
+      font-family: 'Trebuchet MS', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace !important;
     }
   </style>
 </head>
-<body style="margin: 0; padding: 32px 12px; background-color: #f1f5f9; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+<body style="margin: 0; padding: 32px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
   <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
     <tr>
       <td align="center">
@@ -3107,7 +3480,7 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
                 <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #166534; margin-bottom: 8px;">
                   Mã xác thực
                 </div>
-                <div class="unbounded-font" style="font-family: 'Unbounded', 'Trebuchet MS', -apple-system, BlinkMacSystemFont, monospace, sans-serif; font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #123f31; line-height: 1.2;">
+                <div class="code-font" style="font-family: 'Trebuchet MS', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace; font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #123f31; line-height: 1.2;">
                   ${code}
                 </div>
               </div>
@@ -3117,7 +3490,7 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
                 <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #64748b; margin-bottom: 6px;">
                   Thời hạn sử dụng
                 </div>
-                <div class="unbounded-font" style="font-family: 'Unbounded', 'Trebuchet MS', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 18px; font-weight: 700; color: #0f172a; line-height: 1.3;">
+                <div class="code-font" style="font-family: 'Trebuchet MS', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 18px; font-weight: 700; color: #0f172a; line-height: 1.3;">
                   ${formattedExpiresAt}
                 </div>
               </div>
@@ -3152,7 +3525,7 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
             <td style="background-color: #f8fafc; padding: 18px 24px; text-align: center; border-top: 1px solid #f1f5f9;">
               <p style="margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.5;">
                 Đây là email tự động từ máy chủ <strong style="color: #64748b;">RE:SEARCH</strong> (<a href="https://research.id.vn" target="_blank" style="color: #123f31; text-decoration: none; font-weight: 600;">research.id.vn</a>).<br>
-                Vui lòng không trả lời trực tiếp email này.
+                Nếu cần hỗ trợ, vui lòng liên hệ <a href="mailto:support@research.id.vn" style="color: #123f31; text-decoration: none; font-weight: 600;">support@research.id.vn</a>.
               </p>
             </td>
           </tr>
@@ -3164,9 +3537,13 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
 </html>`,
       }),
     });
-    const result = await res.json();
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.error(`[EMAIL_ERROR] Resend rejected reset email for ${toEmail} (${res.status}):`, result);
+      return false;
+    }
     console.log(`[EMAIL_SENT] Resend result for ${toEmail}:`, result);
-    return res.ok;
+    return true;
   } catch (err) {
     console.error("[EMAIL_ERROR] Failed to send email via Resend:", err);
     return false;
@@ -3175,30 +3552,53 @@ async function sendPasswordResetEmail(toEmail, displayName, code, expiresAt) {
 
 async function sendSupportFeedbackEmail(data) {
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return false;
+  if (!apiKey) {
+    console.warn("[FEEDBACK_EMAIL] RESEND_API_KEY is not set. Skipped sending feedback.");
+    return false;
+  }
+  const supportInbox = (process.env.SUPPORT_INBOX_EMAIL || "trong.vukhac.05@gmail.com").trim();
   const safe = (value) => escapeEmailHtml(String(value || ""));
   const attachments = (data.attachments || []).map((file) => ({
     filename: file.filename,
     content: file.content,
-    content_type: "image/webp",
+    content_type: file.contentType === "image/jpeg" ? "image/jpeg" : "image/webp",
   }));
   const kind = data.type === "suggestion" ? "Góp ý" : "Báo lỗi";
   const subject = `[RE:SEARCH] ${kind}: ${String(data.message).trim().slice(0, 90).replace(/[\r\n]+/g, " ")}`;
+  const textBody = [
+    `${kind} từ RE:SEARCH`,
+    `Phiên bản: ${data.version || ""}`,
+    `Người gửi: ${data.name || "Không cung cấp"}`,
+    `Email phản hồi: ${data.email || ""}`,
+    `Thiết bị/trình duyệt: ${data.device || ""}`,
+    "",
+    "Nội dung:",
+    String(data.message || ""),
+    "",
+    "Thông tin kỹ thuật:",
+    String(data.technical || ""),
+  ].join("\n");
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: "RE:SEARCH <noreply@research.id.vn>",
-        to: ["support@research.id.vn"],
+        to: [supportInbox],
         reply_to: data.email,
         subject,
+        text: textBody,
         html: `<h2>${kind} từ RE:SEARCH</h2><p><b>Phiên bản:</b> ${safe(data.version)}</p><p><b>Người gửi:</b> ${safe(data.name) || "Không cung cấp"}</p><p><b>Email phản hồi:</b> ${safe(data.email)}</p><p><b>Thiết bị/trình duyệt:</b> ${safe(data.device)}</p><p><b>Nội dung:</b></p><div style="white-space:pre-wrap">${safe(data.message)}</div><hr><p><b>Thông tin kỹ thuật:</b></p><pre style="white-space:pre-wrap">${safe(data.technical)}</pre>`,
         attachments,
       }),
     });
-    if (!res.ok) console.error("[FEEDBACK_EMAIL] Resend rejected feedback:", await res.text());
-    return res.ok;
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.error(`[FEEDBACK_EMAIL] Resend rejected feedback (${res.status}):`, result);
+      return false;
+    }
+    console.log(`[FEEDBACK_EMAIL_SENT] Resend result:`, result);
+    return true;
   } catch (err) {
     console.error("[FEEDBACK_EMAIL] Failed to send feedback:", err);
     return false;
@@ -3298,7 +3698,7 @@ function serializePost(row, viewer, preloadedDocs) {
     isAnonymous: Boolean(row.is_anonymous),
     author:
       row.is_anonymous && !isAdmin(viewer)
-        ? { displayName: "Sinh viên ẩn danh", initials: "?", streakTier: 0, namecardFrame: "default", level: null }
+        ? { displayName: "Sinh viên ẩn danh", initials: "?", streakTier: 0, namecardFrame: "default", avatarFrame: "default", level: null }
         : {
           id: row.author_id,
           displayName: row.display_name,
@@ -3306,6 +3706,7 @@ function serializePost(row, viewer, preloadedDocs) {
           role: row.role,
           streakTier: getAuthorStreakTier(row.author_id),
           namecardFrame: row.namecard_frame || "default",
+          avatarFrame: row.avatar_frame || "default",
           level: progress.enabled ? (() => { try { return progress.totals(db, row.author_id).level; } catch { return null; } })() : null,
         },
     createdAt: row.created_at.replace(' ', 'T') + 'Z',
@@ -3373,7 +3774,7 @@ function listPosts(viewer, search = "", communityFilter = null, page = null, min
   const rows = db
     .prepare(
       `SELECT p.*,
-              u.display_name, u.avatar, u.role, u.namecard_frame,
+              u.display_name, u.avatar, u.role, u.namecard_frame, u.avatar_frame,
               doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
               comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy, comm.accent_color as comm_accent_color, comm.base_color as comm_base_color, comm.pinned_color as comm_pinned_color,
               (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
@@ -3450,9 +3851,70 @@ else {
       db.prepare("INSERT INTO documents(submitted_by,title,description,source_url,category,format,status) VALUES(?,?,?,?,?,?,?)")
         .run(guide,"Mỗi lần đóng góp, bạn nhận được gì?","Tìm hiểu XP, RP và AP trong Sổ tay khám phá.",url,"reference","HTML","approved");
     }
-    if (owner) return;
-    db.prepare("INSERT INTO posts(author_id,title,content,topic) VALUES(?,?,?,?)").run(guide,"Bắt đầu hành trình khám phá","<p>Trong bản thử nghiệm, hãy lưu bài viết này để quay lại từ Tài khoản. Đọc đủ một phút để hoàn thành nhiệm vụ đầu tiên trên diễn đàn.</p><p>Bạn có thể mở Sổ tay khám phá để xem XP, số dư RP và tiến độ đóng góp trong ngày. Mỗi AP hợp lệ tạo 5 RP. Khi đạt trần 15 AP, bạn vẫn có thể nhận XP và phần thưởng Arena.</p>","Thảo luận chung");
+    if (!owner) {
+      db.prepare("INSERT INTO posts(author_id,title,content,topic) VALUES(?,?,?,?)").run(guide,"Bắt đầu hành trình khám phá","<p>Trong bản thử nghiệm, hãy lưu bài viết này để quay lại từ Tài khoản. Đọc đủ một phút để hoàn thành nhiệm vụ đầu tiên trên diễn đàn.</p><p>Bạn có thể mở Sổ tay khám phá để xem XP, số dư RP và tiến độ đóng góp trong ngày. Mỗi AP hợp lệ tạo 5 RP. Khi đạt trần 15 AP, bạn vẫn có thể nhận XP và phần thưởng Arena.</p>","Thảo luận chung");
+    }
   });
+  bootstrapTrialAdmin();
+}
+function bootstrapTrialAdmin() {
+  try {
+    const email = "admin@research.local";
+    const pwHash = hashPassword("Admin123!");
+    let row = db.prepare("SELECT id FROM users WHERE email=?").get(email);
+    let adminId;
+    if (!row) {
+      adminId = Number(
+        db.prepare("INSERT INTO users(email,password_hash,display_name,role,last_active_at) VALUES(?,?,?,?,?)")
+          .run(email, pwHash, "Quản trị RE:SEARCH", "admin", Date.now()).lastInsertRowid
+      );
+      console.log("Đã tạo tài khoản Admin local: admin@research.local / Admin123!");
+    } else {
+      adminId = Number(row.id);
+      db.prepare("UPDATE users SET password_hash=?, display_name=?, role='admin' WHERE id=?").run(pwHash, "Quản trị RE:SEARCH", adminId);
+    }
+    const hasTable = (name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+    const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    if (hasTable("reward_log")) {
+      const hasSeed = db.prepare("SELECT 1 FROM reward_log WHERE user_id=? AND source='trial_admin_seed'").get(adminId);
+      if (!hasSeed) {
+        db.prepare("INSERT INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp) VALUES(?,?,?,?,?,?,0,0)")
+          .run(adminId, "trial_admin_seed", "Cấp tài nguyên Admin local", today, 250000, 50000);
+      }
+      for (const s of ["intro:feed","intro:post","intro:profile","intro:submit","intro:doc","intro:library","intro:community","intro:study","intro:arena","intro:explore"]) {
+        if (!db.prepare("SELECT 1 FROM reward_log WHERE user_id=? AND source=?").get(adminId, s)) {
+          db.prepare("INSERT INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp) VALUES(?,?,?,?,0,0,0,0)")
+            .run(adminId, s, "Mở khóa Admin", today);
+        }
+      }
+    }
+    if (hasTable("user_memberships")) {
+      const ms = db.prepare("SELECT user_id, red_rp FROM user_memberships WHERE user_id=?").get(adminId);
+      if (!ms) {
+        db.prepare("INSERT INTO user_memberships(user_id,red_rp,days_remaining,total_days_granted,total_days_claimed) VALUES(?,5000,30,30,0)").run(adminId);
+      } else if (Number(ms.red_rp || 0) < 5000) {
+        db.prepare("UPDATE user_memberships SET red_rp=5000, days_remaining=MAX(days_remaining,30) WHERE user_id=?").run(adminId);
+      }
+    }
+    if (hasTable("user_chest_wallet")) {
+      const cw = db.prepare("SELECT user_id, keys_count FROM user_chest_wallet WHERE user_id=?").get(adminId);
+      if (!cw) {
+        db.prepare("INSERT INTO user_chest_wallet(user_id,keys_count) VALUES(?,100)").run(adminId);
+      } else if (Number(cw.keys_count || 0) < 100) {
+        db.prepare("UPDATE user_chest_wallet SET keys_count=100 WHERE user_id=?").run(adminId);
+      }
+    }
+    if (hasTable("shelf_purchases")) {
+      const bt = db.prepare("SELECT qty FROM shelf_purchases WHERE user_id=? AND sku='blind_tickets_bonus'").get(adminId);
+      if (!bt) {
+        db.prepare("INSERT INTO shelf_purchases(user_id,sku,qty) VALUES(?, 'blind_tickets_bonus', 50)").run(adminId);
+      } else if (Number(bt.qty || 0) < 50) {
+        db.prepare("UPDATE shelf_purchases SET qty=50 WHERE user_id=? AND sku='blind_tickets_bonus'").run(adminId);
+      }
+    }
+  } catch (e) {
+    console.warn("bootstrapTrialAdmin warning:", e.message);
+  }
 }
 
 const AUDIO_CDN_BASE = "https://research-audio.research-media.workers.dev";
@@ -3540,13 +4002,14 @@ const CHRISTMAS_2026_START_YMD = "2026-11-11";
 const CHRISTMAS_2026_END_YMD = "2026-12-31";
 const CHRISTMAS_2026_EXPIRES_AT = "2026-12-31T23:59:59+07:00";
 
-function isChristmas2026Window(vnDate = getVietnamNow()) {
-  const ymd = formatYMD(vnDate);
-  return ymd >= CHRISTMAS_2026_START_YMD && ymd <= CHRISTMAS_2026_END_YMD;
+// Sự kiện Giáng sinh 2026 đã lưu trữ sang nhánh event/christmas-2026.
+// Giữ nguyên bảng christmas_tree_ornaments & GET /api/christmas-tree để Quả cầu Noel 2026 trong Thư viện cá nhân hiển thị đủ trang trí.
+function isChristmas2026Window() {
+  return false;
 }
 
-function isChristmas2026Expired(vnDate = getVietnamNow()) {
-  return formatYMD(vnDate) > CHRISTMAS_2026_END_YMD;
+function isChristmas2026Expired() {
+  return true;
 }
 
 const recordedEventLoginCache = new Set();
@@ -3579,8 +4042,8 @@ function getEventLoginDaysCount(userId, eventId = "phep_mau_mua_dong") {
   return Number(row?.cnt || 0);
 }
 
-const LIMITED_COVER_IDS = new Set(["ton_vinh_phai_dep", "bua_tiec_ma_mi", "chinh_phuc_bau_troi", "phep_mau_mua_dong", "thao_nguyen_ky_bi"]);
-const LIMITED_FRAME_IDS = new Set(["ton_vinh_phai_dep", "bua_tiec_ma_mi", "chinh_phuc_bau_troi", "phep_mau_mua_dong", "thao_nguyen_ky_bi"]);
+const LIMITED_COVER_IDS = new Set(["ton_vinh_phai_dep", "bua_tiec_ma_mi", "chinh_phuc_bau_troi", "phep_mau_mua_dong", "thao_nguyen_ky_bi", "luu_thuy_lap_lanh"]);
+const LIMITED_FRAME_IDS = new Set(["ton_vinh_phai_dep", "bua_tiec_ma_mi", "chinh_phuc_bau_troi", "phep_mau_mua_dong", "thao_nguyen_ky_bi", "luu_thuy_lap_lanh"]);
 
 const STREAK_PERK_ITEMS = [
   { minStreak: 3, graceDays: 3, frameId: "leaves", coverId: "khu_rung_tri_thuc" },
@@ -3595,6 +4058,15 @@ const STREAK_PERK_ITEMS = [
 
 const STREAK_FRAME_IDS = new Set(STREAK_PERK_ITEMS.map(p => p.frameId));
 const STREAK_COVER_IDS = new Set(STREAK_PERK_ITEMS.map(p => p.coverId));
+const AVATAR_STREAK_PERK_MAP = new Map([
+  ["streak_2", "sakura"],
+  ["streak_3", "ice"],
+  ["streak_4", "stars"],
+  ["streak_5", "gold"],
+  ["streak_6", "thung_lung_suong_thu"],
+  ["streak_7", "thien_ha_huyen_ao"],
+  ["streak_8", "pha_le_hoang_gia"],
+]);
 
 function getCustomUploadCooldownDays(streak) {
   const value = Number(streak) || 0;
@@ -3660,14 +4132,26 @@ const LIMITED_THEMES = [
     frameId: "thao_nguyen_ky_bi",
     isEligible: () => false,
     isExchangeEvent: true
+  },
+  {
+    id: "luu_thuy_lap_lanh",
+    name: "Lưu thuỷ lấp lánh",
+    coverId: "luu_thuy_lap_lanh",
+    frameId: "luu_thuy_lap_lanh",
+    isEligible: () => false,
+    isExchangeEvent: true
   }
 ];
 
-if (progress.enabled) {
-  LIMITED_FRAME_IDS.add("khoi_nguyen");
-  LIMITED_COVER_IDS.add("khoi_nguyen");
-  LIMITED_THEMES.push({id:"khoi_nguyen",name:"Khởi nguyên tri thức",coverId:"khoi_nguyen",frameId:"khoi_nguyen",isEligible:()=>false});
-}
+// Clear retired selections only. Keep unrelated cosmetics and purchase history.
+db.exec(`
+  UPDATE users SET namecard_frame='none' WHERE namecard_frame='khoi_nguyen';
+  UPDATE users SET cover_image='default' WHERE cover_image='khoi_nguyen';
+  UPDATE users SET avatar_frame='default' WHERE avatar_frame IN
+    ('khoi_nguyen','ton_vinh_phai_dep','bua_tiec_ma_mi','chinh_phuc_bau_troi',
+     'phep_mau_mua_dong','thao_nguyen_ky_bi','luu_thuy_lap_lanh')
+    OR avatar_frame GLOB 'streak_[2-8]';
+`);
 
 const ARENA_SEASONS = [
   {
@@ -3745,22 +4229,47 @@ function syncUserStreakPerkItems(userId, vnNow = getVietnamNow()) {
   }
 }
 
+function memberFrameActive(userId) {
+  const row = db.prepare("SELECT expires_at, days_remaining FROM user_memberships WHERE user_id=?").get(userId);
+  return handbook.membershipActive(row);
+}
+
 function checkAndRevertExpiredUserDecorations(userId) {
   if (!userId) return;
-  const userRow = db.prepare("SELECT id, role, cover_image, namecard_frame FROM users WHERE id=?").get(userId);
+  const userRow = db.prepare("SELECT id, role, cover_image, namecard_frame, avatar_frame FROM users WHERE id=?").get(userId);
   if (!userRow) return;
 
+  if (userRow.namecard_frame === "rose_member" && !memberFrameActive(userId)) {
+    db.prepare("UPDATE users SET namecard_frame='none' WHERE id=? AND namecard_frame='rose_member'").run(userId);
+    userRow.namecard_frame = "none";
+  }
   if (userRow.role === "admin" || userRow.role === "ta") return;
 
   const limitedStatus = getUserLimitedItemsStatus(userId);
   let updated = false;
   let newFrame = userRow.namecard_frame;
+  let newAvatarFrame = userRow.avatar_frame;
   let newCover = userRow.cover_image;
 
   if (LIMITED_FRAME_IDS.has(userRow.namecard_frame) || STREAK_FRAME_IDS.has(userRow.namecard_frame)) {
     const frameStatus = limitedStatus.frames[userRow.namecard_frame];
     if (!frameStatus || !frameStatus.isUnlocked) {
       newFrame = "none";
+      updated = true;
+    }
+  }
+
+  if (AVATAR_STREAK_PERK_MAP.has(userRow.avatar_frame)) {
+    const mappedFrameId = AVATAR_STREAK_PERK_MAP.get(userRow.avatar_frame);
+    const avatarFrameStatus = limitedStatus.frames[mappedFrameId];
+    if (!avatarFrameStatus || !avatarFrameStatus.isUnlocked) {
+      newAvatarFrame = "default";
+      updated = true;
+    }
+  } else if (LIMITED_FRAME_IDS.has(userRow.avatar_frame) || STREAK_FRAME_IDS.has(userRow.avatar_frame)) {
+    const avatarFrameStatus = limitedStatus.frames[userRow.avatar_frame];
+    if (!avatarFrameStatus || !avatarFrameStatus.isUnlocked) {
+      newAvatarFrame = "default";
       updated = true;
     }
   }
@@ -3779,8 +4288,8 @@ function checkAndRevertExpiredUserDecorations(userId) {
   }
 
   if (updated) {
-    db.prepare("UPDATE users SET namecard_frame=?, cover_image=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
-      .run(newFrame, newCover, userId);
+    db.prepare("UPDATE users SET namecard_frame=?, avatar_frame=?, cover_image=?, updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .run(newFrame, newAvatarFrame, newCover, userId);
     if (newCover !== userRow.cover_image) void discardStoredCover(userRow.cover_image);
   }
 }
@@ -3789,10 +4298,11 @@ function sweepExpiredUserDecorations() {
   try {
     const usersWithSpecial = db.prepare(`
       SELECT id FROM users 
-      WHERE role NOT IN ('admin', 'ta') 
+      WHERE namecard_frame='rose_member' OR role NOT IN ('admin', 'ta')
         AND (
-          namecard_frame IN ('ton_vinh_phai_dep', 'bua_tiec_ma_mi', 'chinh_phuc_bau_troi', 'phep_mau_mua_dong', 'leaves', 'sakura', 'ice', 'stars', 'gold', 'thung_lung_suong_thu', 'thien_ha_huyen_ao', 'pha_le_hoang_gia')
-          OR cover_image IN ('ton_vinh_phai_dep', 'bua_tiec_ma_mi', 'chinh_phuc_bau_troi', 'phep_mau_mua_dong', 'khu_rung_tri_thuc', 'mua_anh_dao_no', 'vuong_quoc_mua_dong', 'tinh_tu_sao_troi', 'ky_nguyen_hoang_kim', 'thung_lung_suong_thu', 'thien_ha_huyen_ao', 'pha_le_hoang_gia')
+          namecard_frame IN ('ton_vinh_phai_dep', 'bua_tiec_ma_mi', 'chinh_phuc_bau_troi', 'phep_mau_mua_dong', 'thao_nguyen_ky_bi', 'luu_thuy_lap_lanh', 'leaves', 'sakura', 'ice', 'stars', 'gold', 'thung_lung_suong_thu', 'thien_ha_huyen_ao', 'pha_le_hoang_gia')
+          OR avatar_frame IN ('ton_vinh_phai_dep', 'bua_tiec_ma_mi', 'chinh_phuc_bau_troi', 'phep_mau_mua_dong', 'thao_nguyen_ky_bi', 'luu_thuy_lap_lanh', 'leaves', 'sakura', 'ice', 'stars', 'gold', 'thung_lung_suong_thu', 'thien_ha_huyen_ao', 'pha_le_hoang_gia', 'streak_2', 'streak_3', 'streak_4', 'streak_5', 'streak_6', 'streak_7', 'streak_8')
+          OR cover_image IN ('ton_vinh_phai_dep', 'bua_tiec_ma_mi', 'chinh_phuc_bau_troi', 'phep_mau_mua_dong', 'thao_nguyen_ky_bi', 'luu_thuy_lap_lanh', 'khu_rung_tri_thuc', 'mua_anh_dao_no', 'vuong_quoc_mua_dong', 'tinh_tu_sao_troi', 'ky_nguyen_hoang_kim', 'thung_lung_suong_thu', 'thien_ha_huyen_ao', 'pha_le_hoang_gia')
           OR cover_image LIKE 'data:image/%'
           OR cover_image LIKE '/api/namecard-cover/%'
         )
@@ -3855,7 +4365,7 @@ function checkAndGrantLimitedItems(userId) {
 function getUserLimitedItemsStatus(userId) {
   if (!userId) return { frames: {}, covers: {}, canUploadCustomCover: false, customCoverRemainingDays: 0, customCoverMaintaining: false };
 
-  const userRow = db.prepare("SELECT role, custom_cover_last_changed, custom_study_bg_last_changed, custom_cover_cooldown_days, custom_study_bg_cooldown_days FROM users WHERE id=?").get(userId);
+  const userRow = db.prepare("SELECT role, custom_cover_last_changed, custom_study_bg_last_changed, custom_cover_cooldown_days, custom_study_bg_cooldown_days, m.expires_at, m.days_remaining FROM users u LEFT JOIN user_memberships m ON m.user_id=u.id WHERE u.id=?").get(userId);
   const isPrivileged = userRow && (userRow.role === "admin" || userRow.role === "ta");
 
   const streakInfo = calculateUserStreak(userId);
@@ -3879,7 +4389,7 @@ function getUserLimitedItemsStatus(userId) {
   const xmasLoginDays = getEventLoginDaysCount(userId, "phep_mau_mua_dong");
   const xmasExpired = isChristmas2026Expired(vnNow);
   const res = {
-    frames: {},
+    frames: { rose_member: { isUnlocked: handbook.membershipActive(userRow) } },
     covers: {},
     canUploadCustomCover: false,
     customCoverRemainingDays: 0,
@@ -3911,7 +4421,7 @@ function getUserLimitedItemsStatus(userId) {
     const isSeasonItem = theme.id === "chinh_phuc_bau_troi";
     const isFixedThemeExpired = Boolean(theme.fixedExpiresAt) && (new Date(theme.fixedExpiresAt).getTime() <= now);
     const frameRow = rowMap.get(`frame:${theme.frameId}`);
-    if ((isPrivileged && theme.id!=="khoi_nguyen") || (frameRow && (frameRow.expires_at === null || String(frameRow.expires_at).startsWith("2099-")))) {
+    if (isPrivileged || (frameRow && (frameRow.expires_at === null || String(frameRow.expires_at).startsWith("2099-")))) {
       res.frames[theme.frameId] = { isUnlocked: true, expiresAt: null, remainingDays: 9999, isPermanent: true, isMaintaining: false, ...(isSeasonItem ? { isSeasonReward: true } : {}) };
     } else if (frameRow && !isFixedThemeExpired) {
       const expTime = new Date(frameRow.expires_at).getTime();
@@ -3923,7 +4433,7 @@ function getUserLimitedItemsStatus(userId) {
     }
 
     const coverRow = rowMap.get(`cover:${theme.coverId}`);
-    if ((isPrivileged && theme.id!=="khoi_nguyen") || (coverRow && (coverRow.expires_at === null || String(coverRow.expires_at).startsWith("2099-")))) {
+    if (isPrivileged || (coverRow && (coverRow.expires_at === null || String(coverRow.expires_at).startsWith("2099-")))) {
       res.covers[theme.coverId] = { isUnlocked: true, expiresAt: null, remainingDays: 9999, isPermanent: true, isMaintaining: false, ...(isSeasonItem ? { isSeasonReward: true } : {}) };
     } else if (coverRow && !isFixedThemeExpired) {
       const expTime = new Date(coverRow.expires_at).getTime();
@@ -4030,6 +4540,14 @@ function getUserLimitedItemsStatus(userId) {
     res.studyBackgrounds = [];
   }
 
+  const purchased = db.prepare("SELECT sku FROM shelf_purchases WHERE user_id=? AND qty>0 AND (sku GLOB 'studio_*' OR sku GLOB 'wallpaper_*' OR sku GLOB 'clock_*')")
+    .all(userId).map(row => row.sku);
+  res.studioSets = purchased.filter(key => key.startsWith("studio_"));
+  res.shopWallpapers = purchased.filter(key => key.startsWith("wallpaper_")).map(key => key.slice(10));
+  res.shopClocks = purchased.filter(key => key.startsWith("clock_")).map(key => key.slice(6));
+  const waterRing = rows.some(row => row.item_type === "frame" && row.item_id === "avatar_luu_thuy" &&
+    (!row.expires_at || Date.parse(row.expires_at) > Date.now()));
+  res.frames.avatar_luu_thuy = {isUnlocked: isPrivileged || waterRing, isPermanent: isPrivileged || waterRing};
   return res;
 }
 
@@ -5222,16 +5740,17 @@ async function discardStoredCover(url) {
 }
 
 async function api(request, response, url) {
+  let rankingIds;
   const pathName = url.pathname;
   const method = request.method;
   if(progress.enabled){
     const feature = pathName.split("/")[2];
     const stepKey = {documents:"doc", study:"study", competition:"arena"}[feature];
-    const gatedHandbook = feature==="handbook" && !["state","heartbeat","discover"].includes(pathName.split("/")[3]);
+    const gatedHandbook = feature==="handbook" && !["state","heartbeat","discover","onboarding","membership"].includes(pathName.split("/")[3]);
     const giftClaim = method==="POST" && /^\/api\/handbook\/gifts\/\d+\/claim$/.test(pathName);
     if((stepKey && !["/api/competition/as1-recap","/api/competition/as1-claim"].includes(pathName)) || (gatedHandbook && !giftClaim)){
       const viewer=sessionFrom(request);
-      if(viewer && !progress.existingMember(db, viewer.id)){
+      if(viewer && viewer.role!=="admin" && !progress.existingMember(db, viewer.id)){
         const index = progress.steps.findIndex(step=>step.key===stepKey);
         const locked = gatedHandbook ? !progress.has(db,viewer.id,"intro:explore") : !progress.has(db,viewer.id,"intro:"+stepKey) && progress.steps.slice(0,index).some(step=>!progress.has(db,viewer.id,"intro:"+step.key));
         if(locked)return error(response,403,gatedHandbook?"Sổ tay khám phá mở ở cấp 10.":"Tính năng mở khi đến nhiệm vụ tương ứng.");
@@ -5485,7 +6004,7 @@ async function api(request, response, url) {
     const updatedUser = db.prepare("SELECT * FROM users WHERE id = ?").get(user.id);
     return json(response, 200, {
       ok: true,
-      message: "Đã xác nhận duy trì tài khoản thành công. Chu kỳ hoạt động 60 ngày tiếp theo đã được bắt đầu.",
+      message: "Đã xác nhận duy trì tài khoản thành công. Chu kỳ hoạt động 180 ngày tiếp theo đã được bắt đầu.",
       user: publicUser(updatedUser)
     });
   }
@@ -5608,7 +6127,7 @@ async function api(request, response, url) {
       !rateLimit(`register:${clientIp}`, 5, 60 * 60 * 1000)
     )
       return error(response, 429, "Bạn đã thử đăng ký quá nhiều lần.");
-    const { email, password, displayName, rememberMe } = await readJSON(request);
+    const { email, password, displayName, rememberMe, inviteCode } = await readJSON(request);
     if (
       !/^\S+@\S+\.\S+$/.test(email || "") ||
       typeof displayName !== "string" ||
@@ -5645,6 +6164,9 @@ async function api(request, response, url) {
       logShieldTransaction(user.id, 'add', 1, 1, 'Tặng 1 khiên khởi đầu chào đón thành viên mới');
       recordEventLoginDay(user.id);
       checkAndGrantLimitedItems(user.id);
+      if (inviteCode && typeof inviteCode === "string" && inviteCode.trim()) {
+        try { applyPartnerInviteCode(user.id, inviteCode.trim()); } catch (_) { }
+      }
       const isRemember = rememberMe !== false;
       if (isMaintenanceMode() && user.role !== "admin") {
         return error(response, 503, "RE:SEARCH đang tiến hành bảo trì");
@@ -5676,9 +6198,9 @@ async function api(request, response, url) {
     const now = Date.now();
     const lastActive = Number(user.last_active_at) || (user.created_at ? Date.parse(user.created_at) : now) || now;
     const inactiveDays = Math.floor((now - lastActive) / (24 * 60 * 60 * 1000));
-    if (inactiveDays >= 90 && !["admin", "lecturer", "ta"].includes(user.role)) {
+    if (inactiveDays >= removalAfterDays && !["admin", "lecturer", "ta"].includes(user.role)) {
       deleteUserPermanently(user.id);
-      return error(response, 403, "Tài khoản của bạn đã bị xoá vĩnh viễn do không hoạt động trong 90 ngày.");
+      return error(response, 403, "Tài khoản của bạn đã bị xoá vĩnh viễn do không hoạt động trong 270 ngày.");
     }
 
     const warning = checkInactivityWarning(user);
@@ -5696,7 +6218,7 @@ async function api(request, response, url) {
     return json(response, 200, { user: publicUser(freshUser), csrfToken });
   }
   if (method === "POST" && pathName === "/api/auth/google") {
-    const { credential, rememberMe } = await readJSON(request);
+    const { credential, rememberMe, inviteCode } = await readJSON(request);
     if (!credential) return error(response, 400, "Thiếu Google credential token.");
     try {
       const gRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
@@ -5720,11 +6242,18 @@ async function api(request, response, url) {
         user = db.prepare("SELECT * FROM users WHERE id=?").get(res.lastInsertRowid);
         db.prepare("INSERT OR IGNORE INTO user_streak_shields (user_id, shields, last_milestone_rewarded) VALUES (?, 1, 0)").run(user.id);
         logShieldTransaction(user.id, "add", 1, 1, "Tặng 1 khiên khởi đầu chào đón thành viên mới");
+        if (inviteCode && typeof inviteCode === "string" && inviteCode.trim()) {
+          try { applyPartnerInviteCode(user.id, inviteCode.trim()); } catch (_) { }
+        }
       }
 
+      if (accountExpired(user)) return error(response, 403, "Đã hết hạn xác nhận duy trì tài khoản.");
       recordUserActivity(user.id);
       recordEventLoginDay(user.id);
       checkAndGrantLimitedItems(user.id);
+      if (inviteCode && typeof inviteCode === "string" && inviteCode.trim()) {
+        try { applyPartnerInviteCode(user.id, inviteCode.trim()); } catch (_) { }
+      }
       const isRemember = rememberMe !== false;
       if (isMaintenanceMode() && user.role !== "admin") {
         return error(response, 503, "RE:SEARCH đang tiến hành bảo trì");
@@ -5797,9 +6326,14 @@ async function api(request, response, url) {
       );
     }
 
-    sendPasswordResetEmail(user.email, user.display_name, code, expiresAt).catch((err) => {
-      console.error("[PASSWORD_RESET] Error in async email send:", err);
-    });
+    const sent = await sendPasswordResetEmail(user.email, user.display_name, code, expiresAt);
+    if (!sent) {
+      return error(
+        response,
+        503,
+        "Hiện chưa gửi được email xác thực. Vui lòng thử lại sau hoặc liên hệ support@research.id.vn.",
+      );
+    }
 
     return json(response, 200, {
       ok: true,
@@ -5875,12 +6409,12 @@ async function api(request, response, url) {
   function getCommunityMembersPreview(commId, creatorId) {
     try {
       const creator = db.prepare(`
-      SELECT id, display_name as displayName, avatar, role, namecard_frame as namecardFrame
+      SELECT id, display_name as displayName, avatar, role, namecard_frame as namecardFrame, avatar_frame as avatarFrame
       FROM users WHERE id = ?
     `).get(creatorId) || null;
 
       const recent = db.prepare(`
-      SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.namecard_frame as namecardFrame
+      SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.namecard_frame as namecardFrame, u.avatar_frame as avatarFrame
       FROM community_members cm
       JOIN users u ON u.id = cm.user_id
       WHERE cm.community_id = ? AND cm.user_id != ? AND (cm.status IS NULL OR cm.status = 'active')
@@ -5897,7 +6431,8 @@ async function api(request, response, url) {
           avatar: creator.avatar || getAvatarEmoji(creator.displayName),
           role: creator.role,
           streakTier: getAuthorStreakTier(creator.id),
-          namecardFrame: creator.namecardFrame || "none"
+          namecardFrame: creator.namecardFrame || "none",
+          avatarFrame: creator.avatarFrame || "default"
         } : null,
         recent: recent.map(r => ({
           id: r.id,
@@ -5905,7 +6440,8 @@ async function api(request, response, url) {
           avatar: r.avatar || getAvatarEmoji(r.displayName),
           role: r.role,
           streakTier: getAuthorStreakTier(r.id),
-          namecardFrame: r.namecardFrame || "none"
+          namecardFrame: r.namecardFrame || "none",
+          avatarFrame: r.avatarFrame || "default"
         })),
         total: Number(total)
       };
@@ -5916,7 +6452,7 @@ async function api(request, response, url) {
   function getCommunityModerators(commId, creatorId) {
     try {
       return db.prepare(`
-        SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.namecard_frame as namecardFrame,
+        SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.namecard_frame as namecardFrame, u.avatar_frame as avatarFrame,
                COALESCE(cm.role, CASE WHEN u.id = ? THEN 'admin' ELSE 'member' END) as commRole
         FROM users u
         LEFT JOIN community_members cm ON cm.user_id = u.id AND cm.community_id = ?
@@ -5933,6 +6469,7 @@ async function api(request, response, url) {
         isCreator: m.id === creatorId,
         streakTier: getAuthorStreakTier(m.id),
         namecardFrame: m.namecardFrame || "default",
+        avatarFrame: m.avatarFrame || "default",
       }));
     } catch {
       return [];
@@ -6131,6 +6668,22 @@ async function api(request, response, url) {
     const defaultRules = typeof rules === "string" && rules.trim() ? rules.trim().slice(0, 2000) : "1. Tôn trọng và văn minh trong thảo luận học thuật.\n2. Không chia sẻ tài liệu vi phạm bản quyền hoặc thông tin sai lệch.\n3. Đăng bài đúng chủ đề và ghi rõ nguồn tham khảo.";
     const defaultGuide = "Chào mừng bạn đến với cộng đồng! Hãy đọc kỹ phần giới thiệu, chọn đúng chủ đề khi đăng bài và tích cực trao đổi học thuật cùng mọi người.";
 
+    const rawCommCover = typeof coverImage === "string" ? coverImage.trim() : "default";
+    if (rawCommCover.startsWith("data:image/")) {
+      if (!/^data:image\/(webp|png|jpeg|jpg|gif);base64,/i.test(rawCommCover)) {
+        return error(response, 400, "Ảnh bìa cần là PNG, JPG, WebP hoặc GIF hợp lệ.");
+      }
+      if (rawCommCover.length > 420000) {
+        return error(response, 400, "Ảnh bìa quá lớn (tối đa ~300 KB sau nén).");
+      }
+      const coverGuard = checkProtectedCoverDataUrl(rawCommCover);
+      if (coverGuard.blocked) {
+        return error(response, 403, "Không thể tải lên ảnh bìa thuộc bộ sưu tập giới hạn hoặc mốc chuỗi của RE:SEARCH.");
+      }
+    } else if (/\/?covers\//i.test(rawCommCover) || /public\/assets\//i.test(rawCommCover)) {
+      return error(response, 403, "Không thể sử dụng ảnh bìa thuộc bộ sưu tập giới hạn của RE:SEARCH.");
+    }
+
     const result = db.prepare(`
       INSERT INTO communities (name, slug, description, cover_image, avatar, privacy, creator_id, rules, guide, academic_subject,accent_color,status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
@@ -6138,7 +6691,7 @@ async function api(request, response, url) {
       trimmedName,
       slug,
       (typeof description === "string" ? description.trim() : "").slice(0, 500),
-      typeof coverImage === "string" ? coverImage.trim() : "default",
+      rawCommCover.slice(0, 420000) || "default",
       typeof avatar === "string" && avatar.trim() ? avatar.trim() : "📚",
       cleanPrivacy,
       user.id,
@@ -6304,10 +6857,19 @@ async function api(request, response, url) {
         return error(response, 403, "Ảnh bìa cộng đồng tùy chỉnh yêu cầu đạt cấp 60 trở lên.");
       }
       if (trimmedCover.startsWith("data:image/")) {
+        if (!/^data:image\/(webp|png|jpeg|jpg|gif);base64,/i.test(trimmedCover)) {
+          return error(response, 400, "Ảnh bìa cần là PNG, JPG, WebP hoặc GIF hợp lệ.");
+        }
         if (trimmedCover.length > 420000) {
           return error(response, 400, "Ảnh bìa quá lớn (tối đa ~300 KB sau nén).");
         }
+        const coverGuard = checkProtectedCoverDataUrl(trimmedCover);
+        if (coverGuard.blocked) {
+          return error(response, 403, "Không thể tải lên ảnh bìa thuộc bộ sưu tập giới hạn hoặc mốc chuỗi của RE:SEARCH.");
+        }
         nextCover = trimmedCover;
+      } else if (/\/?covers\//i.test(trimmedCover) || /public\/assets\//i.test(trimmedCover)) {
+        return error(response, 403, "Không thể sử dụng ảnh bìa thuộc bộ sưu tập giới hạn của RE:SEARCH.");
       } else {
         nextCover = trimmedCover.slice(0, 500);
       }
@@ -6485,7 +7047,7 @@ async function api(request, response, url) {
         cm.id, cm.user_id as userId, cm.role as commRole, cm.status, 
         cm.can_post as canPost, cm.can_comment as canComment, cm.created_at as joinedAt,
         u.display_name as displayName, u.avatar, u.role as userRole, u.cover_image as coverImage, u.student_id as studentId,
-        u.namecard_frame as namecardFrame
+        u.namecard_frame as namecardFrame, u.avatar_frame as avatarFrame
       FROM community_members cm
       JOIN users u ON u.id = cm.user_id
       WHERE cm.community_id = ?
@@ -6517,7 +7079,8 @@ async function api(request, response, url) {
         joinedAt: r.joinedAt,
         studentId: isSelf ? r.studentId : null,
         streakTier: getAuthorStreakTier(r.userId),
-        namecardFrame: r.namecardFrame || "none"
+        namecardFrame: r.namecardFrame || "none",
+        avatarFrame: r.avatarFrame || "default"
       };
       if (r.status === "pending") {
         pendingMembers.push(item);
@@ -6870,6 +7433,42 @@ async function api(request, response, url) {
       newPostId,
       "Đăng bài thảo luận",
     );
+
+    if (!anonymous) {
+      try {
+        let commForNotif = null;
+        if (validCommId) {
+          commForNotif = db.prepare("SELECT id, name, privacy, creator_id FROM communities WHERE id = ?").get(validCommId);
+        }
+        const followers = db.prepare(`
+          SELECT uf.follower_id, u.role
+          FROM user_follows uf
+          JOIN users u ON u.id = uf.follower_id
+          WHERE uf.followee_id = ? AND uf.notify_posts = 1
+        `).all(user.id);
+
+        for (const f of followers) {
+          if (f.follower_id === user.id) continue;
+          if (commForNotif && commForNotif.privacy === "private") {
+            const isPrivAllowed = f.role === "admin" || f.role === "ta" || commForNotif.creator_id === f.follower_id ||
+              Boolean(db.prepare("SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ? AND status = 'active'").get(commForNotif.id, f.follower_id));
+            if (!isPrivAllowed) continue;
+          }
+          const shortTitle = title.trim().length > 84 ? `${title.trim().slice(0, 81)}...` : title.trim();
+          createNotification(
+            f.follower_id,
+            "activity",
+            "post",
+            `${user.display_name} vừa đăng bài mới`,
+            `Bài thảo luận: "${shortTitle}"`,
+            `#post/${newPostId}`,
+            user.id
+          );
+        }
+      } catch (notifErr) {
+        console.error("[Follower Post Notification Error]", notifErr);
+      }
+    }
     const todayVNPost = handbook ? (new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date())) : "";
     if (todayVNPost) db.prepare("INSERT OR IGNORE INTO activity_days(user_id,activity_date) VALUES (?,?)").run(user.id, todayVNPost);
     recordUserActivity(user.id);
@@ -6913,7 +7512,7 @@ async function api(request, response, url) {
     const post = db
       .prepare(
         `SELECT p.*,
-                u.display_name,u.avatar,u.role,u.namecard_frame,
+                u.display_name,u.avatar,u.role,u.namecard_frame,u.avatar_frame,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
                 comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
                 0 helpful_count,0 response_count
@@ -6933,7 +7532,7 @@ async function api(request, response, url) {
     const row = db
       .prepare(
         `SELECT p.*,
-                u.display_name,u.avatar,u.role,u.namecard_frame,
+                u.display_name,u.avatar,u.role,u.namecard_frame,u.avatar_frame,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
                 comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy, comm.accent_color as comm_accent_color, comm.base_color as comm_base_color, comm.pinned_color as comm_pinned_color,
                 (SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='post' AND v.target_id=p.id) helpful_count,
@@ -6959,7 +7558,7 @@ async function api(request, response, url) {
     }
     const responses = db
       .prepare(
-        `SELECT r.*,u.display_name,u.avatar,u.role,(SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='response' AND v.target_id=r.id) helpful_count,(SELECT count(*) FROM votes v JOIN users vu ON vu.id=v.user_id WHERE v.target_type='response' AND v.target_id=r.id AND v.vote_value > 0 AND vu.role='lecturer') lecturer_recommended FROM responses r JOIN users u ON u.id=r.author_id WHERE r.post_id=? AND (r.status='visible' OR (r.status='hidden' AND ?=1)) ORDER BY r.created_at ASC`,
+        `SELECT r.*,u.display_name,u.avatar,u.role,u.avatar_frame,(SELECT coalesce(sum(vote_value),0) FROM votes v WHERE v.target_type='response' AND v.target_id=r.id) helpful_count,(SELECT count(*) FROM votes v JOIN users vu ON vu.id=v.user_id WHERE v.target_type='response' AND v.target_id=r.id AND v.vote_value > 0 AND vu.role='lecturer') lecturer_recommended FROM responses r JOIN users u ON u.id=r.author_id WHERE r.post_id=? AND (r.status='visible' OR (r.status='hidden' AND ?=1)) ORDER BY r.created_at ASC`,
       )
       .all(row.id, allowHidden)
       .map((r) => ({
@@ -6978,6 +7577,7 @@ async function api(request, response, url) {
             role: "student",
             initials: "?",
             streakTier: 0,
+            avatarFrame: "default",
           }
           : {
             id: r.author_id,
@@ -6985,6 +7585,7 @@ async function api(request, response, url) {
             role: r.role,
             initials: r.avatar || getAvatarEmoji(r.display_name),
             streakTier: getAuthorStreakTier(r.author_id),
+            avatarFrame: r.avatar_frame || "default",
           },
         anonymous: Boolean(r.is_anonymous),
       }));
@@ -7005,6 +7606,7 @@ async function api(request, response, url) {
         level: progress.enabled ? progress.totals(db, row.author_id).level : null,
         streakTier: getAuthorStreakTier(row.author_id),
         namecardFrame: row.namecard_frame || "default",
+        avatarFrame: row.avatar_frame || "default",
         title: displayTitle || streakTitle,
         badge,
         ap: db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(row.author_id).n,
@@ -7456,11 +8058,21 @@ async function api(request, response, url) {
     return { start: startStr, end: endStr };
   }
 
+  function namedRank(name) {
+    return name?.trim() && name.trim().toLowerCase() !== "vô danh";
+  }
+  function visibleRanks(rows) {
+    return rows.filter(r => namedRank(r.displayName) && (!rankingIds || rankingIds.has(r.id ?? r.userId)));
+  }
+  function scopedLeaderboardRows(key, load) {
+    return visibleRanks(getCachedLeaderboardRows(key, load));
+  }
+
   function getContributionsPeriodLeaderboard(period, currentUserId, isPrevious = false) {
     const range = getLeaderboardPeriodRange(period, isPrevious);
     const timeFilter = range.end ? "c.created_at >= ? AND c.created_at < ?" : "c.created_at >= ?";
     const params = range.end ? [range.start, range.end] : [range.start];
-    const rows = getCachedLeaderboardRows(`contributions:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
+    const rows = scopedLeaderboardRows(`contributions:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
     SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame,
            coalesce(sum(c.points), 0) as periodPoints,
            max(c.created_at) as lastEventAt
@@ -7549,7 +8161,7 @@ async function api(request, response, url) {
     }
     const timeFilter = range.end ? "r.updated_at >= ? AND r.updated_at < ?" : "r.updated_at >= ?";
     const params = range.end ? [range.start, range.end] : [range.start];
-    const rows = getCachedLeaderboardRows(`competition:${range.start}:${range.end}:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
+    const rows = scopedLeaderboardRows(`competition:${range.start}:${range.end}:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
       SELECT 
         u.id, u.id as userId, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame,
         sum(r.best_score) as periodScore,
@@ -7629,7 +8241,7 @@ async function api(request, response, url) {
     const range = getLeaderboardPeriodRange(period, isPrevious);
     const timeFilter = range.end ? "s.completed_at >= ? AND s.completed_at < ?" : "s.completed_at >= ?";
     const params = range.end ? [range.start, range.end] : [range.start];
-    const rows = getCachedLeaderboardRows(`study:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
+    const rows = scopedLeaderboardRows(`study:${period}:${isPrevious ? "previous" : "current"}`, () => db.prepare(`
       SELECT 
         u.id, u.id as userId, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame,
         sum(s.duration_minutes) as periodMinutes,
@@ -7762,11 +8374,11 @@ async function api(request, response, url) {
       global._leaderboardStreakSnapshot = { date: todayKey, rows: streakList, ts: Date.now() };
     }
 
-    return streakList;
+    return visibleRanks(streakList);
   }
 
   function getCommunityLikesLeaderboardRows() {
-    return getCachedLeaderboardRows("alltime:likes", () => db
+    return scopedLeaderboardRows("alltime:likes", () => db
       .prepare(`
         SELECT
           u.id,
@@ -7815,10 +8427,24 @@ async function api(request, response, url) {
   }
 
   if (method === "GET" && pathName === "/api/leaderboard") {
-    const user = sessionFrom(request);
+    const viewer = sessionFrom(request);
+    const scope = ["class", "partners"].includes(url.searchParams.get("scope")) ? url.searchParams.get("scope") : "community";
+    let scopeNotice = "";
+    if (scope !== "community") {
+      rankingIds = new Set();
+      if (!viewer) scopeNotice = "Đăng nhập để xem bảng xếp hạng này.";
+      else if (scope === "partners") {
+        rankingIds.add(viewer.id);
+        for (const r of db.prepare(`SELECT a.followee_id id FROM user_follows a JOIN user_follows b
+          ON b.follower_id=a.followee_id AND b.followee_id=a.follower_id WHERE a.follower_id=?`).all(viewer.id)) rankingIds.add(r.id);
+      } else if (viewer.class_name?.trim()) {
+        for (const r of db.prepare("SELECT id FROM users WHERE trim(class_name)=? COLLATE NOCASE").all(viewer.class_name.trim())) rankingIds.add(r.id);
+      } else scopeNotice = "Chưa có dữ liệu lớp của bạn.";
+    }
+    const user = viewer && !scopeNotice && namedRank(viewer.display_name) ? viewer : null;
     const reqPeriod = ["week", "month", "quarter"].includes(url.searchParams.get("period")) ? url.searchParams.get("period") : "week";
     const reqCycle = url.searchParams.get("cycle") === "previous" ? "previous" : "current";
-    const lbCacheKey = (activeArenaSeason()?.code || "off") + ":" + (user?.id || 0);
+    const lbCacheKey = scope + ":" + (rankingIds ? [...rankingIds].join(",") : "") + ":" + (viewer?.id || 0) + ":" + (activeArenaSeason()?.code || "off") + ":" + (user?.id || 0);
     const leaderboardCacheTtl = 10 * 60 * 1000;
     const selectLeaderboardView = (data) => {
       const cycleData = reqCycle === "previous" ? data.previousPeriods?.contributions : data.periods?.contributions;
@@ -7840,7 +8466,7 @@ async function api(request, response, url) {
       return json(response, 200, selectLeaderboardView(lbCached.data), { ETag: "auto", "Cache-Control": "private, no-cache" });
     }
 
-    const allContribStudents = getCachedLeaderboardRows("alltime:contributions", () => db
+    const allContribStudents = scopedLeaderboardRows("alltime:contributions", () => db
       .prepare(`
         SELECT u.id, u.display_name as displayName, u.avatar, u.role, u.cover_image as coverImage, u.namecard_frame as namecardFrame, coalesce(sum(c.points), 0) as totalPoints
         FROM users u
@@ -7874,7 +8500,7 @@ async function api(request, response, url) {
     }));
 
     const season = activeArenaSeason();
-    const arenaRows = !season ? [] : getCachedLeaderboardRows("arena:" + season.code, () => db.prepare(`
+    const arenaRows = !season ? [] : scopedLeaderboardRows("arena:" + season.code, () => db.prepare(`
       SELECT 
         u.id as userId,
         u.display_name as displayName,
@@ -7909,7 +8535,7 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    const explorers = getCachedLeaderboardRows("alltime:levels", () => db.prepare(`
+    const explorers = scopedLeaderboardRows("alltime:levels", () => db.prepare(`
       SELECT u.id, u.display_name displayName, u.avatar, u.role, u.cover_image coverImage, u.namecard_frame namecardFrame,
         sum(r.xp) xp, max(CASE WHEN r.xp>0 THEN r.id END) reached
       FROM users u JOIN reward_log r ON r.user_id=u.id WHERE u.id!=89
@@ -7939,7 +8565,7 @@ async function api(request, response, url) {
       rank: idx + 1
     }));
 
-    const allStudyUsers = getCachedLeaderboardRows("alltime:study", () => db
+    const allStudyUsers = scopedLeaderboardRows("alltime:study", () => db
       .prepare(`
         SELECT 
           u.id, 
@@ -8121,6 +8747,7 @@ async function api(request, response, url) {
     const activePeriodData = reqPeriod === "month" ? contribMonth : (reqPeriod === "quarter" ? contribQuarter : contribWeek);
 
     const leaderboardPayload = {
+      scope, scopeNotice,
       leaderboard: topUsers,
       streakLeaderboard: topStreakUsers,
       arenaLeaderboard: topArenaUsers,
@@ -8424,15 +9051,16 @@ async function api(request, response, url) {
   const namecardMatch = pathName.match(/^\/api\/users\/(\d+)\/namecard$/);
   if (method === "GET" && namecardMatch) {
     const targetUserId = Number(namecardMatch[1]);
-    const targetUser = db.prepare("SELECT id, display_name, email, role, avatar, bio, cover_image, namecard_frame, namecard_theme, namecard_layout, student_id, real_name, class_name, created_at FROM users WHERE id = ?").get(targetUserId);
+    const targetUser = db.prepare("SELECT id, display_name, email, role, avatar, bio, cover_image, namecard_frame, avatar_frame, namecard_theme, namecard_layout, student_id, real_name, class_name, created_at FROM users WHERE id = ?").get(targetUserId);
     if (!targetUser) return error(response, 404, "Không tìm thấy người dùng.");
 
     checkAndGrantLimitedItems(targetUser.id);
     checkAndRevertExpiredUserDecorations(targetUser.id);
-    const refreshedTarget = db.prepare("SELECT cover_image, namecard_frame FROM users WHERE id = ?").get(targetUser.id);
+    const refreshedTarget = db.prepare("SELECT cover_image, namecard_frame, avatar_frame FROM users WHERE id = ?").get(targetUser.id);
     if (refreshedTarget) {
       targetUser.cover_image = refreshedTarget.cover_image;
       targetUser.namecard_frame = refreshedTarget.namecard_frame;
+      targetUser.avatar_frame = refreshedTarget.avatar_frame;
     }
 
     const viewer = sessionFrom(request);
@@ -8580,6 +9208,7 @@ async function api(request, response, url) {
           bio: "",
           coverImage: "default",
           namecardFrame: "none",
+          avatarFrame: "none",
           namecardTheme: "default",
           isSelf: false,
           canUploadCustomCover: false,
@@ -8623,13 +9252,36 @@ async function api(request, response, url) {
     const likesRow = db.prepare("SELECT COUNT(*) AS count FROM namecard_likes WHERE to_user_id = ?").get(targetUser.id);
     const likesCount = Number(likesRow?.count || 0);
     let hasLiked = false;
+    let isFollowing = false;
+    let followsViewer = false;
+    let notifyPosts = true;
     if (viewer && viewer.id !== targetUser.id) {
       const existingLike = db.prepare("SELECT 1 FROM namecard_likes WHERE from_user_id = ? AND to_user_id = ?").get(viewer.id, targetUser.id);
       hasLiked = Boolean(existingLike);
+      const followRow = db.prepare("SELECT notify_posts FROM user_follows WHERE follower_id = ? AND followee_id = ?").get(viewer.id, targetUser.id);
+      if (followRow) {
+        isFollowing = true;
+        notifyPosts = followRow.notify_posts !== 0;
+      }
+      const reverseRow = db.prepare("SELECT 1 FROM user_follows WHERE follower_id = ? AND followee_id = ?").get(targetUser.id, viewer.id);
+      followsViewer = Boolean(reverseRow);
     }
+    const isPartner = Boolean(isFollowing && followsViewer);
+    const followersCount = Number(db.prepare("SELECT COUNT(*) AS count FROM user_follows WHERE followee_id = ?").get(targetUser.id)?.count || 0);
+    const followingCount = Number(db.prepare("SELECT COUNT(*) AS count FROM user_follows WHERE follower_id = ?").get(targetUser.id)?.count || 0);
+    const partnersCount = Number(db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM user_follows a
+      JOIN user_follows b ON a.followee_id = b.follower_id AND b.followee_id = a.follower_id
+      WHERE a.follower_id = ?
+    `).get(targetUser.id)?.count || 0);
+    const targetInviteCode = ensureUserInviteCode(targetUser.id);
     const titles = [...getNamecardTitles(Math.max(currentStreak, maxStreak)),...achievements.owned(db,targetUser.id)];
     const layout = normalizeNamecardLayout(targetUser.namecard_layout, titles);
     const tileKeys = layout.tiles.flatMap(tile => tile ? [tile.key] : []);
+    const ownedPets = isSelf || tileKeys.includes("pets") ? handbook.ownedNamecardPets(db, targetUser.id) : [];
+    const selectedPets = layout.petIds.map(id => ownedPets.find(p => p.id === id)).filter(Boolean);
+    layout.petIds = selectedPets.map(p => p.id);
     const editablePosts = isSelf ? getNamecardPosts(targetUser.id) : null;
     if (editablePosts) {
       const publicPostIds = new Set(editablePosts.map(post => post.id));
@@ -8645,11 +9297,22 @@ async function api(request, response, url) {
     const communityRanks = getNamecardCommunityRanks(targetUser.id, isSelf ? NAMECARD_COMMUNITY_METRICS : tileKeys);
     const extraMetrics = getNamecardExtraMetrics(targetUser.id, limitedItems, isSelf ? [...NAMECARD_METRICS] : tileKeys);
     const showcase = { badge: selectedTitle?.level ? selectedTitle : null, displayTitle, displayTitleTier, tiles: layout.tiles, communityRanks, extraMetrics, pinnedPosts, reading };
+    if (isSelf || tileKeys.some(key=>key.startsWith("game-"))) {
+      const records = {};
+      for (const r of db.prepare("SELECT game_key, MIN(solve_seconds) seconds, COUNT(*) wins FROM user_brain_game_runs WHERE user_id=? AND is_daily=1 GROUP BY game_key").all(targetUser.id)) {
+        if (isSelf || tileKeys.includes("game-"+r.game_key)) records[r.game_key]={seconds:r.seconds,wins:r.wins};
+      }
+      for (const r of db.prepare("SELECT game_key, size, score FROM user_arcade_records WHERE user_id=? ORDER BY score DESC, size DESC").all(targetUser.id)) {
+        if (isSelf || tileKeys.includes("game-"+r.game_key)) records[r.game_key] ??= {size:r.size,score:r.score};
+      }
+      showcase.gameRecords=records;
+    }
+    if (tileKeys.includes("pets")) showcase.pets = selectedPets;
     if (tileKeys.includes("calendar") || isSelf) {
       const { year, month, days } = handbook.getMonthlyEnergyCalendar(db, targetUser.id);
       const calendar = { year, month, levels: days.map(day => day.level) };
       if (tileKeys.includes("calendar")) showcase.calendar = calendar;
-      if (isSelf) showcase.editor = { layout, titles, posts: editablePosts, calendar };
+      if (isSelf) showcase.editor = { layout, titles, posts: editablePosts, calendar, ownedPets };
     }
 
     return json(response, 200, {
@@ -8659,18 +9322,27 @@ async function api(request, response, url) {
         graduated: progress.enabled ? progress.has(db,targetUser.id,"graduate") : undefined,
         id: targetUser.id,
         userCode: String(targetUser.id).padStart(5, '0'),
+        inviteCode: targetInviteCode,
         displayName: targetUser.display_name,
         avatar: targetUser.avatar || getAvatarEmoji(targetUser.display_name),
         role: targetUser.role,
         bio: targetUser.bio || "Hỏi, trao đổi, cùng tiến bộ 🌱\nTìm hiểu sâu hơn, mỗi ngày một chút.",
         coverImage: targetUser.cover_image || "default",
         namecardFrame: (targetUser.namecard_frame && targetUser.namecard_frame !== "default") ? targetUser.namecard_frame : "none",
+        avatarFrame: (targetUser.avatar_frame && targetUser.avatar_frame !== "default") ? targetUser.avatar_frame : "default",
         namecardTheme: targetUser.namecard_theme || "default",
         isSelf,
         canUploadCustomCover,
         limitedItems,
         likesCount,
         hasLiked,
+        isFollowing,
+        followsViewer,
+        isPartner,
+        notifyPosts,
+        followersCount,
+        followingCount,
+        partnersCount,
         ...(isPrivileged ? {
           studentId: targetUser.student_id || null,
           realName: targetUser.real_name || null,
@@ -8725,6 +9397,7 @@ async function api(request, response, url) {
       avatar,
       coverImage,
       namecardFrame,
+      avatarFrame,
       namecardTheme,
       namecardLayout,
     } = body;
@@ -8772,6 +9445,17 @@ async function api(request, response, url) {
             namecardLayout.tiles.filter(Boolean).length !== layout.tiles.filter(Boolean).length)) {
         return error(response, 400, "Các ô trên Namecard bị trùng, chồng lên nhau hoặc vượt khỏi hàng.");
       }
+      if (namecardLayout.petIds !== undefined &&
+          (!Array.isArray(namecardLayout.petIds) || namecardLayout.petIds.length !== layout.petIds.length)) {
+        return error(response, 400, "Chỉ chọn tối đa 3 phiên bản thú cưng khác nhau.");
+      }
+      if (layout.tiles.some(tile => tile?.key === "pets") && !layout.petIds.length) {
+        return error(response, 400, "Chọn ít nhất một thú cưng để trưng bày.");
+      }
+      if (layout.petIds.length) {
+        const owned = new Set(handbook.ownedNamecardPets(db,user.id).map(p => p.id));
+        if (layout.petIds.some(id => !owned.has(id))) return error(response, 403, "Bạn chưa sở hữu thú cưng này.");
+      }
       if (layout.postIds.length && getNamecardPosts(user.id, layout.postIds).length !== layout.postIds.length) {
         return error(response, 400, "Chỉ có thể ghim bài viết công khai có tên tác giả của bạn.");
       }
@@ -8803,6 +9487,7 @@ async function api(request, response, url) {
     let customCoverCooldownDays = Number(currentUser.custom_cover_cooldown_days || 0);
     if (typeof coverImage === "string") {
       const trimmedCover = coverImage.trim();
+      if (trimmedCover === "khoi_nguyen") return error(response,400,"Ảnh bìa không hợp lệ.");
       const isAnimatedUpload = /^data:(?:image\/gif(?:;|,)|video\/)/i.test(trimmedCover);
       if (trimmedCover.startsWith("/api/namecard-cover/")) {
         if (trimmedCover !== currentUser.cover_image) {
@@ -8834,14 +9519,25 @@ async function api(request, response, url) {
           if (uploadStorage) storedCover = animatedCover.bytes;
         } else if (trimmedCover.length > 250000) {
           return error(response, 400, "Dung lượng ảnh bìa quá lớn (tối đa ~150KB). Vui lòng nén hoặc chọn ảnh nhỏ hơn.");
-        } else if (uploadStorage && trimmedCover !== currentUser.cover_image) {
-          const photo = decodeTreeImageDataUrl(trimmedCover, 187_500);
-          if (!photo) return error(response, 400, "Ảnh bìa cần là PNG, JPG hoặc WebP hợp lệ.");
-          newCoverImage = `/api/namecard-cover/${user.id}/${sha(crypto.randomBytes(32))}.${photo.ext}`;
-          storedCover = photo.buf;
+        } else if (trimmedCover !== currentUser.cover_image) {
+          const coverGuard = checkProtectedCoverDataUrl(trimmedCover);
+          if (coverGuard.blocked) {
+            return error(response, 403, "Không thể tải lên ảnh bìa thuộc bộ sưu tập giới hạn hoặc mốc chuỗi của RE:SEARCH.");
+          }
+          if (uploadStorage) {
+            const photo = decodeTreeImageDataUrl(trimmedCover, 187_500);
+            if (!photo) return error(response, 400, "Ảnh bìa cần là PNG, JPG hoặc WebP hợp lệ.");
+            newCoverImage = `/api/namecard-cover/${user.id}/${sha(crypto.randomBytes(32))}.${photo.ext}`;
+            storedCover = photo.buf;
+          } else {
+            newCoverImage = trimmedCover;
+          }
         } else {
           newCoverImage = trimmedCover;
         }
+      } else if (handbook.studioSets.some(set => set.key === trimmedCover)) {
+        if (!userLimited.studioSets.includes(trimmedCover + "_cover")) return error(response,403,"Bạn chưa mua vật phẩm này.");
+        newCoverImage = trimmedCover;
       } else if (LIMITED_COVER_IDS.has(trimmedCover) || STREAK_COVER_IDS.has(trimmedCover)) {
         const coverStatus = userLimited.covers[trimmedCover];
         const isCoverUnlocked = isPrivileged || (coverStatus && coverStatus.isUnlocked);
@@ -8853,12 +9549,14 @@ async function api(request, response, url) {
           if (perk) {
             return error(response, 403, `Ảnh bìa này yêu cầu chuỗi hoạt động ${perk.minStreak}+ ngày (hoặc hạn dùng sau đứt chuỗi đã hết).`);
           }
-          if (trimmedCover === "thao_nguyen_ky_bi") {
+          if (trimmedCover === "thao_nguyen_ky_bi" || trimmedCover === "luu_thuy_lap_lanh") {
             return error(response, 403, "Nhận qua sự kiện đổi thưởng giới hạn.");
           }
           return error(response, 403, "Ảnh bìa này nhận được qua hoạt động giới hạn và hiện đang bị khóa.");
         }
         newCoverImage = trimmedCover;
+      } else if (/\/?covers\//i.test(trimmedCover) || /public\/assets\//i.test(trimmedCover)) {
+        return error(response, 403, "Không thể sử dụng ảnh bìa thuộc bộ sưu tập giới hạn của RE:SEARCH.");
       } else {
         newCoverImage = trimmedCover;
       }
@@ -8890,29 +9588,51 @@ async function api(request, response, url) {
       ["leaves", 3], ["sakura", 7], ["ice", 14], ["stars", 30], ["gold", 50],
       ["thung_lung_suong_thu", 100], ["thien_ha_huyen_ao", 200], ["pha_le_hoang_gia", 365],
     ]);
-    const requestedFrame = typeof namecardFrame === "string" ? namecardFrame.trim() : (currentUser.namecard_frame || "none");
-    if (LIMITED_FRAME_IDS.has(requestedFrame) || STREAK_FRAME_IDS.has(requestedFrame)) {
-      const frameStatus = userLimited.frames[requestedFrame];
-      const isFrameUnlocked = isPrivileged || (frameStatus && frameStatus.isUnlocked);
-      if (!isFrameUnlocked) {
-        if (requestedFrame === "chinh_phuc_bau_troi") {
-          return error(response, 403, "Khung này là phần thưởng Đấu trường Arena mùa AS1 (2026).");
+    const validateFrameChoice = (requested, label) => {
+      if (LIMITED_FRAME_IDS.has(requested) || STREAK_FRAME_IDS.has(requested)) {
+        const frameStatus = userLimited.frames[requested];
+        const isFrameUnlocked = isPrivileged || (frameStatus && frameStatus.isUnlocked);
+        if (!isFrameUnlocked) {
+          if (requested === "chinh_phuc_bau_troi") {
+            return `${label} này là phần thưởng Đấu trường Arena mùa AS1 (2026).`;
+          }
+          const perk = STREAK_PERK_ITEMS.find(p => p.frameId === requested);
+          if (perk) {
+            return `${label} này yêu cầu chuỗi hoạt động ${perk.minStreak}+ ngày (hoặc hạn dùng sau đứt chuỗi đã hết).`;
+          }
+          if (requested === "thao_nguyen_ky_bi" || requested === "luu_thuy_lap_lanh") {
+            return "Nhận qua sự kiện đổi thưởng giới hạn.";
+          }
+          return `${label} này nhận được qua hoạt động giới hạn và hiện đang bị khóa.`;
         }
-        const perk = STREAK_PERK_ITEMS.find(p => p.frameId === requestedFrame);
-        if (perk) {
-          return error(response, 403, `Khung này yêu cầu chuỗi hoạt động ${perk.minStreak}+ ngày (hoặc hạn dùng sau đứt chuỗi đã hết).`);
-        }
-        if (requestedFrame === "thao_nguyen_ky_bi") {
-          return error(response, 403, "Nhận qua sự kiện đổi thưởng giới hạn.");
-        }
-        return error(response, 403, "Khung này nhận được qua hoạt động giới hạn và hiện đang bị khóa.");
+      } else {
+        const frameRequirement = allowedFrames.get(requested);
+        if (frameRequirement === undefined) return `${label} không hợp lệ.`;
       }
-    } else {
-      const frameRequirement = allowedFrames.get(requestedFrame);
-      if (frameRequirement === undefined) return error(response, 400, "Khung Namecard không hợp lệ.");
+      return null;
+    };
+    const requestedFrame = typeof namecardFrame === "string" ? namecardFrame.trim() : (currentUser.namecard_frame || "none");
+    const frameErr = requestedFrame === "rose_member"
+      ? (userLimited.frames.rose_member.isUnlocked ? null : "Khung Hồng ngọc chỉ dành cho hội viên còn hạn.")
+      : validateFrameChoice(requestedFrame, "Khung Namecard");
+    if (frameErr) {
+      return error(response, frameErr.endsWith("không hợp lệ.") ? 400 : 403, frameErr);
     }
-    if ((requestedFrame==="khoi_nguyen" || newCoverImage==="khoi_nguyen") && (!progress.enabled || !progress.has(db,user.id,"graduate"))) return error(response,403,"Hãy hoàn thành Nhiệm vụ Tân binh trước.");
+    const requestedAvatarFrame = typeof avatarFrame === "string" ? avatarFrame.trim() : (currentUser.avatar_frame || "default");
+    let avatarFrameErr = null;
+    if (handbook.studioSets.some(set => set.key === requestedAvatarFrame)) {
+      if (!userLimited.studioSets.includes(requestedAvatarFrame + "_ring")) avatarFrameErr = "Bạn chưa mua vật phẩm này.";
+    } else if (requestedAvatarFrame === "avatar_luu_thuy") {
+      if (!userLimited.frames.avatar_luu_thuy?.isUnlocked) avatarFrameErr = "Bạn chưa đổi viền avatar Lưu thuỷ lấp lánh.";
+    } else if (!["none","default"].includes(requestedAvatarFrame) &&
+               !(requestedAvatarFrame.startsWith("basic_") && allowedFrames.has(requestedAvatarFrame))) {
+      avatarFrameErr = "Viền avatar không hợp lệ.";
+    }
+    if (avatarFrameErr) {
+      return error(response, avatarFrameErr.endsWith("không hợp lệ.") ? 400 : 403, avatarFrameErr);
+    }
     const newFrame = requestedFrame;
+    const newAvatarFrame = requestedAvatarFrame;
     const newTheme = typeof namecardTheme === "string" ? namecardTheme.trim() : (currentUser.namecard_theme || "default");
     let newStudentId = currentUser.student_id;
     if (typeof studentId === "string") {
@@ -8973,7 +9693,7 @@ async function api(request, response, url) {
       }
       db.prepare(`
         UPDATE users 
-        SET email=?, role=?, email_changed=?, student_id=?, real_name=?, class_name=?, display_name=?, bio=?, avatar=?, avatar_changed=?, avatar_last_changed=?, cover_image=?, custom_cover_last_changed=?, custom_cover_cooldown_days=?, namecard_frame=?, namecard_theme=?, namecard_layout=?, updated_at=CURRENT_TIMESTAMP
+        SET email=?, role=?, email_changed=?, student_id=?, real_name=?, class_name=?, display_name=?, bio=?, avatar=?, avatar_changed=?, avatar_last_changed=?, cover_image=?, custom_cover_last_changed=?, custom_cover_cooldown_days=?, namecard_frame=?, avatar_frame=?, namecard_theme=?, namecard_layout=?, updated_at=CURRENT_TIMESTAMP
         WHERE id=?
       `).run(
         newEmail,
@@ -8991,6 +9711,7 @@ async function api(request, response, url) {
         customCoverLastChanged,
         customCoverCooldownDays,
         newFrame,
+        newAvatarFrame,
         newTheme,
         savedNamecardLayout,
         user.id,
@@ -10116,8 +10837,7 @@ async function api(request, response, url) {
   if (method === "DELETE" && treeDeleteMatch) {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
-
-    if (decorationsClosed() && user.role !== "admin") return error(response, 403, "Đã hết thời gian trang trí cây thông.");
+    if (user.role !== "admin") return error(response, 403, "Sự kiện trang trí cây thông Giáng sinh 2026 đã kết thúc.");
     const itemId = Number(treeDeleteMatch[1]);
     if (!itemId) return error(response, 400, "Mã vật trang trí không hợp lệ.");
 
@@ -11921,18 +12641,11 @@ async function api(request, response, url) {
         rewardKind,
         itemKey,
         level,
-        quantity
+        quantity,
+        mailTitle: "Quà tặng từ RE:SEARCH",
+        mailBody: "Cảm ơn bạn đã đồng hành cùng RE:SEARCH. Đây là món quà nhỏ thay cho lời cảm ơn chân thành mà RE:SEARCH muốn gửi đến bạn.",
+        mailSource: "admin"
       });
-      const giftLink = `#gift-claim/${claim.id}?cta=${encodeURIComponent(claim.ctaLabel)}`;
-      createNotification(
-        targetId,
-        "activity",
-        "handbook",
-        "Quà tặng từ RE:SEARCH",
-        "Cảm ơn bạn đã đồng hành cùng RE:SEARCH. Đây là món quà nhỏ thay cho lời cảm ơn chân thành mà RE:SEARCH muốn gửi đến bạn.",
-        giftLink,
-        user.id
-      );
       db.prepare(
         "INSERT INTO audit_logs(actor_id,action,subject_type,subject_id,reason) VALUES (?,?,?,?,?)"
       ).run(
@@ -11945,7 +12658,7 @@ async function api(request, response, url) {
       return json(response, 200, {
         ok: true,
         claim,
-        message: `Đã gửi quà tặng (${claim.ctaLabel}) kèm thông báo cho ${targetUser.display_name}!`
+        message: `Đã gửi quà tặng (${claim.ctaLabel}) vào hòm thư của ${targetUser.display_name}!`
       });
     } catch (err) {
       return error(response, 400, err.message || "Không thể gửi quà tặng.");
@@ -13412,8 +14125,8 @@ async function api(request, response, url) {
       const cloakRow = cloakInvId > 0
         ? db.prepare("SELECT * FROM user_inventory WHERE id = ? AND user_id = ? AND item_key = 'arena_cloak' AND quantity > 0").get(cloakInvId, user.id)
         : null;
-      if (eyeInvId > 0 && !eyeRow) return error(response, 400, "Mắt thần đã thay đổi hoặc không còn trong túi đồ. Vui lòng mở lại xác nhận lượt thi.");
-      if (cloakInvId > 0 && !cloakRow) return error(response, 400, "Áo choàng tiên tri đã thay đổi hoặc không còn trong túi đồ. Vui lòng mở lại xác nhận lượt thi.");
+      if (eyeInvId > 0 && !eyeRow) return error(response, 400, "Mắt thần đã thay đổi hoặc không còn trong kho vật phẩm. Vui lòng mở lại xác nhận lượt thi.");
+      if (cloakInvId > 0 && !cloakRow) return error(response, 400, "Áo choàng tiên tri đã thay đổi hoặc không còn trong kho vật phẩm. Vui lòng mở lại xác nhận lượt thi.");
 
       if (eyeInvId > 0) {
         if (eyeRow.quantity > 1) db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE id = ?").run(eyeRow.id);
@@ -13546,7 +14259,7 @@ async function api(request, response, url) {
     if (!session) return error(response, 404, "Không tìm thấy phiên thi đấu đang hoạt động.");
 
     const invRow = db.prepare("SELECT * FROM user_inventory WHERE id = ? AND user_id = ? AND category = 'dau_truong' AND quantity > 0").get(Number(inventoryId), user.id);
-    if (!invRow) return error(response, 404, "Bạn không có vật phẩm này trong túi đồ.");
+    if (!invRow) return error(response, 404, "Bạn không có vật phẩm này trong kho vật phẩm.");
 
     const qIdx = session.current_question_index || 1;
     let itemEffects = {};
@@ -14498,7 +15211,7 @@ async function api(request, response, url) {
       console.error("[Auto Notif Check]", e.message);
     }
 
-    let whereClause = "WHERE n.user_id = ?";
+    let whereClause = "WHERE n.user_id = ? AND n.link NOT LIKE '#gift-claim/%'";
     const params = [user.id];
     const countParams = [user.id];
 
@@ -14532,17 +15245,17 @@ async function api(request, response, url) {
 
     const unreadTotal = db.prepare(`
       SELECT count(*) as count FROM notifications 
-      WHERE user_id = ? AND is_read = 0
+      WHERE user_id = ? AND is_read = 0 AND link NOT LIKE '#gift-claim/%'
     `).get(user.id).count;
 
     const activityUnread = db.prepare(`
       SELECT count(*) as count FROM notifications 
-      WHERE user_id = ? AND stream = 'activity' AND is_read = 0
+      WHERE user_id = ? AND stream = 'activity' AND is_read = 0 AND link NOT LIKE '#gift-claim/%'
     `).get(user.id).count;
 
     const announcementUnread = db.prepare(`
       SELECT count(*) as count FROM notifications 
-      WHERE user_id = ? AND stream = 'announcement' AND is_read = 0
+      WHERE user_id = ? AND stream = 'announcement' AND is_read = 0 AND link NOT LIKE '#gift-claim/%'
     `).get(user.id).count;
 
     return json(response, 200, {
@@ -14563,9 +15276,9 @@ async function api(request, response, url) {
     const user = sessionFrom(request);
     if (!user) return json(response, 200, { unreadCount: 0, activityUnread: 0, announcementUnread: 0 });
 
-    const unreadTotal = db.prepare("SELECT count(*) as count FROM notifications WHERE user_id = ? AND is_read = 0").get(user.id).count;
-    const activityUnread = db.prepare("SELECT count(*) as count FROM notifications WHERE user_id = ? AND stream = 'activity' AND is_read = 0").get(user.id).count;
-    const announcementUnread = db.prepare("SELECT count(*) as count FROM notifications WHERE user_id = ? AND stream = 'announcement' AND is_read = 0").get(user.id).count;
+    const unreadTotal = db.prepare("SELECT count(*) as count FROM notifications WHERE user_id = ? AND is_read = 0 AND link NOT LIKE '#gift-claim/%'").get(user.id).count;
+    const activityUnread = db.prepare("SELECT count(*) as count FROM notifications WHERE user_id = ? AND stream = 'activity' AND is_read = 0 AND link NOT LIKE '#gift-claim/%'").get(user.id).count;
+    const announcementUnread = db.prepare("SELECT count(*) as count FROM notifications WHERE user_id = ? AND stream = 'announcement' AND is_read = 0 AND link NOT LIKE '#gift-claim/%'").get(user.id).count;
 
     return json(response, 200, { unreadCount: unreadTotal, activityUnread, announcementUnread });
   }
@@ -14639,6 +15352,543 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, message: "Đã gửi thông báo đến toàn bộ thành viên." });
   }
 
+  // ==================== HÒM THƯ VẬT PHẨM (/api/mailbox) ====================
+  if (method === "GET" && pathName === "/api/mailbox/unread-count") {
+    const user = sessionFrom(request);
+    if (!user) return json(response, 200, { unclaimedCount: 0 });
+    const unclaimedCount = Number(
+      db.prepare("SELECT COUNT(*) AS count FROM admin_gift_claims WHERE user_id = ? AND claimed_at IS NULL AND COALESCE(is_deleted, 0) = 0").get(user.id)?.count || 0
+    );
+    return json(response, 200, { unclaimedCount });
+  }
+
+  if (method === "GET" && pathName === "/api/mailbox") {
+    const user = sessionFrom(request);
+    if (!user) return json(response, 200, { items: [], unclaimedCount: 0, total: 0 });
+    const rows = db.prepare(`
+      SELECT m.*, u.display_name AS actor_name, u.avatar AS actor_avatar
+      FROM admin_gift_claims m
+      LEFT JOIN users u ON u.id = m.actor_id
+      WHERE m.user_id = ? AND COALESCE(m.is_deleted, 0) = 0
+      ORDER BY CASE WHEN m.claimed_at IS NULL THEN 0 ELSE 1 END ASC, m.id DESC
+      LIMIT 80
+    `).all(user.id);
+
+    const unclaimedCount = Number(
+      db.prepare("SELECT COUNT(*) AS count FROM admin_gift_claims WHERE user_id = ? AND claimed_at IS NULL AND COALESCE(is_deleted, 0) = 0").get(user.id)?.count || 0
+    );
+
+    const items = rows.map(r => {
+      const isRpCoin = r.item_key === "rp_coin" || Number(r.rp_amount) > 0;
+      const rpAmount = isRpCoin ? Math.max(1, Number(r.rp_amount) || Number(r.quantity) || 1) : 0;
+      return {
+        id: r.id,
+        title: r.mail_title || "Quà tặng từ RE:SEARCH",
+        body: r.mail_body || "Phần thưởng đã được chuyển tới hòm thư của bạn.",
+        source: r.mail_source || "system",
+        rewardKind: isRpCoin ? "rp" : r.reward_kind,
+        itemKey: r.item_key,
+        level: r.level || 1,
+        quantity: isRpCoin ? rpAmount : (r.quantity || 1),
+        rpAmount,
+        itemName: r.item_name,
+        ctaLabel: r.cta_label,
+        isClaimed: Boolean(r.claimed_at),
+        claimedAt: r.claimed_at || null,
+        createdAt: r.created_at,
+        actorId: r.actor_id || null,
+        actorName: r.actor_name || null,
+        actorAvatar: r.actor_avatar || null
+      };
+    });
+
+    return json(response, 200, { items, unclaimedCount, total: items.length });
+  }
+
+  const mailClaimMatch = pathName.match(/^\/api\/mailbox\/(\d+)\/claim$/);
+  if (method === "POST" && mailClaimMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const mailId = Number(mailClaimMatch[1]);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = handbook.claimHandbookGift(db, user, mailId, calculateUserStreak);
+      db.exec("COMMIT");
+      if (result.notFound) return error(response, 404, "Không tìm thấy thư thưởng.");
+      const unclaimedCount = Number(
+        db.prepare("SELECT COUNT(*) AS count FROM admin_gift_claims WHERE user_id = ? AND claimed_at IS NULL AND COALESCE(is_deleted, 0) = 0").get(user.id)?.count || 0
+      );
+      return json(response, 200, { ...result, unclaimedCount });
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (_) { }
+      console.error("[Mailbox Claim Error]", err);
+      return error(response, 500, "Không thể nhận vật phẩm lúc này.");
+    }
+  }
+
+  if (method === "POST" && pathName === "/api/mailbox/claim-all") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = handbook.claimAllHandbookGifts(db, user, calculateUserStreak);
+      db.exec("COMMIT");
+      return json(response, 200, { ...result, unclaimedCount: 0 });
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (_) { }
+      console.error("[Mailbox Claim All Error]", err);
+      return error(response, 500, "Không thể nhận tất cả vật phẩm lúc này.");
+    }
+  }
+
+  if (method === "POST" && pathName === "/api/mailbox/delete-claimed") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const body = await readJSON(request).catch(() => ({}));
+    if (body && body.id) {
+      const target = db.prepare("SELECT claimed_at FROM admin_gift_claims WHERE id = ? AND user_id = ?").get(Number(body.id), user.id);
+      if (!target) return error(response, 404, "Không tìm thấy thư.");
+      if (!target.claimed_at) return error(response, 400, "Hãy nhận vật phẩm trước khi xoá thư.");
+      db.prepare("UPDATE admin_gift_claims SET is_deleted = 1 WHERE id = ? AND user_id = ?").run(Number(body.id), user.id);
+      return json(response, 200, { ok: true, message: "Đã xoá thư." });
+    }
+    const info = db.prepare("UPDATE admin_gift_claims SET is_deleted = 1 WHERE user_id = ? AND claimed_at IS NOT NULL AND COALESCE(is_deleted, 0) = 0").run(user.id);
+    return json(response, 200, { ok: true, deletedCount: info.changes, message: "Đã dọn các thư đã nhận." });
+  }
+
+  // ==================== HỆ THỐNG THEO DÕI & CỘNG SỰ (/api/partners) ====================
+  if (method === "GET" && pathName === "/api/partners/resolve") {
+    const q = url.searchParams.get("q") || "";
+    const target = resolvePartnerTargetUser(q);
+    if (!target) return error(response, 404, "Không tìm thấy người dùng với mã hoặc ID này.");
+    return json(response, 200, {
+      ok: true,
+      user: {
+        id: target.id,
+        userCode: String(target.id).padStart(5, "0"),
+        inviteCode: ensureUserInviteCode(target.id),
+        displayName: target.display_name,
+        avatar: target.avatar || getAvatarEmoji(target.display_name)
+      }
+    });
+  }
+
+  if (method === "GET" && pathName === "/api/partners") {
+    const user = requireUser(request, response);
+    if (!user) return;
+    const todayKey = progress.day();
+    const myInviteCode = ensureUserInviteCode(user.id);
+
+    const followingRows = db.prepare(`
+      SELECT u.id, u.display_name, u.avatar, u.role, u.bio, u.cover_image, u.namecard_frame, u.avatar_frame, u.namecard_layout,
+             uf.notify_posts, uf.nickname, uf.created_at AS followed_at,
+             EXISTS(SELECT 1 FROM user_follows rev WHERE rev.follower_id = u.id AND rev.followee_id = ?) AS follows_viewer
+      FROM user_follows uf
+      JOIN users u ON u.id = uf.followee_id
+      WHERE uf.follower_id = ?
+      ORDER BY follows_viewer DESC, uf.created_at DESC
+    `).all(user.id, user.id);
+
+    const followerRows = db.prepare(`
+      SELECT u.id, u.display_name, u.avatar, u.role, u.bio, u.cover_image, u.namecard_frame, u.avatar_frame, u.namecard_layout,
+             uf.created_at AS followed_at,
+             (SELECT cur.notify_posts FROM user_follows cur WHERE cur.follower_id = ? AND cur.followee_id = u.id) AS my_notify_posts
+      FROM user_follows uf
+      JOIN users u ON u.id = uf.follower_id
+      WHERE uf.followee_id = ?
+      ORDER BY (my_notify_posts IS NOT NULL) DESC, uf.created_at DESC
+    `).all(user.id, user.id);
+
+    const giftedTodayRows = db.prepare("SELECT receiver_id FROM partner_daily_coins WHERE sender_id = ? AND day_key = ?").all(user.id, todayKey);
+    const giftedSet = new Set(giftedTodayRows.map(r => r.receiver_id));
+    const todayCoinsSent = giftedSet.size;
+
+    const buildRow = (r, isFollowing, followsViewer, notifyPostsVal) => {
+      checkAndRevertExpiredUserDecorations(r.id);
+      const streakInfo = calculateUserStreak(r.id);
+      const currentStreak = streakInfo.streak || 0;
+      const maxStreak = getUserMaxStreak(r.id);
+      const streakTier = streakInfo.streakTier || 0;
+      const streakTitle = streakInfo.streakTitle || getStreakTitle(currentStreak, streakTier);
+      const titles = [...getNamecardTitles(Math.max(currentStreak, maxStreak)), ...achievements.owned(db, r.id)];
+      const layout = normalizeNamecardLayout(r.namecard_layout, titles);
+      const selectedTitle = titles.find(t => t.id === layout.title);
+      const displayTitle = layout.title === "auto" ? streakTitle : layout.title === "none" ? "" : (selectedTitle?.label || "");
+      const displayTitleTier = layout.title === "auto" ? streakTier : (selectedTitle?.tier ?? null);
+      const level = progress.enabled ? progress.totals(db, r.id).level : null;
+      const cleanBio = (r.bio || "Hỏi, trao đổi, cùng tiến bộ 🌱").replace(/\s+/g, " ").trim();
+      return {
+        userId: r.id,
+        userCode: String(r.id).padStart(5, "0"),
+        inviteCode: ensureUserInviteCode(r.id),
+        displayName: r.display_name,
+        avatar: r.avatar || getAvatarEmoji(r.display_name),
+        role: r.role,
+        avatarFrame: (r.avatar_frame && r.avatar_frame !== "default") ? r.avatar_frame : "default",
+        namecardFrame: (r.namecard_frame && r.namecard_frame !== "default") ? r.namecard_frame : "none",
+        coverImage: r.cover_image || "default",
+        streakTier,
+        level,
+        displayTitle,
+        displayTitleTier,
+        badge: selectedTitle?.level ? selectedTitle : null,
+        bio: cleanBio,
+        isFollowing: Boolean(isFollowing),
+        followsViewer: Boolean(followsViewer),
+        isPartner: Boolean(isFollowing && followsViewer),
+        notifyPosts: Boolean(notifyPostsVal),
+        giftedCoinToday: giftedSet.has(r.id),
+        nickname: r.nickname || "",
+        canGiftCoinToday: Boolean(isFollowing && followsViewer) && !giftedSet.has(r.id)
+      };
+    };
+
+    const following = followingRows
+      .filter(r => r.display_name !== "Vô danh")
+      .map(r => buildRow(r, true, Boolean(r.follows_viewer), r.notify_posts !== 0));
+
+    const nicknames = new Map(followingRows.map(r => [r.id, r.nickname]));
+    const followers = followerRows
+      .filter(r => r.display_name !== "Vô danh")
+      .map(r => buildRow({...r, nickname: nicknames.get(r.id)}, r.my_notify_posts !== null && r.my_notify_posts !== undefined, true, r.my_notify_posts !== 0));
+
+    const partnersCount = following.filter(x => x.isPartner).length;
+    const totalReferrals = Number(db.prepare("SELECT COUNT(*) AS count FROM user_referrals WHERE inviter_id = ?").get(user.id)?.count || 0);
+    const boundInviter = db.prepare(`
+      SELECT ur.inviter_id, u.display_name
+      FROM user_referrals ur
+      JOIN users u ON u.id = ur.inviter_id
+      WHERE ur.invitee_id = ?
+    `).get(user.id);
+
+    let accountAgeDays = 999;
+    const meRow = db.prepare("SELECT created_at, bio, cover_image, namecard_frame, avatar_frame, namecard_layout FROM users WHERE id = ?").get(user.id);
+    if (meRow?.created_at) {
+      const createdStr = meRow.created_at.endsWith("Z") ? meRow.created_at : meRow.created_at.replace(" ", "T") + "Z";
+      const createdMs = Date.parse(createdStr);
+      if (Number.isFinite(createdMs)) {
+        accountAgeDays = (Date.now() - createdMs) / (24 * 60 * 60 * 1000);
+      }
+    }
+
+    const myStreak = calculateUserStreak(user.id);
+    const myTitles = [...getNamecardTitles(Math.max(myStreak.streak || 0, getUserMaxStreak(user.id))), ...achievements.owned(db, user.id)];
+    const myLayout = normalizeNamecardLayout(meRow?.namecard_layout, myTitles);
+    const mySelTitle = myTitles.find(t => t.id === myLayout.title);
+    const myDisplayTitle = myLayout.title === "auto" ? (myStreak.streakTitle || getStreakTitle(myStreak.streak, myStreak.streakTier)) : myLayout.title === "none" ? "" : (mySelTitle?.label || "");
+
+    return json(response, 200, {
+      me: {
+        id: user.id,
+        userCode: String(user.id).padStart(5, "0"),
+        inviteCode: myInviteCode,
+        displayName: user.display_name,
+        avatar: user.avatar || getAvatarEmoji(user.display_name),
+        role: user.role,
+        streakTier: myStreak.streakTier || 0,
+        level: progress.enabled ? progress.totals(db, user.id).level : null,
+        displayTitle: myDisplayTitle,
+        bio: meRow?.bio || "Hỏi, trao đổi, cùng tiến bộ 🌱",
+        coverImage: meRow?.cover_image || "default",
+        namecardFrame: (meRow?.namecard_frame && meRow.namecard_frame !== "default") ? meRow.namecard_frame : "none",
+        avatarFrame: (meRow?.avatar_frame && meRow.avatar_frame !== "default") ? meRow.avatar_frame : "default"
+      },
+      following,
+      followers,
+      counts: {
+        followingCount: following.length,
+        followersCount: followers.length,
+        partnersCount,
+        todayCoinsSent,
+        coinGiftAmount: PARTNER_DAILY_COIN_AMOUNT
+      },
+      invite: {
+        count: Math.min(5, totalReferrals),
+        totalReferrals,
+        maxSlots: 5,
+        hasBoundInviter: Boolean(boundInviter),
+        boundInviterName: boundInviter?.display_name || null,
+        canRedeemInvite: Boolean(!boundInviter && accountAgeDays <= 7),
+        milestones: PARTNER_INVITE_MILESTONES.map(m => ({
+          ...m,
+          unlocked: totalReferrals >= m.slot
+        }))
+      }
+    });
+  }
+
+  if (method === "POST" && pathName === "/api/partners/follow") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    if (!rateLimit(`follow:${user.id}`, 60, 15 * 60 * 1000)) {
+      return error(response, 429, "Bạn thao tác quá nhanh, vui lòng thử lại sau.");
+    }
+    const body = await readJSON(request).catch(() => ({}));
+    const target = body.targetUserId
+      ? resolvePartnerTargetUser(String(body.targetUserId))
+      : resolvePartnerTargetUser(body.query || body.code || "");
+    if (!target) return error(response, 404, "Không tìm thấy người dùng phù hợp.");
+    if (target.id === user.id) return error(response, 400, "Bạn không thể tự theo dõi chính mình.");
+
+    const existing = db.prepare("SELECT notify_posts FROM user_follows WHERE follower_id = ? AND followee_id = ?").get(user.id, target.id);
+    const reverse = Boolean(db.prepare("SELECT 1 FROM user_follows WHERE follower_id = ? AND followee_id = ?").get(target.id, user.id));
+    const followerCount = () => db.prepare("SELECT count(*) AS n FROM user_follows WHERE followee_id=?").get(target.id).n;
+    const desiredAction = body.action === "follow" ? "follow" : body.action === "unfollow" ? "unfollow" : (existing ? "unfollow" : "follow");
+
+    if (desiredAction === "unfollow") {
+      db.prepare("DELETE FROM user_follows WHERE follower_id = ? AND followee_id = ?").run(user.id, target.id);
+      return json(response, 200, {
+        ok: true,
+        targetUserId: target.id,
+        targetDisplayName: target.display_name, followersCount: followerCount(),
+        isFollowing: false,
+        followsViewer: reverse,
+        isPartner: false,
+        notifyPosts: false,
+        message: `Đã bỏ theo dõi ${target.display_name}.`
+      });
+    }
+
+    if (!existing) {
+      db.prepare("INSERT OR IGNORE INTO user_follows (follower_id, followee_id, notify_posts) VALUES (?, ?, 1)").run(user.id, target.id);
+      if (reverse) {
+        createNotification(
+          target.id,
+          "activity",
+          "community",
+          "Cộng sự mới",
+          `${user.display_name} đã theo dõi lại bạn. Hai bạn hiện là cộng sự trên RE:SEARCH!`,
+          `#namecard/${user.id}`,
+          user.id
+        );
+      } else {
+        createNotification(
+          target.id,
+          "activity",
+          "community",
+          "Người theo dõi mới",
+          `${user.display_name} đã bắt đầu theo dõi bạn.`,
+          `#namecard/${user.id}`,
+          user.id
+        );
+      }
+    }
+
+    const isPartner = Boolean(reverse);
+    return json(response, 200, {
+      ok: true,
+      targetUserId: target.id,
+      targetDisplayName: target.display_name, followersCount: followerCount(),
+      isFollowing: true,
+      followsViewer: reverse,
+      isPartner,
+      notifyPosts: existing ? existing.notify_posts !== 0 : true,
+      message: isPartner
+        ? `Bạn và ${target.display_name} đã trở thành cộng sự!`
+        : `Đã theo dõi ${target.display_name}.`
+    });
+  }
+
+  if (method === "PATCH" && pathName === "/api/partners/nickname") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const { targetUserId, nickname } = await readJSON(request).catch(() => ({}));
+    if (!Number.isSafeInteger(targetUserId) || typeof nickname !== "string" || nickname.length > 40) {
+      return error(response, 400, "Tên gợi nhớ tối đa 40 ký tự.");
+    }
+    const name = nickname.trim().replace(/\s+/g, " ");
+    const result = db.prepare("UPDATE user_follows SET nickname=? WHERE follower_id=? AND followee_id=?").run(name, user.id, targetUserId);
+    if (!result.changes) return error(response, 403, "Bạn chưa theo dõi người này.");
+    return json(response, 200, {ok:true, nickname:name});
+  }
+
+  if (method === "PATCH" && pathName === "/api/partners/notify") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const body = await readJSON(request).catch(() => ({}));
+    const targetUserId = Number(body.targetUserId);
+    if (!targetUserId) return error(response, 400, "Thiếu thông tin người dùng.");
+    const existing = db.prepare("SELECT notify_posts FROM user_follows WHERE follower_id = ? AND followee_id = ?").get(user.id, targetUserId);
+    if (!existing) return error(response, 400, "Bạn cần theo dõi người này trước khi cài đặt thông báo.");
+    const nextVal = body.notifyPosts === undefined ? (existing.notify_posts ? 0 : 1) : (body.notifyPosts ? 1 : 0);
+    db.prepare("UPDATE user_follows SET notify_posts = ? WHERE follower_id = ? AND followee_id = ?").run(nextVal, user.id, targetUserId);
+    return json(response, 200, {
+      ok: true,
+      targetUserId,
+      notifyPosts: Boolean(nextVal),
+      message: nextVal ? "Đã bật thông báo khi người này đăng bài." : "Đã tắt thông báo bài đăng của người này."
+    });
+  }
+
+  if (method === "POST" && pathName === "/api/partners/gift-coin") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const body = await readJSON(request).catch(() => ({}));
+    const targetUserId = Number(body.targetUserId);
+    if (!targetUserId || targetUserId === user.id) {
+      return error(response, 400, "Người nhận không hợp lệ.");
+    }
+    const target = resolvePartnerTargetUser(String(targetUserId));
+    if (!target) return error(response, 404, "Không tìm thấy người nhận.");
+
+    const mutual = db.prepare(`
+      SELECT 1 FROM user_follows a JOIN user_follows b
+        ON a.follower_id=b.followee_id AND a.followee_id=b.follower_id
+      WHERE a.follower_id=? AND a.followee_id=?
+    `).get(user.id, target.id);
+    if (!mutual) return error(response, 403, "Chỉ có thể tặng RP cho cộng sự.");
+
+    const dayKey = progress.day();
+    const alreadySent = db.prepare("SELECT 1 FROM partner_daily_coins WHERE sender_id = ? AND receiver_id = ? AND day_key = ?").get(user.id, target.id, dayKey);
+    if (alreadySent) {
+      return error(response, 400, "Hôm nay bạn đã tặng xu cho người này rồi.");
+    }
+    const sentTodayCount = Number(db.prepare("SELECT COUNT(*) AS count FROM partner_daily_coins WHERE sender_id = ? AND day_key = ?").get(user.id, dayKey)?.count || 0);
+
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const claim = handbook.createHandbookGiftClaim(db, {
+        targetUserId: target.id,
+        actorId: user.id,
+        rewardKind: "rp",
+        rpAmount: PARTNER_DAILY_COIN_AMOUNT,
+        mailTitle: "Quà xu từ cộng sự",
+        mailBody: `${user.display_name} gửi tặng bạn ${PARTNER_DAILY_COIN_AMOUNT} RP vàng trong ngày hôm nay.`,
+        mailSource: "partner_coin"
+      });
+      db.prepare("INSERT INTO partner_daily_coins (sender_id, receiver_id, day_key, mail_id) VALUES (?, ?, ?, ?)").run(
+        user.id,
+        target.id,
+        dayKey,
+        claim.id
+      );
+      db.exec("COMMIT");
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (_) { }
+      if (err && String(err.message || "").includes("UNIQUE")) {
+        return error(response, 400, "Hôm nay bạn đã tặng xu cho người này rồi.");
+      }
+      throw err;
+    }
+
+    return json(response, 200, {
+      ok: true,
+      targetUserId: target.id,
+      giftedCoinToday: true,
+      todayCoinsSent: sentTodayCount + 1,
+      message: `Đã gửi ${PARTNER_DAILY_COIN_AMOUNT} RP vàng tới hòm thư của ${target.display_name}!`
+    });
+  }
+
+  if (method === "POST" && pathName === "/api/partners/redeem-invite") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    if (!rateLimit(`redeem-invite:${user.id}`, 10, 15 * 60 * 1000)) {
+      return error(response, 429, "Bạn thử quá nhiều lần, vui lòng đợi ít phút.");
+    }
+    const body = await readJSON(request).catch(() => ({}));
+    const rawCode = String(body.code || "").trim();
+    if (!rawCode) return error(response, 400, "Vui lòng nhập mã mời cộng sự.");
+    try {
+      const result = applyPartnerInviteCode(user.id, rawCode);
+      return json(response, 200, {
+        ok: true,
+        inviter: result.inviter,
+        message: `Đã kết nối cộng sự với ${result.inviter.displayName}! Kiểm tra hòm thư để nhận 50 RP vàng chào mừng.`
+      });
+    } catch (err) {
+      return error(response, 400, err.message || "Không thể áp dụng mã mời này.");
+    }
+  }
+
+  // ==================== TRÒ CHƠI LUYỆN NÃO (/api/brain-games) ====================
+  if (method === "GET" && pathName === "/api/brain-games/state") {
+    const user = sessionFrom(request);
+    return json(response, 200, {
+      ok: true,
+      authenticated: Boolean(user),
+      ...buildBrainGamesUserState(user ? user.id : null)
+    });
+  }
+
+  if (method === "POST" && pathName === "/api/brain-games/record") {
+    const user = requireUser(request,response);
+    if (!user || !requireCsrf(request,response,user)) return;
+    const {key,n,seed,moves} = await readJSON(request);
+    if (!Object.hasOwn(arcadeCore.sizes,key) || !arcadeCore.sizes[key].includes(n) ||
+        !Number.isInteger(seed) || seed<1 || seed>4294967295 || !Array.isArray(moves) || moves.length>30000)
+      return error(response,400,"Dữ liệu ván chơi không hợp lệ.");
+    const game = arcadeCore.create(key,n,seed);
+    for (const action of moves) if (!arcadeCore.move(game,action)) return error(response,400,"Nước đi không hợp lệ.");
+    if (game.score>0) db.prepare(`INSERT INTO user_arcade_records(user_id,game_key,size,score) VALUES(?,?,?,?)
+      ON CONFLICT(user_id,game_key,size) DO UPDATE SET score=MAX(score,excluded.score)`).run(user.id,key,n,game.score);
+    return json(response,200,{ok:true, score:game.score});
+  }
+  if (method === "POST" && pathName === "/api/brain-games/complete") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const body = await readJSON(request).catch(() => ({}));
+    const gameKey = String(body.gameKey || "").trim().toLowerCase();
+    if (!BRAIN_GAME_KEYS.includes(gameKey)) {
+      return error(response, 400, "Trò chơi không hợp lệ.");
+    }
+    const solveSeconds = Math.min(86400, Math.max(1, parseInt(body.solveSeconds, 10) || 1));
+    const hintsUsed = Math.min(99, Math.max(0, parseInt(body.hintsUsed, 10) || 0));
+    const todayKey = progress.day();
+
+    if (body.dayKey !== todayKey) return error(response, 409, "Đã sang ngày mới. Hãy mở lại trò chơi.");
+    if (brainBoards.get(gameKey)?.day !== todayKey) {
+      brainBoards.set(gameKey, {day:todayKey, puzzle:brainCore.dailyPuzzle(todayKey, gameKey)});
+    }
+    if (!brainCore.validAnswer(gameKey, brainBoards.get(gameKey).puzzle, body.answer)) {
+      return error(response, 400, "Lời giải chưa khớp với đề hôm nay.");
+    }
+    let rpAwarded = 0;
+    let firstDailySolve = false;
+
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const existingDaily = db.prepare(`
+        SELECT id FROM user_brain_game_runs
+        WHERE user_id = ? AND game_key = ? AND day_key = ? AND is_daily = 1
+      `).get(user.id, gameKey, todayKey);
+
+      if (!existingDaily) {
+        firstDailySolve = true;
+        db.prepare(`
+          INSERT INTO user_brain_game_runs (user_id, game_key, day_key, is_daily, solve_seconds, hints_used)
+          VALUES (?, ?, ?, 1, ?, ?)
+        `).run(user.id, gameKey, todayKey, solveSeconds, hintsUsed);
+
+        if (progress.enabled) {
+          progress.credit(
+            db,
+            user.id,
+            `brain:${todayKey}:${gameKey}`,
+            `Hoàn thành ${BRAIN_GAME_LABELS[gameKey]} hằng ngày`,
+            0,
+            BRAIN_DAILY_SINGLE_RP
+          );
+          rpAwarded = db.prepare("SELECT rp FROM reward_log WHERE user_id=? AND source=?")
+            .get(user.id, `brain:${todayKey}:${gameKey}`)?.rp || 0;
+        }
+      }
+      db.exec("COMMIT");
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (_) { }
+      console.error("[Brain Games Complete Error]", err);
+      return error(response, 500, "Không thể lưu kết quả trò chơi.");
+    }
+
+    return json(response, 200, {
+      ok: true,
+      firstDailySolve,
+      alreadySolvedToday: !firstDailySolve,
+      rpAwarded,
+      ...buildBrainGamesUserState(user.id)
+    });
+  }
+
   return error(response, 404, "Không tìm thấy API này.");
 }
 
@@ -14648,11 +15898,14 @@ function serveStatic(request, response, url) {
   if (relative.includes("\0"))
     return error(response, 400, "Đường dẫn không hợp lệ.");
 
-  if ((url.pathname === "/submit" || url.pathname.startsWith("/re/") || url.pathname === "/re") && !path.extname(url.pathname)) {
+  if ((url.pathname === "/submit" || url.pathname === "/shop" || url.pathname === "/limited" || url.pathname.startsWith("/re/") || url.pathname === "/re") && !path.extname(url.pathname)) {
     relative = "/index.html";
   }
 
   const lowerRel = relative.toLowerCase();
+  if (request.headers["sec-fetch-dest"] === "document" && /^\/(covers|public\/assets\/wallpapers)\//.test(lowerRel)) {
+    return error(response,403,"Hãy xem ảnh trong RE:SEARCH.");
+  }
 
   if (
     lowerRel.includes("admin-preview") ||
@@ -14711,10 +15964,15 @@ function serveStatic(request, response, url) {
   const allowedExtensions = [
     ".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".webp",
     ".gif", ".svg", ".ico", ".mp3", ".m4a", ".wav", ".ogg",
-    ".webm", ".woff2", ".ttf", ".txt", ".xml", ".json"
+    ".webm", ".woff2", ".ttf", ".txt", ".xml", ".json", ".pdf"
   ];
 
+  if (extension === ".mesh" && relative.startsWith("/public/assets/bookshelf/studio/")) allowedExtensions.push(".mesh");
   if (!allowedExtensions.includes(extension)) {
+    return error(response, 404, "Không tìm thấy trang.");
+  }
+
+  if (extension === ".pdf" && !relative.startsWith("/public/assets/bookshelf/")) {
     return error(response, 404, "Không tìm thấy trang.");
   }
 
@@ -14842,7 +16100,12 @@ const server = http.createServer(async (request, response) => {
       const isAdminSession = Boolean(viewer && viewer.role === "admin");
       const isAuthGateRoute =
         url.pathname === "/__admin" ||
-        (request.method === "POST" && (url.pathname === "/api/auth/login" || url.pathname === "/api/auth/google"));
+        (request.method === "POST" && (
+          url.pathname === "/api/auth/login" ||
+          url.pathname === "/api/auth/google" ||
+          url.pathname === "/api/handbook/membership/webhook" ||
+          url.pathname === "/api/handbook/membership/webhook/sepay"
+        ));
 
       if (!isAdminSession && !isAuthGateRoute) {
         const maintHeaders = {

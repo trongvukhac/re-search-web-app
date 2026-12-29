@@ -49191,10 +49191,11 @@ body.dark-theme #studySettingsModal {
   box-sizing:border-box;border-radius:999px;white-space:nowrap;
   padding:6px 15px;font:600 12px/1.45 var(--unbounded)
 }
-.rs-plain[data-rarity="Phổ thông"]{--ink:#126052;--wash:#ebf7f2;--rim:#b8e1d0}
+.rs-plain[data-rarity="Thông thường"]{--ink:#475569;--wash:#f1f5f9;--rim:#cbd5e1}
+.rs-plain[data-rarity="Đặc biệt"]{--ink:#174ba4;--wash:#eff6ff;--rim:#93c5fd}
 .rs-plain[data-rarity="Hiếm"]{--ink:#643798;--wash:#f6f0ff;--rim:#cbb4e9}
 .rs-plain[data-rarity="Cực phẩm"]{--ink:#9a2935;--wash:#fff2f1;--rim:#e99494}
-.rs-plain[data-rarity="Siêu hiếm"]{--ink:#854b09;--wash:#fff6e2;--rim:#e7bb68}
+.rs-plain[data-rarity="Cao cấp"]{--ink:#854b09;--wash:#fff6e2;--rim:#e7bb68}
 .has-ach .rs-plain{font:inherit;height:100%;padding:0 10px}
 #achFeatured>div {min-height:54px;display:grid;place-items:center}
 /* Shared management panel and modal shell, with a grouped title list. */
@@ -49245,10 +49246,11 @@ body.dark-theme #studySettingsModal {
 .ach-base{display:flex;align-items:flex-end;justify-content:center;gap:9px;margin-top:auto;width:100%;max-width:480px}
 .ach-stop .ach-gem{width:20px;height:20px;align-self:center}
 .ach-meter{--c1:#0e896a;--c2:#25d4a7;--count:78px;position:relative;display:flex;align-items:center;isolation:isolate;overflow:hidden;background:#031e21;box-shadow:inset 0 2px 6px #0005;border-radius:11px;flex:1;min-width:0;height:38px;font:600 11px var(--unbounded);font-variant-numeric:tabular-nums}
+.ach-meter[data-tone="0"]{--c1:#53647a;--c2:#b7c3d4}
 .ach-meter[data-tone="1"]{--c1:#007da2;--c2:#27caf0}
 .ach-meter[data-tone="2"]{--c1:#7731be;--c2:#d265f3}
 .ach-meter[data-tone="3"]{--c1:#af580c;--c2:#ffbc41}
-.ach-meter[data-tone="4"]{--c1:#a02b88;--c2:#538cff}
+.ach-meter[data-tone="4"]{--c1:#b91c1c;--c2:#ff6363}
 .ach-meter[data-empty="true"]:before{display:none}
 .ach-meter:before{content:"";position:absolute;inset:0 auto 0 0;z-index:-1;width:calc(var(--count) + (100% - var(--count) - var(--end)) * var(--p,0));border-radius:11px;background:linear-gradient(180deg,#ffffff45,transparent 28%,#0001 65%,#ffffff26),repeating-linear-gradient(112deg,#ffffff0a 0 10px,transparent 10px 22px),linear-gradient(100deg,var(--c1),var(--c2));box-shadow:inset 0 1px 2px #fff5,0 0 12px color-mix(in srgb,var(--c2) 48%,transparent)}
 .ach-count{font-family:var(--unbounded);font-weight:600;width:var(--count);text-align:center;white-space:nowrap;text-shadow:0 1px 3px #001d29;font-size:10px}

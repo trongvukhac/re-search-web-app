@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 90 90" role="img" aria-label="Phiếu giảm giá 500 RP">
+  <defs>
+    <linearGradient id="v500-edge" x2=".68" y2="1">
+      <stop stop-color="#fff4c2"/><stop offset=".4" stop-color="#ffde6d"/><stop offset=".68" stop-color="#df8117"/><stop offset="1" stop-color="#ffde6d"/>
+    </linearGradient>
+    <linearGradient id="v500-face" x2=".34" y2="1">
+      <stop stop-color="#ffde6d"/><stop offset=".54" stop-color="#df8117"/><stop offset="1" stop-color="#8f4208"/>
+    </linearGradient>
+    <linearGradient id="v500-rim" x2=".35" y2="1">
+      <stop stop-color="#fff7af"/><stop offset=".45" stop-color="#ffce52"/><stop offset="1" stop-color="#e88b18"/>
+    </linearGradient>
+    <linearGradient id="v500-coin" x2=".4" y2="1">
+      <stop stop-color="#fffad0"/><stop offset="1" stop-color="#ffce5b"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(14 40 35)">
+    <path d="M40 14C30 14 30 0 40 0S50 14 40 14" fill="none" stroke="#985015" stroke-width="5"/>
+    <path d="M40 14C30 14 30 0 40 0S50 14 40 14" fill="none" stroke="#ffda6c" stroke-width="2.8"/>
+    <path d="M32 7H48L68 25V65Q68 73 60 73H20Q12 73 12 65V25Z" fill="url(#v500-edge)" stroke="#8f4208" stroke-width="2"/>
+    <path d="M33 11H47L64 27V65Q64 69 60 69H20Q16 69 16 65V27Z" fill="url(#v500-face)" stroke="#fff4c2" stroke-width="1.6"/>
+    <path d="M17 28L34 12H46L53 19L17 49Z" fill="white" opacity=".28"/>
+    <circle cx="40" cy="16" r="4.6" fill="#8f4208" stroke="#fff2a6" stroke-width="2"/>
+    <path d="M40 16Q33 15 33 7" stroke="#ffd15a" stroke-width="3" stroke-linecap="round"/>
+  <g transform="translate(20 15) scale(.625)">
+  <circle cx="32" cy="33" r="30" fill="#ad5f13"/>
+  <circle cx="32" cy="31" r="29.5" fill="url(#v500-rim)" stroke="#db8a20" stroke-width="1.5"/>
+  <circle cx="32" cy="31" r="24" fill="url(#v500-coin)" stroke="#cc7714" stroke-width="1.6"/>
+  <path d="M12 16A25 25 0 0 1 43 8.55M43 53.45A25 25 0 0 0 53 44.56" fill="none" stroke="#fff7bd" stroke-width="2.5" stroke-linecap="round"/>
+  <g transform="translate(7.3 6.65) scale(.095)" fill="#123d32">
+    <path d="M107 281V82Q107 79 110 79H280C349 79 401 127 401 193Q401 260 335 288L310 257C367 203 326 120 256 120C211 120 175 155 175 199S209 284 267 277Q298 273 317 300L417 432H306Q296 432 291 424L227 333Q213 312 182 303Z"/>
+    <path d="M107 287Q190 314 190 371V430Q190 432 188 432H134Q107 430 107 404ZM195 338Q225 359 225 392V432H207V382Q207 358 195 338Z"/>
+    <path d="M214 231V212Q214 205 221 205H227Q234 205 234 212V231ZM244 231V191Q244 184 251 184H257Q264 184 264 191V231ZM273 231V169Q273 162 280 162H286Q293 162 293 169V231Z"/>
+  </g></g>
+  </g>
+  <rect x="7" y="50" width="66" height="27" rx="10" fill="#8f4208" stroke="url(#v500-edge)" stroke-width="3"/>
+  <text x="40" y="71" text-anchor="middle" fill="white" font-family="system-ui,sans-serif" font-size="22" font-weight="900" letter-spacing="-.7">500</text>
+  <path d="m69 19 2.7 7.3L77 24l-7.3 2.7L67 34l-2.7-7.3L57 24l7.3-2.7Z" fill="white" stroke="#ffde6d" stroke-width="1.4"/>
+</svg>

@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Optimize static image assets in RE:SEARCH for minimal bandwidth with high visual fidelity.
-
-- Artwork in covers/, frames/, public/assets/{wallpapers,banners,cards}, and non-icon photos/banners
-  are converted to WebP (q=84-88, alpha_quality=95, method=6) and the larger PNG/JPEG originals removed.
-- PWA icons, Apple touch icons, and favicons stay PNG/JPG and are losslessly/palette quantized in-place.
-- Idempotent: safe to run whenever new images are added before deploy (`npm run optimize-images`).
-"""
 
 import argparse
 import os
@@ -15,7 +8,6 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Icons / favicons / OG assets that must keep .png / .jpg extension for browser/PWA compatibility
 KEEP_EXTENSION_FILES = {
     "favicon.png",
     "favicon.jpg",
@@ -54,13 +46,11 @@ SCAN_DIRS = [
 
 
 def get_profile(rel_posix: str):
-    """Return (mode, max_dim, webp_quality, alpha_quality) for an asset path."""
     if rel_posix in KEEP_EXTENSION_FILES:
         return ("keep_png_or_jpg", 1024, 86, 95)
     if rel_posix.startswith("frames/v2/thumbs/"):
         return ("webp", 420, 82, 92)
     if rel_posix.startswith("frames/"):
-        # Keep frame native pixel dimensions so CSS border offsets remain pixel-exact
         return ("webp", 0, 88, 96)
     if rel_posix.startswith("covers/"):
         return ("webp", 1440, 84, 92)
@@ -75,7 +65,6 @@ def optimize_png_or_jpg_inplace(path: Path, max_dim: int, quality: int, dry_run:
     with Image.open(path) as im:
         im = ImageOps.exif_transpose(im)
         if max_dim > 0 and max(im.size) > max_dim and max(im.size) > 512:
-            # Keep exact 512x512 PWA icons untouched in size; downscale oversized >1024px logos safely
             im.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
 
         tmp = path.with_suffix(path.suffix + ".tmp")
@@ -84,7 +73,6 @@ def optimize_png_or_jpg_inplace(path: Path, max_dim: int, quality: int, dry_run:
                 im = im.convert("RGB")
             im.save(tmp, format="JPEG", quality=quality, optimize=True, progressive=True)
         else:
-            # PNG: quantize RGBA/RGB to 256 palette when not too tiny for massive lossless-feel reduction
             if im.mode in ("RGBA", "RGB"):
                 q = im.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.FLOYDSTEINBERG)
                 q.save(tmp, format="PNG", optimize=True, compress_level=9)
@@ -137,7 +125,6 @@ def convert_to_webp(path: Path, max_dim: int, quality: int, alpha_quality: int, 
         return before, before, "kept .webp"
 
     if target.exists():
-        # Sibling .webp already existed; replace only if newer conversion is smaller
         existing = target.stat().st_size
         if after < existing:
             if not dry_run:
@@ -167,7 +154,6 @@ def main():
     args = parser.parse_args()
 
     candidates = []
-    # Root icon files
     for root_name in ("favicon.png", "favicon.jpg", "logoresearch.02.png"):
         p = ROOT / root_name
         if p.exists():

@@ -94,7 +94,7 @@
   }
   const dialog = document.createElement("dialog");
   dialog.className = "rs-journey rs-dialog";
-  dialog.setAttribute("aria-label", "Nhiệm vụ Tân binh");
+  dialog.setAttribute("aria-label", "Hướng dẫn Tân binh");
   document.body.append(dialog);
   let data,
     tab = "steps",
@@ -405,18 +405,34 @@
       lines.insertAdjacentHTML("beforeend", `<button data-op="more" data-key="${before}">Thử lại</button>`);
     }
   }
+  const NEW_ONBOARD_STAGES = [
+    "Khám phá Bảng tin",
+    "Bài đăng",
+    "Trang cá nhân",
+    "Tạo bài đăng",
+    "Thư viện",
+    "Nhật ký hoạt động",
+    "Cộng đồng",
+    "Phòng tự học",
+    "Đấu trường",
+    "Sổ tay khám phá",
+  ];
+  function isNewOnboardingActive() {
+    return Boolean(data && !data.existingMember && !data.graduated && !data.onboarding?.done);
+  }
   function summary() {
-    const count = data.steps.filter((s) => s.done).length;
+    const doneCount = Math.max(0, (data.onboarding?.stage || 1) - 1);
     const hint = !data.graduated
-      ? `Nhiệm vụ Tân binh · ${count}/${data.steps.length}`
+      ? `Hướng dẫn Tân binh ${doneCount}/10`
       : data.days < data.gifts.length
-        ? `Quà tặng Tân binh · ${data.days}/7`
+        ? `Quà tặng Tân binh ${data.days}/7`
         : "";
     return `<button type="button" class="rs-strip ${data.graduated ? "rs-compact" : ""}" data-op="open">${meter()}<span class="rs-wallet">${["rp", "ap"].map((k) => `<span>${icon(k)}<b>${fmt(data[k])}</b></span>`).join("")}</span>${hint ? `<span class="rs-link">${hint} <b>→</b></span>` : ""}</button>`;
   }
   function update(response) {
     const next = response.progression;
     if (next && window.session && Number(window.session.id) !== next.uid) return;
+    if (next?.onboarding) window.rsOnboardingTour?.setState?.(next.onboarding);
     const changed = JSON.stringify(previous) !== JSON.stringify(next);
     const surprise = next?.graduated && previous?.uid === next.uid && !previous.graduated;
     data = next;
@@ -444,13 +460,13 @@
       el.innerHTML = data
         ? summary()
         : guest
-          ? `<button class="rs-strip" data-op="start"><span class="rs-group"><span class="rs-emblem"></span><strong>Nhiệm vụ Tân binh</strong></span><span>Bản thử nghiệm · Dữ liệu riêng</span><span class="rs-link">Dùng thử ngay →</span></button>`
+          ? `<button class="rs-strip" data-op="start"><span class="rs-group"><span class="rs-emblem"></span><strong>Hướng dẫn Tân binh</strong></span><span>Bản thử nghiệm</span><span class="rs-link">Dùng thử ngay →</span></button>`
           : "";
     }
     profile.hidden = !data;
     document.querySelector("#account")?.classList.toggle("rs-enabled", Boolean(data));
     if (data && changed) {
-      profile.innerHTML = `<button type="button" data-op="open" class="rs-account-level" title="${data.graduated ? "Thể lệ và lịch sử" : "Nhiệm vụ Tân binh"}" aria-label="Cấp ${data.level} · ${xpText(data.current,data.needed)} · Xem ${data.graduated ? "thể lệ và lịch sử" : "nhiệm vụ Tân binh"}">${meter()}</button>`;
+      profile.innerHTML = `<button type="button" data-op="open" class="rs-account-level" title="${data.graduated ? "Thể lệ và lịch sử" : "Hướng dẫn Tân binh"}" aria-label="Cấp ${data.level} ${xpText(data.current,data.needed)}">${meter()}</button>`;
       attachLevel(document.querySelector("#demoNamecardDisplayName"), data.level);
     }
     if (!data) profile.replaceChildren();
@@ -478,21 +494,21 @@
     return index>=0 && !data.steps[index].done && data.steps.slice(0,index).some(step=>!step.done);
   }
   function render() {
-    const n = data.steps.filter((s) => s.done).length;
-    const multi = data.steps.find(step=>step.key===quizKey && !step.done)?.questions;
-    const quiz = data.steps.find((s) => s.key === quizKey && !s.done)?.question;
+    const obStage = data.onboarding?.stage || 1;
+    const n = Math.max(0, obStage - 1);
     const rows =
       tab !== "steps"
         ? ""
-        : data.steps
-            .map(
-              (step, i) => `<div class="rs-row ${step.done ? "rs-done" : ""}">
-      <span class="rs-num">${step.done ? "✓" : String(i + 1).padStart(2, "0")}</span>
-      <div><b>${safe(step.label)}</b><small>${step.xp ? "+"+step.xp+" "+icon("xp",16) : "Quà tốt nghiệp"}</small></div>
-      ${step.done ? "" : data.steps.slice(0,i).some(s=>!s.done) ? "<small>Chưa mở</small>" : `<button data-op="go" data-key="${step.key}">${preview ? "Xem mốc" : step.key === "doc" ? "Hướng dẫn" : "Đi đến"}</button>${step.key !== "doc" && (step.question || step.questions) ? `<button data-op="quiz" data-key="${step.key}">Trả lời</button>` : ""}`}
-    </div>`,
-            )
-            .join("");
+        : NEW_ONBOARD_STAGES.map((label, i) => {
+            const stageNum = i + 1;
+            const isDone = stageNum < obStage;
+            const isCurrent = stageNum === obStage;
+            return `<div class="rs-row ${isDone ? "rs-done" : ""}">
+      <span class="rs-num">${isDone ? "✓" : String(stageNum).padStart(2, "0")}</span>
+      <div><b>${safe(label)}</b><small>${isDone ? "Đã hoàn thành" : isCurrent ? "Đang thực hiện" : "Chặng tiếp theo"}</small></div>
+      ${isDone ? "" : isCurrent ? `<button data-op="onboard-stage" data-key="${stageNum}">Hướng dẫn</button>` : "<small>Chưa mở</small>"}
+    </div>`;
+          }).join("");
     const week =
       tab !== "week"
         ? ""
@@ -508,11 +524,11 @@
     dialog.classList.toggle("rs-simple", !intro);
     dialog.setAttribute(
       "aria-label",
-      intro ? "Nhiệm vụ Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : tab === "week" ? "Quà tặng Tân binh" : "Số dư và lịch sử",
+      intro ? "Hướng dẫn Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : tab === "week" ? "Quà tặng Tân binh" : "Số dư và lịch sử",
     );
-    const tabs = (!data.graduated ? [["steps", "Nhiệm vụ Tân binh"]] : []).concat(
+    const tabs = (!data.graduated ? [["steps", "Hướng dẫn Tân binh"]] : []).concat(
       !data.graduated && data.days < data.gifts.length
-        ? [["week", "Quà tặng Tân binh" + (data.graduated ? " · " + data.days + "/7" : "")]]
+        ? [["week", "Quà tặng Tân binh"]]
         : [],
       [["rules","Thể lệ"],["history", "Lịch sử"]],
     );
@@ -520,23 +536,19 @@
       tabs.length > 1
         ? `<div class="rs-switch">${tabs.map(([key, label]) => `<button data-op="tab" data-key="${key}" aria-pressed="${key === tab}">${label}</button>`).join("")}</div>`
         : "";
-    const award = `<div class="rs-award"><div>${icon("rp", 43)}</div><div><b>Quà cấp 10 · ${n}/9 bước</b>
-<p>500 ${icon("rp", 17)} · 10 ${icon("keys", 18)} · 2 ${icon("shield_milestone", 18)} · 2 × ${icon("double_xp", 26)} và 2 × ${icon("double_rp", 26)} cấp III</p>
-<p>Huy hiệu tốt nghiệp, khung và bìa Khu rừng tri thức vĩnh viễn.</p>
-<small>Đạt cấp 10 và hoàn thành 9 bước để nhận quà.</small></div></div>`;
-    const quizPanel = multi ? `<form class="rs-question"><button type="button" data-op="back">← Quay lại</button>${multi.map(([title,choices],i)=>`<fieldset><legend>${safe(title)}</legend>${choices.map((choice,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${safe(choice)}</label>`).join("")}</fieldset>`).join("")}<button type="button" data-op="answer">Kiểm tra đáp án</button><p aria-live="polite"></p></form>` : quiz
-      ? `<div class="rs-question"><button data-op="back">← Quay lại</button><h3>${quizKey==="chest"?"Thể lệ rương · Mở một lần dùng 1 chìa khóa, mở 10 lần dùng 9 chìa khóa.</h3><h3>":""}${safe(quiz[0])}</h3>${quiz[1].map((a, i) => `<button data-op="answer" data-key="${i}">${withIcons(a)}</button>`).join("")}<p aria-live="polite"></p></div>`
-      : rows;
+    const award = `<div class="rs-award"><div>${icon("keys", 43)}</div><div><b>Hành trình Tân binh ${n}/10</b>
+<p>Hoàn thành từng chặng để lên cấp và mở khóa toàn bộ tính năng RE:SEARCH.</p>
+<small>Đạt cấp 10 nhận 10 chìa khóa mở rương ×10 và 2 vé hộp thường.</small>
+<button type="button" class="rs-tour-launch-btn" data-op="onboard-stage" data-key="${obStage}">Hướng dẫn chặng ${obStage}</button></div></div>`;
     const content =
       tab === "history"
         ? historyPanel()
         : tab === "week"
           ? `<p>Nhận quà trong 7 ngày đăng nhập, bắt đầu từ ngày tốt nghiệp. Nghỉ một ngày vẫn giữ tiến độ.</p>${week}`
-          : tab === "rules" ? "" : quizPanel;
-    dialog.innerHTML = `${intro ? `<div class="rs-top">${close}<div class="rs-eyebrow">RE:SEARCH &nbsp; / &nbsp; TÂN BINH</div><h2>Nhiệm vụ Tân binh</h2>${meter()}</div>` : `<div class="rs-heading"><h2>${tab === "week" ? "Quà tặng Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : "Số dư và lịch sử"}</h2>${close}</div>`}<div class="rs-body">${intro && tab === "steps" ? award : ""}${switcher}${tab==="rules" ? `${levelDial()}<section class="rs-rules"><p>Cấp độ là hệ thống thể hiện hành trình khám phá của bạn trên RE:SEARCH.</p><p><strong>Tích lũy XP để lên cấp. Hoàn thành lần lượt 9 nhiệm vụ Tân binh để mở khoá toàn bộ các tính năng của RE:SEARCH.</strong></p><p><strong>Sau cấp 10, lượng XP cần để lên cấp tăng dần. Cấp tối đa hiện tại là 100.</strong></p><p>${icon("xp", 16)} đã nhận tuần này: <strong>${fmt(data.weekXP || 0)} / ${fmt(data.weekXPCap || 1000)}</strong> <small>(Giới hạn 1.000/tuần, tối đa 1.500/tuần khi bật thẻ x2 ${icon("xp", 14)})</small></p><p>${icon("rp", 16)} đã nhận tuần này: <strong>${fmt(data.weekRP || 0)} / ${fmt(data.weekRPCap || 850)}</strong> <small>(Giới hạn 850/tuần, tối đa 1.000/tuần khi bật thẻ x2 ${icon("rp", 14)})</small></p><p>Các đặc quyền sẽ được mở khoá dần theo từng cấp độ.</p><div>${ranks.map(level=>badge(level)).join("")}</div></section>` : ""}${content}</div>`;
+          : tab === "rules" ? "" : rows;
+    dialog.innerHTML = `${intro ? `<div class="rs-top">${close}<div class="rs-eyebrow">RE:SEARCH</div><h2>Hướng dẫn Tân binh</h2>${meter()}</div>` : `<div class="rs-heading"><h2>${tab === "week" ? "Quà tặng Tân binh" : tab === "rules" ? "Thể lệ cấp độ" : "Số dư và lịch sử"}</h2>${close}</div>`}<div class="rs-body">${intro && tab === "steps" ? award : ""}${switcher}${tab==="rules" ? `${levelDial()}<section class="rs-rules"><p>Cấp độ là hệ thống thể hiện hành trình khám phá của bạn trên RE:SEARCH.</p><p><strong>Tích lũy XP để lên cấp. Hoàn thành 10 chặng hướng dẫn Tân binh để mở khoá toàn bộ các tính năng của RE:SEARCH.</strong></p><p><strong>Sau cấp 10, lượng XP cần để lên cấp tăng dần. Cấp tối đa hiện tại là 100.</strong></p><p>${icon("xp", 16)} đã nhận tuần này: <strong>${fmt(data.weekXP || 0)} / ${fmt(data.weekXPCap || 1000)}</strong> <small>(Giới hạn 1.000/tuần, tối đa 1.500/tuần khi bật thẻ x2 ${icon("xp", 14)})</small></p><p>${icon("rp", 16)} đã nhận tuần này: <strong>${fmt(data.weekRP || 0)} / ${fmt(data.weekRPCap || 850)}</strong> <small>(Giới hạn 850/tuần, tối đa 1.000/tuần khi bật thẻ x2 ${icon("rp", 14)})</small></p><p>Các đặc quyền sẽ được mở khoá dần theo từng cấp độ.</p><div>${ranks.map(level=>badge(level)).join("")}</div></section>` : ""}${content}</div>`;
     const body = dialog.querySelector(".rs-body");
     body.scrollTop = 0;
-    if (quiz) body.scrollTop = body.scrollHeight;
     if (tab === "history") loadHistory();
   }
   async function click(e) {
@@ -556,6 +568,14 @@
         return;
       }
       if (op === "close") return dialog.close();
+      if (op === "onboard-stage") {
+        dialog.close();
+        return window.rsOnboardingTour?.startStage?.(Number(key) || data?.onboarding?.stage || 1);
+      }
+      if (op === "platform-tour") {
+        dialog.close();
+        return startPlatformTour();
+      }
       if (!data) return;
       if (op === "open") {
         if (e.target.closest(".rs-link") && data.graduated && data.days < data.gifts.length)
@@ -576,26 +596,9 @@
       if (preview && op === "go") return preview.play(data.steps.findIndex((s) => s.key === key) + 1);
       if (op === "go") {
         const step = data.steps.find((s) => s.key === key);
-        if (key==="doc") {
-          const guide = document.getElementById("guideModal");
-          // Keep the journey dialog below the guide so dismissing the guide reveals the quiz.
-          guide.addEventListener("close", () => {
-            if (!dialog.open || !data) return;
-            quizKey = key;
-            render();
-          }, {once:true});
-          guide.showModal();
-          return;
-        }
-        if (key==="explore") {quizKey=key;render();return;}
+        if (key === "explore") { quizKey = key; render(); return; }
         dialog.close();
-        go(step.route);
-        if (key === "style") window.openEditNamecardModal("cover");
-        if (key === "profile") await window.openMyNamecard();
-        if (key === "shelf") document.querySelector('[data-doc-filter="shelf"]')?.click();
-        if (key === "chest") {open("steps");quizKey="chest";render();return;}
-        if ((key === "post" || key === "save") && data.guideId) await window.openDetail(data.guideId);
-        if (step.question) window.toast?.("Quay lại Nhiệm vụ Tân binh và chọn Trả lời để nhận XP.");
+        await startInteractiveStep(step);
         return;
       }
       if (op === "tab") {
@@ -654,6 +657,506 @@
       dialog.querySelector(".rs-body").scrollTop = 0;
     };
   }
+  /* ==================== INTERACTIVE SPOTLIGHT COACHMARK ENGINE ==================== */
+  let guideState = null; // { key, steps, index, cleanupFns: [] }
+  let guideRoot = null;
+
+  function ensureGuideRoot() {
+    if (guideRoot) return guideRoot;
+    const el = document.createElement("div");
+    el.id = "rsGuideTour";
+    el.className = "rs-guide-tour";
+    el.hidden = true;
+    el.innerHTML = `
+      <div class="rs-guide-mask rs-mask-top"></div>
+      <div class="rs-guide-mask rs-mask-bottom"></div>
+      <div class="rs-guide-mask rs-mask-left"></div>
+      <div class="rs-guide-mask rs-mask-right"></div>
+      <div class="rs-guide-spot" aria-hidden="true"></div>
+      <div class="rs-guide-bubble" role="dialog" aria-live="polite" aria-labelledby="rsGuideTitle">
+        <span class="rs-guide-arrow" aria-hidden="true"></span>
+        <img class="rs-guide-mascot" id="rsGuideMascot" src="/public/assets/points/mascot-guide.png" alt="Nhân vật hướng dẫn" />
+        <div class="rs-guide-head">
+          <span class="rs-guide-badge" id="rsGuideBadge">1 / 1</span>
+          <button type="button" class="rs-guide-close" id="rsGuideCloseBtn" aria-label="Đóng hướng dẫn">Đóng</button>
+        </div>
+        <h3 class="rs-guide-title" id="rsGuideTitle"></h3>
+        <p class="rs-guide-desc" id="rsGuideDesc"></p>
+        <div class="rs-guide-quiz" id="rsGuideQuiz" hidden></div>
+        <div class="rs-guide-actions">
+          <button type="button" class="rs-guide-btn is-ghost" id="rsGuidePrevBtn">Quay lại</button>
+          <button type="button" class="rs-guide-btn is-next" id="rsGuideNextBtn">Tiếp theo</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(el);
+    guideRoot = el;
+
+    el.querySelector("#rsGuideCloseBtn")?.addEventListener("click", stopInteractiveGuide);
+    el.querySelector("#rsGuidePrevBtn")?.addEventListener("click", () => {
+      if (!guideState || guideState.index <= 0) return;
+      renderGuideStep(guideState.index - 1);
+    });
+    el.querySelector("#rsGuideNextBtn")?.addEventListener("click", () => {
+      if (!guideState) return;
+      const cur = guideState.steps[guideState.index];
+      if (guideState.index < guideState.steps.length - 1) {
+        renderGuideStep(guideState.index + 1);
+      } else if (!cur.quiz) {
+        stopInteractiveGuide();
+        window.loadHandbookState?.(false);
+      }
+    });
+    window.addEventListener("resize", positionGuideStep);
+    window.addEventListener("scroll", positionGuideStep, { passive: true });
+    document.addEventListener("keydown", (e) => {
+      if (guideState && e.key === "Escape") stopInteractiveGuide();
+    });
+    return el;
+  }
+
+  function clearGuideTargetListeners() {
+    if (!guideState) return;
+    for (const fn of guideState.cleanupFns) {
+      try { fn(); } catch (e) {}
+    }
+    guideState.cleanupFns = [];
+  }
+
+  function stopInteractiveGuide() {
+    clearGuideTargetListeners();
+    guideState = null;
+    if (guideRoot) guideRoot.hidden = true;
+  }
+
+  function findFirstVisible(selectors) {
+    for (const sel of selectors) {
+      const nodes = document.querySelectorAll(sel);
+      for (const n of nodes) {
+        const r = n.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== "hidden") {
+          return n;
+        }
+      }
+    }
+    return null;
+  }
+
+  function positionGuideStep() {
+    if (!guideState || !guideRoot || guideRoot.hidden) return;
+    const step = guideState.steps[guideState.index];
+    const target = step ? findFirstVisible(step.selectors) : null;
+    const spot = guideRoot.querySelector(".rs-guide-spot");
+    const bubble = guideRoot.querySelector(".rs-guide-bubble");
+    const arrow = guideRoot.querySelector(".rs-guide-arrow");
+    const [mTop, mBot, mLeft, mRight] = guideRoot.querySelectorAll(".rs-guide-mask");
+
+    if (!target) {
+      spot.style.width = "0px";
+      spot.style.height = "0px";
+      mTop.style.cssText = "inset:0;";
+      mBot.style.cssText = "display:none;";
+      mLeft.style.cssText = "display:none;";
+      mRight.style.cssText = "display:none;";
+      bubble.style.left = "50%";
+      bubble.style.top = "50%";
+      bubble.style.transform = "translate(-50%, -50%)";
+      arrow.style.display = "none";
+      return;
+    }
+
+    const r = target.getBoundingClientRect();
+    const pad = 6;
+    const sx = Math.max(0, r.left - pad);
+    const sy = Math.max(0, r.top - pad);
+    const sw = Math.min(window.innerWidth - sx, r.width + pad * 2);
+    const sh = Math.min(window.innerHeight - sy, r.height + pad * 2);
+
+    // 4 edge masks leave the target area genuinely clickable!
+    mTop.style.cssText = `display:block;top:0;left:0;right:0;height:${sy}px;`;
+    mBot.style.cssText = `display:block;top:${sy + sh}px;left:0;right:0;bottom:0;`;
+    mLeft.style.cssText = `display:block;top:${sy}px;left:0;width:${sx}px;height:${sh}px;`;
+    mRight.style.cssText = `display:block;top:${sy}px;left:${sx + sw}px;right:0;height:${sh}px;`;
+
+    spot.style.left = `${sx}px`;
+    spot.style.top = `${sy}px`;
+    spot.style.width = `${sw}px`;
+    spot.style.height = `${sh}px`;
+
+    const bw = bubble.offsetWidth || 310;
+    const bh = bubble.offsetHeight || 160;
+    const gap = 14;
+    const placeBelow = r.bottom + gap + bh < window.innerHeight - 12 || r.top < bh + gap + 12;
+    const top = placeBelow
+      ? Math.min(window.innerHeight - bh - 12, sy + sh + gap)
+      : Math.max(12, sy - bh - gap);
+    const left = Math.max(12, Math.min(window.innerWidth - bw - 12, sx + sw / 2 - bw / 2));
+
+    bubble.style.transform = "none";
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${top}px`;
+
+    const arrowX = Math.max(20, Math.min(bw - 20, sx + sw / 2 - left));
+    arrow.style.display = "block";
+    arrow.style.left = `${arrowX}px`;
+    arrow.classList.toggle("is-top", placeBelow);
+    arrow.classList.toggle("is-bottom", !placeBelow);
+  }
+
+  function renderGuideStep(idx) {
+    if (!guideState) return;
+    clearGuideTargetListeners();
+    const clamped = Math.max(0, Math.min(guideState.steps.length - 1, idx));
+    guideState.index = clamped;
+    const el = ensureGuideRoot();
+    const cur = guideState.steps[clamped];
+
+    if (typeof cur.beforeShow === "function") {
+      try { cur.beforeShow(); } catch (e) {}
+    }
+
+    el.hidden = false;
+    const mascotEl = el.querySelector("#rsGuideMascot");
+    if (mascotEl) {
+      mascotEl.src = cur.mascot || "/public/assets/points/mascot-guide.png";
+      mascotEl.classList.toggle("is-cat", cur.mascot?.includes("mascot-cat"));
+    }
+    el.querySelector("#rsGuideBadge").textContent = `${clamped + 1} / ${guideState.steps.length}`;
+    el.querySelector("#rsGuideTitle").textContent = cur.title;
+    el.querySelector("#rsGuideDesc").textContent = cur.desc;
+
+    const prevBtn = el.querySelector("#rsGuidePrevBtn");
+    const nextBtn = el.querySelector("#rsGuideNextBtn");
+    const quizBox = el.querySelector("#rsGuideQuiz");
+
+    prevBtn.disabled = clamped === 0;
+    if (cur.quiz) {
+      const serverStep = data?.steps?.find((s) => s.key === guideState.key);
+      const qData = serverStep?.question;
+      quizBox.hidden = false;
+      nextBtn.hidden = true;
+      if (qData) {
+        quizBox.innerHTML = `<div class="rs-guide-q">${safe(qData[0])}</div>${qData[1]
+          .map(
+            (choice, ci) =>
+              `<button type="button" class="rs-guide-choice" data-guide-answer="${ci}">${withIcons(choice)}</button>`
+          )
+          .join("")}<div class="rs-guide-feedback" aria-live="polite"></div>`;
+        quizBox.querySelectorAll("[data-guide-answer]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            btn.disabled = true;
+            const fb = quizBox.querySelector(".rs-guide-feedback");
+            try {
+              await window.requestAPI("/api/handbook/discover", {
+                method: "POST",
+                body: JSON.stringify({ key: guideState.key, answer: Number(btn.dataset.guideAnswer) }),
+              });
+              stopInteractiveGuide();
+              window.toast?.("Hoàn thành nhiệm vụ!");
+              await window.loadHandbookState?.(false);
+            } catch (err) {
+              btn.disabled = false;
+              if (fb) fb.textContent = err.message || "Chưa đúng, hãy thử lại.";
+            }
+          });
+        });
+      } else {
+        quizBox.hidden = true;
+        nextBtn.hidden = false;
+        nextBtn.textContent = "Hoàn tất";
+      }
+    } else {
+      quizBox.hidden = true;
+      quizBox.innerHTML = "";
+      nextBtn.hidden = false;
+      nextBtn.textContent = clamped >= guideState.steps.length - 1 ? "Hoàn tất" : "Tiếp theo";
+    }
+
+    const target = findFirstVisible(cur.selectors);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      if (cur.advanceOnClick) {
+        const onTargetClick = () => {
+          setTimeout(() => {
+            if (!guideState) return;
+            if (guideState.index < guideState.steps.length - 1) renderGuideStep(guideState.index + 1);
+            else {
+              stopInteractiveGuide();
+              window.loadHandbookState?.(false);
+            }
+          }, 260);
+        };
+        target.addEventListener("click", onTargetClick, { once: true });
+        guideState.cleanupFns.push(() => target.removeEventListener("click", onTargetClick));
+      }
+    }
+    requestAnimationFrame(positionGuideStep);
+    setTimeout(positionGuideStep, 260);
+  }
+
+  function buildWalkthroughForStep(step) {
+    switch (step.key) {
+      case "profile":
+        return [
+          {
+            selectors: ["#viewMyNamecardBtn", '#account .profile-large [onclick*="openMyNamecard"]'],
+            title: "Xem thẻ tên",
+            desc: "Chạm trực tiếp vào nút thẻ tên đang sáng để mở danh thiếp của bạn.",
+            advanceOnClick: true
+          }
+        ];
+      case "style":
+        return [
+          {
+            selectors: ["#editNamecardBtn", '#account .profile-large [onclick*="openEditNamecardModal"]'],
+            title: "Tùy chỉnh thẻ tên",
+            desc: "Chạm vào nút này để thay ảnh đại diện hoặc ảnh bìa.",
+            advanceOnClick: true
+          }
+        ];
+      case "post":
+        return [
+          {
+            selectors: ["#detailDialog .detail-body", "#detailDialog", "#forum"],
+            title: "Đọc bài viết",
+            desc: "Đọc bài viết này khoảng 1 phút để hệ thống tự ghi nhận hoàn thành."
+          }
+        ];
+      case "save":
+        return [
+          {
+            selectors: ["#detailDialog [data-save]", '#detailDialog button[id*="save" i]', '#detailDialog button[onclick*="save" i]', "#detailDialog"],
+            title: "Lưu bài viết",
+            desc: "Bấm nút lưu trên bài viết để cất vào mục đã lưu.",
+            advanceOnClick: true
+          }
+        ];
+      case "doc":
+        return [
+          {
+            selectors: ["#askQuestion", '#forum [onclick*="openQuestion"]', "#forum"],
+            title: "Tạo bài đăng",
+            desc: "Nút này mở khung soạn bài thảo luận mới trên diễn đàn."
+          },
+          {
+            selectors: ["#guideModal", "#forum"],
+            title: "Xác nhận nhanh",
+            desc: "Chọn đáp án đúng để nhận XP ngay.",
+            quiz: true
+          }
+        ];
+      case "shelf":
+        return [
+          {
+            selectors: ["#cozyLibraryApp .cozy-book-item"],
+            title: "Chạm vào sách",
+            desc: "Chạm vào một cuốn sách trên kệ để mở vòng tròn chức năng.",
+            advanceOnClick: true
+          },
+          {
+            selectors: ['#cozyLibraryApp [data-cozy-action="open-add-book"]'],
+            title: "Thêm sách",
+            desc: "Tải tệp PDF lưu riêng ngay trong trình duyệt của bạn.",
+            quiz: true
+          }
+        ];
+      case "study":
+        return [
+          {
+            selectors: ["#studyStartBtn", "#study"],
+            title: "Bắt đầu phiên tự học",
+            desc: "Chạm vào nút Bắt đầu để chạy đồng hồ học tập trung.",
+            quiz: true
+          }
+        ];
+      case "arena":
+        return [
+          {
+            selectors: ["#arena .arena-items-bar", "#arena .arena-lobby", "#arena"],
+            title: "Vật phẩm Đấu trường",
+            desc: "Chọn vật phẩm hỗ trợ trước khi thi hoặc dùng trực tiếp trong lượt thi.",
+            quiz: true
+          }
+        ];
+      default:
+        return [
+          {
+            selectors: ["#home"],
+            title: safe(step.label),
+            desc: "Thực hiện thao tác trên màn hình để hoàn thành."
+          }
+        ];
+    }
+  }
+
+  async function startInteractiveStep(step) {
+    if (!step) return;
+    go(step.route);
+    if (step.key === "shelf") {
+      document.querySelector("#libraryPillarShelfBtn, [data-doc-filter='shelf']")?.click();
+      await new Promise((r) => setTimeout(r, 380));
+    } else if ((step.key === "post" || step.key === "save") && data?.guideId) {
+      await window.openDetail?.(data.guideId);
+      await new Promise((r) => setTimeout(r, 280));
+    } else {
+      await new Promise((r) => setTimeout(r, 260));
+    }
+
+    guideState = {
+      key: step.key,
+      steps: buildWalkthroughForStep(step),
+      index: 0,
+      cleanupFns: []
+    };
+    renderGuideStep(0);
+  }
+
+  const MASCOT_GUIDE = "/public/assets/points/mascot-guide.png";
+  const MASCOT_CAT = "/public/assets/points/mascot-cat.png";
+
+  /**
+   * End-to-end interactive platform tour with cute mascot companions:
+   * Bảng tin -> /submit (Đăng bài & Đề xuất tài liệu) -> Khám phá -> Cộng đồng
+   * -> Thư viện (Kho tài liệu & Thư viện của tôi) -> Phòng tự học -> Đấu trường -> Tài khoản
+   */
+  function buildFullPlatformSteps() {
+    return [
+      {
+        beforeShow: () => go("home"),
+        selectors: ['.nav-link[data-route="home"]', '.mobile-link[data-route="home"]'],
+        title: "Bảng tin",
+        desc: "Nơi xem bài viết nổi bật, hỏi đáp và trao đổi học thuật.",
+        mascot: MASCOT_GUIDE,
+        advanceOnClick: true
+      },
+      {
+        beforeShow: () => {
+          go("submit");
+          window.switchSubmitTab?.("post");
+        },
+        selectors: ["#submitTabPost", "#submitPostForm", "#submit"],
+        title: "Đăng bài",
+        desc: "Soạn câu hỏi hoặc bài thảo luận ngay trên trang /submit.",
+        mascot: MASCOT_GUIDE
+      },
+      {
+        beforeShow: () => {
+          go("submit");
+          window.switchSubmitTab?.("document");
+        },
+        selectors: ["#submitTabDoc", "#documentForm", "#submit"],
+        title: "Đề xuất tài liệu",
+        desc: "Tab này gộp sẵn biểu mẫu đề xuất tài liệu từ Drive cho cả lớp.",
+        mascot: MASCOT_CAT
+      },
+      {
+        beforeShow: () => go("home"),
+        selectors: ['.nav-link[data-route="handbook"]', '.mobile-link[data-route="handbook"]'],
+        title: "Khám phá",
+        desc: "Sổ tay khám phá, nhiệm vụ hằng ngày và chuỗi học tập.",
+        mascot: MASCOT_GUIDE
+      },
+      {
+        beforeShow: () => go("communities"),
+        selectors: ['.nav-link[data-route="communities"]', '.mobile-link[data-route="communities"]'],
+        title: "Cộng đồng",
+        desc: "Tham gia các nhóm học thuật theo chuyên ngành yêu thích.",
+        mascot: MASCOT_GUIDE
+      },
+      {
+        beforeShow: () => {
+          go("documents");
+          document.querySelector("#libraryPillarRepoBtn")?.click();
+        },
+        selectors: ["#libraryPillarRepoBtn", '.nav-link[data-route="documents"]'],
+        title: "Kho tài liệu",
+        desc: "Nguồn học liệu và tài liệu tham khảo chung của cộng đồng.",
+        mascot: MASCOT_GUIDE
+      },
+      {
+        beforeShow: () => {
+          go("documents");
+          document.querySelector("#libraryPillarShelfBtn")?.click();
+        },
+        selectors: ["#libraryPillarShelfBtn"],
+        title: "Thư viện của tôi",
+        desc: "Kệ sách cá nhân 2D lưu tệp PDF riêng tư ngay trên trình duyệt.",
+        mascot: MASCOT_CAT
+      },
+      {
+        beforeShow: () => {
+          go("documents");
+          document.querySelector("#libraryPillarShelfBtn")?.click();
+        },
+        selectors: ["#cozyLibraryApp .cozy-book-item", "#cozyLibraryApp"],
+        title: "Tương tác với sách",
+        desc: "Chạm vào sách để mở vòng tròn chức năng hoặc kéo để sắp xếp.",
+        mascot: MASCOT_CAT
+      },
+      {
+        beforeShow: () => {
+          go("documents");
+          document.querySelector("#libraryPillarShelfBtn")?.click();
+        },
+        selectors: ['#cozyLibraryApp [data-cozy-action="open-add-book"]', "#cozyLibraryApp"],
+        title: "Thêm sách",
+        desc: "Tải PDF để đọc lật trang, ghi chú và kẹp bookmark tùy thích.",
+        mascot: MASCOT_GUIDE
+      },
+      {
+        beforeShow: () => go("study"),
+        selectors: ["#studyStartBtn", "#navStudyDesktop", "#study"],
+        title: "Phòng tự học",
+        desc: "Chạm Bắt đầu để chạy đồng hồ tập trung và giữ chuỗi ngày học.",
+        mascot: MASCOT_CAT
+      },
+      {
+        beforeShow: () => go("arena"),
+        selectors: ["#navArenaDesktop", "#arena"],
+        title: "Đấu trường",
+        desc: "Thi đấu kiến thức NCKH, dùng vật phẩm hỗ trợ và leo hạng.",
+        mascot: MASCOT_GUIDE
+      },
+      {
+        beforeShow: () => go("account"),
+        selectors: ["#navProfileChip", "#viewMyNamecardBtn", "#account"],
+        title: "Tài khoản",
+        desc: "Xem cấp độ, XP, danh hiệu, thành tựu và lịch sử điểm.",
+        mascot: MASCOT_GUIDE
+      },
+      {
+        beforeShow: () => go("account"),
+        selectors: ["#editNamecardBtn", "#account .profile-large", "#account"],
+        title: "Tùy chỉnh thẻ tên",
+        desc: "Thay ảnh đại diện, ảnh bìa và khung danh thiếp của bạn.",
+        mascot: MASCOT_GUIDE
+      }
+    ];
+  }
+
+  function showWelcome(user) {
+    if (window.rsOnboardingTour?.showWelcome) {
+      return window.rsOnboardingTour.showWelcome(user, data?.onboarding);
+    }
+  }
+
+  function startPlatformTour() {
+    if (window.rsOnboardingTour?.startStage) {
+      return window.rsOnboardingTour.startStage(data?.onboarding?.stage || 1);
+    }
+    // Fallback if script not loaded yet
+    document.querySelectorAll("dialog[open]").forEach((d) => {
+      try { d.close(); } catch (e) {}
+    });
+    guideState = {
+      key: "platform",
+      steps: buildFullPlatformSteps(),
+      index: 0,
+      cleanupFns: []
+    };
+    renderGuideStep(0);
+  }
+
   window.rsJourney = {
     update, locked,
     icon,
@@ -661,6 +1164,10 @@
     badge,
     ranks,
     attachLevel,
+    startInteractiveStep,
+    startPlatformTour,
+    showWelcome,
+    stopInteractiveGuide,
     get graceStreak() {
       return data?.grace?.until > Date.now() ? data.grace.streak : 0;
     },

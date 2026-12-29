@@ -271,17 +271,6 @@ dialog.rs-dialog[open] {
 .rs-question p {
   color: var(--rs-green);
 }
-.namecard-frame-layer[data-frame="khoi_nguyen"],
-.mini-card-frame-layer[data-frame="khoi_nguyen"],
-.frame-choice-preview[data-frame-preview="khoi_nguyen"] {
-  background-image: url(./frame.svg);
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-}
-.namecard-frame-layer[data-frame="khoi_nguyen"],
-.mini-card-frame-layer[data-frame="khoi_nguyen"] {
-  inset: -5.4%;
-}
 @media (max-width: 900px) {
   .rs-journey button.rs-strip {
     justify-content: center;
@@ -1051,4 +1040,864 @@ dialog.rs-dialog.rs-simple {
   color:white;-webkit-text-fill-color:white;
   box-shadow:inset 0 0 0 1px #ffffffa8,inset 0 2px 3px #ffffff45,inset 0 -2px 4px #0002;
   text-shadow:0 1px 2px #0006
+}
+
+/* Interactive Spotlight Coachmark Walkthrough (Nhiệm vụ Tân binh) */
+.rs-guide-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 9600;
+  pointer-events: none;
+  font: 500 13.5px/1.45 "Plus Jakarta Sans", system-ui, sans-serif;
+}
+.rs-guide-tour[hidden] {
+  display: none !important;
+}
+.rs-guide-mask {
+  position: fixed;
+  background: rgba(6, 18, 14, 0.7);
+  pointer-events: auto;
+  transition: top 180ms ease, left 180ms ease, width 180ms ease, height 180ms ease;
+}
+.rs-guide-spot {
+  position: fixed;
+  border-radius: 14px;
+  border: 2.5px solid #f3c97e;
+  box-shadow: 0 0 0 4px rgba(243, 201, 126, 0.24), 0 0 22px rgba(243, 201, 126, 0.35);
+  pointer-events: none;
+  transition: left 200ms cubic-bezier(0.22, 1, 0.36, 1), top 200ms cubic-bezier(0.22, 1, 0.36, 1), width 200ms cubic-bezier(0.22, 1, 0.36, 1), height 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rs-guide-bubble {
+  position: fixed;
+  width: min(320px, calc(100vw - 24px));
+  padding: 15px 16px 14px;
+  border-radius: 16px;
+  background: #144d39;
+  color: #faf6ee;
+  border: 1px solid rgba(243, 201, 126, 0.45);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.48);
+  pointer-events: auto;
+  z-index: 9602;
+  transition: left 200ms cubic-bezier(0.22, 1, 0.36, 1), top 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rs-guide-arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: #144d39;
+  transform: translateX(-50%) rotate(45deg);
+}
+.rs-guide-arrow.is-top {
+  top: -6px;
+  border-top: 1px solid rgba(243, 201, 126, 0.45);
+  border-left: 1px solid rgba(243, 201, 126, 0.45);
+}
+.rs-guide-arrow.is-bottom {
+  bottom: -6px;
+  border-bottom: 1px solid rgba(243, 201, 126, 0.45);
+  border-right: 1px solid rgba(243, 201, 126, 0.45);
+}
+.rs-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.rs-guide-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f3c97e;
+  letter-spacing: 0.04em;
+}
+.rs-guide-close {
+  border: none;
+  background: transparent;
+  color: rgba(250, 246, 238, 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.rs-guide-close:hover {
+  color: #fff;
+}
+.rs-guide-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+}
+.rs-guide-desc {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: rgba(250, 246, 238, 0.9);
+}
+.rs-guide-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.rs-guide-q {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f3c97e;
+  margin-bottom: 2px;
+}
+.rs-guide-choice {
+  width: 100%;
+  text-align: left;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #faf6ee;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.rs-guide-choice:hover {
+  background: rgba(243, 201, 126, 0.18);
+  border-color: rgba(243, 201, 126, 0.65);
+}
+.rs-guide-feedback {
+  font-size: 12px;
+  color: #ffd1b8;
+  min-height: 16px;
+}
+.rs-guide-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.rs-guide-btn {
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rs-guide-btn.is-ghost {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #faf6ee;
+}
+.rs-guide-btn.is-ghost:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.rs-guide-btn.is-next {
+  background: #f3c97e;
+  border: 1px solid transparent;
+  color: #1b120b;
+}
+.rs-tour-launch-btn {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #144d39;
+  color: #faf6ee !important;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid rgba(243, 201, 126, 0.45) !important;
+  cursor: pointer;
+}
+.rs-tour-launch-btn:hover {
+  background: #0d6253;
+}
+
+/* Mascot companion sticker on interactive guide bubble */
+.rs-guide-mascot {
+  position: absolute;
+  right: -18px;
+  top: -54px;
+  width: 78px;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+  user-select: none;
+}
+.rs-guide-mascot.is-cat {
+  width: 86px;
+  top: -42px;
+  right: -14px;
+}
+/* When bubble sits BELOW the spotlighted target, dock mascot at bottom-left outside the action buttons! */
+.rs-guide-bubble.is-below .rs-guide-mascot {
+  top: auto;
+  right: auto;
+  left: -22px;
+  bottom: -24px;
+  width: 72px;
+}
+.rs-guide-bubble.is-below .rs-guide-mascot.is-cat {
+  top: auto;
+  right: auto;
+  left: -24px;
+  bottom: -20px;
+  width: 80px;
+}
+.rs-guide-actions {
+  position: relative;
+  z-index: 2;
+}
+
+/* New-account Welcome Modal */
+dialog.rs-welcome-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  margin: auto;
+  overflow: visible;
+  max-width: min(400px, 92vw);
+  width: 100%;
+}
+dialog.rs-welcome-dialog::backdrop {
+  background: rgba(6, 18, 14, 0.72);
+  backdrop-filter: blur(5px);
+}
+.rs-welcome-card {
+  position: relative;
+  padding: 28px 24px 22px;
+  border-radius: 22px;
+  background: #144d39;
+  color: #faf6ee;
+  border: 1px solid rgba(243, 201, 126, 0.45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+  text-align: center;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+.rs-welcome-mascots {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  margin-top: -78px;
+  margin-bottom: 10px;
+}
+.rs-welcome-girl {
+  width: 118px;
+  height: auto;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.36));
+}
+.rs-welcome-cat {
+  width: 96px;
+  height: auto;
+  margin-bottom: 2px;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.32));
+}
+.rs-welcome-card h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+}
+.rs-welcome-card p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(250, 246, 238, 0.9);
+}
+.rs-welcome-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.rs-welcome-btn {
+  min-height: 40px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rs-welcome-btn.is-ghost {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #faf6ee;
+}
+.rs-welcome-btn.is-primary {
+  background: #f3c97e;
+  border: 1px solid transparent;
+  color: #1b120b;
+}
+
+/* ==================== 10-STAGE ONBOARDING, ARENA DEMO & RED X10 CHEST ==================== */
+.rs-welcome-choice-card {
+  max-width: 560px;
+  padding: 28px 24px 24px;
+}
+.rs-welcome-choice-card h2 {
+  color: #ffffff;
+}
+.rs-welcome-choice-card p {
+  color: #d8ece2;
+}
+.rs-welcome-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+@media (max-width: 520px) {
+  .rs-welcome-choices {
+    grid-template-columns: 1fr;
+  }
+}
+.rs-choice-card {
+  appearance: none;
+  border: 1.5px solid #dbe4df;
+  background: #f9fbfa;
+  border-radius: 16px;
+  padding: 16px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.rs-choice-card:hover {
+  transform: translateY(-2px);
+  border-color: #194a3a;
+  box-shadow: 0 10px 24px rgba(25, 74, 58, 0.14);
+}
+.rs-choice-card.is-rookie {
+  border-color: #194a3a;
+  background: linear-gradient(180deg, #f1f8f4 0%, #ffffff 100%);
+}
+.rs-choice-card img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.12));
+}
+.rs-choice-card strong {
+  font-size: 1rem;
+  color: #152b22;
+}
+.rs-choice-card span {
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: #4f635a;
+}
+
+.rs-onboard-banner,
+.rs-arena-demo,
+.rs-red-chest {
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: min(94vw, 520px);
+  width: 100%;
+  border-radius: 20px;
+  overflow: visible;
+}
+.rs-onboard-banner::backdrop,
+.rs-arena-demo::backdrop,
+.rs-red-chest::backdrop {
+  background: rgba(12, 24, 19, 0.62);
+  backdrop-filter: blur(4px);
+}
+.rs-ob-banner-card,
+.rs-ad-card,
+.rs-rc-card {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 24px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  text-align: center;
+  color: #162922;
+}
+.rs-ob-banner-mascot {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  margin: -6px auto 6px;
+  display: block;
+}
+.rs-ob-banner-kicker {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #194a3a;
+}
+.rs-ob-banner-card h2 {
+  margin: 4px 0 8px;
+  font-size: 1.9rem;
+}
+.rs-ob-unlock {
+  display: inline-block;
+  background: #eaf5ee;
+  color: #145338;
+  border: 1px solid #b8dfc6;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  margin-bottom: 10px;
+}
+
+.rs-ad-card {
+  text-align: left;
+}
+.rs-ad-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.rs-ad-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.88rem;
+  background: #eef4f1;
+  color: #194a3a;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.rs-ad-mascot-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f3f9f5;
+  border: 1px solid #d1e6d8;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  font-size: 0.84rem;
+  color: #1d4232;
+}
+.rs-ad-mascot-tip img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.rs-ad-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.rs-ad-items button {
+  border: 1px solid #cbd5cf;
+  background: #fff;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rs-ad-items button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.rs-ad-hint {
+  background: #fff8e6;
+  border: 1px solid #f0d28b;
+  color: #7a4f06;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  margin-bottom: 10px;
+}
+.rs-ad-opts {
+  display: grid;
+  gap: 8px;
+}
+.rs-ad-opts button {
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid #d6dfd9;
+  background: #f9fbfa;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 0.92rem;
+}
+.rs-ad-opts button.is-correct {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
+  font-weight: 600;
+}
+.rs-ad-opts button.is-wrong {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #7f1d1d;
+}
+.rs-ad-opts button.is-elim {
+  text-decoration: line-through;
+  opacity: 0.4;
+}
+.rs-ad-sub {
+  font-size: 0.85rem;
+  color: #5b6d65;
+  margin-top: -4px;
+}
+.rs-ad-score {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #194a3a;
+  margin: 12px 0;
+}
+.rs-ad-score span {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #b45309;
+}
+.rs-ad-lb {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.rs-ad-lb-row {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f4f7f5;
+  font-size: 0.9rem;
+}
+.rs-ad-lb-row.is-me {
+  background: linear-gradient(90deg, #fef3c7 0%, #dcfce7 100%);
+  border: 1px solid #f59e0b;
+  font-weight: 700;
+}
+
+.rs-rc-card.is-red-burst {
+  background: linear-gradient(180deg, #fff5f5 0%, #ffffff 38%);
+  border: 2px solid #dc2626;
+}
+.rs-guide-badge.is-red {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.rs-rc-open-btn {
+  margin-top: 14px;
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 12px 28px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(220, 38, 38, 0.3);
+}
+.rs-rc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.rs-rc-item {
+  padding: 10px 8px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+}
+.rs-rc-item.is-rare {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e40af;
+}
+.rs-rc-item.is-epic {
+  background: #faf5ff;
+  border-color: #d8b4fe;
+  color: #6b21a8;
+}
+.rs-rc-item.is-mythic {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+.rs-rc-thanks {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: #3f554b;
+  margin: 8px 0 14px;
+}
+
+/* Top-layer popover reset so guide bubble stays above open <dialog> modals */
+.rs-onboard-tour[popover] {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none;
+}
+.rs-onboard-tour[popover]:not(:popover-open) {
+  display: none;
+}
+
+.rs-guide-bubble.is-intro-docked {
+  width: min(350px, calc(100vw - 32px));
+  box-shadow: 0 18px 44px rgba(6, 24, 18, 0.34), 0 0 0 1px rgba(243, 201, 126, 0.5);
+}
+
+/* Real Arena look & feel for Stage 9 unranked demo */
+.rs-arena-demo {
+  max-width: min(96vw, 920px);
+  width: 100%;
+}
+.rs-arena-real-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: min(84vh, 620px);
+  background: radial-gradient(circle at top right, #163d31 0%, #0b1f19 52%, #071410 100%);
+  color: #f4f7f5;
+  border: 1px solid rgba(243, 201, 126, 0.35);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+}
+.rs-ad-real-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.rs-ad-progress {
+  font-size: 0.9rem;
+  color: #d7e7df;
+}
+.rs-ad-real-stage {
+  flex: 1;
+  padding: 24px 26px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rs-ad-mascot-tip.is-dark {
+  background: rgba(243, 201, 126, 0.12);
+  border-color: rgba(243, 201, 126, 0.35);
+  color: #f8e5bb;
+}
+.rs-ad-real-q {
+  margin: 4px 0 0;
+  font-size: 1.32rem;
+  line-height: 1.45;
+  color: #ffffff;
+}
+.rs-ad-real-hint {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.rs-ad-real-opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+@media (max-width: 640px) {
+  .rs-ad-real-opts {
+    grid-template-columns: 1fr;
+  }
+}
+.rs-ad-real-opts .quiz-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f7f5;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.rs-ad-real-opts .quiz-option-btn:hover:not(:disabled) {
+  border-color: #f3c97e;
+  background: rgba(243, 201, 126, 0.14);
+}
+.rs-ad-real-opts .quiz-option-btn.is-correct {
+  background: rgba(22, 163, 74, 0.28);
+  border-color: #4ade80;
+  color: #dcfce7;
+}
+.rs-ad-real-opts .quiz-option-btn.is-wrong {
+  background: rgba(220, 38, 38, 0.28);
+  border-color: #f87171;
+}
+.rs-ad-real-opts .quiz-option-btn.is-elim {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.rs-ad-real-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: rgba(0, 0, 0, 0.28);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-wrap: wrap;
+}
+.rs-ad-items-dock {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rs-ad-item-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(243, 201, 126, 0.45);
+  background: rgba(243, 201, 126, 0.14);
+  color: #fce9bf;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rs-ad-item-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.rs-ad-mini-score {
+  font-weight: 700;
+  color: #f3c97e;
+  font-size: 0.88rem;
+}
+.rs-ad-summary-body {
+  padding: 28px 26px;
+  text-align: center;
+}
+.rs-ad-summary-body h2 {
+  color: #ffffff;
+  margin: 0 0 6px;
+}
+.rs-ad-summary-body .rs-ad-sub {
+  color: #b7cdc2;
+}
+.rs-ad-summary-body .rs-ad-score {
+  color: #f3c97e;
+}
+.rs-ad-summary-body .rs-ad-lb-row {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f7f5;
+}
+.rs-ad-summary-body .rs-ad-lb-row.is-me {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.32), rgba(22, 163, 74, 0.28));
+  border-color: #f3c97e;
+  color: #ffffff;
+}
+
+/* Fullscreen real Arena quiz-arena-modal overrides for seamless Stage 9 practice */
+.rs-arena-real-dialog[open] {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  display: flex;
+}
+.rs-arena-real-dialog .quiz-arena-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.rs-ad-mascot-inline {
+  margin-bottom: 12px;
+}
+.rs-ad-item-btn.is-light {
+  background: #f0f6f2;
+  color: #164433;
+  border-color: #b7d2c2;
+}
+.rs-ad-item-btn.is-light:disabled {
+  opacity: 0.4;
+}
+.rs-ad-real-summary {
+  max-width: 520px;
+  margin: 0 auto;
+  text-align: center;
+}
+.rs-ad-real-summary .rs-ad-score {
+  color: #164433;
+  margin: 8px 0 16px;
+}
+.rs-ad-real-summary .rs-ad-lb-row {
+  background: #f3f7f4;
+  color: #162922;
+}
+.rs-ad-real-summary .rs-ad-lb-row.is-me {
+  background: linear-gradient(90deg, #fef3c7 0%, #dcfce7 100%);
+  border: 1px solid #f59e0b;
+  color: #14532d;
+}
+
+.rs-ad-item-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(243, 201, 126, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.rs-ad-item-icon:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #f3c97e;
+  background: rgba(243, 201, 126, 0.18);
+}
+.rs-ad-item-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.rs-ad-item-icon .arena-item-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  font-size: 10px;
+  font-weight: 800;
+  background: #f3c97e;
+  color: #102a20;
+  border-radius: 999px;
+  padding: 1px 5px;
+  line-height: 1.2;
 }

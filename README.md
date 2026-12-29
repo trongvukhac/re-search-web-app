@@ -31,4 +31,12 @@ Tài khoản tự đăng ký qua giao diện mặc định là Sinh viên. Dữ 
 npm run check
 ```
 
+## Kiểm tra lưu ảnh trên R2
+
+Đặt `RESEARCH_UPLOAD_ORIGIN` thành origin HTTPS của Worker và cung cấp
+`RESEARCH_UPLOAD_TOKEN` trùng secret trên Worker. Khởi động app với
+`RESEARCH_DB_DIR` trỏ tới thư mục thử nghiệm. Với cấu hình này, bìa Namecard
+và ảnh Polaroid mới được lưu trên R2. Giữ SQLite và thư mục ảnh cũ trong
+quá trình chuyển dữ liệu để các đường dẫn hiện có vẫn đọc được.
+
 Đây là máy chủ cục bộ cho giai đoạn phát triển. Trước khi triển khai công khai cần bổ sung HTTPS, email xác thực/đặt lại mật khẩu, giới hạn tần suất ở tầng hạ tầng, sao lưu cơ sở dữ liệu và quy trình quản lý tài khoản Admin.

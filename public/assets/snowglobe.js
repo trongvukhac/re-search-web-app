@@ -195,5 +195,31 @@ window.rsSnowGlobe = (() => {
   function tilt(dy){
     pitch=Math.max(.035,Math.min(1.56,pitch+dy*.008));
   }
-  return {begin,render,tilt,startDrag,drag};
+  let keepsakeLoaded = false;
+  // The shelf uses the event camera, glass, tree and ornaments without the landscape.
+  const shelfState = {projected:[], hitBoxes:[], starRotation:0};
+  function keepsake(canvas, degrees) {
+    if (!window.THREE || !window.createWinterScene || engine === null) return false;
+    if (!keepsakeLoaded) {
+      keepsakeLoaded = true;
+      if (typeof window.fetchChristmasTreeData === "function") {
+        Promise.resolve(window.fetchChristmasTreeData(false)).catch(() => {});
+      }
+    }
+    if (!christmasTreeState.baseItems.length) buildChristmasTreeGeometry(false);
+    const ctx = canvas.getContext("2d");
+    const rot = degrees*Math.PI/180;
+    if (!engine) engine = window.createWinterScene(window.THREE,flakes,logo);
+    shelfState.hitBoxes.length = 0;
+    ctx.save();
+    try {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.scale(canvas.width/484,canvas.height/498);
+      ctx.translate(16,-32);
+
+      engine(ctx,452,572,rot,.32,0,shelfState,christmasTreeState.items);
+    } finally { ctx.restore(); }
+    return true;
+  }
+  return {begin,render,tilt,startDrag,drag,keepsake};
 })();

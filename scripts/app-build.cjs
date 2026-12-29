@@ -5,9 +5,9 @@ const { join } = require("node:path");
 const root = join(__dirname, "..");
 
 function computeAppBuildId(trial = false) {
-  const files = ["index.html", "app.js", "styles.css", "namecard-grid.js","public/assets/titles/ui.js","public/assets/titles/art.js"];
+  const files = ["index.html", "app.js", "styles.css", "namecard-grid.js","public/assets/rose-member.js","public/assets/titles/ui.js","public/assets/titles/art.js"];
   if (trial) {
-    files.push("sw.js", "handbook_ui.js", "handbook.css", "book-reader.js", "public/assets/points/journey.js", "public/assets/points/journey.css");
+    files.push("sw.js", "handbook_ui.js", "handbook.css", "public/assets/bookshelf/cozy-art.js", "book-reader.js", "public/assets/points/journey.js", "public/assets/points/journey.css", "public/assets/points/onboarding-tour.js", "public/assets/games/arcade-core.js","public/assets/games/arcade.js","public/assets/games/brain-core.js", "public/assets/games/brain-games.js", "public/assets/games/brain-games.css");
   }
   const hash = createHash("md5");
   for (const file of files) {

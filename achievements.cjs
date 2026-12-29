@@ -4,7 +4,7 @@ const handbook = require('./handbook_system.js')
 const byId = new Map(catalog.map(t=>[t.id,t]))
 
 const closedBoards=new WeakMap()
-const xpByGrade={'Thường':25,'Phổ thông':50,'Hiếm':100,'Siêu hiếm':200,'Cực phẩm':500}
+const xpByGrade={'Thông thường':25,'Đặc biệt':50,'Hiếm':100,'Cao cấp':200,'Cực phẩm':500}
 function grant(db,uid,t,k,backfill=false){
  const xp=xpByGrade[t.rarities[k-1]]
  const source='achievement:'+t.id+':'+k
@@ -80,7 +80,7 @@ function owned(db,uid){
  .filter(x=>byId.has(x.title)).map(({title:id,level})=>({id,level,label:byId.get(id).name}))
 }
 function snapshot(db,uid,layout,track='main'){
- const m=Array(91).fill(0)
+ const m=Array(catalog.length+1).fill(0)
  const all=sql=>db.prepare(sql).all({u:uid})
  const one=sql=>Object.values(all(sql)[0]||{})[0]||0
  const count=(table,where='1',what='*')=>one('SELECT count('+what+') FROM '+table+' WHERE user_id=:u AND '+where)
@@ -131,6 +131,13 @@ function snapshot(db,uid,layout,track='main'){
  m[41]=one("SELECT sum(points) FROM contribution_events WHERE user_id=:u")
  m[45]=count('christmas_tree_ornaments');m[46]=count('christmas_tree_ornaments',"slot_kind='card'");m[47]=count('christmas_tree_ornaments',"slot_kind='polaroid'")
  m[48]=one('SELECT count(distinct from_user_id) FROM christmas_tree_likes l JOIN christmas_tree_ornaments o ON ornament_id=o.id WHERE o.user_id=:u AND from_user_id!=:u')
+ m[91]=one(`SELECT COUNT(*) FROM (
+   SELECT reward_key FROM user_banner_redemptions WHERE user_id=:u AND banner_key GLOB 'rot_luu_thuy_lap_lanh_*' AND reward_key IN ('avatar','frame','cover','study_bg')
+   UNION SELECT CASE WHEN item_id='avatar_luu_thuy' THEN 'avatar' ELSE item_type END FROM user_limited_items
+    WHERE user_id=:u AND ((item_id='luu_thuy_lap_lanh' AND item_type IN ('frame','cover')) OR (item_id='avatar_luu_thuy' AND item_type='frame'))
+    AND (expires_at IS NULL OR expires_at LIKE '2099-%')
+   UNION SELECT 'study_bg' FROM user_study_backgrounds WHERE user_id=:u AND bg_key='luu_thuy_lap_lanh' AND (expires_at IS NULL OR expires_at LIKE '2099-%')
+ )`)
  m[49]=count('user_banner_redemptions',"banner_key GLOB 'cycle_1_*'",'distinct reward_key')
  m[50]=count('user_limited_items',"item_id='chinh_phuc_bau_troi' AND "+permanent)+count('user_study_backgrounds',"bg_key='sky_observatory' AND "+permanent)
  const days=new Map(),night=new Set(),morning=new Set()

@@ -13,6 +13,7 @@ for (const file of [
   "app-version.cjs",
   "auth-secrets.cjs",
   "upload-storage.cjs",
+  "cover-guard.cjs",
   "scripts/app-build.cjs",
   "handbook_system.js",
   "progression.cjs",
@@ -27,6 +28,7 @@ for (const file of [
 fs.cpSync(path.join(__dirname, "../public/assets/points"), path.join(dir, "public/assets/points"), {
   recursive: true,
 });
+fs.cpSync(path.join(__dirname,"../public/assets/games"),path.join(dir,"public/assets/games"),{recursive:true});
 fs.mkdirSync(path.join(dir,"public/assets/titles"),{recursive:true});
 for(const file of ["art.js","ui.js"]) fs.copyFileSync(path.join(__dirname,"../public/assets/titles",file),path.join(dir,"public/assets/titles",file));
 if (!process.argv.includes("--control")) process.argv.push("--trial");
@@ -93,7 +95,8 @@ async function main() {
     await api("/api/competition/as1-recap");
     const endpoint = '/api/me/achievements';
     const ach = () => api(endpoint);
-    assert.equal((await ach()).items.length,90);
+    assert.equal((await ach()).items.length,91);
+    assert.equal((await ach()).items.find(t=>t.id==='DH91').level,0);
     await api(endpoint,{title:'DH01'},403,'PATCH');
     csrf=profile.csrfToken;
     await api(endpoint,{title:'DH01'},403,'PATCH');
@@ -135,7 +138,7 @@ async function main() {
     assert.equal(books[10].value,3);
     assert.equal(books[11].value,1);
     for(const table of ['reading_ticks','achievement_levels','achievement_reads'])db.prepare('DELETE FROM '+table+' WHERE user_id=?').run(id);
-    console.log('90 titles, thresholds, unlocks, permissions, Namecard, spread reading OK');
+    console.log('91 titles, thresholds, unlocks, permissions, Namecard, spread reading OK');
     assert.equal((await state()).locked,true);
     db.exec("DELETE FROM kv_store WHERE key IN ('progression_rollout_v1','progression_grace_v1')");
     db.prepare("INSERT OR IGNORE INTO user_streak_shields(user_id,shields) VALUES(?,0)").run(id);
@@ -489,11 +492,11 @@ async function main() {
     const initial = wallet();
     const setEnergy = db.prepare("UPDATE daily_energy_logs SET total_energy=? WHERE user_id=? AND date_key=?");
     setEnergy.run(15,uid,progress.day());
-    assert.equal(runTask("light_streak",0).keysAwardedNow,1);
+    assert.equal(runTask("light_streak",0).keysAwardedNow,2);
     assert.equal(wallet(),initial+1);
     assert.equal(runTask("light_streak",0).alreadyCompleted,true);
     setEnergy.run(35,uid,progress.day());
-    assert.equal(runTask("active_60m",1).keysAwardedNow,2);
+    assert.equal(runTask("active_60m",1).keysAwardedNow,3);
     assert.equal(wallet(),initial+3);
     runTask("arena_play",11);
     assert.equal(wallet(),initial+3);
@@ -644,12 +647,14 @@ async function main() {
     )
     .get(uid).reference_id;
   const balance = p().rp;
+  const weekBeforeReversal = p().weekRP;
   progress.contribution(db, uid, "post_hidden", -3, "post", postRef, "Ẩn");
   assert.equal(p().rp, balance - 30);
   assert.equal(p().today, 15);
   progress.contribution(db, uid, "post_restored", 3, "post", postRef, "Hoàn");
   assert.equal(p().rp, balance);
   assert.equal(p().today, 15);
+  assert.equal(p().weekRP,weekBeforeReversal);
   const apLog = await ledger("ap");
   assert.ok(apLog.rows.some((r) => r.amount === -3));
   assert.equal(
@@ -658,6 +663,21 @@ async function main() {
   );
 
   for (let i = 0; i < 26; i++) progress.credit(db, uid, "entry" + i, "Page", 0, 1);
+  db.exec("SAVEPOINT weekly_rp");
+  try {
+    const before = p();
+    progress.credit(db, uid, "test:weekly-full", "Đạt giới hạn tuần", 0, before.weekRPCap);
+    const full = p();
+    assert.equal(full.weekRP, before.weekRPCap);
+    progress.debit(db, uid, "shop:weekly-spend", "Mua vật phẩm", 0, 20);
+    assert.equal(p().weekRP, full.weekRP);
+    assert.equal(p().rp, full.rp - 20);
+    progress.credit(db, uid, "test:weekly-extra", "Thưởng sau khi mua", 0, 20);
+    assert.equal(p().weekRP, full.weekRP);
+    assert.equal(p().rp, full.rp - 20);
+  } finally {
+    db.exec("ROLLBACK TO weekly_rp; RELEASE weekly_rp");
+  }
   const page = await ledger("rp");
   assert.equal(page.rows.length, 20);
   assert.ok(page.before > 0);
@@ -673,6 +693,51 @@ async function main() {
   );
   assert.equal(p().rp, saved);
   assert.equal(progress.has(db, uid, "failed"), false);
+  const priorLayout = db.prepare("SELECT namecard_layout FROM users WHERE id=?").get(uid).namecard_layout;
+  try {
+    [0, 17, 58, 33].forEach((pet,i) => db.prepare(
+      "INSERT INTO companion_draws(user_id,turn,pet,day,ticket) VALUES(?,?,?,?,?)"
+    ).run(uid, -100-i, pet, progress.day(), "test:pet-tray"));
+    const saveTray = (petIds, status, slot = 4) => {
+      const tiles = Array(12).fill(null);
+      tiles[slot] = {key:"pets"};
+      return api("/api/me/profile",{namecardLayout:{title:"auto",tiles,petIds}},status,"PATCH");
+    };
+    await saveTray([],400);
+    await saveTray([0,0],400);
+    await saveTray([0,17,58,33],400);
+    await saveTray([59],403);
+    await saveTray([0],400,3);
+    await saveTray([58,0,17],200);
+    const tray = (await api("/api/users/"+uid+"/namecard")).showcase;
+    assert.deepEqual(tray.pets.map(p=>p.id),[58,0,17]);
+    assert.equal(tray.tiles[4].key,"pets");
+    assert.equal(tray.tiles[5],null);
+  } finally {
+    db.prepare("DELETE FROM companion_draws WHERE user_id=? AND ticket='test:pet-tray'").run(uid);
+    db.prepare("UPDATE users SET namecard_layout=? WHERE id=?").run(priorLayout,uid);
+  }
+  // Water ring has its own entitlement; the namecard frame cannot grant it.
+  if (handbook.getActiveRotatingChestBanner().themeKey === "water") {
+    const equipRing = status => api("/api/me/profile",{avatarFrame:"avatar_luu_thuy"},status,"PATCH");
+    const redeem = (rewardKey,status=200) => api("/api/handbook/exchange/redeem",{pool:"rotating",rewardKey},status);
+    const title = async () => (await api("/api/me/achievements")).items.find(t=>t.id==="DH91");
+    db.prepare("INSERT INTO user_inventory(user_id,item_key,category,rarity,quantity) VALUES(?,'ngoc_luu_thuy','cuc_pham','mythic',4)").run(uid);
+    for(const key of ["frame","cover","study_bg"])await redeem(key);
+    await equipRing(403);
+    assert.equal((await title()).level,0);
+    const water=await redeem("avatar");
+    assert.equal(water.rotatingChest.banner.tokenCount,0);
+    await redeem("avatar",400);
+    await equipRing(403);
+    const waterInv = water.inventory.find(it => it.itemKey === "trial_decor" && it.meta?.itemId === "avatar_luu_thuy");
+    assert.ok(waterInv);
+    await api("/api/handbook/inventory/use", { inventoryId: waterInv.id });
+    await equipRing(200);
+    assert.equal((await api("/api/session")).user.avatarFrame,"avatar_luu_thuy");
+    assert.equal((await title()).level,1);
+    await api("/api/me/achievements",{title:"DH91"},200,"PATCH");
+  }
   cookie = "";
   csrf = "";
   await api("/api/trial/start", {}, 201);
@@ -911,6 +976,298 @@ async function main() {
     require("../scripts/trial-preview.cjs")(samples, out);
     console.log(out);
   }
+  {
+    const shop="/api/handbook/membership";
+    const equipRose = status => api("/api/me/profile",{namecardFrame:"rose_member"},status,"PATCH");
+    await equipRose(403);
+    const open=async()=> (await api(shop+"/order",{},201)).order;
+    const approve=async order=>(await api(shop+"/admin/orders/"+order.id+"/review",{decision:"approve"})).membership;
+    const role=db.prepare("select role from users where id=?").get(uid).role;
+    db.prepare("update users set role='admin' where id=?").run(uid);
+    const before=p();
+    const first=await open();
+    assert.equal(first.amountVnd,59000);
+    const day1=await approve(first);
+    assert.equal(day1.redRp,405);
+    assert.equal(day1.daysRemaining,30);
+    await equipRose(200);
+    assert.equal((await api("/api/session")).user.namecardFrame,"rose_member");
+    assert.equal((await api(shop)).membership.lastAutoClaim,null);
+    db.prepare("update user_memberships set last_claim_date=date(last_claim_date,'-42 days') where user_id=?").run(uid);
+    const expired=(await api(shop)).membership;
+    assert.equal(expired.redRp,2000);
+    assert.equal(expired.lastAutoClaim.days,29);
+    assert.equal(expired.daysRemaining,0);
+    await equipRose(403);
+    assert.equal((await api("/api/session")).user.namecardFrame,"none");
+    assert.equal(p().xp-before.xp,3000);
+    const gold=p().rp;
+    await api(shop+"/convert",{amount:2000});
+    assert.equal(p().rp-gold,2000);
+    await api(shop+"/convert",{amount:1},400);
+    for(let i=1;i<=6;i++){
+      const m=await approve(await open());
+      assert.equal(m.daysRemaining,30*i);
+      assert.equal(m.redRp,i*350+55);
+    }
+    await api(shop+"/order",{},400);
+    const collection="/api/handbook/collection";
+    await api(collection+"/admin/grant-tickets",{count:15,limited:false});
+    const c=(await state()).collection;
+    assert.equal(c.offers.filter(o=>o.category==="studio").length,6);
+    const equipStudio=(body,status=200)=>api("/api/me/profile",body,status,"PATCH");
+    const ring={key:"studio_fern_ring",qty:1};
+    const balance=p().rp;
+    await equipStudio({avatarFrame:"studio_fern"},403);
+    await api(collection,{action:"buy_cart",items:[ring,ring]},400);
+    const activateShopDecor = async (res, offerKey) => {
+      const invItem = (res.inventory || []).find(it => it.itemKey === "shop_decor" && it.meta?.offerKey === offerKey);
+      assert.ok(invItem);
+      await api("/api/handbook/inventory/use", { inventoryId: invItem.id });
+    };
+    const ringBuy = await api(collection,{action:"buy_cart",items:[ring]});
+    await api(collection,{action:"buy",key:ring.key},400);
+    await equipStudio({avatarFrame:"studio_fern"},403);
+    await activateShopDecor(ringBuy, ring.key);
+    await equipStudio({avatarFrame:"studio_fern"});
+    await equipStudio({coverImage:"studio_fern"},403);
+    const coverBuy = await api(collection,{action:"buy",key:"studio_moon_cover"});
+    await activateShopDecor(coverBuy, "studio_moon_cover");
+    await equipStudio({avatarFrame:"studio_moon"},403);
+    const studioUser=(await equipStudio({coverImage:"studio_moon"})).user;
+    assert.equal(studioUser.coverImage,"studio_moon");
+    assert.equal(studioUser.avatarFrame,"studio_fern");
+    assert.equal(balance-p().rp,450+699);
+    assert.equal(c.offers.filter(o=>o.category==="wallpaper" && o.price===499).length,7);
+    const wpBuy = await api(collection,{action:"buy_cart",items:[{key:"wallpaper_zen",qty:1}]});
+    await api(collection,{action:"buy",key:"wallpaper_zen"},400);
+    await activateShopDecor(wpBuy, "wallpaper_zen");
+    assert.equal(balance-p().rp,450+699+499);
+    assert.ok((await api("/api/session")).user.limitedItems.shopWallpapers.includes("zen"));
+    await equipStudio({avatarFrame:"thao_nguyen_ky_bi"},400);
+    await equipStudio({coverImage:"khoi_nguyen"},400);
+    // Purchases use savings from earlier weeks, not artificially replenished weekly allowance.
+    const earnedThisWeek = p().weekRP;
+    for (let weeks = 1; weeks <= 5; weeks++) {
+      db.prepare("INSERT INTO reward_log(user_id,source,label,day,xp,rp,bonus_xp,bonus_rp) VALUES(?,?,?,date(?,?),0,800,0,0)")
+        .run(uid,"test:voucher:"+weeks,"RP tích lũy",progress.day(),"-"+(weeks*7)+" days");
+    }
+    assert.equal(p().weekRP, earnedThisWeek);
+    const buyDiscount=(discount,qty,status=200)=>api(collection,{action:"buy_cart",items:[{key:"bm_vintage_gold",qty}],voucher:"voucher_"+discount},status);
+    await buyDiscount(999,1,400);
+    for (const [discount,qty] of [[20,1],[50,3],[100,6],[500,40]]) {
+      const key="voucher_"+discount;
+      const tools=handbook.trialTools(db,uid);
+      tools.item(key);
+      const nearest=db.prepare("SELECT id,expires_at FROM user_inventory WHERE user_id=? AND item_key=? ORDER BY id DESC LIMIT 1").get(uid,key);
+      assert.ok(Math.abs(Date.parse(nearest.expires_at)-Date.now()-14*86400000)<5000);
+      db.prepare("UPDATE user_inventory SET expires_at=? WHERE id=?").run(new Date(Date.now()-1000).toISOString(),nearest.id);
+      await buyDiscount(discount,qty,400);
+      tools.item(key);
+      const start=p().rp;
+      for (const key of ["__ex_key","__ex_ticket","__ex_limited"]) {
+        await api(collection,{action:"buy_cart",items:[{key,qty:40},{key:"bm_classic",qty:1}],voucher:"voucher_"+discount},400);
+      }
+      if(qty>1)await buyDiscount(discount,qty-1,400);
+      await buyDiscount(discount,qty);
+      assert.equal(start-p().rp,qty*50-discount);
+      await buyDiscount(discount,qty,400);
+    }
+    const tools=handbook.trialTools(db,uid);
+    tools.item("voucher_20");
+    tools.item("voucher_20");
+    const soon = new Date(Date.now()+3600000).toISOString();
+    db.prepare("UPDATE user_inventory SET expires_at=? WHERE id=(SELECT max(id) FROM user_inventory WHERE user_id=? AND item_key='voucher_20')").run(soon,uid);
+    const mixedStart=p().rp;
+    const mixed=await api(collection,{action:"buy_cart",items:[{key:"bm_vintage_gold",qty:1},{key:"__ex_key",qty:1}],voucher:"voucher_20"});
+    assert.equal(mixedStart-p().rp,80);
+    assert.equal(p().weekRP, earnedThisWeek);
+    const left=mixed.inventory.find(i=>i.itemKey==="voucher_20");
+    assert.equal(left.quantity,1);
+    assert.ok(left.expiresAt>soon);
+    const sale = c.dailySale;
+    assert.equal(new Set(sale.items.map(o=>o.key)).size, 3);
+    assert.equal(new Date(sale.resetsAt).toISOString().slice(11), "17:00:00.000Z");
+    for (const offer of sale.items) {
+      assert.ok(offer.percent > 0 && offer.percent <= (offer.originalPrice >= 1000 ? 15 : 80));
+      assert.equal(offer.price % 10, 9);
+      assert.equal(offer.percent, Math.round(1000*(offer.originalPrice-offer.price)/offer.originalPrice)/10);
+      assert.ok(offer.price >= offer.originalPrice * (offer.originalPrice >= 1000 ? .85 : .2));
+      assert.ok(offer.price < offer.originalPrice);
+    }
+    assert.deepEqual((await state()).collection.dailySale.items.map(o=>o.saleKey), sale.items.map(o=>o.saleKey));
+    // A controlled shelf exercises the same SKU at both prices and the savepoint on rejection.
+    const deals = ["bm_classic","bm_wave","bm_moon"].map((key,i)=>({key,percent:[70,10,5][i],saleKey:"sale_test"+i,sold:false}));
+    db.prepare("UPDATE personal_shop_sales SET deals=? WHERE user_id=?").run(JSON.stringify(deals),uid);
+    const discounted = {key:deals[0].saleKey,qty:1};
+    await api(collection,{action:"buy_cart",items:[discounted,discounted]},400);
+    await api(collection,{action:"buy_cart",items:[{...discounted,qty:2}]},400);
+    await api(collection,{action:"buy_cart",items:[discounted],voucher:"voucher_20"},400);
+    const beforeDeals=p().rp;
+    const paid=await api(collection,{action:"buy_cart",items:[discounted,{key:"bm_classic",qty:1}]});
+    assert.equal(beforeDeals-p().rp,39);
+    assert.equal(paid.collection.dailySale.items[0].sold,true);
+    assert.equal(paid.collection.offers.find(o=>o.key==="bm_classic").price,30);
+    await api(collection,{action:"buy",key:discounted.key},400);
+    await api(collection,{action:"buy",key:"bm_classic"});
+    assert.equal(beforeDeals-p().rp,69);
+    db.prepare("UPDATE personal_shop_sales SET day='2000-01-01' WHERE user_id=?").run(uid);
+    const fresh=(await state()).collection.dailySale;
+    assert.equal(fresh.items.filter(o=>!o.sold).length,3);
+    await api(collection,{action:"buy",key:deals[1].saleKey},400);
+    const draw={action:"draw",count:1,turn:c.turn};
+    const result=await api(collection,draw);
+    assert.equal(result.collection.tickets,c.tickets-1);
+    await api(collection,draw,400);
+    const pet=result.results[0];
+    const claim=result.inventory.find(it=>it.itemKey==="pet_claim" && it.meta.pet===pet);
+    assert.ok(claim);
+    await api(collection,{action:"equip",pet},400);
+    await api("/api/handbook/inventory/use",{inventoryId:claim.id});
+    await api("/api/handbook/inventory/use",{inventoryId:claim.id},404);
+    assert.equal((await api(collection,{action:"equip",pet})).collection.active,pet);
+    await api(collection,{action:"equip",pet:(pet+1)%15},400);
+    if(result.collection.tickets>=10){
+      const ten=await api(collection,{action:"draw",turn:c.turn+1,count:10});
+      assert.equal(ten.results.length,10);
+      assert.equal(ten.collection.tickets,c.tickets-11);
+    }
+    let current=(await state()).collection;
+    const hadInitialLimited=current.limitedTickets>0;
+    if(hadInitialLimited){
+      await api(collection,{action:"draw",series:3,season:current.season.start,count:1,turn:current.turn});
+      current=(await state()).collection;
+    }
+    assert.equal(current.pets.length,60);
+    const seasonal={action:"draw",series:3,season:current.season.start,count:1,turn:current.turn};
+    await api(collection,seasonal,400);
+    await api(collection,{...seasonal,series:4},400);
+    const wallet=p().rp;
+    const bought=(await api(collection,{action:"buy_limited",qty:1})).collection;
+    assert.equal(wallet-p().rp,bought.blindTicketRpPrice);
+    assert.equal(bought.limitedTickets,1);
+    assert.equal(bought.tickets,current.tickets);
+    await api(collection,{...seasonal,season:"2000-01-01"},400);
+    const goat=await api(collection,seasonal);
+    assert.equal(goat.collection.limitedTickets,0);
+    assert.equal(goat.collection.pity,current.pity);
+    assert.equal(goat.collection.tickets,current.tickets);
+    assert.ok(goat.results[0]>=45&&goat.results[0]<60);
+    const more=await api(collection+"/admin/grant-tickets",{count:10,limited:true});
+    const batch=await api(collection,{...seasonal,count:10,turn:more.collection.turn});
+    assert.equal(batch.collection.limitedTickets,0);
+    assert.equal(batch.collection.tickets,current.tickets);
+    assert.ok(batch.results.every(id=>id>=45&&id<60));
+    const regular=(await api(collection,{action:"buy_tickets",qty:2})).collection;
+    assert.equal(regular.limitedTickets,0);
+    assert.equal(regular.tickets,current.tickets+2);
+    for(const series of [1,2]){
+      const draw=await api(collection,{action:"draw",series,count:1,turn:regular.turn+series-1});
+      assert.equal(Math.floor(draw.results[0]/15),series);
+      assert.equal(draw.collection.season.pity,batch.collection.season.pity);
+    }
+    assert.equal((Date.parse(current.season.reset)-Date.parse(current.season.start))/86400000,40);
+    db.prepare("UPDATE companion_draws SET day=date(?,'-1 day') WHERE user_id=? AND ticket='limited'").run(current.season.start,uid);
+    const reset=(await state()).collection;
+    assert.equal(reset.season.pity,0);
+    assert.equal(reset.limitedTickets,0);
+    assert.equal(reset.pets.slice(45).reduce((n,pet)=>n+pet.count,0),0);
+    assert.equal((await state()).inventory.filter(it=>it.itemKey==="pet_claim" && it.meta.pet>=45).reduce((n,it)=>n+it.quantity,0),hadInitialLimited?12:11);
+    const meta={decorType:"frame",itemId:"ton_vinh_phai_dep",decorName:"Khung"};
+    db.prepare("DELETE FROM user_limited_items WHERE user_id=? AND item_type='frame' AND item_id=?").run(uid,meta.itemId);
+    for(const permanent of [false,true]){
+      const card=db.prepare("INSERT INTO user_inventory (user_id,item_key,category,meta_json) VALUES (?,'trial_decor','trang_tri',?)").run(uid,JSON.stringify({...meta,durationDays:3,permanent}));
+      const inventoryId=Number(card.lastInsertRowid);
+      await api("/api/handbook/inventory/use",{inventoryId});
+      await api("/api/handbook/inventory/use",{inventoryId},404);
+      const expiry=db.prepare("SELECT expires_at FROM user_limited_items WHERE user_id=? AND item_type='frame' AND item_id=?").get(uid,meta.itemId);
+      assert.equal(expiry.expires_at.startsWith("2099"),permanent);
+    }
+    db.prepare("update users set role=? where id=?").run(role,uid);
+  }
+
+  // Private nicknames and gifts are scoped to the signed-in sender.
+  {
+    const targetUserId = writer.user.id;
+    const gift = () => db.prepare("SELECT COUNT(*) n FROM admin_gift_claims WHERE actor_id=? AND user_id=? AND rp_amount=5").get(uid, targetUserId).n;
+    const before = gift();
+    await api("/api/partners/follow", { targetUserId, action: "follow" });
+    await api("/api/partners/gift-coin", { targetUserId }, 403);
+    await api("/api/partners/nickname", { targetUserId, nickname: "Bạn học" }, 200, "PATCH");
+    db.prepare("INSERT INTO user_follows(follower_id,followee_id) VALUES(?,?)").run(targetUserId,uid);
+    const member = (await api("/api/partners")).following.find(row => row.userId === targetUserId);
+    assert.equal(member.nickname, "Bạn học");
+    assert.equal(member.isPartner, true);
+    assert.equal(db.prepare("SELECT nickname FROM user_follows WHERE follower_id=? AND followee_id=?").get(targetUserId,uid).nickname, "");
+    await api("/api/partners/notify", { targetUserId, notifyPosts:false }, 200, "PATCH");
+    await api("/api/partners/gift-coin", { targetUserId });
+    await api("/api/partners/gift-coin", { targetUserId }, 400);
+    await api("/api/partners/follow", { targetUserId, action: "unfollow" });
+    await api("/api/partners/gift-coin", { targetUserId }, 403);
+    assert.equal(gift(), before + 1);
+  }
+
+  {
+    db.prepare("UPDATE users SET role='student',class_name=NULL WHERE id=?").run(uid);
+    const emptyClass = await api("/api/leaderboard?scope=class");
+    assert.ok(emptyClass.scopeNotice);
+    assert.deepEqual(emptyClass.levelLeaderboard, []);
+    db.prepare("UPDATE users SET class_name='trial-group' WHERE id=?").run(uid);
+    const group = await api("/api/leaderboard?scope=class");
+    assert.deepEqual(group.levelLeaderboard.map(r=>r.id), [uid]);
+    const brain = require("../public/assets/games/brain-core.js");
+    const dayKey = (await api("/api/brain-games/state")).todayKey;
+    const complete = "/api/brain-games/complete";
+    for (const gameKey of ["sudoku","tango","queens","lines"]) {
+      const board = brain.dailyPuzzle(dayKey,gameKey);
+      const payload = { dayKey, gameKey, solveSeconds:27, answer:board.solution || board.solutionPath || board.solutionCols };
+      await api(complete, {...payload,dayKey:"2020-01-01"},409);
+      await api(complete, {...payload,answer:[]},400);
+      const first = await api(complete,payload);
+      assert.equal(first.firstDailySolve,true);
+      assert.equal(first.games[gameKey].todaySeconds,27);
+      const repeat = await api(complete,{...payload,solveSeconds:1});
+      assert.equal(repeat.rpAwarded,0);
+      assert.equal(repeat.games[gameKey].todaySeconds,27);
+    }
+    assert.equal((await api("/api/brain-games/state")).dailySolvedCount,4);
+    const arcade=require("../public/assets/games/arcade-core.js");
+    const games=["merge","blocks"];
+    const beforeArcade=progress.totals(db,uid).rp;
+    for (const key of games) {
+      const n=arcade.sizes[key][0], seed=235;
+      const game=arcade.create(key,n,seed),moves=[];
+      for (let i=0;i<15;i++) {
+        const a=Array.from({length:key==="merge"?4:n*n*3},(_,i)=>i).find(x=>arcade.move(game,x));
+        if (a===undefined) break;
+        moves.push(a);
+      }
+      assert.ok(game.score>0);
+      const payload={key,n,seed,moves,score:99999999};
+      const saved=await api("/api/brain-games/record",payload);
+      assert.equal(saved.score,game.score);
+      await api("/api/brain-games/record",{...payload,n:2},400);
+      await api("/api/brain-games/record",{...payload,moves:[-1]},400);
+    }
+    assert.equal(progress.totals(db,uid).rp,beforeArcade);
+    const gameTiles=["sudoku","tango","queens","lines","merge","blocks"].map(k=>({key:"game-"+k}));
+    await api("/api/me/profile",{namecardLayout:{title:"auto",tiles:gameTiles.concat(Array(6).fill(null))}},200,"PATCH");
+    const showcase=(await api("/api/users/"+uid+"/namecard")).showcase;
+    assert.equal(showcase.tiles[5].key,"game-blocks");
+    assert.equal(showcase.gameRecords.merge.size,3);
+    assert.equal(showcase.gameRecords.blocks.size,5);
+    assert.deepEqual(showcase.gameRecords.sudoku,{seconds:27,wins:1});
+    const inactive = days => db.prepare("UPDATE users SET last_active_at=? WHERE id=?").run(Date.now()-days*86400000,uid);
+    inactive(180);
+    assert.equal((await api("/api/session")).user.inactivityWarning.daysRemaining,90);
+    inactive(269);
+    assert.equal((await api("/api/session")).user.inactivityWarning.daysRemaining,1);
+    await api("/api/auth/confirm-maintain-account",{});
+    assert.ok(!(await api("/api/session")).user.inactivityWarning);
+    inactive(270);
+    assert.equal((await api("/api/session")).authenticated,false);
+  }
+
   console.log("9 steps, graduation, 7 days, caps, Arena, chest, cards, rollback passed");
 }
 process.on("exit", () => {

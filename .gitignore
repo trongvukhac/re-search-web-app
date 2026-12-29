@@ -12,6 +12,7 @@ scratch/
 .kombai/
 .env
 .env.*
+.vercel/
 impeccable-main/
 taste-skill-main/
 .taste-skill/

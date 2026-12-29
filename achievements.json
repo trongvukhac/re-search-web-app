@@ -16,10 +16,10 @@
     "art": "Phong thư màu kem mở ra ba làn sóng âm",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -47,10 +47,10 @@
     "art": "Bút máy men xanh lá vẽ một đường mực sáng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -78,11 +78,11 @@
     "art": "Ngôi sao vàng nhô lên từ chân trời tím",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -107,9 +107,9 @@
     "art": "Dải giấy và loa đồng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -134,10 +134,10 @@
     "art": "Kính hiển vi và quỹ đạo sáng quanh sổ nghiên cứu",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -163,9 +163,9 @@
     "art": "Hai bong bóng thoại đối diện trên tập bản thảo",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông"
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt"
     ],
     "effects": [
       "static",
@@ -190,10 +190,10 @@
     "art": "Kiến chibi đeo kính đọc sách dưới đèn đêm, râu khẽ động",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -221,9 +221,9 @@
     "art": "Hai bàn tay bắt nhau trước địa cầu men xanh",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -252,10 +252,10 @@
     "art": "Chìa khóa vàng xoay trong ổ khóa hình cuốn sách",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -283,11 +283,11 @@
     "art": "Đồng hồ bỏ túi có cánh và vệt tốc độ",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -314,11 +314,11 @@
     "art": "Mọt sách nhỏ đeo kính nép bên chồng sách",
     "scope": "Cần bổ sung dữ liệu",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -345,10 +345,10 @@
     "art": "Bách khoa thư mở dưới đèn, trang sách tự lật",
     "scope": "Cần bổ sung dữ liệu",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -376,11 +376,11 @@
     "art": "Đồng hồ cát và chồng tài liệu cạnh tách trà",
     "scope": "Cần bổ sung dữ liệu",
     "rarities": [
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -404,8 +404,8 @@
     "art": "Hai dãy sách học phần và tham khảo, mỗi dãy một màu",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Phổ thông"
+      "Thông thường",
+      "Đặc biệt"
     ],
     "effects": [
       "static",
@@ -429,11 +429,11 @@
     "art": "Kính đọc sách và lịch lật trên trang vàng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -460,11 +460,11 @@
     "art": "Tủ thư gỗ nhỏ với thẻ hồ sơ nhiều màu",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Thường",
-      "Phổ thông",
-      "Phổ thông"
+      "Thông thường",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt"
     ],
     "effects": [
       "static",
@@ -491,9 +491,9 @@
     "art": "Lọ mực tím và giấy thấm",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -522,11 +522,11 @@
     "art": "Dấu ngoặc kép bằng đồng và thẻ nguồn kẹp trang",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -553,9 +553,9 @@
     "art": "Trang sách mở thành ba nhánh hội thoại",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -586,8 +586,8 @@
     "rarities": [
       "Hiếm",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -615,10 +615,10 @@
     "art": "Bút lông rà trên bản thảo, con dấu mực sáng dần",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -646,11 +646,11 @@
     "art": "Sách bìa da dập nổi và năm dấu trang vàng",
     "scope": "Hiện trạng",
     "rarities": [
-      "Phổ thông",
-      "Phổ thông",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -677,10 +677,10 @@
     "art": "Cuốn sách trên gối cạnh đèn ngủ",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -708,10 +708,10 @@
     "art": "Chìa khóa nhà gỗ",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -758,10 +758,10 @@
     "art": "Học giả cầm đuốc dẫn đoàn người, ánh lửa lan dọc viền",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -788,10 +788,10 @@
     "art": "Mũ chiến binh đồng và khiên gỗ tập luyện",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
-      "Phổ thông"
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt"
     ],
     "effects": [
       "static",
@@ -817,11 +817,11 @@
     "art": "Sách xếp thành thành lũy đá xanh",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -848,11 +848,11 @@
     "art": "Mắt diều hâu hổ phách và cánh chim sải rộng",
     "scope": "Cần bổ sung dữ liệu",
     "rarities": [
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -879,10 +879,10 @@
     "art": "Khiên pha lê nguyên vẹn, tia sáng quét qua mặt khiên",
     "scope": "Cần bổ sung dữ liệu",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -910,9 +910,9 @@
     "art": "Đường đua xanh lam",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -942,9 +942,9 @@
     "scope": "Cần chốt tuần",
     "rarities": [
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -971,7 +971,7 @@
     "scope": "Dữ liệu đã ghi",
     "rarities": [
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -996,7 +996,7 @@
     "scope": "Dữ liệu đã ghi",
     "rarities": [
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1018,7 +1018,7 @@
     "art": "Huy hiệu tân binh và mũ tốt nghiệp nhỏ",
     "scope": "Chế độ thử nghiệm",
     "rarities": [
-      "Thường"
+      "Thông thường"
     ],
     "effects": [
       "static"
@@ -1038,8 +1038,8 @@
     "art": "Bảng ghim bằng gỗ",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Phổ thông"
+      "Thông thường",
+      "Đặc biệt"
     ],
     "effects": [
       "static",
@@ -1063,11 +1063,11 @@
     "art": "Tem thư hình tim",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Thường",
-      "Phổ thông",
-      "Phổ thông"
+      "Thông thường",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt"
     ],
     "effects": [
       "static",
@@ -1094,10 +1094,10 @@
     "art": "Micro sân khấu, trái tim bay lên trong ánh đèn",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1126,9 +1126,9 @@
     "scope": "Hiện trạng",
     "rarities": [
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1156,10 +1156,10 @@
     "art": "Bình minh nhô lên sau núi",
     "scope": "Chế độ thử nghiệm",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1187,10 +1187,10 @@
     "art": "Các khối đá ghép thành tháp",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1218,9 +1218,9 @@
     "art": "Tia sét vàng bật lên từ trang Sổ tay",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -1247,8 +1247,8 @@
     "art": "Mặt nạ dạ hội",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -1272,8 +1272,8 @@
     "art": "Cú mèo và đèn dầu dưới vầng trăng khuyết",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -1295,7 +1295,7 @@
     "art": "Tuyết rơi trên cành thông",
     "scope": "Theo sự kiện",
     "rarities": [
-      "Thường"
+      "Thông thường"
     ],
     "effects": [
       "static"
@@ -1314,7 +1314,7 @@
     "art": "Phong bì đỏ mở ra dưới tuyết",
     "scope": "Theo sự kiện",
     "rarities": [
-      "Phổ thông"
+      "Đặc biệt"
     ],
     "effects": [
       "static"
@@ -1355,10 +1355,10 @@
     "art": "Đỉnh thông kết sao, dây đèn sáng lan từng nhánh",
     "scope": "Theo sự kiện",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm"
+      "Cao cấp",
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -1380,7 +1380,7 @@
     "art": "Đồng cỏ và nấm phát sáng theo bộ Thảo nguyên kỳ bí",
     "scope": "Theo sự kiện",
     "rarities": [
-      "Siêu hiếm"
+      "Cực phẩm"
     ],
     "effects": [
       "static"
@@ -1422,10 +1422,10 @@
     "art": "Đồng hồ cà chua Pomodoro",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -1453,10 +1453,10 @@
     "art": "Đồng hồ cát viền vàng, cát rơi thành đồng xu",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1484,11 +1484,11 @@
     "art": "Lịch lật và lá thường xuân",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -1513,8 +1513,8 @@
     "art": "Cốc cà phê đón nắng sớm",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -1536,7 +1536,7 @@
     "art": "Khung cửa sổ và chậu xương rồng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường"
+      "Thông thường"
     ],
     "effects": [
       "static"
@@ -1560,9 +1560,9 @@
     "scope": "Hiện trạng",
     "rarities": [
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1590,10 +1590,10 @@
     "art": "Cờ trưởng nhóm trên bàn họp có ghế quây tròn",
     "scope": "Cần bổ sung dữ liệu",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -1621,10 +1621,10 @@
     "art": "Pin thủy tinh được nạp đầy ánh điện",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1652,11 +1652,11 @@
     "art": "Mèo ngủ bên tờ báo",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Thường",
-      "Phổ thông",
-      "Phổ thông"
+      "Thông thường",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt"
     ],
     "effects": [
       "static",
@@ -1683,11 +1683,11 @@
     "art": "Đồng hồ bỏ túi men lam",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -1714,10 +1714,10 @@
     "art": "Búa rèn chạm thanh thép đỏ, chín tia lửa bung dọc viền",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1745,10 +1745,10 @@
     "art": "La bàn xoay trên túi tiền và bản đồ",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1774,7 +1774,7 @@
     "art": "Mặt nạ bốn màu",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -1801,10 +1801,10 @@
     "art": "Rương đồng bật nắp và tia vàng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1832,11 +1832,11 @@
     "art": "Mười chìa khóa xếp quạt",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -1863,10 +1863,10 @@
     "art": "Găng tay vàng khảm nấm đỏ, các đốt ngón tay lần lượt phát sáng",
     "scope": "Cần bổ sung dữ liệu",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -1883,7 +1883,7 @@
     "type": "Thành tích",
     "area": "Rương kho báu",
     "animated": false,
-    "rule": "Số lượt mở trúng vật phẩm Siêu hiếm màu vàng",
+    "rule": "Số lượt mở trúng vật phẩm Cao cấp màu vàng",
     "levels": [
       10,
       25,
@@ -1894,11 +1894,11 @@
     "art": "Kính kiểm định soi viên hổ phách vàng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Phổ thông",
-      "Phổ thông",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -1924,8 +1924,8 @@
     "art": "Đai da đựng dụng cụ",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -1953,11 +1953,11 @@
     "art": "Khiên bạc khảm đá xanh",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm"
+      "Cao cấp",
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -1984,9 +1984,9 @@
     "art": "Mảnh lịch khâu chỉ vàng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -2015,11 +2015,11 @@
     "art": "Đường chạy qua ba cổng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -2046,11 +2046,11 @@
     "art": "Đồng hồ bấm giờ có cánh cạnh cổng xuất phát",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -2077,10 +2077,10 @@
     "art": "Cờ đua tung bay sau cúp vàng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Phổ thông",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -2109,9 +2109,9 @@
     "scope": "Cần chốt tuần",
     "rarities": [
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -2135,7 +2135,7 @@
     "art": "Cuốn sách dựng trên giá gỗ",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường"
+      "Thông thường"
     ],
     "effects": [
       "static"
@@ -2158,11 +2158,11 @@
     "art": "Hai nửa trái tim thủy tinh",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -2190,9 +2190,9 @@
     "scope": "Cần chốt tuần",
     "rarities": [
       "Hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
+      "Cao cấp",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -2216,7 +2216,7 @@
     "art": "Bút chì và thẻ góp ý",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường"
+      "Thông thường"
     ],
     "effects": [
       "static"
@@ -2239,9 +2239,9 @@
     "art": "Cột chỉ đường giữa rừng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -2270,9 +2270,9 @@
     "art": "Vòng ghế nhiều màu",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -2300,9 +2300,9 @@
     "art": "Hai dấu sách lồng nhau",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -2325,7 +2325,7 @@
     "art": "Bông tuyết mở thành tinh thể",
     "scope": "Theo sự kiện",
     "rarities": [
-      "Phổ thông"
+      "Đặc biệt"
     ],
     "effects": [
       "static"
@@ -2344,7 +2344,7 @@
     "art": "Hai mươi sao nối thành vòm trời",
     "scope": "Theo sự kiện",
     "rarities": [
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static"
@@ -2366,7 +2366,7 @@
     "scope": "Dữ liệu đã ghi",
     "rarities": [
       "Hiếm",
-      "Siêu hiếm",
+      "Cao cấp",
       "Cực phẩm"
     ],
     "effects": [
@@ -2390,8 +2390,8 @@
     "art": "Thẻ nhân đôi có cánh và hai vệt sáng xanh",
     "scope": "Chế độ thử nghiệm",
     "rarities": [
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -2417,9 +2417,9 @@
     "art": "Micro thần tượng trên bục sao, bảy tia sáng hình quạt",
     "scope": "Cần bổ sung dữ liệu",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -2448,11 +2448,11 @@
     "art": "Kính một mắt và dấu tích",
     "scope": "Hiện trạng",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Thường",
-      "Phổ thông",
-      "Phổ thông"
+      "Thông thường",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt"
     ],
     "effects": [
       "static",
@@ -2479,11 +2479,11 @@
     "art": "Kính lúp và mảnh pha lê",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Phổ thông",
-      "Phổ thông",
+      "Thông thường",
+      "Đặc biệt",
+      "Đặc biệt",
       "Hiếm",
-      "Siêu hiếm"
+      "Cao cấp"
     ],
     "effects": [
       "static",
@@ -2510,10 +2510,10 @@
     "art": "Đèn dầu bên dấu hỏi",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm"
     ],
     "effects": [
@@ -2541,9 +2541,9 @@
     "art": "Cá chép vượt sóng",
     "scope": "Dữ liệu đã ghi",
     "rarities": [
-      "Thường",
-      "Thường",
-      "Phổ thông",
+      "Thông thường",
+      "Thông thường",
+      "Đặc biệt",
       "Hiếm",
       "Hiếm"
     ],
@@ -2553,6 +2553,25 @@
       "static",
       "light",
       "light"
+    ]
+  },
+  {
+    "id": "DH91",
+    "name": "Lưu thuỷ lấp lánh",
+    "type": "Giới hạn",
+    "area": "Đổi quà",
+    "animated": true,
+    "rule": "Sưu tập đủ 4 vật phẩm Lưu thuỷ lấp lánh",
+    "levels": [
+      4
+    ],
+    "art": "Ngọc lưu thuỷ và sóng bạc",
+    "scope": "Theo sự kiện",
+    "rarities": [
+      "Cực phẩm"
+    ],
+    "effects": [
+      "full"
     ]
   }
 ]
