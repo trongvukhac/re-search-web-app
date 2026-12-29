@@ -404,13 +404,14 @@ body dialog[open]#brainGamesModal {
 .bg-hub-hero-frame {
   position: relative;
   border-radius: 22px;
-  min-height: 276px;
-  padding: 26px 28px;
+  min-height: 210px;
+  padding: 20px 22px;
   color: #ffffff;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 14px;
   isolation: isolate;
   box-shadow: 0 18px 38px -10px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
@@ -509,11 +510,12 @@ body dialog[open]#brainGamesModal {
 
 .bg-hub-hero-actions {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 4px;
 }
 
 .bg-hero-play-btn {
@@ -2115,9 +2117,12 @@ body.dark-theme .arc-gameover-score {
   .bg-modal-head-left { min-width: 0; flex: 1; }
   #brainGamesModal .bg-modal-title { overflow-wrap: anywhere; line-height: 1.3; font-size: 12px; }
   #brainGamesModal .bg-modal-head:has(.bg-modal-head-right .bg-pill-btn) .bg-modal-title { font-size: 11px; }
-  .bg-hub-hero-frame .bg-hub-hero-art { bottom: 46px; width: 108px; height: 108px; }
+  .bg-hub-hero-frame { min-height: 182px; padding: 16px; gap: 12px; }
+  .bg-hub-hero-frame .bg-hub-hero-art { width: 100px; height: 100px; right: 8px; bottom: 8px; }
   .bg-hub-hero-frame .bg-hub-game-title { font-size: 18px; }
-  .bg-hub-hero-frame .bg-hub-hero-content { max-width: 74%; }
+  .bg-hub-hero-frame .bg-hub-hero-content { max-width: 70%; gap: 8px; }
+  .bg-hub-hero-frame .bg-hub-hero-actions { margin-top: 4px; z-index: 4; flex-wrap: nowrap; }
+  .bg-hub-hero-frame .bg-hero-play-btn { height: 40px; padding: 0 18px; font-size: 13px; }
   .bg-hub-6buttons-grid .bg-25d-card-name,
   #hbBrainGamesCard .bg-25d-card-name { font-size: 12px; line-height: 1.2; }
   .arc-diff-pill { height: 40px; }

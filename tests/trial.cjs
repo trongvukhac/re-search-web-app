@@ -600,10 +600,10 @@ async function main() {
   }
   assert.equal(p().today, 15);
   assert.equal(p().ap, 42);
-  assert.equal(p().rp, savedRP + 320 + 30);
+  assert.equal(p().rp, savedRP + 320 + 35);
   assert.equal((await state()).specialQuest.rewardClaimed, true);
   handbook.recordSpecialQuestProgress(db, uid, "activity_points", 15, "repeat");
-  assert.equal(p().rp, savedRP + 350);
+  assert.equal(p().rp, savedRP + 355);
   const beforeChest = p();
   const keysBefore = (await state()).keysCount;
   const result = await api("/api/handbook/chest/open", { mode: "x10" });
@@ -1041,7 +1041,7 @@ async function main() {
     assert.equal(c.offers.filter(o=>o.category==="wallpaper" && o.price===499).length,7);
     const wpBuy = await api(collection,{action:"buy_cart",items:[{key:"wallpaper_zen",qty:1}]});
     await api(collection,{action:"buy",key:"wallpaper_zen"},400);
-    await activateShopDecor(wpBuy, "wallpaper_zen");
+    assert.ok(!(wpBuy.inventory || []).some(it => it.itemKey === "shop_decor" && it.meta?.offerKey === "wallpaper_zen"));
     assert.equal(balance-p().rp,450+699+499);
     assert.ok((await api("/api/session")).user.limitedItems.shopWallpapers.includes("zen"));
     await equipStudio({avatarFrame:"thao_nguyen_ky_bi"},400);
@@ -1120,11 +1120,6 @@ async function main() {
     assert.equal(result.collection.tickets,c.tickets-1);
     await api(collection,draw,400);
     const pet=result.results[0];
-    const claim=result.inventory.find(it=>it.itemKey==="pet_claim" && it.meta.pet===pet);
-    assert.ok(claim);
-    await api(collection,{action:"equip",pet},400);
-    await api("/api/handbook/inventory/use",{inventoryId:claim.id});
-    await api("/api/handbook/inventory/use",{inventoryId:claim.id},404);
     assert.equal((await api(collection,{action:"equip",pet})).collection.active,pet);
     await api(collection,{action:"equip",pet:(pet+1)%15},400);
     if(result.collection.tickets>=10){
@@ -1171,8 +1166,8 @@ async function main() {
     const reset=(await state()).collection;
     assert.equal(reset.season.pity,0);
     assert.equal(reset.limitedTickets,0);
-    assert.equal(reset.pets.slice(45).reduce((n,pet)=>n+pet.count,0),0);
-    assert.equal((await state()).inventory.filter(it=>it.itemKey==="pet_claim" && it.meta.pet>=45).reduce((n,it)=>n+it.quantity,0),hadInitialLimited?12:11);
+    assert.equal(reset.pets.slice(45).reduce((n,pet)=>n+pet.count,0),hadInitialLimited?12:11);
+    assert.equal(db.prepare("SELECT count(*) n FROM companion_draws WHERE user_id=? AND pet>=45 AND activated=1").get(uid).n,hadInitialLimited?12:11);
     const meta={decorType:"frame",itemId:"ton_vinh_phai_dep",decorName:"Khung"};
     db.prepare("DELETE FROM user_limited_items WHERE user_id=? AND item_type='frame' AND item_id=?").run(uid,meta.itemId);
     for(const permanent of [false,true]){

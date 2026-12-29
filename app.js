@@ -36753,24 +36753,15 @@ for (const eventName of ["contextmenu", "dragstart"]) {
   };
 
   // ---------- 2. NAMECARD CONTROLS (THEO DÕI, CỘNG SỰ, CHUÔNG THÔNG BÁO, CHIA SẺ CẠNH SỬA NAMECARD) ----------
-  const _ncMobileDockMq = window.matchMedia("(max-width: 640px)");
   function syncNamecardActionLinePlacement() {
     const actionLine = document.querySelector("#namecardModal .nc-action-line");
-    const stage = document.getElementById("namecardStage");
-    const nameRow = document.querySelector("#namecardModal .namecard-name-row");
-    if (!actionLine || !stage || !nameRow) return;
-    if (_ncMobileDockMq.matches) {
-      if (actionLine.parentElement !== stage) stage.appendChild(actionLine);
-      actionLine.classList.add("is-mobile-dock");
-    } else {
-      if (actionLine.parentElement !== nameRow) nameRow.appendChild(actionLine);
-      actionLine.classList.remove("is-mobile-dock");
-    }
+    const modal = document.getElementById("namecardModal");
+    if (!actionLine || !modal) return;
+    if (actionLine.parentElement !== modal) modal.appendChild(actionLine);
+    actionLine.classList.remove("is-mobile-dock");
+    actionLine.classList.add("is-floating-dock");
   }
   window.syncNamecardActionLinePlacement = syncNamecardActionLinePlacement;
-  if (_ncMobileDockMq.addEventListener) {
-    _ncMobileDockMq.addEventListener("change", syncNamecardActionLinePlacement);
-  }
   syncNamecardActionLinePlacement();
 
   window.syncNamecardSocialControls = function (data, isSelf, isAnonymizedUser) {
@@ -36785,7 +36776,7 @@ for (const eventName of ["contextmenu", "dragstart"]) {
     const shareBtn = document.getElementById("namecardShareBtn");
 
     if (shareBtn) {
-      shareBtn.style.display = isAnonymizedUser ? "none" : "inline-flex";
+      shareBtn.style.display = (isSelf && !isAnonymizedUser) ? "inline-flex" : "none";
     }
     if (!bar) return;
 
@@ -37059,9 +37050,8 @@ for (const eventName of ["contextmenu", "dragstart"]) {
       ? `<span class="rs-partner-mutual-badge" title="Cộng sự">${PARTNER_MUTUAL_ICON_SVG}</span>`
       : "";
     const titleHtml = u.displayTitle
-      ? `<div class="rs-partner-title-line"><span class="rs-partner-title-chip">${escapeHTML(u.displayTitle)}</span></div>`
+      ? `<div class="rs-partner-title-line"><span class="namecard-title-badge rs-partner-nc-title ${u.badge ? "has-ach" : ""}" data-nc-title-tier="${u.displayTitleTier ?? 0}" data-partner-uid="${u.userId}">${escapeHTML(u.displayTitle)}</span></div>`
       : "";
-    const bioHtml = `<p class="rs-partner-bio">${escapeHTML(u.bio || "Hỏi, trao đổi, cùng tiến bộ 🌱")}</p>`;
 
     const bellSvg = u.notifyPosts
       ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`
@@ -37078,7 +37068,6 @@ for (const eventName of ["contextmenu", "dragstart"]) {
             ${lvHtml}
           </div>
           ${titleHtml}
-          ${bioHtml}
         </div>
         <div class="rs-partner-actions">
           ${u.isPartner ? `<button type="button"
@@ -37289,6 +37278,13 @@ for (const eventName of ["contextmenu", "dragstart"]) {
     }
 
     bodyEl.innerHTML = topDiscoverBannerHtml + list.map(renderPartnerUserRow).join("");
+    if (window.rsTitles && typeof window.rsTitles.paint === "function") {
+      const byUid = new Map(list.map(item => [Number(item.userId), item]));
+      bodyEl.querySelectorAll(".rs-partner-nc-title.has-ach[data-partner-uid]").forEach(el => {
+        const item = byUid.get(Number(el.dataset.partnerUid));
+        if (item?.badge) window.rsTitles.paint(el, item.badge);
+      });
+    }
   };
 
   window.submitPartnerFollowByInput = async function () {
@@ -37811,9 +37807,9 @@ for (const eventName of ["contextmenu", "dragstart"]) {
     }
     try {
       return await htmlToImage.toCanvas(stage, {
-        filter: el => !el.matches?.("#ncIdentitySection,#ncIdentityBlock,#namecardNotifyBtn,#namecardLikesPopover,.namecard-cover-actions,#namecardCloseBtn,video,script"),
+        filter: el => !el.matches?.("#ncIdentitySection,#ncIdentityBlock,.nc-action-line,#namecardNotifyBtn,#namecardLikesPopover,.namecard-cover-actions,#namecardCloseBtn,video,script"),
         width: 830, height: 930, pixelRatio: 1.5, fontEmbedCSS: await cardFonts(),
-        style: { transform:"none", top:"85px", left:"75px", width:"680px", height:"760px" }
+        style: { position: "relative", top: "85px", left: "75px", right: "auto", bottom: "auto", margin: "0", transform: "none", transformOrigin: "top left", width: "680px", height: "760px" }
       });
     } finally {
       override.remove();
@@ -37944,7 +37940,14 @@ for (const eventName of ["contextmenu", "dragstart"]) {
     if (qrBox) qrBox.innerHTML = renderQrSvg(qrMatrix);
 
     const dlg = document.getElementById("profileShareModal");
-    if (dlg && !dlg.open) dlg.showModal();
+    if (dlg) {
+      if (!dlg.dataset.shareBound) {
+        dlg.dataset.shareBound = "1";
+        dlg.addEventListener("close", () => document.body.classList.remove("is-sharing-namecard"));
+      }
+      document.body.classList.add("is-sharing-namecard");
+      if (!dlg.open) dlg.showModal();
+    }
     const actions = dlg.querySelectorAll("#profileShareDownloadBtn,#profileShareNativeBtn");
     const canvas = document.getElementById("profileShareCanvas");
     canvas.width = 900;
@@ -37960,18 +37963,22 @@ for (const eventName of ["contextmenu", "dragstart"]) {
   };
 
   window.openProfileShareModalFromNamecard = async function () {
-    if (window.__lastOpenedNamecardData) {
-      await window.openProfileShareModal(window.__lastOpenedNamecardData);
+    const cur = session || window.session;
+    if (!cur?.id) return;
+    const opened = window.__lastOpenedNamecardData;
+    if (opened && Number(opened.user?.id) !== Number(cur.id)) {
+      toast("Chỉ chủ nhân thẻ tên mới có thể chia sẻ.");
       return;
     }
-    const cur = session || window.session;
-    if (cur?.id) {
-      await window.openNamecard(cur.id);
-      const data = window.__lastOpenedNamecardData;
-      if (data?.user.id === cur.id) {
-        await window.openProfileShareModal(data);
-        document.getElementById("namecardModal").close();
-      }
+    if (opened && Number(opened.user?.id) === Number(cur.id)) {
+      await window.openProfileShareModal(opened);
+      return;
+    }
+    await window.openNamecard(cur.id);
+    const data = window.__lastOpenedNamecardData;
+    if (data?.user?.id === cur.id) {
+      await window.openProfileShareModal(data);
+      document.getElementById("namecardModal").close();
     }
   };
 

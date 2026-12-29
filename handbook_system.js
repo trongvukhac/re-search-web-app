@@ -41,6 +41,14 @@ const onceDaily = new Set(["login","light_streak","read_post","read_doc"]);
 const timedTasks = new Set(["study_25m","active_60m"]);
 const DAILY_TASK_MAP = new Map(DAILY_TASKS_CONFIG.map(t => [t.key, t]));
 
+const SPECIAL_QUEST_TIER_REWARDS = [
+  { tier: 1, rp: 15, itemKey: "keys", qty: 1, rarity: "common" },
+  { tier: 2, rp: 25, itemKey: "keys", qty: 2, rarity: "rare" },
+  { tier: 3, rp: 35, itemKey: "blind_ticket", qty: 1, rarity: "rare" },
+  { tier: 4, rp: 50, itemKey: "limited_ticket", qty: 1, rarity: "epic" },
+  { tier: 5, rp: 75, itemKey: "limited_ticket", qty: 2, rarity: "epic" }
+];
+
 const SPECIAL_QUESTS = [
   { key: "study_minutes", label: "Tự học tổng cộng {target} phút", targets: [60, 90, 120, 150, 180], group: "study" },
   { key: "handbook_energy", label: "Đạt {target} năng lượng Sổ tay", targets: [200, 250, 300, 350, 400], group: "energy" },
@@ -112,14 +120,11 @@ function getSpecialQuestCycle(db, now = new Date(), excludeQuestKey = "") {
     reward = { type: "keys", amount: picked.rarity === "epic" ? 6 : 3 };
     db.prepare("UPDATE special_quest_cycles SET quest_data_json=?,reward_json=? WHERE cycle_key=?").run(JSON.stringify(questData), JSON.stringify(reward), cycleKey);
   }
-  if (progression.enabled && !reward.tier) {
+  if (progression.enabled && (!reward.tier || !["keys", "blind_ticket", "limited_ticket"].includes(reward.itemKey) || !reward.qty)) {
     const single = { special_chest_item: questData.rarity === "epic" ? 5 : 3, chest_opens: 4, meeting_room: 2, shelf_books: 2, submit_reference: 2 };
-    const tier = single[quest.key] || (quest.targets.length === 1 ? 1 : 1 + Math.round(4 * quest.targets.indexOf(cycle.target) / (quest.targets.length - 1)));
-    const pools = [["arena_lamp","arena_loupe_1"], ["arena_lamp","arena_hammer"], ["arena_hammer","double_xp_1","double_rp_1","keys"], ["arena_hammer","arena_eye","arena_cloak"], ["double_xp_2","double_rp_2","arena_eye","arena_cloak"]];
-    const pool = pools[tier-1];
-    const itemKey = pool[Math.floor(Math.random()*pool.length)];
-    reward = { type:"item", tier, rp:[10,20,30,50,75][tier-1], itemKey, level: itemKey.endsWith("_2") && itemKey.startsWith("double_") ? 2 : 1, rarity: ITEM_METADATA[itemKey]?.rarity || "rare" };
-    db.prepare("UPDATE special_quest_cycles SET reward_json=? WHERE cycle_key=?").run(JSON.stringify(reward),cycleKey);
+    const tier = Math.max(1, Math.min(5, single[quest.key] || (quest.targets.length === 1 ? 1 : 1 + Math.round(4 * Math.max(0, quest.targets.indexOf(cycle.target)) / Math.max(1, quest.targets.length - 1)))));
+    reward = { type: "tier_bundle", ...SPECIAL_QUEST_TIER_REWARDS[tier - 1] };
+    db.prepare("UPDATE special_quest_cycles SET reward_json=? WHERE cycle_key=?").run(JSON.stringify(reward), cycleKey);
   }
   const label = quest.key === "special_chest_item"
     ? `Nhận ${ITEM_METADATA[questData.itemKey]?.name || questData.itemKey} (${questData.rarity === "epic" ? "tím" : "xanh lam"}) từ Rương may mắn`
@@ -185,10 +190,11 @@ function recordSpecialQuestProgressInSavepoint(db, userId, eventKey, amount = 1,
   if (completedAt) {
     const reward = quest.reward;
     if (progression.enabled) {
-      if (progression.credit(db,userId,"special:"+quest.cycle_key,"Nhiệm vụ đặc biệt · Mức "+reward.tier,0,reward.rp)) {
-        const tools = trialTools(db,userId);
-        if (reward.itemKey==="keys") tools.keys(3);
-        else tools.item(reward.itemKey);
+      if (progression.credit(db, userId, "special:" + quest.cycle_key, "Nhiệm vụ đặc biệt mức " + reward.tier, 0, reward.rp)) {
+        const qty = Math.max(1, Number(reward.qty || 1));
+        const tools = trialTools(db, userId);
+        if (reward.itemKey === "keys") tools.keys(qty);
+        else addInventoryStackItem(db, userId, reward.itemKey, 1, qty, { rarity: ITEM_METADATA[reward.itemKey]?.rarity || reward.rarity || "rare" });
       }
     } else if (reward.type === "keys") {
       getOrCreateChestWallet(db, userId);
@@ -399,7 +405,7 @@ const ITEM_METADATA = {
   pet_claim: { name:"Thú cưng", category:"trang_tri", rarity:"common", desc:"Kích hoạt để thêm vào bộ sưu tập thú cưng." },
   shelf_claim: { name:"Trang trí kệ sách", category:"trang_tri", rarity:"rare", desc:"Kích hoạt để sử dụng trong thư viện." },
   trial_decor: { name: "Thẻ trang trí namecard", category: "trang_tri", rarity: "epic", desc: "Bấm dùng trong kho vật phẩm để kích hoạt khung hoặc ảnh bìa. Nếu đã sở hữu vĩnh viễn món đồ đó, hệ thống tự động quy đổi thành +1 / +2 / +3 Điểm hoạt động (cơ chế Quy đổi trùng).", whereUsed: "Thẻ tên cá nhân" },
-  shop_decor: { name: "Vật phẩm trang trí", category: "trang_tri", rarity: "rare", desc: "Vật phẩm trang trí mua từ Cửa hàng. Bấm Sử dụng trong Kho vật phẩm để kích hoạt vĩnh viễn.", whereUsed: "Thẻ tên & Phòng học" },
+  shop_decor: { name: "Trang trí thẻ tên", category: "trang_tri", rarity: "rare", desc: "Vật phẩm trang trí thẻ tên mua từ Cửa hàng. Bấm Sử dụng trong Kho vật phẩm để kích hoạt vĩnh viễn.", whereUsed: "Thẻ tên" },
 
   mythic_mushroom: { name: "Nấm thần kỳ", category: "cuc_pham", rarity: "mythic", desc: "Vật phẩm Cực phẩm vĩnh viễn không hạn dùng. Dùng để đổi Khung thẻ tên, Ảnh bìa hoặc Hình nền phòng tự học tại kỳ Thảo nguyên kỳ bí. Được bảo lưu trong Kho vật phẩm để tích trữ cho các đợt mở của kỳ này.", whereUsed: "Đổi thưởng Thảo nguyên kỳ bí" },
   ngoc_luu_thuy: { name: "Ngọc lưu thuỷ", category: "cuc_pham", rarity: "mythic", desc: "Vật phẩm Cực phẩm vĩnh viễn không hạn dùng. Dùng để đổi Viền avatar, Khung thẻ tên, Ảnh bìa hoặc Hình nền phòng tự học tại kỳ Lưu thuỷ lấp lánh. Được bảo lưu trong Kho vật phẩm để tích trữ cho các đợt xoay tua của kỳ này.", whereUsed: "Đổi thưởng Lưu thuỷ lấp lánh" },
@@ -826,6 +832,41 @@ function initHandbookTables(db) {
       WHERE item_key = 'shield_milestone' AND meta_json LIKE '%milestone_migrated%'
     `).run(legacyExpiresIso, nowIso);
     db.prepare("UPDATE user_inventory SET rarity='mythic' WHERE item_key='shield_milestone' AND rarity!='mythic'").run();
+  } catch (e) { }
+
+  // Auto-activate legacy unactivated pets, library/bookshelf decor, and non-studio shop decor (e.g. wallpapers).
+  // Only Namecard decor (studio / trial_decor / mythic_frame / mythic_cover) requires manual activation.
+  try {
+    db.prepare("UPDATE companion_draws SET activated = 1 WHERE COALESCE(activated, 0) = 0").run();
+    db.prepare("DELETE FROM user_inventory WHERE item_key = 'pet_claim'").run();
+
+    const upsertShelf = db.prepare(`
+      INSERT INTO shelf_purchases(user_id, sku, qty) VALUES(?, ?, ?)
+      ON CONFLICT(user_id, sku) DO UPDATE SET qty = coalesce(qty, 0) + excluded.qty
+    `);
+    const delInv = db.prepare("DELETE FROM user_inventory WHERE id = ?");
+
+    const legacyShelfRows = db.prepare("SELECT id, user_id, quantity, meta_json FROM user_inventory WHERE item_key = 'shelf_claim' AND quantity > 0").all();
+    for (const row of legacyShelfRows) {
+      let meta = {};
+      try { meta = JSON.parse(row.meta_json || "{}"); } catch { meta = {}; }
+      const offerKey = String(meta.offerKey || "").trim();
+      if (offerKey) {
+        upsertShelf.run(row.user_id, offerKey, Math.max(1, Number(row.quantity || 1)));
+      }
+      delInv.run(row.id);
+    }
+
+    const legacyShopDecorRows = db.prepare("SELECT id, user_id, quantity, meta_json FROM user_inventory WHERE item_key = 'shop_decor' AND quantity > 0 AND activated_at IS NULL").all();
+    for (const row of legacyShopDecorRows) {
+      let meta = {};
+      try { meta = JSON.parse(row.meta_json || "{}"); } catch { meta = {}; }
+      const offerKey = String(meta.offerKey || "").trim();
+      if (meta.category !== "studio" && offerKey && !offerKey.startsWith("studio_")) {
+        upsertShelf.run(row.user_id, offerKey, Math.max(1, Number(row.quantity || 1)));
+        delInv.run(row.id);
+      }
+    }
   } catch (e) { }
 }
 
@@ -1647,19 +1688,20 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
     const pool = shelfOffers.filter((o) => o.category === targetCat);
     const pick = pool[Math.floor(Math.random() * pool.length)];
     if (pick) {
-      addInventoryStackItem(db,userId,"shelf_claim",1,1,{
-        rarity:pick.rarity || "rare",meta:{offerKey:pick.key,name:pick.name,category:targetCat}
-      });
+      db.prepare(`
+        INSERT INTO shelf_purchases(user_id, sku, qty) VALUES(?, ?, 1)
+        ON CONFLICT(user_id, sku) DO UPDATE SET qty = coalesce(qty, 0) + 1
+      `).run(userId, pick.key);
       return {
         itemKey: entry.itemKey,
         sku: pick.key,
-        name: ITEM_METADATA[entry.itemKey]?.name || (targetCat === "plant" ? "Chậu cây" : "Bookmark"),
+        name: pick.name || ITEM_METADATA[entry.itemKey]?.name || (targetCat === "plant" ? "Chậu cây" : "Bookmark"),
         rarity: pick.rarity || "rare",
         category: "ke_sach",
         quantity: 1,
         isConverted: false,
         convertedPoints: 0,
-        autoActivated: false
+        autoActivated: true
       };
     }
   }
@@ -2316,7 +2358,7 @@ function collectionAction(db, uid, body) {
         if (n.offer.key === "__ex_key") {
           getOrCreateChestWallet(db,uid);
           db.prepare("UPDATE user_chest_wallet SET keys_count=keys_count+?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").run(n.qty,uid);
-        } else if (["studio", "wallpaper"].includes(n.offer.category)) {
+        } else if (n.offer.category === "studio") {
           addInventoryStackItem(db, uid, "shop_decor", 1, 1, {
             rarity: n.offer.rarity || "common",
             meta: {
@@ -2354,7 +2396,7 @@ function collectionAction(db, uid, body) {
       if (!progression.debit(db, uid, `shelf:${offer.key}:${Date.now()}`, `Mua ${qty} vật phẩm kệ sách`, 0, totalRp)) {
         throw Error("Không đủ RP vàng.");
       }
-      if (["studio", "wallpaper"].includes(offer.category)) {
+      if (offer.category === "studio") {
         addInventoryStackItem(db, uid, "shop_decor", 1, 1, {
           rarity: offer.rarity || "common",
           meta: {
@@ -2387,7 +2429,7 @@ function collectionAction(db, uid, body) {
         state.pity=state.season.pity;
       }
       if (body.turn !== state.turn || ![1, 10].includes(body.count) || (series===3?state.limitedTickets:state.tickets) < body.count) throw Error("Vé không đủ hoặc lượt này đã được mở.");
-      const insert = db.prepare("INSERT INTO companion_draws(user_id,turn,pet,day,ticket,activated) VALUES(?,?,?,?,?,0)");
+      const insert = db.prepare("INSERT INTO companion_draws(user_id,turn,pet,day,ticket,activated) VALUES(?,?,?,?,?,1)");
       let remDaily = state.daily;
       let remBonus = state.bonusTickets;
       for (let i = 0; i < body.count; i++) {
@@ -2399,9 +2441,6 @@ function collectionAction(db, uid, body) {
         else if (remDaily > 0) { tType = "daily"; remDaily--; }
         else if (remBonus > 0) { tType = "bonus"; remBonus--; }
         insert.run(uid, ++state.turn, pet, drawDay, tType);
-        addInventoryStackItem(db,uid,"pet_claim",1,1,{
-          rarity:PETS[pet].rarity,meta:{pet,turn:state.turn,name:PETS[pet].name}
-        });
         results.push(pet);
       }
     } else throw Error("Thao tác không hợp lệ.");
@@ -2640,9 +2679,15 @@ function handleHandbookApi(ctx) {
     specialQuest.rewardClaimed = Boolean(specialProgress?.reward_claimed_at);
     specialQuest.endsAt = new Date(specialQuest.ends_at).toISOString();
     specialQuest.remainingMs = Math.max(0, new Date(specialQuest.endsAt).getTime() - Date.now());
-    specialQuest.rewardLabel = progression.enabled ? "Mức "+specialQuest.reward.tier+" · "+specialQuest.reward.rp+" RP + "+(specialQuest.reward.itemKey==="keys" ? "3 chìa khóa" : ITEM_METADATA[specialQuest.reward.itemKey].name) : specialQuest.reward.type === "keys" ? `${specialQuest.reward.amount} chìa khóa`
-      : specialQuest.reward.type === "points" ? `${specialQuest.reward.amount} điểm hoạt động`
-        : (ITEM_METADATA[specialQuest.reward.itemKey]?.name || specialQuest.reward.itemKey);
+    const sqQty = Math.max(1, Number(specialQuest.reward?.qty || 1));
+    const sqItemLabel = specialQuest.reward?.itemKey === "keys"
+      ? `${sqQty} chìa khóa`
+      : `${sqQty} ${ITEM_METADATA[specialQuest.reward?.itemKey]?.name || specialQuest.reward?.itemKey}`;
+    specialQuest.rewardLabel = progression.enabled
+      ? `Mức ${specialQuest.reward.tier}: ${specialQuest.reward.rp} RP + ${sqItemLabel}`
+      : specialQuest.reward.type === "keys" ? `${specialQuest.reward.amount} chìa khóa`
+        : specialQuest.reward.type === "points" ? `${specialQuest.reward.amount} điểm hoạt động`
+          : (ITEM_METADATA[specialQuest.reward.itemKey]?.name || specialQuest.reward.itemKey);
     specialQuest.rewardItemName = specialQuest.reward?.type === "item"
       ? (ITEM_METADATA[specialQuest.reward.itemKey]?.name || specialQuest.reward.itemKey)
       : null;
@@ -3040,6 +3085,109 @@ function handleHandbookApi(ctx) {
     return Number.isFinite(n) ? Math.floor(n) : 0;
   }
 
+  let lastSepaySyncMs = 0;
+  function processBankTransactions(dbConn, txList) {
+    const openOrders = dbConn.prepare(`
+      SELECT * FROM support_orders
+      WHERE status IN ('pending', 'paid_reported')
+      ORDER BY id DESC
+    `).all();
+    let approvedCount = 0;
+    let duplicateCount = 0;
+    let ignoredCount = 0;
+    let failedCount = 0;
+
+    for (const tx of txList) {
+      if (!tx || typeof tx !== "object") { ignoredCount++; continue; }
+      const rawAmountIn = tx.amount_in !== undefined ? Number(tx.amount_in) : null;
+      const direction = String(tx.transferType || tx.type || (rawAmountIn != null ? (rawAmountIn > 0 ? "in" : "out") : "in")).toLowerCase();
+      if (direction && direction !== "in" && direction !== "credit") { ignoredCount++; continue; }
+
+      const amount = parseWebhookAmount(tx.transferAmount ?? tx.amount_in ?? tx.amount ?? tx.value ?? 0);
+      const rawCombined = [tx.code, tx.content, tx.transaction_content, tx.description, tx.addInfo].filter(Boolean).join(" ");
+      const normText = normalizeTransferText(rawCombined);
+      const ref = String(tx.referenceCode || tx.reference_number || tx.id || tx.tid || "").trim() || `${Date.now()}_${randomUUID().slice(0, 8)}`;
+      const eventKey = `bank:${ref}`;
+
+      const dup = dbConn.prepare("SELECT 1 FROM support_webhook_events WHERE event_key = ?").get(eventKey);
+      if (dup) { duplicateCount++; continue; }
+
+      const recordEvent = (orderId, status, extra = {}) => {
+        dbConn.prepare(`
+          INSERT OR IGNORE INTO support_webhook_events (event_key, order_id, amount_vnd, raw_json)
+          VALUES (?, ?, ?, ?)
+        `).run(eventKey, orderId || null, amount, JSON.stringify({ ref, amount, status, snippet: rawCombined.slice(0, 120), ...extra }));
+      };
+
+      if (!normText) {
+        recordEvent(null, "no_content");
+        ignoredCount++;
+        continue;
+      }
+      if (!openOrders.length) {
+        recordEvent(null, "no_open_order");
+        ignoredCount++;
+        continue;
+      }
+      let matchedIdx = -1;
+      let transferCode = "";
+      for (let i = 0; i < openOrders.length; i++) {
+        const candidate = normalizeTransferText(openOrders[i].transfer_code);
+        if (candidate && normText.includes(candidate)) {
+          matchedIdx = i;
+          transferCode = openOrders[i].transfer_code;
+          break;
+        }
+      }
+      if (matchedIdx < 0) {
+        recordEvent(null, "no_matching_order");
+        ignoredCount++;
+        continue;
+      }
+      const order = openOrders[matchedIdx];
+      if (amount < Number(order.amount_vnd || MEMBERSHIP_CONFIG.amountVnd)) {
+        recordEvent(order.id, "amount_too_low", { transferCode, required: Number(order.amount_vnd || MEMBERSHIP_CONFIG.amountVnd) });
+        ignoredCount++;
+        continue;
+      }
+
+      try {
+        const result = approveSupportOrderAtomic(dbConn, order.id, null, `Tự động đối soát (${ref})`);
+        recordEvent(order.id, result.ok ? "approved" : result.reason, { transferCode });
+        if (result.ok) {
+          approvedCount++;
+          openOrders.splice(matchedIdx, 1);
+        } else {
+          ignoredCount++;
+        }
+      } catch (err) {
+        failedCount++;
+        recordEvent(order.id, "error", { transferCode, error: String(err?.message || err) });
+      }
+    }
+    return { approvedCount, duplicateCount, ignoredCount, failedCount };
+  }
+
+  async function syncSepayTransactionsIfConfigured(dbConn, force = false) {
+    const apiToken = String(process.env.SUPPORT_SEPAY_API_TOKEN || "").trim();
+    if (!apiToken || progression.trial) return null;
+    const now = Date.now();
+    if (!force && now - lastSepaySyncMs < 6000) return null;
+    lastSepaySyncMs = now;
+    try {
+      const res = await fetch("https://my.sepay.vn/userapi/transactions/list?limit=20", {
+        headers: { Authorization: `Bearer ${apiToken}`, Accept: "application/json" }
+      });
+      if (!res.ok) return null;
+      const body = await res.json();
+      const txs = Array.isArray(body?.transactions) ? body.transactions : (Array.isArray(body?.data) ? body.data : []);
+      if (!txs.length) return { approvedCount: 0, duplicateCount: 0, ignoredCount: 0, failedCount: 0 };
+      return processBankTransactions(dbConn, txs);
+    } catch (_) {
+      return null;
+    }
+  }
+
   // Automatic bank-transfer webhook (compatible with SePay / Casso / generic JSON)
   if (method === "POST" && (pathName === "/api/handbook/membership/webhook/sepay" || pathName === "/api/handbook/membership/webhook")) {
     if (process.env.SUPPORT_AUTO_APPROVE !== "1" || progression.trial) return error(response,403,"Chỉ duyệt thủ công.");
@@ -3048,80 +3196,37 @@ function handleHandbookApi(ctx) {
       return error(response, 503, "Chưa cấu hình SUPPORT_WEBHOOK_SECRET trên máy chủ.");
     }
     const authHeader = String(request.headers["authorization"] || "").trim();
-    const xSecret = String(request.headers["x-webhook-secret"] || request.headers["secure-token"] || "").trim();
-    const tokenProvided = authHeader.replace(/^(Apikey|Bearer)\s+/i, "").trim() || xSecret;
+    const xSecret = String(request.headers["x-webhook-secret"] || request.headers["secure-token"] || request.headers["x-api-key"] || "").trim();
+    let querySecret = "";
+    try {
+      const parsedUrl = new URL(request.url, "http://localhost");
+      querySecret = String(parsedUrl.searchParams.get("secret") || parsedUrl.searchParams.get("token") || "").trim();
+    } catch (_) {}
+    const tokenProvided = authHeader.replace(/^(Apikey|Bearer)\s+/i, "").trim() || xSecret || querySecret;
     if (!safeSecretEqual(tokenProvided, secret)) {
       return error(response, 401, "Webhook secret không hợp lệ.");
     }
 
     return readJSON(request).then((payload) => {
-      // Support both SePay single-object payload and Casso array { data: [...] }
       const txList = Array.isArray(payload?.data) ? payload.data : [payload];
-      const openOrders = db.prepare(`
-        SELECT * FROM support_orders
-        WHERE status IN ('pending', 'paid_reported')
-        ORDER BY id DESC
-      `).all();
-      let approvedCount = 0;
-      let duplicateCount = 0;
-      let ignoredCount = 0;
-      let failedCount = 0;
-
-      for (const tx of txList) {
-        if (!tx || typeof tx !== "object") { ignoredCount++; continue; }
-        const direction = String(tx.transferType || tx.type || "in").toLowerCase();
-        if (direction && direction !== "in" && direction !== "credit") { ignoredCount++; continue; }
-
-        const amount = parseWebhookAmount(tx.transferAmount ?? tx.amount ?? tx.value ?? 0);
-        const rawCombined = [tx.code, tx.content, tx.description, tx.addInfo].filter(Boolean).join(" ");
-        const normText = normalizeTransferText(rawCombined);
-        const ref = String(tx.referenceCode || tx.id || tx.tid || "").trim() || `${Date.now()}_${randomUUID().slice(0, 8)}`;
-        const eventKey = `bank:${ref}`;
-
-        const dup = db.prepare("SELECT 1 FROM support_webhook_events WHERE event_key = ?").get(eventKey);
-        if (dup) { duplicateCount++; continue; }
-
-        if (!normText) { ignoredCount++; continue; }
-        let matchedIdx = -1;
-        let transferCode = "";
-        for (let i = 0; i < openOrders.length; i++) {
-          const candidate = normalizeTransferText(openOrders[i].transfer_code);
-          if (candidate && normText.includes(candidate)) {
-            matchedIdx = i;
-            transferCode = openOrders[i].transfer_code;
-            break;
-          }
-        }
-        if (matchedIdx < 0) { ignoredCount++; continue; }
-        const order = openOrders[matchedIdx];
-        if (amount < Number(order.amount_vnd || MEMBERSHIP_CONFIG.amountVnd)) {
-          ignoredCount++;
-          continue;
-        }
-
-        try {
-          const result = approveSupportOrderAtomic(db, order.id, null, `Tự động đối soát (${ref})`);
-          db.prepare(`
-            INSERT OR IGNORE INTO support_webhook_events (event_key, order_id, amount_vnd, raw_json)
-            VALUES (?, ?, ?, ?)
-          `).run(eventKey, order.id, amount, JSON.stringify({ ref, transferCode, amount, status: result.ok ? "approved" : result.reason }));
-          if (result.ok) {
-            approvedCount++;
-            openOrders.splice(matchedIdx, 1);
-          } else {
-            ignoredCount++;
-          }
-        } catch (err) {
-          failedCount++;
-          db.prepare(`
-            INSERT OR IGNORE INTO support_webhook_events (event_key, order_id, amount_vnd, raw_json)
-            VALUES (?, ?, ?, ?)
-          `).run(eventKey, order.id, amount, JSON.stringify({ ref, transferCode, amount, status: "error", error: String(err?.message || err) }));
-        }
-      }
-
-      return json(response, 200, { ok: true, approvedCount, duplicateCount, ignoredCount, failedCount });
+      const stats = processBankTransactions(db, txList);
+      return json(response, 200, { ok: true, ...stats });
     }).catch((err) => error(response, 400, err.message || "Lỗi xử lý webhook."));
+  }
+
+  if (method === "POST" && pathName === "/api/handbook/membership/check-payment") {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return true;
+    return (async () => {
+      const syncResult = await syncSepayTransactionsIfConfigured(db, true);
+      const membership = getMembershipSnapshot(db, user.id);
+      return json(response, 200, {
+        ok: true,
+        syncResult,
+        membership,
+        progression: progression.enabled ? progression.snapshot(db, user.id) : undefined
+      });
+    })();
   }
 
   if (method === "POST" && pathName === "/api/handbook/membership/claim") {
@@ -3133,6 +3238,17 @@ function handleHandbookApi(ctx) {
   if (method === "GET" && pathName === "/api/handbook/membership") {
     const user = requireUser(request, response);
     if (!user) return true;
+    const hasOpen = Boolean(db.prepare("SELECT 1 FROM support_orders WHERE user_id = ? AND status IN ('pending', 'paid_reported') LIMIT 1").get(user.id));
+    if (hasOpen && process.env.SUPPORT_SEPAY_API_TOKEN) {
+      return syncSepayTransactionsIfConfigured(db, false).then(() => {
+        const membership = getMembershipSnapshot(db, user.id);
+        return json(response, 200, {
+          ok: true,
+          membership,
+          progression: progression.enabled ? progression.snapshot(db, user.id) : undefined
+        });
+      });
+    }
     const membership = getMembershipSnapshot(db, user.id);
     return json(response, 200, {
       ok: true,
@@ -3251,9 +3367,16 @@ function handleHandbookApi(ctx) {
       ORDER BY CASE o.status WHEN 'paid_reported' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, o.id DESC
       LIMIT 80
     `).all();
+    const webhookEvents = db.prepare(`
+      SELECT event_key, order_id, amount_vnd, raw_json, created_at
+      FROM support_webhook_events
+      ORDER BY created_at DESC
+      LIMIT 15
+    `).all();
     return json(response, 200, {
       ok: true,
-      orders: rows.map((r) => ({ ...formatSupportOrder(r), displayName: r.displayName, email: r.email }))
+      orders: rows.map((r) => ({ ...formatSupportOrder(r), displayName: r.displayName, email: r.email })),
+      webhookEvents
     });
   }
 

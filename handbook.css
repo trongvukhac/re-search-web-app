@@ -10986,16 +10986,64 @@ dialog.bb-result.dispensing{overflow:hidden}
   }
 }
 @media (max-width: 640px) {
+  .shop-cart-sec-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .shop-cart-row {
-    grid-template-columns: 46px minmax(0, 1fr) 26px;
+    grid-template-columns: 46px minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
+    gap: 8px 10px;
+    padding: 10px 12px;
+    align-items: center;
+  }
+  .shop-cart-row-thumb {
+    grid-column: 1;
+    grid-row: 1;
+    width: 46px;
+    height: 46px;
+  }
+  .shop-cart-row-info {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .shop-cart-row-del {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
   }
   .shop-cart-row-ctrl {
     grid-column: 1 / 3;
+    grid-row: 2;
+    justify-self: start;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+  }
+  .shop-cart-row-ctrl .shop-qty-btn {
+    min-width: 24px;
+    height: 26px;
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .shop-cart-row-ctrl input[type="number"],
+  .shop-cart-qty-input {
+    width: 34px;
+    height: 26px;
+    font-size: 12px;
   }
   .shop-cart-row-total {
     grid-column: 3;
     grid-row: 2;
+    justify-self: end;
+    text-align: right;
+    white-space: nowrap;
+    font-size: 13px;
+    min-width: 0;
   }
 }
 .hb-rp-dot.is-red{background-image:url("/public/assets/points/rp-red.svg")}
@@ -11500,7 +11548,7 @@ dialog.bb-result.dispensing{overflow:hidden}
     max-width: 190px;
   }
 
-  /* Cart Page on Mobile: Fixed Screen + Scrollable Item List + Horizontal Voucher Strip */
+  /* Cart Page on Mobile: Scrollable Page so Item List Never Squishes */
   .hb-shop-shell.is-anime-shop .shop-wood-cabinet.is-cart-cabinet .swc-frame {
     padding: 16px 10px 10px;
   }
@@ -11508,33 +11556,93 @@ dialog.bb-result.dispensing{overflow:hidden}
     display: flex;
     flex-direction: column;
     gap: 10px;
-    overflow: hidden;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
     padding-right: 0;
   }
   .hb-shop-shell.is-anime-shop .shop-cart-items-col {
-    flex: 1 1 0;
-    min-height: 110px;
-    overflow: hidden;
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
     gap: 6px;
   }
   .hb-shop-shell.is-anime-shop .shop-cart-items-list {
-    flex: 1 1 0;
+    flex: 0 0 auto;
     max-height: none;
     min-height: 0;
+    overflow: visible;
     gap: 7px;
   }
   .hb-shop-shell.is-anime-shop .shop-cart-row {
-    padding: 7px 9px;
-    gap: 6px 8px;
+    padding: 10px 12px;
+    gap: 8px 10px;
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+  }
+  .hb-shop-shell.is-anime-shop .shop-cart-row-thumb {
+    grid-column: 1;
+    grid-row: 1;
+    width: 46px;
+    height: 46px;
+  }
+  .hb-shop-shell.is-anime-shop .shop-cart-row-info {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .hb-shop-shell.is-anime-shop .shop-cart-row-del {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+  }
+  .hb-shop-shell.is-anime-shop .shop-cart-row-ctrl {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    justify-self: start;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+  }
+  .hb-shop-shell.is-anime-shop .shop-cart-row-ctrl .shop-qty-btn {
+    min-width: 24px;
+    height: 26px;
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .hb-shop-shell.is-anime-shop .shop-cart-row-ctrl input[type="number"],
+  .hb-shop-shell.is-anime-shop .shop-cart-qty-input {
+    width: 34px;
+    height: 26px;
+    font-size: 12px;
+  }
+  .hb-shop-shell.is-anime-shop .shop-cart-row-total {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+    text-align: right;
+    white-space: nowrap;
+    font-size: 13px;
+    min-width: 0;
   }
   .hb-shop-shell.is-anime-shop .shop-cart-summary-col {
     flex: 0 0 auto;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
     gap: 8px;
   }
   .hb-shop-shell.is-anime-shop .shop-voucher-box,
   .hb-shop-shell.is-anime-shop .shop-checkout-box {
     padding: 9px 10px;
     gap: 6px;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
   }
   .hb-shop-shell.is-anime-shop .shop-voucher-grid {
     display: flex;
@@ -11861,18 +11969,23 @@ dialog.bb-result.dispensing{overflow:hidden}
 #hbPartnersInlineCard .hb-pi-body {min-height:0;max-height:420px;gap:10px;padding:0 1px;overflow-x:hidden;overscroll-behavior:contain}
 #hbPartnersInlineCard[data-view=discover] .hb-pi-body {max-height:none}
 #hbPartnersInlineCard .hb-pi-body > * {flex-shrink:0}
-#hbPartnersInlineCard .rs-partner-row {display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0 12px;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:none}
+#hbPartnersInlineCard .rs-partner-row {display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:none}
 #hbPartnersInlineCard .rs-partner-row:last-child {border:0}
-#hbPartnersInlineCard .rs-partner-name-line {flex-wrap:nowrap;gap:4px}
-#hbPartnersInlineCard .rs-partner-name {max-width:none;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#hbPartnersInlineCard .rs-partner-main {min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:3px}
+#hbPartnersInlineCard .rs-partner-name-line {display:flex;align-items:center;flex-wrap:nowrap;gap:4px;min-width:0}
+#hbPartnersInlineCard .rs-partner-name {max-width:none;min-width:0;flex:0 1 auto;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #hbPartnersInlineCard .rs-partner-name-line > :not(.rs-partner-name) {flex:none}
 #hbPartnersInlineCard .rs-author-lv-badge {font-size:10px;padding:2px 4px}
-#hbPartnersInlineCard .rs-partner-actions {grid-column:3;flex-direction:column;gap:5px;padding:0;margin:0;border:0}
-#hbPartnersInlineCard .rs-partner-actions button {border-radius:50%;width:34px;height:34px;padding:0}
-#hbPartnersInlineCard .rs-partner-actions .rs-partner-rel-btn {border-radius:12px;width:auto;padding:0 7px;font-size:10px}
-#hbPartnersInlineCard .rs-partner-actions img {width:22px;height:22px}
+#hbPartnersInlineCard .rs-partner-title-line {display:flex;align-items:center;min-width:0;max-width:100%;overflow:hidden}
+#hbPartnersInlineCard .rs-partner-nc-title {margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.25;padding:1px 6px}
+#hbPartnersInlineCard .rs-partner-nc-title.has-ach {display:inline-flex;align-items:center;padding:0;background:transparent !important;border:0 !important;box-shadow:none !important;overflow:visible}
+#hbPartnersInlineCard .rs-partner-nc-title.has-ach > span {max-width:100%;transform-origin:left center}
+#hbPartnersInlineCard .rs-partner-actions {grid-column:3;grid-row:1;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:4px;padding:0;margin:0;border:0;flex-shrink:0}
+#hbPartnersInlineCard .rs-partner-actions button {border-radius:50%;width:26px;height:26px;min-width:26px;min-height:26px;padding:0}
+#hbPartnersInlineCard .rs-partner-actions .rs-partner-rel-btn {border-radius:50%;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;font-size:10px}
+#hbPartnersInlineCard .rs-partner-actions img {width:15px;height:15px}
 #hbPartnersInlineCard .rs-partner-bell-btn.is-on {background:var(--mist);border-color:var(--edge);color:var(--primary)}
-#hbPartnersInlineCard .rs-partner-bell-btn svg {width:16px;height:16px}
+#hbPartnersInlineCard .rs-partner-actions button svg {width:13px;height:13px}
 #hbPartnersInlineCard .rs-empty-box {display:grid;justify-items:center;text-align:center;gap:6px;padding:6px !important}
 #hbPartnersInlineCard .rs-empty-box p {margin:0 0 6px;font-size:12px;line-height:1.5}
 #hbPartnersInlineCard .hb-pi-discover-entry {background:var(--mist);border:1px solid var(--edge);padding:10px}
@@ -11911,10 +12024,10 @@ dialog.bb-result.dispensing{overflow:hidden}
   #hbPartnersInlineCard .partner-mascot {width:32%;top:0;right:4px}
   #hbPartnersInlineCard .rs-invite-profile-strip {width:100%;margin-top:19px}
 }
-#hbPartnersInlineCard .rs-partner-actions {display:grid;grid-template-columns:repeat(2,32px);gap:4px}
+#hbPartnersInlineCard .rs-partner-actions {display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:4px}
 #hbPartnersInlineCard .rs-partner-actions:has(.rs-partner-rel-btn) {display:flex}
-#hbPartnersInlineCard .rs-partner-actions button:not(.rs-partner-rel-btn) {height:32px;width:32px}
-#hbPartnersInlineCard .rs-partner-coin-btn {grid-column:1;grid-row:1/3}
+#hbPartnersInlineCard .rs-partner-actions button:not(.rs-partner-rel-btn) {height:26px;width:26px;min-width:26px;min-height:26px}
+#hbPartnersInlineCard .rs-partner-coin-btn {grid-column:auto;grid-row:auto}
 .partner-options-btn {color:var(--muted);background:none;border:none;cursor:pointer;letter-spacing:1px}
 .partner-options-btn:hover {background:var(--mist)}
 #hbPartnersInlineCard .rs-partner-name-line {display:flex;align-items:center;min-width:0}
@@ -11939,11 +12052,12 @@ dialog.bb-result.dispensing{overflow:hidden}
 #profileShareModal .rs-share-poster-stage {background:linear-gradient(135deg,#eefbf4,#bce5db)}
 #profileShareModal .rs-share-poster-stage:has(+ .rs-share-controls button:disabled)::after {content:"Đang tạo ảnh…";position:absolute;color:#185043}
 
-/* Controls stay on their own line, leaving the entire name and gem together. */
-#hbPartnersInlineCard .rs-partner-row {grid-template-columns:44px minmax(0,1fr);gap:5px 10px}
-#hbPartnersInlineCard .rs-partner-actions {display:flex;flex-direction:row;grid-column:2;justify-content:flex-end;gap:8px}
-#hbPartnersInlineCard .rs-partner-actions .rs-partner-rel-btn {width:32px;border-radius:50%;padding:0}
-#hbPartnersInlineCard .rs-partner-actions button svg,#namecardFollowIcon svg {width:17px;height:17px}
+/* Keep partner controls compact on the same single horizontal row. */
+#hbPartnersInlineCard .rs-partner-row {grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0}
+#hbPartnersInlineCard .rs-partner-actions {display:flex;flex-direction:row;flex-wrap:nowrap;grid-column:3;grid-row:1;align-items:center;justify-content:flex-end;gap:4px}
+#hbPartnersInlineCard .rs-partner-actions .rs-partner-rel-btn {width:26px;height:26px;min-width:26px;min-height:26px;border-radius:50%;padding:0}
+#hbPartnersInlineCard .rs-partner-actions button svg {width:13px;height:13px}
+#namecardFollowIcon svg {width:17px;height:17px}
 .nc-action-line {display:flex;align-items:center;justify-content:center;gap:8px;margin:5px 0 7px}
 #namecardFollowText {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #namecardSocialBar #namecardFollowBtn {width:32px;height:32px;padding:0;justify-content:center}
@@ -12028,7 +12142,7 @@ dialog.bb-result.dispensing{overflow:hidden}
 
 #namecardModal .namecard-identity {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto;
   column-gap: 8px;
   row-gap: 6px;
@@ -12037,110 +12151,170 @@ dialog.bb-result.dispensing{overflow:hidden}
 #namecardModal .namecard-name-row {display: contents !important}
 #namecardModal .namecard-name-row > div:first-child {grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; flex-wrap: nowrap !important}
 #namecardModal #namecardDisplayName {white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: clamp(1.05rem, 2.2vw, 1.32rem); line-height: 1.25}
-#namecardModal .namecard-name-row .nc-action-line {grid-column: 2; grid-row: 1; flex: 0 0 auto; margin: 0; align-self: center; flex-wrap: nowrap !important}
 #namecardModal .namecard-badges {grid-column: 1 / -1; grid-row: 2; margin-top: 0; gap: 6px}
+#namecardModal > .nc-action-line.is-floating-dock {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  pointer-events: auto;
+}
+body.is-sharing-namecard #namecardModal > .nc-action-line.is-floating-dock {
+  display: none !important;
+}
+#namecardModal > .nc-action-line.is-floating-dock #namecardSocialBar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+#namecardModal > .nc-action-line.is-floating-dock :is(.nc-follow-anchor, .namecard-like-anchor) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#namecardModal > .nc-action-line.is-floating-dock .namecard-like-anchor {
+  position: relative;
+}
+#namecardModal > .nc-action-line.is-floating-dock :is(#namecardLikeBtn, #namecardFollowBtn, #namecardNotifyBtn) {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
+}
+#namecardModal > .nc-action-line.is-floating-dock #namecardFollowBtn.is-cta {
+  background: var(--primary, #1e5d46);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+#namecardModal > .nc-action-line.is-floating-dock #namecardFollowBtn.is-partner {
+  background: linear-gradient(135deg, #ecfdf5 0%, #fef3c7 100%);
+  border-color: #10b981;
+  color: #065f46;
+}
+#namecardModal > .nc-action-line.is-floating-dock #namecardNotifyBtn.is-active {
+  background: #fffbeb;
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #d97706;
+}
+#namecardModal > .nc-action-line.is-floating-dock :is(#namecardLikeBtn, #namecardFollowBtn, #namecardNotifyBtn) svg {
+  width: 20px;
+  height: 20px;
+}
+body.dark-theme #namecardModal > .nc-action-line.is-floating-dock :is(#namecardLikeBtn, #namecardFollowBtn, #namecardNotifyBtn):not(.is-cta):not(.is-partner):not(.is-active) {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f1f5f9;
+}
+#namecardModal > .nc-action-line.is-floating-dock .nc-stat-count {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font: 700 11px/1.25 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+#namecardModal > .nc-action-line.is-floating-dock .namecard-likes-popover {
+  right: calc(100% + 10px);
+  left: auto;
+  top: 50%;
+  transform: translateY(-50%);
+}
 @media (max-width: 640px) {
-  #namecardModal .namecard-identity {
-    grid-template-columns: minmax(0, 1fr);
+  .namecard-modal,
+  dialog.modal.namecard-modal {
+    width: min(88vw, calc(94vh * (830 / 930))) !important;
+    max-width: min(88vw, calc(94vh * (830 / 930))) !important;
+    height: calc(min(88vw, calc(94vh * (830 / 930))) * (930 / 830)) !important;
+    margin: auto !important;
   }
-  #namecardStage > .nc-action-line.is-mobile-dock {
-    position: absolute;
-    right: 2px;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 45;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    margin: 0;
-    pointer-events: auto;
+  #namecardModal > .nc-action-line.is-floating-dock {
+    right: -12px;
+    gap: 12px;
   }
-  #namecardStage > .nc-action-line.is-mobile-dock #namecardSocialBar {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    margin: 0;
+  #namecardModal > .nc-action-line.is-floating-dock #namecardSocialBar {
+    gap: 12px;
   }
-  #namecardStage > .nc-action-line.is-mobile-dock :is(.nc-follow-anchor, .namecard-like-anchor) {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    height: auto;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  #namecardStage > .nc-action-line.is-mobile-dock .namecard-like-anchor {
-    position: relative;
-  }
-  #namecardStage > .nc-action-line.is-mobile-dock :is(#namecardLikeBtn, #namecardFollowBtn, #namecardNotifyBtn) {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    margin: 0;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
-  }
-  #namecardStage > .nc-action-line.is-mobile-dock #namecardFollowBtn.is-cta {
-    background: var(--primary, #1e5d46);
-    border-color: rgba(255, 255, 255, 0.45);
-    color: #ffffff;
-  }
-  #namecardStage > .nc-action-line.is-mobile-dock #namecardFollowBtn.is-partner {
-    background: linear-gradient(135deg, #ecfdf5 0%, #fef3c7 100%);
-    border-color: #10b981;
-    color: #065f46;
-  }
-  #namecardStage > .nc-action-line.is-mobile-dock #namecardNotifyBtn.is-active {
-    background: #fffbeb;
-    border-color: rgba(245, 158, 11, 0.65);
-    color: #d97706;
-  }
-  #namecardStage > .nc-action-line.is-mobile-dock :is(#namecardLikeBtn, #namecardFollowBtn, #namecardNotifyBtn) svg {
-    width: 20px;
-    height: 20px;
-  }
-  body.dark-theme #namecardStage > .nc-action-line.is-mobile-dock :is(#namecardLikeBtn, #namecardFollowBtn, #namecardNotifyBtn):not(.is-cta):not(.is-partner):not(.is-active) {
-    background: rgba(30, 41, 59, 0.92);
-    border-color: rgba(255, 255, 255, 0.18);
-    color: #f1f5f9;
-  }
-  #namecardStage > .nc-action-line.is-mobile-dock .nc-stat-count {
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.72);
-    color: #ffffff;
-    font: 700 11px/1.25 var(--sans);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  }
-  #namecardStage > .nc-action-line.is-mobile-dock .namecard-likes-popover {
-    right: calc(100% + 10px);
-    left: auto;
-    top: 50%;
-    transform: translateY(-50%);
+  #namecardModal > .nc-action-line.is-floating-dock :is(#namecardLikeBtn, #namecardFollowBtn, #namecardNotifyBtn) {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
   }
 }
-.rank-scope {display:flex;gap:3px;box-sizing:border-box;padding:4px;width:100%;max-width:380px;border-radius:14px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
-.rank-scope button {flex:1 0 auto;border:0;border-radius:10px;padding:8px 6px;background:transparent;font:inherit;font-size:13px;font-weight:650;color:var(--ink);cursor:pointer;transition:background .16s}
-.rank-scope button:hover {background:color-mix(in srgb,var(--ink) 6%,transparent)}
-.rank-scope button[aria-pressed=true] {background:#14755d;color:white;box-shadow:0 2px 5px #06473526}
+.rank-scope {display:flex;gap:3px;box-sizing:border-box;padding:4px;width:100%;max-width:380px;border-radius:14px;background:rgba(255,255,255,0.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(15,23,42,0.1);box-shadow:0 4px 14px rgba(15,23,42,0.1)}
+.rank-scope button {flex:1 0 auto;border:0;border-radius:10px;padding:8px 6px;background:transparent;font:inherit;font-size:13px;font-weight:650;color:#0f3d32;cursor:pointer;transition:background .16s}
+.rank-scope button:hover {background:rgba(20,117,93,0.1)}
+.rank-scope button[aria-pressed=true] {background:#14755d;color:#ffffff;box-shadow:0 2px 5px #06473526}
+:is(body.dark-theme,html.dark-theme,[data-theme="dark"]) .rank-scope {background:rgba(15,23,42,0.72);border-color:rgba(255,255,255,0.14);box-shadow:none}
+:is(body.dark-theme,html.dark-theme,[data-theme="dark"]) .rank-scope button {color:#e2e8f0}
+:is(body.dark-theme,html.dark-theme,[data-theme="dark"]) .rank-scope button:hover {background:rgba(255,255,255,0.1)}
+:is(body.dark-theme,html.dark-theme,[data-theme="dark"]) .rank-scope button[aria-pressed=true] {background:#14755d;color:#ffffff}
 #feedRankingCard .rank-scope button {font-size:12px;padding:7px 3px}
 #homeLeaderboardSection .rank-scope {margin:0 auto 14px}
 .hb-mobile-tools,.hb-mobile-return {display:none}
+#hbFloatingTracker .hb-mobile-tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+#hbFloatingTracker .hb-mobile-tools button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  padding: 9px 4px;
+  font: inherit;
+  font-weight: 650;
+  font-size: 11px;
+  line-height: 1.2;
+  color: inherit;
+  background: #22b88912;
+  border: 1px solid #22b88933;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+#hbFloatingTracker .hb-mobile-tools button:hover,
+#hbFloatingTracker .hb-mobile-tools button:active {
+  background: #22b8892b;
+  border-color: #22b88966;
+}
+#hbFloatingTracker .hb-mobile-tools svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 @media(max-width:860px){
   #handbook .handbook-bento-shell {display:flex;flex-direction:column;align-items:stretch}
   #handbook #hbStreakCalendarBody {order:1}

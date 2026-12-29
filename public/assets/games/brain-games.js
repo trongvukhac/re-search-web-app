@@ -796,10 +796,7 @@
 
     if (sel.isArcade) {
       const arc = getArcadeSummary(sel.key);
-      heroKickersHtml = `
-        <span class="bg-hub-kicker-pill">Không giới hạn</span>
-        <span class="bg-hub-kicker-pill">${escapeHtml(sel.subTag)}</span>
-      `;
+      heroKickersHtml = `<span class="bg-hub-kicker-pill">Không giới hạn</span>`;
       heroSubHtml = arc.best > 0
         ? `Kỷ lục cao nhất: ${formatArcadeScore(arc.best)} điểm`
         : "Tuỳ chỉnh độ khó theo cỡ bàn";
@@ -807,10 +804,7 @@
     } else {
       const selSpec = getDailyGameSeedAndDifficulty(todayKey, sel.key);
       const selSolved = Boolean(state.server?.games?.[sel.key]?.solvedToday);
-      heroKickersHtml = `
-        <span class="bg-hub-kicker-pill">Kỳ #${issue}</span>
-        <span class="bg-hub-kicker-pill">${escapeHtml(selSpec.diffLabel)}</span>
-      `;
+      heroKickersHtml = `<span class="bg-hub-kicker-pill">${escapeHtml(selSpec.diffLabel)}</span>`;
       heroSubHtml = selSolved ? "Đã hoàn thành lượt hôm nay" : rewardBadge + " mỗi ngày";
       heroCtaLabel = selSolved ? "Xem thành tích" : "Chơi ngay";
     }
@@ -1179,32 +1173,21 @@
 
     if (meta.isArcade) {
       const arc = getArcadeSummary(meta.key);
-      const bestTxt = arc.best > 0 ? `Kỷ lục ${formatArcadeScore(arc.best)} điểm` : "Chưa có kỷ lục";
-      kickersHtml = `
-        <span class="bg-hub-kicker-pill">Không giới hạn</span>
-        <span class="bg-hub-kicker-pill">Tuỳ chỉnh độ khó</span>
-        <span class="bg-hub-kicker-pill">${escapeHtml(meta.tag)}</span>
-      `;
-      statsChipsHtml = `
-        <span class="bg-hub-stat-chip">${escapeHtml(bestTxt)}</span>
-        <span class="bg-hub-stat-chip">Cỡ bàn ${escapeHtml(meta.subTag)}</span>
-        <span class="bg-hub-stat-chip">Ghim kỷ lục Namecard</span>
-      `;
+      const bestTxt = arc.best > 0 ? `Kỷ lục ${formatArcadeScore(arc.best)} điểm` : `Cỡ bàn ${meta.subTag}`;
+      kickersHtml = `<span class="bg-hub-kicker-pill">Không giới hạn</span>`;
+      statsChipsHtml = `<span class="bg-hub-stat-chip">${escapeHtml(bestTxt)}</span>`;
       ctaLabel = arc.activeScore > 0 ? "Tiếp tục ván" : "Chơi ngay";
     } else {
       const spec = getDailyGameSeedAndDifficulty(todayKey, meta.key);
-      const issue = getPuzzleIssueNumber();
       const gStat = state.server?.games?.[meta.key] || {};
       const solved = Boolean(gStat.solvedToday);
       const savedSec = state.sessions[meta.key]?.elapsedSeconds || readSavedSessionDraft(todayKey, meta.key)?.elapsedSeconds || 0;
 
-      const bestTxt = gStat.bestSeconds != null ? `Kỷ lục ${formatDuration(gStat.bestSeconds)}` : "Chưa có kỷ lục";
-      const streakTxt = `Chuỗi ${gStat.currentStreak || 0} ngày`;
       const todayTxt = solved
         ? `Đã hoàn thành (${formatDuration(gStat.todaySeconds || 0)})`
         : savedSec > 0
           ? `Đang giải dở (${formatDuration(savedSec)})`
-          : "1 lượt mỗi ngày (+5 RP vàng)";
+          : "";
 
       ctaLabel = solved
         ? "Xem thành tích"
@@ -1212,16 +1195,8 @@
           ? "Tiếp tục giải"
           : "Chơi ngay";
 
-      kickersHtml = `
-        <span class="bg-hub-kicker-pill">Kỳ #${issue}</span>
-        <span class="bg-hub-kicker-pill">Độ khó: ${escapeHtml(spec.diffLabel)}</span>
-        <span class="bg-hub-kicker-pill">${escapeHtml(meta.tag)}</span>
-      `;
-      statsChipsHtml = `
-        <span class="bg-hub-stat-chip">${!solved && !savedSec ? rewardBadge + " mỗi ngày" : escapeHtml(todayTxt)}</span>
-        <span class="bg-hub-stat-chip">${escapeHtml(bestTxt)}</span>
-        <span class="bg-hub-stat-chip">${escapeHtml(streakTxt)}</span>
-      `;
+      kickersHtml = `<span class="bg-hub-kicker-pill">Độ khó: ${escapeHtml(spec.diffLabel)}</span>`;
+      statsChipsHtml = `<span class="bg-hub-stat-chip">${todayTxt ? escapeHtml(todayTxt) : rewardBadge + " mỗi ngày"}</span>`;
     }
 
     bodyEl.innerHTML = `

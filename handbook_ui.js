@@ -1147,8 +1147,16 @@
     const special = data.specialQuest;
     const specialPct = special ? Math.min(100, Math.round((Number(special.progress || 0) / Math.max(1, Number(special.target || 1))) * 100)) : 0;
     const prize = special?.reward;
+    const prizeQty = Math.max(1, Number(prize?.qty || 1));
+    const prizeIconHtml = prize?.itemKey === "keys"
+      ? SVG_ICONS.key(16)
+      : prize?.itemKey === "blind_ticket"
+        ? `<img src="/public/assets/bookshelf/companions/normal.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;" />`
+        : prize?.itemKey === "limited_ticket"
+          ? `<img src="/public/assets/bookshelf/companions/limited.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;" />`
+          : getItemIconSVG(prize?.itemKey, 18, prize?.level);
     const rewardIcons = prize?.tier && window.rsJourney
-      ? `<span class="hb-metric-inline">+${prize.rp} ${window.rsJourney.icon("rp",16)}</span><span class="hb-metric-inline">+${prize.itemKey==="keys" ? 3 : 1} ${prize.itemKey==="keys" ? SVG_ICONS.key(16) : getItemIconSVG(prize.itemKey,18,prize.level)}</span>`
+      ? `<span class="hb-metric-inline">+${prize.rp} ${window.rsJourney.icon("rp",16)}</span><span class="hb-metric-inline">+${prizeQty} ${prizeIconHtml}</span>`
       : rewardText(special?.rewardLabel || "Phần thưởng ngẫu nhiên");
     const specialHtml = `${(hbState.selectedSpace === "all" || hbState.selectedSpace === "special") && special ? `<article class="hb-special-quest ${special.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.sparkle(20)}</span><div><b>NHIỆM VỤ ĐẶC BIỆT${prize?.tier ? " · MỨC "+prize.tier : ""}</b><small>Đổi mới sau <span data-special-quest-countdown="${escapeHtml(special.endsAt)}">--:--:--</span></small></div><strong class="hb-special-rewards" title="${escapeHtml(special.rewardLabel)}" aria-label="${escapeHtml(special.rewardLabel)}">${rewardIcons}</strong></div><div class="hb-special-quest-name">${escapeHtml(special.label)}</div><div class="hb-special-quest-progress"><span>${Number(special.progress || 0)} / ${Number(special.target || 0)}</span><div><i style="width:${specialPct}%"></i></div><span>${special.completed ? "✓ Hoàn tất" : "Đang thực hiện"}</span></div>${window.session?.role === "admin" ? `<button type="button" class="hb-special-reroll" onclick="hbRerollSpecialQuestForTest()" title="Đổi nhiệm vụ kiểm thử">Đổi để thử</button>` : ""}</article>` : ""}${(hbState.selectedSpace === "all" || hbState.selectedSpace === "limited") && data.specialEvent ? `<article class="hb-special-quest hb-special-event ${data.specialEvent.completed ? "is-complete" : ""}"><div class="hb-special-quest-head"><span class="hb-special-quest-icon">${SVG_ICONS.christmasTree(20)}</span><div><b>NHIỆM VỤ SỰ KIỆN</b><small>Hết hạn sau <span data-special-quest-countdown="${escapeHtml(data.specialEvent.endsAt)}">--:--:--</span></small></div><strong>${rewardText(data.specialEvent.rewardLabel)}</strong></div><div class="hb-special-quest-name">${escapeHtml(data.specialEvent.label)}</div><div class="hb-special-event-status"><span>${data.specialEvent.completed ? "✓ Đã nhận thưởng" : "Treo trang trí lần đầu lên cây thông chung"}</span>${!data.specialEvent.completed ? `<button type="button" class="hb-special-event-cta" onclick="if(typeof go==='function')go('christmas-tree')">Trang trí ngay →</button>` : ""}</div></article>` : ""}`;
 
@@ -4766,7 +4774,9 @@
     if (!manual && document.hidden) return;
     _supportPollBusy = true;
     try {
-      const res = await window.requestAPI("/api/handbook/membership");
+      const res = manual
+        ? await window.requestAPI("/api/handbook/membership/check-payment", { method: "POST", body: JSON.stringify({}) })
+        : await window.requestAPI("/api/handbook/membership");
       const prevPendingId = hbState.data?.membership?.pendingOrder?.id;
       const nextMs = res?.membership;
       if (!nextMs) return;
