@@ -1,4 +1,4 @@
-const { randomInt, randomUUID } = require("node:crypto");
+const { randomInt, randomUUID, timingSafeEqual } = require("node:crypto");
 const progression = require("./progression.cjs");
 
 const VN_TZ = "Asia/Ho_Chi_Minh";
@@ -725,6 +725,16 @@ function initHandbookTables(db) {
       raw_json TEXT,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS red_rp_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      amount INTEGER NOT NULL,
+      label TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_red_rp_log_user ON red_rp_log(user_id, id DESC);
   `);
 
   if (!db.prepare("PRAGMA table_info(user_memberships)").all().some(c=>c.name==="expires_at")) {
@@ -2825,6 +2835,15 @@ function handleHandbookApi(ctx) {
     return progression.atomic(dbConn, () => settleDays(dbConn, uid));
   }
 
+  function logRedRp(dbConn, uid, amount, label, source = "") {
+    const n = Math.trunc(Number(amount || 0));
+    if (!n) return;
+    dbConn.prepare(`
+      INSERT INTO red_rp_log (user_id, amount, label, source)
+      VALUES (?, ?, ?, ?)
+    `).run(uid, n, String(label || "RP đỏ"), String(source || ""));
+  }
+
   function settleDays(dbConn, uid) {
     const row = getOrCreateMembershipRow(dbConn, uid);
     if (!row || Number(row.days_remaining) <= 0) {
@@ -2856,6 +2875,17 @@ function handleHandbookApi(ctx) {
     const serial = Number(row.total_days_claimed) + grantDays;
     if (!progression.credit(dbConn, uid, `membership_daily:${serial}`, `Hội viên · ${grantDays} ngày`, grantedXp, 0))
       throw Error("Không thể ghi nhận XP hội viên.");
+    logRedRp(dbConn, uid, grantedRedRp, `Quà Thẻ thành viên (${grantDays} ngày)`, `membership_daily:${serial}`);
+    try {
+      dbConn.prepare(`
+        INSERT INTO notifications (user_id, stream, category, title, content, link)
+        VALUES (?, 'activity', 'handbook', ?, ?, '#handbook')
+      `).run(
+        uid,
+        "Nhận RP đỏ từ Thẻ thành viên",
+        `Bạn vừa nhận +${grantedRedRp.toLocaleString("vi-VN")} RP đỏ và +${grantedXp.toLocaleString("vi-VN")} XP (${grantDays} ngày).`
+      );
+    } catch (_) {}
     dbConn.prepare("UPDATE user_memberships SET expires_at=? WHERE user_id=?").run(addDaysVN(row.last_claim_date, grantDays+newDaysRemaining+1),uid);
     const fresh = dbConn.prepare("SELECT * FROM user_memberships WHERE user_id = ?").get(uid);
     return { row: fresh, grantedDays: grantDays, grantedRedRp, grantedXp };
@@ -2917,7 +2947,8 @@ function handleHandbookApi(ctx) {
         totalXp: MEMBERSHIP_CONFIG.totalXp,
         bankName: MEMBERSHIP_CONFIG.bankName,
         accountNo: MEMBERSHIP_CONFIG.accountNo,
-        accountName: MEMBERSHIP_CONFIG.accountName
+        accountName: MEMBERSHIP_CONFIG.accountName,
+        autoApproveEnabled: process.env.SUPPORT_AUTO_APPROVE === "1" && Boolean(String(process.env.SUPPORT_WEBHOOK_SECRET || "").trim())
       },
       redRp: Number(row?.red_rp || 0),
       daysRemaining: Math.max(0, row.expires_at ? diffDaysVN(getVNDateKey(),row.expires_at) : row.days_remaining),
@@ -2972,12 +3003,41 @@ function handleHandbookApi(ctx) {
         WHERE user_id = ?
       `).run(MEMBERSHIP_CONFIG.instantRedRp, nextDays, lastClaim, MEMBERSHIP_CONFIG.durationDays, order.user_id);
       dbConn.prepare("UPDATE user_memberships SET expires_at=? WHERE user_id=?").run(addDaysVN(lastClaim,nextDays+1),order.user_id);
+      logRedRp(dbConn, order.user_id, MEMBERSHIP_CONFIG.instantRedRp, "Kích hoạt Thẻ hội viên RE:SEARCH", `membership_order:${orderId}`);
       dbConn.exec("COMMIT");
     } catch (e) {
       try { dbConn.exec("ROLLBACK"); } catch (_) {}
       throw e;
     }
+    try {
+      dbConn.prepare(`
+        INSERT INTO notifications (user_id, stream, category, title, content, link)
+        VALUES (?, 'activity', 'handbook', ?, ?, '#handbook')
+      `).run(
+        order.user_id,
+        "Thẻ hội viên RE:SEARCH đã kích hoạt",
+        `Đã nhận ${MEMBERSHIP_CONFIG.instantRedRp.toLocaleString("vi-VN")} RP đỏ và ${MEMBERSHIP_CONFIG.durationDays} ngày hiệu lực.`
+      );
+    } catch (_) {}
     return { ok: true, order };
+  }
+
+  function safeSecretEqual(a, b) {
+    const ba = Buffer.from(String(a || ""), "utf8");
+    const bb = Buffer.from(String(b || ""), "utf8");
+    if (!ba.length || ba.length !== bb.length) return false;
+    return timingSafeEqual(ba, bb);
+  }
+
+  function normalizeTransferText(raw) {
+    return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function parseWebhookAmount(raw) {
+    if (typeof raw === "number" && Number.isFinite(raw)) return Math.floor(raw);
+    const cleaned = String(raw ?? "").replace(/,/g, "").replace(/[^0-9.]/g, "");
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? Math.floor(n) : 0;
   }
 
   // Automatic bank-transfer webhook (compatible with SePay / Casso / generic JSON)
@@ -2990,61 +3050,77 @@ function handleHandbookApi(ctx) {
     const authHeader = String(request.headers["authorization"] || "").trim();
     const xSecret = String(request.headers["x-webhook-secret"] || request.headers["secure-token"] || "").trim();
     const tokenProvided = authHeader.replace(/^(Apikey|Bearer)\s+/i, "").trim() || xSecret;
-    if (tokenProvided !== secret) {
+    if (!safeSecretEqual(tokenProvided, secret)) {
       return error(response, 401, "Webhook secret không hợp lệ.");
     }
 
     return readJSON(request).then((payload) => {
       // Support both SePay single-object payload and Casso array { data: [...] }
       const txList = Array.isArray(payload?.data) ? payload.data : [payload];
+      const openOrders = db.prepare(`
+        SELECT * FROM support_orders
+        WHERE status IN ('pending', 'paid_reported')
+        ORDER BY id DESC
+      `).all();
       let approvedCount = 0;
       let duplicateCount = 0;
       let ignoredCount = 0;
+      let failedCount = 0;
 
       for (const tx of txList) {
         if (!tx || typeof tx !== "object") { ignoredCount++; continue; }
-        // SePay: transferType === "in", transferAmount, content, referenceCode / id
         const direction = String(tx.transferType || tx.type || "in").toLowerCase();
         if (direction && direction !== "in" && direction !== "credit") { ignoredCount++; continue; }
 
-        const amount = Math.floor(Number(tx.transferAmount ?? tx.amount ?? 0));
-        const text = String(tx.content || tx.description || tx.addInfo || "").toUpperCase();
-        const ref = String(tx.referenceCode || tx.id || tx.tid || `${Date.now()}_${Math.random()}`);
+        const amount = parseWebhookAmount(tx.transferAmount ?? tx.amount ?? tx.value ?? 0);
+        const rawCombined = [tx.code, tx.content, tx.description, tx.addInfo].filter(Boolean).join(" ");
+        const normText = normalizeTransferText(rawCombined);
+        const ref = String(tx.referenceCode || tx.id || tx.tid || "").trim() || `${Date.now()}_${randomUUID().slice(0, 8)}`;
         const eventKey = `bank:${ref}`;
 
         const dup = db.prepare("SELECT 1 FROM support_webhook_events WHERE event_key = ?").get(eventKey);
         if (dup) { duplicateCount++; continue; }
 
-        const matches = text.match(/RS\d{3,}[A-Z0-9]{4,12}/g);
-        if (!matches) { ignoredCount++; continue; }
-        let order = null;
+        if (!normText) { ignoredCount++; continue; }
+        let matchedIdx = -1;
         let transferCode = "";
-        for (const candidate of matches) {
-          const found = db.prepare("SELECT * FROM support_orders WHERE UPPER(transfer_code) = ?").get(candidate);
-          if (found) {
-            order = found;
-            transferCode = candidate;
+        for (let i = 0; i < openOrders.length; i++) {
+          const candidate = normalizeTransferText(openOrders[i].transfer_code);
+          if (candidate && normText.includes(candidate)) {
+            matchedIdx = i;
+            transferCode = openOrders[i].transfer_code;
             break;
           }
         }
-        if (!order || !["pending", "paid_reported"].includes(order.status)) {
-          ignoredCount++;
-          continue;
-        }
+        if (matchedIdx < 0) { ignoredCount++; continue; }
+        const order = openOrders[matchedIdx];
         if (amount < Number(order.amount_vnd || MEMBERSHIP_CONFIG.amountVnd)) {
           ignoredCount++;
           continue;
         }
 
-        const result = approveSupportOrderAtomic(db, order.id, null, `Tự động đối soát (${ref})`);
-        db.prepare(`
-          INSERT OR IGNORE INTO support_webhook_events (event_key, order_id, amount_vnd, raw_json)
-          VALUES (?, ?, ?, ?)
-        `).run(eventKey, order.id, amount, JSON.stringify({ ref, transferCode, amount }));
-        if (result.ok) approvedCount++;
+        try {
+          const result = approveSupportOrderAtomic(db, order.id, null, `Tự động đối soát (${ref})`);
+          db.prepare(`
+            INSERT OR IGNORE INTO support_webhook_events (event_key, order_id, amount_vnd, raw_json)
+            VALUES (?, ?, ?, ?)
+          `).run(eventKey, order.id, amount, JSON.stringify({ ref, transferCode, amount, status: result.ok ? "approved" : result.reason }));
+          if (result.ok) {
+            approvedCount++;
+            openOrders.splice(matchedIdx, 1);
+          } else {
+            ignoredCount++;
+          }
+        } catch (err) {
+          failedCount++;
+          db.prepare(`
+            INSERT OR IGNORE INTO support_webhook_events (event_key, order_id, amount_vnd, raw_json)
+            VALUES (?, ?, ?, ?)
+          `).run(eventKey, order.id, amount, JSON.stringify({ ref, transferCode, amount, status: "error", error: String(err?.message || err) }));
+        }
       }
 
-      return json(response, 200, { ok: true, approvedCount, duplicateCount, ignoredCount });
+      return json(response, 200, { ok: true, approvedCount, duplicateCount, ignoredCount, failedCount });
     }).catch((err) => error(response, 400, err.message || "Lỗi xử lý webhook."));
   }
 
@@ -3107,7 +3183,14 @@ function handleHandbookApi(ctx) {
         SET status = 'paid_reported', note = ?, user_marked_paid_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `).run(note, orderId);
-      return json(response, 200, { ok: true, membership: getMembershipSnapshot(db, user.id), message: "Đã ghi nhận thông báo chuyển khoản. Quản trị viên sẽ đối soát sớm." });
+      const autoOn = process.env.SUPPORT_AUTO_APPROVE === "1" && Boolean(String(process.env.SUPPORT_WEBHOOK_SECRET || "").trim());
+      return json(response, 200, {
+        ok: true,
+        membership: getMembershipSnapshot(db, user.id),
+        message: autoOn
+          ? "Đã ghi nhận thông báo chuyển khoản. Hệ thống sẽ tự động kích hoạt ngay khi nhận được giao dịch."
+          : "Đã ghi nhận thông báo chuyển khoản. Quản trị viên sẽ đối soát sớm."
+      });
     });
   }
 
@@ -3139,6 +3222,7 @@ function handleHandbookApi(ctx) {
       try {
         const res = db.prepare("UPDATE user_memberships SET red_rp = red_rp - ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND red_rp >= ?").run(amount, user.id, amount);
         if (!res.changes) throw new Error("Số dư RP đỏ không đủ.");
+        logRedRp(db, user.id, -amount, "Đổi sang RP vàng", "red_rp_convert");
         if (progression.enabled && typeof progression.credit === "function") {
           if (!progression.credit(db, user.id, `red_rp_convert:${randomUUID()}`, `Đổi ${amount} RP đỏ sang RP vàng`, 0, amount)) throw Error("Không thể ghi RP vàng.");
         }

@@ -569,7 +569,7 @@ function settle(db, uid, tools) {
 function history(db, uid, kind, before = 0, flow = "all") {
   if (
     !["all", "in", "out"].includes(flow) ||
-    !["xp", "rp", "ap", "shield", "keys"].includes(kind) ||
+    !["xp", "rp", "red_rp", "ap", "shield", "keys"].includes(kind) ||
     !Number.isSafeInteger(before) ||
     before < 0
   )
@@ -577,7 +577,11 @@ function history(db, uid, kind, before = 0, flow = "all") {
   const time = "strftime('%d/%m/%Y · %H:%M',created_at,'+7 hours') time";
   const limit = 20;
   let select;
-  if (kind === "ap") {
+  if (kind === "red_rp") {
+    const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='red_rp_log'").get();
+    if (!hasTable) return { rows: [], before: null };
+    select = `SELECT id, ${time}, label, amount FROM red_rp_log WHERE amount<>0`;
+  } else if (kind === "ap") {
     select = `SELECT id, ${time}, event_type, reason label, points amount,
       CASE reference_type
         WHEN 'post' THEN (SELECT title FROM posts WHERE id=reference_id)
@@ -796,6 +800,13 @@ function snapshot(db, uid) {
     grace: rolloutAccess(db, uid),
     historyVersion: 2,
     ...balance,
+    redRp: (() => {
+      try {
+        return Number(db.prepare("SELECT red_rp FROM user_memberships WHERE user_id=?").get(uid)?.red_rp || 0);
+      } catch {
+        return 0;
+      }
+    })(),
     ap: db.prepare("SELECT coalesce(sum(points),0) n FROM contribution_events WHERE user_id=?").get(uid).n,
     today: todayAP(db, uid),
     todayXP: db.prepare("SELECT coalesce(sum(xp),0) n FROM reward_log WHERE user_id=? AND day=? AND xp>0 AND source NOT IN ('admin:level90','curve:v2')").get(uid,day()).n,

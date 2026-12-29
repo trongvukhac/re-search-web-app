@@ -2766,13 +2766,48 @@
     d.showModal();
     return d;
   }
+  let _lastShownMemberGiftKey = "";
   function showMemberGift(ms) {
-    const gift=ms?.lastAutoClaim;
-    if(!gift)return;
-    if(document.body.classList.contains("is-game-fullscreen"))return;
-    maySheet(`<img width="125" src="${mayImage(3)}" alt=""><h2>Quà hội viên · ${gift.days} ngày</h2>
-      <p>+${gift.redRp} RP đỏ &nbsp; · &nbsp; +${gift.xp} XP</p>
-      <form method="dialog"><button>Đã nhận</button></form>`);
+    const gift = ms?.lastAutoClaim;
+    if (!gift) return;
+    if (document.body.classList.contains("is-game-fullscreen")) return;
+    const dedupKey = `${ms.lastClaimDate || ""}:${gift.days}:${gift.redRp}:${gift.xp}`;
+    if (dedupKey === _lastShownMemberGiftKey) return;
+    _lastShownMemberGiftKey = dedupKey;
+    const redRpText = `+${Number(gift.redRp || 0).toLocaleString("vi-VN")}`;
+    const xpText = `+${Number(gift.xp || 0).toLocaleString("vi-VN")}`;
+    const daysLeft = Math.max(0, Number(ms.daysRemaining || 0));
+    const remainNote = daysLeft > 0 ? `Còn ${daysLeft} ngày hiệu lực` : "Đã nhận đủ quyền lợi kỳ này";
+    window.toast?.(`Bạn vừa nhận +${Number(gift.redRp || 0).toLocaleString("vi-VN")} RP đỏ từ Thẻ thành viên!`);
+    try {
+      window.loadNotifications?.();
+      window.updateUnreadNotifBadge?.();
+    } catch (_) {}
+    maySheet(`
+      <div class="member-gift-sheet">
+        <div class="mg-crest">
+          <img src="/public/assets/banners/rose-brooch.webp" alt="Thẻ thành viên" />
+        </div>
+        <h2 class="mg-title">Quà Thẻ thành viên</h2>
+        <span class="mg-badge">${Number(gift.days || 1)} ngày</span>
+        <div class="mg-rewards-grid">
+          <div class="mg-reward-tile is-red-rp">
+            <img src="/public/assets/points/rp-red.svg" alt="RP đỏ" />
+            <strong>${redRpText}</strong>
+            <span>RP đỏ</span>
+          </div>
+          <div class="mg-reward-tile is-xp">
+            <img src="/public/assets/points/xp.svg" alt="XP" />
+            <strong>${xpText}</strong>
+            <span>XP</span>
+          </div>
+        </div>
+        <p class="mg-remaining">${remainNote}</p>
+        <form method="dialog" class="mg-actions">
+          <button type="submit" class="mg-claim-btn">Đã nhận</button>
+        </form>
+      </div>
+    `);
   }
   const BOOKMARK_ART = window.RSCozyArt.BOOKMARK_ART;
   const CLOCK_SHOP_ART = {
@@ -4159,7 +4194,7 @@
                 ${pending.qrUrl?`<img src="${escapeHtml(pending.qrUrl)}" alt="Mã VietQR chuyển khoản" />`:"Đơn thử nghiệm · Không chuyển tiền"}
               </div>
               <div class="hb-ms-qr-info">
-                <span class="hb-ms-badge">${isReported ? "Chờ đối soát" : "Chuyển khoản VietQR"}</span>
+                <span class="hb-ms-badge">${isReported ? "Chờ đối soát" : (cfg.autoApproveEnabled ? "Tự động kích hoạt sau chuyển khoản" : "Chuyển khoản VietQR")}</span>
                 <h3>${escapeHtml(cfg.name || "Thẻ hội viên RE:SEARCH")}</h3>
                 <div class="hb-ms-bank-rows">
                   <div><span>Ngân hàng</span><b>${escapeHtml(cfg.bankName || "MB Bank")}</b></div>
@@ -4171,6 +4206,7 @@
                 <p class="hb-ms-note">Khoản chuyển là đóng góp tự nguyện nhằm duy trì RE:SEARCH, không nhằm mục đích thương mại vật phẩm ảo.</p>
                 <div class="hb-ms-qr-actions">
                   ${isReported ? `<button type="button" class="hb-ms-btn is-secondary" disabled>Đã báo chuyển khoản</button>` : `<button type="button" class="hb-ms-btn is-primary" onclick="hbMarkSupportOrderPaid(${pending.id})">Đã chuyển khoản</button>`}
+                  <button type="button" class="hb-ms-btn is-secondary" onclick="hbCheckSupportOrderStatus()">Kiểm tra thanh toán</button>
                   <button type="button" class="hb-ms-btn is-ghost" onclick="hbCancelSupportOrder(${pending.id})">Hủy</button>
                   <button type="button" class="hb-ms-btn is-ghost" onclick="hbSetShopSupportView('card')">Quay lại</button>
                 </div>
@@ -4706,40 +4742,65 @@
     }
   };
 
+  let _supportPollBusy = false;
+  let _supportFocusHandler = null;
   function stopSupportPolling() {
     if (hbState.supportPollTimer) {
       clearInterval(hbState.supportPollTimer);
       hbState.supportPollTimer = null;
     }
+    if (_supportFocusHandler) {
+      document.removeEventListener("visibilitychange", _supportFocusHandler);
+      window.removeEventListener("focus", _supportFocusHandler);
+      _supportFocusHandler = null;
+    }
   }
+
+  async function pollSupportOrderStatus(manual = false) {
+    if (_supportPollBusy) return;
+    const shopOn = document.getElementById("shopPage")?.classList.contains("active-page");
+    if (!manual && (!shopOn || hbState.shopTab !== "support" || hbState.shopSupportView !== "qr")) {
+      stopSupportPolling();
+      return;
+    }
+    if (!manual && document.hidden) return;
+    _supportPollBusy = true;
+    try {
+      const res = await window.requestAPI("/api/handbook/membership");
+      const prevPendingId = hbState.data?.membership?.pendingOrder?.id;
+      const nextMs = res?.membership;
+      if (!nextMs) return;
+      showMemberGift(nextMs);
+      if (hbState.data) {
+        hbState.data.membership = nextMs;
+        if (res.progression) hbState.data.progression = res.progression;
+      }
+      if (prevPendingId && !nextMs.pendingOrder && nextMs.recentOrders.some(o => o.id === prevPendingId && o.status === "approved")) {
+        stopSupportPolling();
+        hbState.shopSupportView = "card";
+        window.toast?.("Đã nhận chuyển khoản! Đã kích hoạt Thẻ hội viên RE:SEARCH (+350 RP đỏ, 30 ngày).");
+        renderChestAndInventory(hbState.data);
+        renderShopModalContent("support");
+      } else if (manual) {
+        window.toast?.(nextMs.pendingOrder ? "Đơn vẫn đang chờ xác nhận giao dịch." : "Đã cập nhật trạng thái Thẻ thành viên.");
+        renderShopModalContent("support");
+      }
+    } catch (_) {
+      if (manual) window.toast?.("Chưa thể kiểm tra trạng thái lúc này.");
+    } finally {
+      _supportPollBusy = false;
+    }
+  }
+  window.hbCheckSupportOrderStatus = () => pollSupportOrderStatus(true);
 
   function startSupportPolling() {
     stopSupportPolling();
-    hbState.supportPollTimer = setInterval(async () => {
-      const shopOn = document.getElementById("shopPage")?.classList.contains("active-page");
-      if (!shopOn || hbState.shopTab !== "support" || hbState.shopSupportView !== "qr") {
-        stopSupportPolling();
-        return;
-      }
-      try {
-        const res = await window.requestAPI("/api/handbook/membership");
-        const prevPendingId = hbState.data?.membership?.pendingOrder?.id;
-        const nextMs = res?.membership;
-        if (!nextMs) return;
-        showMemberGift(nextMs);
-        if (hbState.data) {
-          hbState.data.membership = nextMs;
-          if (res.progression) hbState.data.progression = res.progression;
-        }
-        if (prevPendingId && !nextMs.pendingOrder && nextMs.recentOrders.some(o=>o.id===prevPendingId && o.status==="approved")) {
-          stopSupportPolling();
-          hbState.shopSupportView = "card";
-          window.toast?.("Đã nhận chuyển khoản! Đã kích hoạt Thẻ hội viên RE:SEARCH (+350 RP đỏ, 30 ngày).");
-          renderChestAndInventory(hbState.data);
-          renderShopModalContent("support");
-        }
-      } catch (_) { }
-    }, 5000);
+    _supportFocusHandler = () => {
+      if (!document.hidden) pollSupportOrderStatus(false);
+    };
+    document.addEventListener("visibilitychange", _supportFocusHandler);
+    window.addEventListener("focus", _supportFocusHandler);
+    hbState.supportPollTimer = setInterval(() => pollSupportOrderStatus(false), 5000);
   }
 
   window.hbSetShopSupportView = function (view) {

@@ -36753,7 +36753,28 @@ for (const eventName of ["contextmenu", "dragstart"]) {
   };
 
   // ---------- 2. NAMECARD CONTROLS (THEO DÕI, CỘNG SỰ, CHUÔNG THÔNG BÁO, CHIA SẺ CẠNH SỬA NAMECARD) ----------
+  const _ncMobileDockMq = window.matchMedia("(max-width: 640px)");
+  function syncNamecardActionLinePlacement() {
+    const actionLine = document.querySelector("#namecardModal .nc-action-line");
+    const stage = document.getElementById("namecardStage");
+    const nameRow = document.querySelector("#namecardModal .namecard-name-row");
+    if (!actionLine || !stage || !nameRow) return;
+    if (_ncMobileDockMq.matches) {
+      if (actionLine.parentElement !== stage) stage.appendChild(actionLine);
+      actionLine.classList.add("is-mobile-dock");
+    } else {
+      if (actionLine.parentElement !== nameRow) nameRow.appendChild(actionLine);
+      actionLine.classList.remove("is-mobile-dock");
+    }
+  }
+  window.syncNamecardActionLinePlacement = syncNamecardActionLinePlacement;
+  if (_ncMobileDockMq.addEventListener) {
+    _ncMobileDockMq.addEventListener("change", syncNamecardActionLinePlacement);
+  }
+  syncNamecardActionLinePlacement();
+
   window.syncNamecardSocialControls = function (data, isSelf, isAnonymizedUser) {
+    syncNamecardActionLinePlacement();
     const bar = document.getElementById("namecardSocialBar");
     const followBtn = document.getElementById("namecardFollowBtn");
     const followIcon = document.getElementById("namecardFollowIcon");

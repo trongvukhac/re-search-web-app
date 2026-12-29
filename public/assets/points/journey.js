@@ -11,6 +11,7 @@
   const titles = {
     xp: "XP · Điểm kinh nghiệm",
     rp: "RP · Điểm RE:SEARCH",
+    red_rp: "RP đỏ",
     ap: "AP · Điểm hoạt động",
     double_xp: "Thẻ x2 XP",
     double_rp: "Thẻ x2 RP",
@@ -49,6 +50,7 @@
             '" d="m12 7 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z"/>';
       return `<span class="rs-shield" role="img" aria-label="${label}" title="${label}">${art || `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="${color}"/>${glyph}</svg>`}</span>`;
     }
+    if (name === "red_rp") return `<img class="rs-token" src="${resource("rp-red")}" width="${size}" height="${size}" title="${label}" alt="${label}">`;
     return `<img class="rs-token" src="${resource(name)}" width="${size}" height="${size}" title="${label}" alt="${label}">`;
   }
   function withIcons(value) {
@@ -277,18 +279,19 @@
     const tier = ranks.findLastIndex(l => level >= l);
     return `<span class="rs-meter rs-tier-${tier}">${badge(level)}${xpTrack(current,needed)}</span>`;
   }
-  const labels = { rp: "RP", ap: "AP", xp: "XP", shield: "Khiên", keys: "Chìa khóa" };
+  const labels = { rp: "RP", red_rp: "RP đỏ", ap: "AP", xp: "XP", shield: "Khiên", keys: "Chìa khóa" };
   let kind = "rp",
     flow = "all",
     ticket = 0;
   function balances() {
     return `<div class="rs-balances">${[
       ["rp", "Điểm RE:SEARCH"],
+      ["red_rp", "RP đỏ"],
       ["ap", "Điểm hoạt động"],
     ]
       .map(
         ([key, title]) =>
-          `<button data-op="ledger" data-key="${key}">${icon(key, 34)}<span>${title}<strong>${fmt(data[key])}</strong></span></button>`,
+          `<button data-op="ledger" data-key="${key}">${icon(key, 34)}<span>${title}<strong>${fmt(key === "red_rp" ? (data.redRp || 0) : data[key])}</strong></span></button>`,
       )
       .join("")}</div>`;
   }
