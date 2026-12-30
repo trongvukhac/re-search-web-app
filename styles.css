@@ -22608,7 +22608,9 @@ dialog.quiz-start-confirm-modal,
 }
 
 body:has(#postDetail.active-page) .mobile-nav,
-body:has(#postDetail.active-page) .mobile-fab {
+body:has(#postDetail.active-page) .mobile-fab,
+body:has(#shopPage.active-page) .mobile-fab,
+body.is-in-shop .mobile-fab {
   display: none !important;
 }
 
@@ -38184,7 +38186,9 @@ body:has(#postDetail.active-page) .christmas-header-garland {
 body.page-post-detail .mobile-nav,
 body.page-post-detail .mobile-fab,
 body:has(#postDetail.active-page) .mobile-nav,
-body:has(#postDetail.active-page) .mobile-fab {
+body:has(#postDetail.active-page) .mobile-fab,
+body:has(#shopPage.active-page) .mobile-fab,
+body.is-in-shop .mobile-fab {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;

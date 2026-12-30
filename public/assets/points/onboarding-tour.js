@@ -320,7 +320,7 @@
     const mascot = el.querySelector("#rsObMascot");
     mascot.src = step.mascot || MASCOT_GUIDE;
     mascot.classList.toggle("is-cat", String(step.mascot || "").includes("mascot-cat"));
-    el.querySelector("#rsObStageBadge").textContent = `Chặng ${active.stage}/10 · ${active.stepIdx + 1}/${active.steps.length}`;
+    el.querySelector("#rsObStageBadge").textContent = `Chặng ${active.stage}/10 (${active.stepIdx + 1}/${active.steps.length})`;
     el.querySelector("#rsObTitle").textContent = step.title;
     el.querySelector("#rsObDesc").textContent = step.desc;
 
@@ -463,6 +463,8 @@
     }
   }
 
+  const isMobileViewport = () => window.matchMedia("(max-width: 767px)").matches;
+
   /* ==================== 10 STAGE DEFINITIONS ==================== */
   function buildStageSteps(stage) {
     switch (stage) {
@@ -556,8 +558,54 @@
           }
         ];
 
-      case 2:
-        return [
+      case 2: {
+        const topicIntroSteps = isMobileViewport() ? [
+          {
+            before: async () => {
+              closeOpenDialogs();
+              window.go?.("home");
+              await waitForVisible(["#showFeedTopics", "#openFeedTopicsBtn"], 1200);
+            },
+            selectors: ["#showFeedTopics", "#openFeedTopicsBtn"],
+            title: "Mở danh sách chủ đề",
+            desc: "Trên điện thoại, bấm nút Chủ đề để mở bảng lọc bài đăng theo lĩnh vực.",
+            mascot: MASCOT_GUIDE,
+            hideNext: true,
+            lockUntilFlag: "topicsModalOpened",
+            lockHint: "Hãy bấm nút Chủ đề trước nhé.",
+            onAttach: (target, _ctx, helper) => {
+              helper.listen(target, "click", () => {
+                helper.unlock("topicsModalOpened");
+                helper.advance();
+              }, { once: true });
+            }
+          },
+          {
+            before: async () => {
+              const dlg = document.getElementById("feedTopicsModal");
+              if (dlg && !dlg.open) dlg.showModal?.();
+              await waitForVisible(["#feedTopicsModal[open] #dialogTopicCloud .topic", "#dialogTopicCloud .topic"], 1400);
+            },
+            selectors: [
+              '#feedTopicsModal[open] #dialogTopicCloud .topic[data-topic="Thảo luận chung"]',
+              '#feedTopicsModal[open] #dialogTopicCloud .topic',
+              "#dialogTopicCloud .topic"
+            ],
+            title: "Chọn chủ đề Thảo luận chung",
+            desc: "Bấm trực tiếp vào nút Thảo luận chung đang sáng để lọc bài viết.",
+            mascot: MASCOT_GUIDE,
+            hideNext: true,
+            lockUntilFlag: "topicChosen",
+            lockHint: "Hãy bấm chọn chủ đề Thảo luận chung.",
+            advanceDelay: 460,
+            onAttach: (target, _ctx, helper) => {
+              helper.listen(target, "click", () => {
+                helper.unlock("topicChosen");
+                helper.advance();
+              }, { once: true });
+            }
+          }
+        ] : [
           {
             before: async () => {
               closeOpenDialogs();
@@ -589,7 +637,10 @@
                 helper.advance();
               }, { once: true });
             }
-          },
+          }
+        ];
+        return [
+          ...topicIntroSteps,
           {
             before: async () => {
               await waitForVisible([
@@ -677,12 +728,13 @@
             }
           }
         ];
+      }
 
       case 3:
         return [
           {
             before: () => closeOpenDialogs(),
-            selectors: ["#navProfileChip", '.nav-link[data-route="account"]'],
+            selectors: ["#navProfileChip", '.nav-link[data-route="account"]', '.mobile-link[data-route="account"]'],
             title: "Mở trang cá nhân",
             desc: "Trang cá nhân giúp bạn quản lý thẻ tên, thành tựu và hoạt động. Bấm avatar trên thanh điều hướng.",
             mascot: MASCOT_GUIDE,

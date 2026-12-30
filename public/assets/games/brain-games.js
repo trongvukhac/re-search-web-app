@@ -662,7 +662,15 @@
       if ((q && q.petsCount === p.size && !q.badPets.size) ||
           (p.path && p.path.length === p.size * p.size && p.nodeNumbers[p.path.at(-1)] === p.maxNum) ||
           (p.grid && (state.selectedGame === "sudoku" ? checkSudokuSolved(p) : checkTangoSolved(p)))) {
-        submitSolution(finishedAt);
+        const boardEl = body.querySelector(".bg-sudoku-grid, .bg-tango-grid, .bg-queens-grid, .bg-lines-grid, [role='grid']") || body;
+        const cells = boardEl.querySelectorAll("button, .bg-cell, .bg-sudoku-cell, .bg-tango-cell, .bg-queens-cell, .bg-lines-cell");
+        cells.forEach((cell, idx) => cell.style.setProperty("--cell-i", String(idx % 36)));
+        boardEl.classList.add("is-board-win-wave");
+        sfxEngine.fanfare();
+        state.checkTimeout = setTimeout(() => {
+          if (state.modalView !== "play" || !state.running) return;
+          submitSolution(finishedAt);
+        }, 850);
       }
     }, 1000);
     if (!hasActiveHint) {
@@ -1217,6 +1225,7 @@
           <button type="button" class="bg-hero-play-btn" onclick="rsBrainStartGame('${meta.key}')">
             <span>${escapeHtml(ctaLabel)}</span>
           </button>
+          ${meta.isArcade ? `<button type="button" class="bg-hero-guide-btn" onclick="rsOpenGamesStudio('${meta.key}')"><span>Đấu trường</span></button>` : ""}
           <button type="button" class="bg-hero-guide-btn" onclick="rsBrainOpenGuide('hub')">
             <span>Hướng dẫn</span>
           </button>
@@ -1428,7 +1437,6 @@
       clearSavedSessionDraft(state.sessionsDayKey, gameKey);
       renderHandbookBentoCard();
       if (state.modalView === "saving") {
-        sfxEngine.fanfare();
         state.modalView = "victory";
         renderModal();
       }
@@ -3383,16 +3391,85 @@
     saveSessionsToStorage();
   };
 
+  function ensureGamesStudioModal() {
+    let dlg = document.getElementById("rsGamesStudioModal");
+    if (dlg) return dlg;
+    dlg = document.createElement("dialog");
+    dlg.id = "rsGamesStudioModal";
+    dlg.className = "bg-studio-embed-modal";
+    dlg.setAttribute("aria-label", "RE:SEARCH Games");
+    dlg.innerHTML = `<iframe id="rsGamesStudioIframe" title="RE:SEARCH Games" allow="clipboard-write; fullscreen"></iframe>`;
+    dlg.addEventListener("close", () => {
+      const frame = dlg.querySelector("#rsGamesStudioIframe");
+      if (frame) frame.src = "about:blank";
+      document.body.classList.remove("is-game-fullscreen");
+      try { fetchBrainGamesState(); } catch (_) {}
+    });
+    document.body.appendChild(dlg);
+    window.addEventListener("message", (ev) => {
+      if (ev?.data?.type === "rs-games-close" && dlg.open) {
+        dlg.close();
+      }
+    });
+    return dlg;
+  }
+
+  window.rsOpenGamesStudio = async function (gameKey = "blocks") {
+    const key = gameKey === "merge" ? "merge" : "blocks";
+    let targetUrl = `/games/?game=${encodeURIComponent(key)}`;
+    const sess = window.session || (typeof getCachedUser === "function" ? getCachedUser() : null);
+    try {
+      if (typeof window.requestAPI === "function") {
+        const res = await window.requestAPI("/api/games/handoff", {
+          method: "POST",
+          body: JSON.stringify({ game: key })
+        });
+        if (res?.gamesUrl) targetUrl = res.gamesUrl;
+      }
+    } catch (_) {}
+    const sep = targetUrl.includes("?") ? "&" : "?";
+    targetUrl = `${targetUrl}${sep}embed=1`;
+
+    const bgDlg = document.getElementById("brainGamesModal");
+    if (bgDlg?.open) bgDlg.close();
+    const dlg = ensureGamesStudioModal();
+    const frame = dlg.querySelector("#rsGamesStudioIframe");
+    if (frame) {
+      frame.onload = () => {
+        const cur = window.session || sess;
+        if (!cur?.id || !frame.contentWindow) return;
+        try {
+          frame.contentWindow.postMessage({
+            type: "rs-games-host-profile",
+            user: {
+              id: cur.id,
+              displayName: cur.displayName || "Người chơi",
+              avatar: cur.initials || cur.avatar || "",
+              role: cur.role || "student",
+              avatarFrame: cur.avatarFrame || "default",
+              streakTier: Number(cur.streakTier || 0),
+            }
+          }, "*");
+        } catch (_) {}
+      };
+      frame.src = targetUrl;
+    }
+    document.body.classList.add("is-game-fullscreen");
+    if (!dlg.open) dlg.showModal();
+  };
+
   window.rsBrainCopyVictoryScore = function () {
     const meta = GAME_META[state.selectedGame] || GAME_META.sudoku;
-    const issue = getPuzzleIssueNumber();
     const gStat = state.server?.games?.[meta.key] || {};
     const solveSec = gStat.todaySeconds ?? state.sessions[meta.key]?.elapsedSeconds ?? 1;
-    const text = `RE:SEARCH Luyện não\n${meta.name} #${issue}\nThời gian: ${formatDuration(solveSec)}\nhttps://research.id.vn`;
+    const bestSec = gStat.bestSeconds;
+    const isRecord = bestSec != null && solveSec <= bestSec;
+    const recNote = isRecord ? `, lập kỷ lục cá nhân mới (${formatDuration(bestSec)})` : bestSec != null ? `, kỷ lục cá nhân là ${formatDuration(bestSec)}` : "";
+    const text = `Mình đã hoàn thành chỉ trong ${formatDuration(solveSec)} từ trò chơi ${meta.name}${recNote}, mau chơi cùng mình tại https://research.id.vn/#games/${meta.key}`;
     if (typeof window.copyRawText === "function") {
-      window.copyRawText(text, "Đã sao chép thành tích giải đố!");
+      window.copyRawText(text, "Đã sao chép kết quả!");
     } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(() => window.toast?.("Đã sao chép thành tích giải đố!"));
+      navigator.clipboard.writeText(text).then(() => window.toast?.("Đã sao chép kết quả!"));
     }
   };
 

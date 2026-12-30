@@ -9,6 +9,7 @@ fs.mkdirSync(path.join(dir, "scripts"));
 fs.cpSync(path.join(__dirname,"../admin-preview"),path.join(dir,"admin-preview"),{recursive:true});
 for (const file of [
   "server.js",
+  "games_realtime.cjs",
   "achievements.cjs","achievements.json",
   "app-version.cjs",
   "auth-secrets.cjs",

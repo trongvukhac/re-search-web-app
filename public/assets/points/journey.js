@@ -182,27 +182,72 @@
   document.body.append(celebration);
   const confirmed = new Set();
   let displayed;
+  let celebrationOpenedAt = 0;
+  let celebrationRetryTimer = 0;
+  function isUserBusyForLevelUp() {
+    if (document.body.classList.contains("is-game-fullscreen")) return true;
+    if (document.body.classList.contains("is-gacha-animating")) return true;
+    return Boolean(document.querySelector(
+      "#brainGamesModal[open], #chestOpeningModal[open], #blindBoxModal[open], #handbookChestModal[open], #gachaRevealModal[open], .may-sheet[open]"
+    ));
+  }
+  function scheduleAwardRetry() {
+    if (celebrationRetryTimer) return;
+    celebrationRetryTimer = setTimeout(() => {
+      celebrationRetryTimer = 0;
+      showAward();
+    }, 800);
+  }
   function showAward() {
     const award = data?.awards?.find(a => !confirmed.has(data.uid+":"+a.level));
     if (!award || celebration.open) return;
+    if (!preview && isUserBusyForLevelUp()) {
+      scheduleAwardRetry();
+      return;
+    }
     displayed = award;
     const tile = (art, qty, label) => `<div><div class="rs-prize">${art}<b>×${qty}</b></div><small>${safe(label)}</small></div>`;
     const cover = award.cover;
     const same = data.level === award.level;
-    celebration.innerHTML = `<h2>Chúc mừng lên cấp</h2>${badge(award.level)}${xpTrack(data.current,data.needed,!same,award.level)}<h3>Phần thưởng lên cấp</h3><div class="rs-prizes">${tile(icon("rp",38),award.rp,"Điểm RE:SEARCH")}${tile(icon("keys",38),award.keys,"Chìa khóa")}${cover?tile('<img src="/covers/'+cover[0].replaceAll("_","-")+'.webp" alt="">',1,"Ảnh bìa "+cover[1]):""}</div>${award.benefits.length?"<h3>Mở khoá quyền lợi mới</h3><p>"+award.benefits.map(safe).join(" · ")+"</p>":""}<button>Xác nhận</button>`;
+    const benefitsHtml = award.benefits.length
+      ? `<div class="rs-celeb-benefits">${award.benefits.map(b => `<span>${safe(b)}</span>`).join("")}</div>`
+      : "";
+    celebration.innerHTML = `<div class="rs-celeb-stage">
+      <div class="rs-celeb-beams" aria-hidden="true"></div>
+      <div class="rs-celeb-ribbon" aria-hidden="true"></div>
+      <div class="rs-celeb-ribbon is-two" aria-hidden="true"></div>
+      <h2>Chúc mừng lên cấp</h2>
+      ${badge(award.level)}
+      ${xpTrack(data.current,data.needed,!same,award.level)}
+      <div class="rs-celeb-reward-panel">
+        <h3>Phần thưởng</h3>
+        <div class="rs-prizes">
+          ${tile(icon("rp",38),award.rp,"Điểm RE:SEARCH")}
+          ${tile(icon("keys",38),award.keys,"Chìa khóa")}
+          ${cover?tile('<img src="/covers/'+cover[0].replaceAll("_","-")+'.webp" alt="">',1,"Ảnh bìa "+cover[1]):""}
+        </div>
+        ${benefitsHtml}
+      </div>
+      <span class="rs-celeb-tap-hint">Chạm bất kỳ đâu để tiếp tục</span>
+      <button type="button" class="rs-celeb-confirm-btn">Xác nhận</button>
+    </div>`;
+    celebrationOpenedAt = Date.now();
     celebration.showModal();
   }
   celebration.addEventListener("cancel",e=>e.preventDefault());
+  let _celebConfirmBusy = false;
   celebration.addEventListener("click",async e=>{
-    if (!e.target.closest("button")) return;
-    const button=e.target, level=displayed.level, uid=data.uid;
-    button.disabled=true;
+    if (!displayed || _celebConfirmBusy) return;
+    if (!e.target.closest("button") && Date.now() - celebrationOpenedAt < 600) return;
+    const level=displayed.level, uid=data.uid;
+    _celebConfirmBusy = true;
     try {
       if (!preview) await window.requestAPI("/api/trial/level-seen",{method:"POST",body:JSON.stringify({level})});
       confirmed.add(uid+":"+level);
       celebration.close();
       showAward();
-    } catch (err) {button.disabled=false; window.toast?.(err.message);}
+    } catch (err) { window.toast?.(err.message); }
+    finally { _celebConfirmBusy = false; }
   });
   function attachLevel(name, level) {
     if (!name) return;

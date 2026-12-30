@@ -2924,7 +2924,7 @@ function handleHandbookApi(ctx) {
     try {
       dbConn.prepare(`
         INSERT INTO notifications (user_id, stream, category, title, content, link)
-        VALUES (?, 'activity', 'handbook', ?, ?, '#handbook')
+        VALUES (?, 'system', 'handbook', ?, ?, '#handbook')
       `).run(
         uid,
         "Nhận RP đỏ từ Thẻ thành viên",
@@ -3057,7 +3057,7 @@ function handleHandbookApi(ctx) {
     try {
       dbConn.prepare(`
         INSERT INTO notifications (user_id, stream, category, title, content, link)
-        VALUES (?, 'activity', 'handbook', ?, ?, '#handbook')
+        VALUES (?, 'system', 'handbook', ?, ?, '#handbook')
       `).run(
         order.user_id,
         "Thẻ hội viên RE:SEARCH đã kích hoạt",

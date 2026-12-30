@@ -142,8 +142,12 @@ export default {
       return new Response("Hãy xem ảnh trong RE:SEARCH.", {status:403});
     }
 
-    if (incoming.pathname === "/api" || incoming.pathname.startsWith("/api/")) {
+    if (incoming.pathname === "/api" || incoming.pathname.startsWith("/api/") || incoming.pathname === "/ws/games") {
       return proxyApi(request, incoming);
+    }
+
+    if (incoming.pathname === "/games") {
+      return Response.redirect(`${incoming.origin}/games/${incoming.search}`, 302);
     }
 
     const gateHeaders = new Headers();
@@ -176,7 +180,7 @@ export default {
     if (
       assetRes.status === 404 &&
       isHtmlNav &&
-      (incoming.pathname === "/submit" || incoming.pathname === "/re" || incoming.pathname.startsWith("/re/"))
+      (incoming.pathname === "/submit" || incoming.pathname === "/shop" || incoming.pathname === "/limited" || incoming.pathname === "/re" || incoming.pathname.startsWith("/re/"))
     ) {
       return env.ASSETS.fetch(new Request(new URL("/index.html", incoming.origin), request));
     }

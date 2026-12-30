@@ -1433,6 +1433,8 @@ try {
 }
 
 const arcadeCore = require("./public/assets/games/arcade-core.js");
+const gamesRealtime = require("./games_realtime.cjs");
+gamesRealtime.initGamesTables(db);
 const brainCore = require("./public/assets/games/brain-core.js");
 const brainBoards = new Map();
 const BRAIN_GAME_KEYS = ["sudoku", "tango", "queens", "lines"];
@@ -15802,6 +15804,9 @@ async function api(request, response, url) {
   }
 
   // ==================== TRÒ CHƠI LUYỆN NÃO (/api/brain-games) ====================
+  if (await gamesRealtime.handleGamesHttp(request, response, pathName, method, { db, sessionFrom, requireUser, requireCsrf, readJSON, getAvatarEmoji, calculateUserStreak })) {
+    return;
+  }
   if (method === "GET" && pathName === "/api/brain-games/state") {
     const user = sessionFrom(request);
     return json(response, 200, {
@@ -15934,6 +15939,19 @@ function serveStatic(request, response, url) {
   }
 
   let file = path.resolve(ROOT, `.${relative}`);
+  if (relative === "/games") {
+    const qs = url.search || "";
+    response.writeHead(302, { Location: `/games/${qs}` });
+    response.end();
+    return;
+  }
+  if (relative === "/games/") {
+    file = path.resolve(ROOT, "games-app", "index.html");
+    relative = "/games/index.html";
+  } else if (relative.startsWith("/games/")) {
+    const sub = relative.slice("/games/".length);
+    file = path.resolve(ROOT, "games-app", sub);
+  }
   const acceptHeader = String(request.headers.accept || "");
   if (
     file.startsWith(ROOT + path.sep) &&
@@ -15976,7 +15994,7 @@ function serveStatic(request, response, url) {
     return error(response, 404, "Không tìm thấy trang.");
   }
 
-  if (extension === ".js" && relative !== "/app.js" && relative !== "/book-reader.js" && relative !== "/handbook_ui.js" && relative !== "/namecard-grid.js" && relative !== "/sw.js" && !relative.startsWith("/public/")) {
+  if (extension === ".js" && relative !== "/app.js" && relative !== "/book-reader.js" && relative !== "/handbook_ui.js" && relative !== "/namecard-grid.js" && relative !== "/sw.js" && !relative.startsWith("/public/") && !relative.startsWith("/games/")) {
     return error(response, 404, "Không tìm thấy trang.");
   }
 
@@ -16086,7 +16104,7 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
-    if (url.hostname.toLowerCase() === "re-search.fly.dev" && !url.pathname.startsWith("/api/")) {
+    if (url.hostname.toLowerCase() === "re-search.fly.dev" && !url.pathname.startsWith("/api/") && url.pathname !== "/ws/games") {
       response.writeHead(308, {
         Location: `https://research.id.vn${url.pathname}${url.search}`,
         "Cache-Control": "public, max-age=3600",
@@ -16474,6 +16492,7 @@ setInterval(cleanupExpiredTrash, 60 * 60 * 1000);
 const HOST = progress.trial ? "127.0.0.1" : process.env.HOST || "0.0.0.0";
 const achievements = require("./achievements.cjs");
 achievements.install(db);
+gamesRealtime.attachGamesWebSocket(server, { db, sessionFrom, getAvatarEmoji, calculateUserStreak });
 server.listen(PORT, HOST, () =>
   console.log(`RE:SEARCH đang chạy tại http://${HOST}:${PORT}`),
 );

@@ -1114,7 +1114,7 @@ function renderChangelogRichContent(rawText) {
 
 let _vcEscHandler = null;
 async function handleFooterVersionClick(targetVer) {
-  const currentVer = targetVer || window.APP_VERSION || "5.5.0";
+  const currentVer = targetVer || window.APP_VERSION || "5.5.1";
   if (!isVersionAfter(currentVer, "4.7.1")) {
     return;
   }

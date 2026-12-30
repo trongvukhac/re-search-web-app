@@ -2131,3 +2131,86 @@ body.dark-theme .arc-gameover-score {
   .arc-dock-slot { height: 86px; }
   .arc-stat-val { font-size: 15px; }
 }
+
+/* Board-wide win & loss wave choreography before result overlay */
+.is-board-win-wave > *,
+.is-board-win-wave button,
+.is-board-win-wave .bg-cell,
+.is-board-win-wave .bg-sudoku-cell,
+.is-board-win-wave .bg-tango-cell,
+.is-board-win-wave .bg-queens-cell,
+.is-board-win-wave .bg-lines-cell {
+  animation: rsBoardWinBounce 0.56s cubic-bezier(0.22, 1.45, 0.36, 1) calc(var(--cell-i, 0) * 16ms) both;
+}
+@keyframes rsBoardWinBounce {
+  0% { transform: scale(1); filter: brightness(1); }
+  45% { transform: scale(1.1) translateY(-5px); filter: brightness(1.18) saturate(1.15); box-shadow: 0 8px 18px rgba(16, 185, 129, 0.42); }
+  100% { transform: scale(1); filter: brightness(1.04); }
+}
+
+.is-board-lose-wave {
+  animation: rsBoardLoseShake 0.42s ease-in-out both;
+}
+.is-board-lose-wave > [data-cell] {
+  animation: rsBoardLoseDim 0.68s ease-out calc(var(--cell-i, 0) * 12ms) both;
+}
+@keyframes rsBoardLoseShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+@keyframes rsBoardLoseDim {
+  0% { filter: brightness(1) saturate(1); }
+  45% { filter: brightness(0.72) saturate(0.45); transform: scale(0.95); }
+  100% { filter: brightness(0.62) saturate(0.32); transform: scale(0.97); }
+}
+.arc-gameover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.arc-gameover-btn.is-share {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+dialog.bg-studio-embed-modal {
+  box-sizing: border-box;
+  width: min(1180px, 96vw);
+  height: min(860px, 94dvh);
+  max-width: min(1180px, 96vw);
+  max-height: min(860px, 94dvh);
+  padding: 0;
+  margin: auto;
+  border: 1px solid rgba(147, 197, 253, 0.4);
+  border-radius: 24px;
+  overflow: hidden;
+  background: #0b1946;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+}
+dialog.bg-studio-embed-modal::backdrop {
+  background: rgba(6, 12, 34, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+dialog.bg-studio-embed-modal iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+@media (max-width: 767px) {
+  dialog.bg-studio-embed-modal {
+    width: 100vw;
+    height: 100dvh;
+    max-width: 100vw;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+}

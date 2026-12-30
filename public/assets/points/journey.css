@@ -998,13 +998,156 @@ dialog.rs-dialog.rs-simple {
 
 .rs-question fieldset{border:0;padding:0;margin:16px 0}.rs-question legend{font-weight:700;margin-bottom:6px}.rs-question label{display:block;padding:5px 0;cursor:pointer}
 
-.rs-celebration{box-sizing:border-box;width:min(390px,92vw);max-height:92dvh;padding:28px;border:1px solid #78d8bb55;border-radius:26px;background:radial-gradient(ellipse at top,#244e4c,#101e2b 72%);color:#f0fff9;text-align:center;font:500 15px/1.45 system-ui}
-.rs-celebration::backdrop{background:#091320ad}
-.rs-celebration h2{margin:0 0 12px}.rs-celebration h3{margin:20px 0 8px;font-size:15px}
-.rs-celebration .rs-badge{display:flex;flex-direction:column;font-size:32px}.rs-celebration .rs-gem{width:104px;height:104px}
-.rs-celebration .rs-track{width:80%;margin:14px auto}
-.rs-prizes{display:flex;justify-content:center;gap:12px}.rs-prizes>div{width:78px}.rs-prize{aspect-ratio:1;position:relative;display:grid;place-items:center;background:#ffffff10;border:1px solid #ffffff31;border-radius:12px;overflow:hidden}.rs-prize>img:not(.rs-token){width:100%;height:100%;object-fit:cover}.rs-prize b{position:absolute;right:2px;bottom:2px;padding:0 4px;background:#152832;border-radius:4px;font-size:12px}.rs-prizes small{display:block;margin-top:5px}
-.rs-celebration button{border:0;background:#94e8cb;color:#10362b;font-weight:700;border-radius:12px;padding:12px 28px;margin-top:22px;cursor:pointer}
+.rs-celebration{
+  box-sizing:border-box;
+  width:100vw;
+  height:100dvh;
+  max-width:100vw;
+  max-height:100dvh;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#f8fffc;
+  text-align:center;
+  font:500 15px/1.45 system-ui;
+  overflow:hidden;
+}
+.rs-celebration::backdrop{background:rgba(12,8,28,0.68);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.rs-celebration[open]{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.rs-celeb-stage{
+  position:relative;
+  width:100%;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  padding:clamp(24px,5vh,52px) 20px clamp(20px,4vh,36px);
+  box-sizing:border-box;
+  background:
+    radial-gradient(ellipse 68% 48% at 50% 42%,rgba(255,214,102,0.52),rgba(168,85,247,0.28) 46%,rgba(30,27,75,0.92) 88%),
+    linear-gradient(180deg,#5b21b6 0%,#7c3aed 28%,#d97706 72%,#f59e0b 100%);
+  overflow:hidden;
+  cursor:pointer;
+}
+.rs-celeb-beams{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:repeating-linear-gradient(
+    90deg,
+    transparent 0 42px,
+    rgba(255,246,196,0.14) 42px 58px,
+    transparent 58px 112px,
+    rgba(255,255,255,0.09) 112px 124px
+  );
+  animation:rsCelebBeamPulse 3.6s ease-in-out infinite alternate;
+}
+.rs-celeb-ribbon{
+  position:absolute;
+  top:-34px;
+  left:-10%;
+  width:120%;
+  height:62px;
+  background:linear-gradient(90deg,#fbbf24 0%,#fde68a 40%,#38bdf8 70%,#fbbf24 100%);
+  transform:rotate(-5deg);
+  opacity:0.9;
+  box-shadow:0 8px 24px rgba(0,0,0,0.22);
+  pointer-events:none;
+}
+.rs-celeb-ribbon.is-two{
+  top:-14px;
+  height:20px;
+  background:linear-gradient(90deg,#38bdf8,#f472b6,#fde047);
+  opacity:0.85;
+  transform:rotate(-3.2deg);
+}
+.rs-celebration h2{
+  position:relative;
+  z-index:2;
+  margin:0;
+  font:800 clamp(24px,4.5vw,38px)/1.15 var(--unbounded,system-ui);
+  letter-spacing:0.01em;
+  color:#fffdf5;
+  text-shadow:0 4px 20px rgba(88,28,135,0.55),0 2px 0 rgba(180,83,9,0.75);
+  animation:rsCelebPop .55s cubic-bezier(.22,1.35,.36,1) both;
+}
+.rs-celebration .rs-badge{
+  position:relative;
+  z-index:2;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  font-size:38px;
+  animation:rsCelebPop .65s .08s cubic-bezier(.22,1.4,.36,1) both;
+}
+.rs-celebration .rs-gem{width:clamp(108px,20vw,138px);height:clamp(108px,20vw,138px);filter:drop-shadow(0 14px 28px rgba(0,0,0,0.35))}
+.rs-celebration .rs-track{
+  position:relative;
+  z-index:2;
+  width:min(320px,78vw);
+  margin:4px auto 8px;
+}
+.rs-celeb-reward-panel{
+  position:relative;
+  z-index:2;
+  width:min(460px,92vw);
+  padding:16px 18px 18px;
+  border-radius:22px;
+  background:rgba(24,18,52,0.52);
+  border:1.5px solid rgba(255,244,194,0.42);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  box-shadow:0 16px 40px rgba(15,10,35,0.38);
+  animation:rsCelebRise .5s .16s cubic-bezier(.22,1,.36,1) both;
+}
+.rs-celeb-reward-panel h3{
+  margin:0 0 12px;
+  font-size:14px;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:0.08em;
+  color:#fef08a;
+}
+.rs-prizes{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.rs-prizes>div{width:84px;animation:rsCelebPop .45s cubic-bezier(.22,1.35,.36,1) both}
+.rs-prizes>div:nth-child(2){animation-delay:.22s}
+.rs-prizes>div:nth-child(3){animation-delay:.3s}
+.rs-prizes>div:nth-child(4){animation-delay:.38s}
+.rs-prize{aspect-ratio:1;position:relative;display:grid;place-items:center;background:rgba(255,255,255,0.14);border:1.5px solid rgba(255,230,150,0.65);border-radius:14px;overflow:hidden;box-shadow:0 6px 14px rgba(0,0,0,0.22)}
+.rs-prize>img:not(.rs-token){width:100%;height:100%;object-fit:cover}
+.rs-prize b{position:absolute;right:4px;bottom:4px;padding:1px 5px;background:#1e1b4b;color:#fde68a;border-radius:6px;font-size:11px;font-weight:800}
+.rs-prizes small{display:block;margin-top:6px;font-size:12px;color:#fefce8;font-weight:600}
+.rs-celeb-benefits{margin:12px 0 0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.rs-celeb-benefits span{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.16);font-size:12px;font-weight:600;color:#fffbeb}
+.rs-celeb-tap-hint{
+  position:relative;
+  z-index:2;
+  margin-top:8px;
+  font-size:13.5px;
+  font-weight:700;
+  color:#ffffff;
+  text-shadow:0 2px 8px rgba(0,0,0,0.45);
+  animation:rsCelebFade 1.5s ease-in-out infinite alternate;
+}
+.rs-celebration button.rs-celeb-confirm-btn{
+  position:absolute;
+  width:1px;
+  height:1px;
+  opacity:0;
+  pointer-events:none;
+}
+@keyframes rsCelebBeamPulse{from{opacity:.55;transform:translateX(-12px)}to{opacity:.95;transform:translateX(12px)}}
+@keyframes rsCelebPop{from{opacity:0;transform:scale(.62) translateY(14px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes rsCelebRise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
+@keyframes rsCelebFade{from{opacity:.6}to{opacity:1}}
 
 .rs-dialog[open],#tutorial .rs-dialog[open] {
   display:flex;

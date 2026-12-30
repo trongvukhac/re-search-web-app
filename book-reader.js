@@ -1667,7 +1667,18 @@
 
   function renderPersonalLibrary() {
     const host = $("#cozyLibraryApp");
-    if (!host || !state.lib) return;
+    if (!host) return;
+    if (!window.session) {
+      host.innerHTML = `
+        <div class="hb-guest-gate is-full-tab">
+          <img class="hb-guest-gate-cat" src="/public/assets/points/mascot-cat.png" alt="Mèo đen đang ngủ" />
+          <div class="hb-guest-gate-text">Bạn cần đăng nhập để sử dụng tính năng này</div>
+          <button type="button" class="button button-primary button-sm" onclick="if (typeof openAuth === 'function') openAuth(); else if (typeof go === 'function') go('account');">Đăng nhập</button>
+        </div>
+      `;
+      return;
+    }
+    if (!state.lib) return;
     const A = art();
     const lib = state.lib;
     const stats = computeStats(lib);

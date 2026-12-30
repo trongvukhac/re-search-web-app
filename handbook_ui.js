@@ -629,6 +629,7 @@
         if(window.rsJourney && (!res.authenticated || res.locked)){
           document.getElementById("hbFloatingTracker")?.remove();
           hbState.visibleSecondsAcc=0;
+          if (!res.authenticated) renderGuestHandbookBento();
           return res;
         }
         renderFloatingHandbook(res);
@@ -877,37 +878,31 @@
   }
 
   function renderGuestHandbookBento() {
-    const msg = "Bạn cần đăng nhập để sử dụng tính năng này";
-    const guestBlock = (iconHtml, title) => `
-      <div class="hb-card-head">
-        <div class="hb-card-title">${iconHtml} <span>${title}</span></div>
-      </div>
-      <div class="hb-guest-gate">
-        <div class="hb-guest-gate-text">${msg}</div>
+    const shell = document.querySelector("#handbook .handbook-bento-shell");
+    if (!shell) return;
+    shell.classList.add("is-guest-mode");
+    shell.innerHTML = `
+      <div class="hb-guest-gate is-full-tab">
+        <img class="hb-guest-gate-cat" src="/public/assets/points/mascot-cat.png" alt="Mèo đen đang ngủ" />
+        <div class="hb-guest-gate-text">Bạn cần đăng nhập để sử dụng tính năng này</div>
         <button type="button" class="button button-primary button-sm" onclick="if (typeof openAuth === 'function') openAuth(); else if (typeof go === 'function') go('account');">Đăng nhập</button>
       </div>
     `;
-    const streakEl = document.getElementById("hbStreakCalendarBody");
-    if (streakEl) {
-      delete streakEl.dataset.streakTier;
-      streakEl.innerHTML = guestBlock(SVG_ICONS.calendar(18), "Lịch năng động");
-    }
-    const tasksEl = document.getElementById("hbTasksBody");
-    if (tasksEl) tasksEl.innerHTML = guestBlock(SVG_ICONS.energy(17), "Sổ tay khám phá");
-    const chestEl = document.getElementById("hbChestBody");
-    if (chestEl) chestEl.innerHTML = guestBlock(SVG_ICONS.chest(20), "Rương may mắn");
-    const invEl = document.getElementById("hbInventoryBody");
-    if (invEl) invEl.innerHTML = guestBlock(SVG_ICONS.bag(15), "Kho vật phẩm");
   }
 
   function renderHandbookPage(data) {
     if (!data) return;
-    renderExchangeBannerCard(data);
-    renderCharacterAndEvent(data);
     if (isGuestHandbookState(data)) {
       renderGuestHandbookBento();
       return;
     }
+    const shell = document.querySelector("#handbook .handbook-bento-shell");
+    if (shell?.classList.contains("is-guest-mode")) {
+      window.location.reload();
+      return;
+    }
+    renderExchangeBannerCard(data);
+    renderCharacterAndEvent(data);
     renderStreakAndCalendar(data);
     renderTasksCard(data);
     renderChestAndInventory(data);
@@ -2817,6 +2812,39 @@
       </div>
     `);
   }
+  function showInstantRedRpPopup(amount, days = 30, orderId = 0) {
+    const cleanAmt = Number(amount || 0);
+    if (cleanAmt <= 0) return;
+    const dedupKey = `instant:${orderId}:${cleanAmt}:${days}`;
+    if (dedupKey === _lastShownMemberGiftKey) return;
+    _lastShownMemberGiftKey = dedupKey;
+    const redRpText = `+${cleanAmt.toLocaleString("vi-VN")}`;
+    window.toast?.(`Bạn vừa nhận ${redRpText} RP đỏ từ Thẻ hội viên!`);
+    try {
+      window.loadNotifications?.();
+      window.updateUnreadNotifBadge?.();
+    } catch (_) {}
+    maySheet(`
+      <div class="member-gift-sheet">
+        <div class="mg-crest">
+          <img src="/public/assets/banners/rose-brooch.webp" alt="Thẻ thành viên" />
+        </div>
+        <h2 class="mg-title">Nhận RP đỏ</h2>
+        <span class="mg-badge">Kích hoạt ${days} ngày</span>
+        <div class="mg-rewards-grid">
+          <div class="mg-reward-tile is-red-rp">
+            <img src="/public/assets/points/rp-red.svg" alt="RP đỏ" />
+            <strong>${redRpText}</strong>
+            <span>RP đỏ</span>
+          </div>
+        </div>
+        <p class="mg-remaining">Thẻ hội viên RE:SEARCH đã được kích hoạt</p>
+        <form method="dialog" class="mg-actions">
+          <button type="submit" class="mg-claim-btn">Đã nhận</button>
+        </form>
+      </div>
+    `);
+  }
   const BOOKMARK_ART = window.RSCozyArt.BOOKMARK_ART;
   const CLOCK_SHOP_ART = {
     clock_orbit: { name: "Vũ trụ huyền ảo", clockId: "orbit", cls: "orbit" },
@@ -4202,7 +4230,7 @@
                 ${pending.qrUrl?`<img src="${escapeHtml(pending.qrUrl)}" alt="Mã VietQR chuyển khoản" />`:"Đơn thử nghiệm · Không chuyển tiền"}
               </div>
               <div class="hb-ms-qr-info">
-                <span class="hb-ms-badge">${isReported ? "Chờ đối soát" : (cfg.autoApproveEnabled ? "Tự động kích hoạt sau chuyển khoản" : "Chuyển khoản VietQR")}</span>
+                <span class="hb-ms-badge">${isReported ? "Đã gửi yêu cầu hỗ trợ" : (cfg.autoApproveEnabled ? "Tự động kích hoạt sau chuyển khoản" : "Chuyển khoản VietQR")}</span>
                 <h3>${escapeHtml(cfg.name || "Thẻ hội viên RE:SEARCH")}</h3>
                 <div class="hb-ms-bank-rows">
                   <div><span>Ngân hàng</span><b>${escapeHtml(cfg.bankName || "MB Bank")}</b></div>
@@ -4213,8 +4241,7 @@
                 </div>
                 <p class="hb-ms-note">Khoản chuyển là đóng góp tự nguyện nhằm duy trì RE:SEARCH, không nhằm mục đích thương mại vật phẩm ảo.</p>
                 <div class="hb-ms-qr-actions">
-                  ${isReported ? `<button type="button" class="hb-ms-btn is-secondary" disabled>Đã báo chuyển khoản</button>` : `<button type="button" class="hb-ms-btn is-primary" onclick="hbMarkSupportOrderPaid(${pending.id})">Đã chuyển khoản</button>`}
-                  <button type="button" class="hb-ms-btn is-secondary" onclick="hbCheckSupportOrderStatus()">Kiểm tra thanh toán</button>
+                  <button type="button" class="hb-ms-btn is-secondary" onclick="hbReportUnreceivedSupportOrder(${pending.id})">Chưa nhận được</button>
                   <button type="button" class="hb-ms-btn is-ghost" onclick="hbCancelSupportOrder(${pending.id})">Hủy</button>
                   <button type="button" class="hb-ms-btn is-ghost" onclick="hbSetShopSupportView('card')">Quay lại</button>
                 </div>
@@ -4409,7 +4436,7 @@
                     <div class="shop-cart-row-thumb">${renderCartThumb(offer)}</div>
                     <div class="shop-cart-row-info">
                       <b>${escapeHtml(label)}</b>
-                      ${offer.saleKey ? `<small>Giảm ${saleLabelPercent(offer)}% · <del>${offer.originalPrice} RP</del></small>` : ""}
+                      ${offer.saleKey ? `<small>Giảm ${saleLabelPercent(offer)}% <del>${offer.originalPrice} RP</del></small>` : ""}
                       <div class="shop-cart-row-meta">
                         <span class="shop-cart-unit"><span class="hb-rp-dot ${isRed ? "is-red" : ""}">RP</span> ${Number(offer.price).toLocaleString("vi-VN")}</span>
                         ${isExcluded ? `<span class="shop-cart-no-voucher">Không áp dụng phiếu giảm giá</span>` : ""}
@@ -4629,20 +4656,20 @@
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
             </button>
             <div class="ash-title-banner"><span>✦ Cửa hàng</span></div>
+            <button type="button" class="ash-bag-pill ash-cart-pill ${activeMain === "cart" ? "is-active" : ""}" onclick="hbSelectShopTab('cart')" title="Giỏ hàng" aria-label="Giỏ hàng">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+              <span>Giỏ hàng</span>
+              ${cartCount > 0 ? `<b class="ash-cart-count">${cartCount}</b>` : ""}
+            </button>
+            <button type="button" class="ash-bag-pill" onclick="hbOpenBackpackModal()" title="Kho vật phẩm" aria-label="Kho vật phẩm">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
+              <span>Kho vật phẩm</span>
+            </button>
             <button type="button" class="ash-home-tab" onclick="window.go?.('home')" title="Bảng tin" aria-label="Bảng tin">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10v11h6v-6h6v6h6V10z"/></svg>
             </button>
           </div>
           <div class="ash-wallet-row">
-            <button type="button" class="ash-bag-pill ash-cart-pill ${activeMain === "cart" ? "is-active" : ""}" onclick="hbSelectShopTab('cart')" title="Giỏ hàng">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-              <span>Giỏ hàng</span>
-              ${cartCount > 0 ? `<b class="ash-cart-count">${cartCount}</b>` : ""}
-            </button>
-            <button type="button" class="ash-bag-pill" onclick="hbOpenBackpackModal()" title="Kho vật phẩm">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
-              <span>Kho vật phẩm</span>
-            </button>
             <div class="ash-skew-pill" onclick="hbSelectShopTab('tickets')" title="Vé hộp độc bản"><span><img class="mb3d-ticket-mini" src="${ticketArt(true)}" alt="Vé hộp độc bản"> <b>${data.collection?.limitedTickets||0}</b> <i>+</i></span></div>
             <div class="ash-skew-pill" onclick="hbSelectShopTab('tickets')" title="Vé hộp thường">
               <span><img class="mb3d-ticket-mini" src="${ticketArt(false)}" alt="" /> <b>${Number(data.collection?.tickets || 0)}</b> <i>+</i></span>
@@ -4764,7 +4791,7 @@
     }
   }
 
-  async function pollSupportOrderStatus(manual = false) {
+  async function pollSupportOrderStatus(manual = false, syncBank = false) {
     if (_supportPollBusy) return;
     const shopOn = document.getElementById("shopPage")?.classList.contains("active-page");
     if (!manual && (!shopOn || hbState.shopTab !== "support" || hbState.shopSupportView !== "qr")) {
@@ -4774,7 +4801,7 @@
     if (!manual && document.hidden) return;
     _supportPollBusy = true;
     try {
-      const res = manual
+      const res = (manual || syncBank)
         ? await window.requestAPI("/api/handbook/membership/check-payment", { method: "POST", body: JSON.stringify({}) })
         : await window.requestAPI("/api/handbook/membership");
       const prevPendingId = hbState.data?.membership?.pendingOrder?.id;
@@ -4788,7 +4815,7 @@
       if (prevPendingId && !nextMs.pendingOrder && nextMs.recentOrders.some(o => o.id === prevPendingId && o.status === "approved")) {
         stopSupportPolling();
         hbState.shopSupportView = "card";
-        window.toast?.("Đã nhận chuyển khoản! Đã kích hoạt Thẻ hội viên RE:SEARCH (+350 RP đỏ, 30 ngày).");
+        showInstantRedRpPopup(nextMs.config?.instantRedRp || 350, nextMs.config?.durationDays || 30, prevPendingId);
         renderChestAndInventory(hbState.data);
         renderShopModalContent("support");
       } else if (manual) {
@@ -4801,16 +4828,51 @@
       _supportPollBusy = false;
     }
   }
-  window.hbCheckSupportOrderStatus = () => pollSupportOrderStatus(true);
+  window.hbCheckSupportOrderStatus = () => pollSupportOrderStatus(true, true);
+
+  window.hbReportUnreceivedSupportOrder = async function (orderId) {
+    try {
+      const checkRes = await window.requestAPI("/api/handbook/membership/check-payment", { method: "POST", body: JSON.stringify({}) });
+      const prevPendingId = hbState.data?.membership?.pendingOrder?.id || orderId;
+      const nextMs = checkRes?.membership;
+      if (nextMs) {
+        showMemberGift(nextMs);
+        if (hbState.data) {
+          hbState.data.membership = nextMs;
+          if (checkRes.progression) hbState.data.progression = checkRes.progression;
+        }
+        if (!nextMs.pendingOrder && (nextMs.recentOrders || []).some(o => o.id === prevPendingId && o.status === "approved")) {
+          stopSupportPolling();
+          hbState.shopSupportView = "card";
+          showInstantRedRpPopup(nextMs.config?.instantRedRp || 350, nextMs.config?.durationDays || 30, prevPendingId);
+          renderChestAndInventory(hbState.data);
+          renderShopModalContent("support");
+          return;
+        }
+        if (nextMs.pendingOrder?.status === "paid_reported") {
+          window.toast?.("Đã kiểm tra lại giao dịch, yêu cầu hỗ trợ của bạn đang được xử lý.");
+          renderShopModalContent("support");
+          return;
+        }
+      }
+      const res = await window.requestAPI(`/api/handbook/membership/order/${orderId}/mark-paid`, { method: "POST", body: JSON.stringify({}) });
+      showMemberGift(res?.membership);
+      if (hbState.data && res?.membership) hbState.data.membership = res.membership;
+      window.toast?.("Chưa thấy giao dịch mới. Đã gửi yêu cầu kiểm tra đến quản trị viên.");
+      renderShopModalContent("support");
+    } catch (e) {
+      window.toast?.(e.message || "Không thể gửi yêu cầu kiểm tra lúc này.");
+    }
+  };
 
   function startSupportPolling() {
     stopSupportPolling();
     _supportFocusHandler = () => {
-      if (!document.hidden) pollSupportOrderStatus(false);
+      if (!document.hidden) pollSupportOrderStatus(false, true);
     };
     document.addEventListener("visibilitychange", _supportFocusHandler);
     window.addEventListener("focus", _supportFocusHandler);
-    hbState.supportPollTimer = setInterval(() => pollSupportOrderStatus(false), 5000);
+    hbState.supportPollTimer = setInterval(() => pollSupportOrderStatus(false, false), 5000);
   }
 
   window.hbSetShopSupportView = function (view) {

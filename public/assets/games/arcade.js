@@ -126,7 +126,10 @@
               <h3 class="arc-gameover-title">Hết nước đi</h3>
               <div class="arc-gameover-score" id="arcOverScore">0</div>
               <span class="arc-gameover-sub" id="arcOverSub">Kỷ lục bàn: 0</span>
-              <button type="button" class="arc-gameover-btn" id="arcOverRestartBtn">Chơi ván mới</button>
+              <div class="arc-gameover-actions">
+                <button type="button" class="arc-gameover-btn is-share" id="arcOverShareBtn">Chia sẻ kết quả</button>
+                <button type="button" class="arc-gameover-btn" id="arcOverRestartBtn">Chơi ván mới</button>
+              </div>
             </div>
           </div>
         </div>
@@ -149,7 +152,23 @@
     const overKicker = root.querySelector("#arcOverKicker");
     const overScore = root.querySelector("#arcOverScore");
     const overSub = root.querySelector("#arcOverSub");
+    const overShareBtn = root.querySelector("#arcOverShareBtn");
     const overRestartBtn = root.querySelector("#arcOverRestartBtn");
+    let loseDelayTimer = 0;
+    let showingLoseWave = false;
+    overShareBtn?.addEventListener("click", () => {
+      const gameLabel = isBlocks ? "Xếp gạch" : "2048";
+      const maxTile = !isBlocks && g.cells?.length ? Math.max(...g.cells) : 0;
+      const resultText = isBlocks
+        ? `ghi ${fmt(g.score)} điểm`
+        : `đạt ${fmt(g.score)} điểm (ô cao nhất ${maxTile})`;
+      const recNote = g.score >= best && g.score > 0
+        ? `, phá kỷ lục mới`
+        : best > 0 ? `, kỷ lục hiện tại ${fmt(best)} điểm` : "";
+      const text = `Mình đã ${resultText} từ trò chơi ${gameLabel}${recNote}, mau chơi cùng mình tại https://research.id.vn/#games/${key}`;
+      if (typeof window.copyRawText === "function") window.copyRawText(text, "Đã sao chép kết quả!");
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => window.toast?.("Đã sao chép kết quả!"));
+    });
     const headerRestartBtn = document.getElementById("bgArcadeHeaderRestartBtn");
 
     function resetHeaderConfirmState() {
@@ -341,11 +360,16 @@
       }
 
       if (g.over) {
-        overOverlay.hidden = false;
         overKicker.textContent = g.score >= best && g.score > 0 ? "Kỷ lục bàn " + n + "×" + n : `Bàn ${n}×${n}`;
         overScore.textContent = `${fmt(g.score)} điểm`;
         overSub.textContent = `Kỷ lục cao nhất: ${fmt(best)} điểm`;
+        if (!showingLoseWave) {
+          overOverlay.hidden = false;
+        }
       } else {
+        clearTimeout(loseDelayTimer);
+        showingLoseWave = false;
+        board.classList.remove("is-board-lose-wave");
         overOverlay.hidden = true;
       }
     }
@@ -662,7 +686,17 @@
       animateMove(fx);
 
       if (!wasOver && g.over) {
-        setTimeout(() => sfx()?.gameOver(), 260);
+        showingLoseWave = true;
+        overOverlay.hidden = true;
+        board.querySelectorAll("[data-cell]").forEach((el, idx) => el.style.setProperty("--cell-i", String(idx % 36)));
+        board.classList.add("is-board-lose-wave");
+        setTimeout(() => sfx()?.gameOver(), 180);
+        clearTimeout(loseDelayTimer);
+        loseDelayTimer = setTimeout(() => {
+          showingLoseWave = false;
+          board.classList.remove("is-board-lose-wave");
+          if (g.over) overOverlay.hidden = false;
+        }, 780);
       }
       return true;
     }

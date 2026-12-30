@@ -1,6 +1,23 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
+  ["5.5.1", [
+    "Nội dung chính trong phiên bản 5.5.1",
+    "",
+    "Tiêu điểm chính",
+    "- Ra mắt đấu trường trò chơi mới cho Xếp gạch và 2048 ngay trong ứng dụng với 4 chế độ chơi: Đấu ngẫu nhiên, Chơi với bạn bằng mã phòng, Chơi với máy (3 mức độ) và Chơi đơn; hỗ trợ thể thức Sinh tồn và Tính điểm (2 phút hoặc 3 phút), đồng bộ tên, avatar, khung viền và kỷ lục trực tiếp từ tài khoản RE:SEARCH.",
+    "- Mở rộng trải nghiệm thi đấu hai bàn trực tiếp trên máy tính và tính năng bấm vào bàn thu nhỏ để xem toàn bộ bàn đối thủ trên điện thoại.",
+    "- Bổ sung bộ 6 kỹ năng chiến thuật nạp năng lượng trong trận gồm kỹ năng cá nhân (Quay lại, Đổi gạch, Búa phá, Khiên chắn có phản chặn hoàn hảo) và kỹ năng phá hoại nhắm ô trực tiếp (Đóng băng, Sương mù, Phá bàn), kèm thanh Fever x2 điểm và hiệu ứng âm thanh mới.",
+    "",
+    "Cải thiện trải nghiệm",
+    "- Nâng cấp hiệu ứng chúc mừng lên cấp toàn màn hình sử dụng huy hiệu và thanh cấp độ hiện hành, chỉ hiển thị khi người dùng đang rảnh.",
+    "- Bổ sung hiệu ứng hoàn thành bàn chơi trước khi chuyển sang màn hình kết quả và nút Chia sẻ kết quả cho các trò chơi.",
+    "- Hoàn thiện giao diện Cửa hàng trên điện thoại: cố định khu vực phiếu giảm giá, tạm tính và nút Thanh toán ở cuối màn hình; di chuyển Giỏ hàng và Kho vật phẩm lên thanh trên cùng và ẩn nút menu nổi tránh che khuất.",
+    "- Bổ sung thông báo nhận RP đỏ dạng popup tức thì và đồng bộ vào mục thông báo hệ thống khi nhận thưởng Thẻ hội viên; tinh gọn nút hỗ trợ sau chuyển khoản QR thành nút Chưa nhận được.",
+    "- Cập nhật màn hình yêu cầu đăng nhập kèm hình minh họa mèo đen khi khách truy cập Sổ tay khám phá hoặc Thư viện cá nhân; chuẩn hóa bước hướng dẫn chọn chủ đề trên điện thoại.",
+    "",
+    "RE:SEARCH không ngừng cải tiến nhằm mang đến trải nghiệm học tập thuận tiện, trực quan và kết nối hơn cho sinh viên. Mỗi bản cập nhật đều hướng đến việc hoàn thiện nền tảng, bổ sung tính năng mới và nâng cao trải nghiệm sử dụng trong quá trình học tập, nghiên cứu."
+  ].join("\n")],
   ["5.5.0", [
     "Nội dung chính trong phiên bản 5.5.0",
     "",

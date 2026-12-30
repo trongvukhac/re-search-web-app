@@ -39,6 +39,22 @@ async function copyAssets(relative) {
   }
 }
 
+async function copyDirTo(srcRel, destRel) {
+  const entries = await readdir(join(root, srcRel), { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const srcChild = join(srcRel, entry.name);
+    const destChild = join(destRel, entry.name);
+    if (entry.isDirectory()) {
+      await copyDirTo(srcChild, destChild);
+    } else if (entry.isFile() && staticExtensions.has(extname(entry.name).toLowerCase())) {
+      const dest = join(assets, destChild);
+      await mkdir(dirname(dest), { recursive: true });
+      await copyFile(join(root, srcChild), dest);
+    }
+  }
+}
+
 const appHeaders = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
@@ -49,12 +65,19 @@ const appHeaders = {
 await rm(output, { recursive: true, force: true });
 await Promise.all(appFiles.map(copyAsset));
 await Promise.all(["public", "frames", "covers"].map(copyAssets));
+await copyDirTo("games-app", "games");
 const webBuild = build.computeAppBuildId(true);
 const htmlPath = join(assets, "index.html");
 const html = (await readFile(htmlPath, "utf8"))
   .replace(/((?:src|href)="(?!https?:)[^"]+\.(?:css|js))\?v=[^"]+"/g, "$1?v=" + webBuild + '"')
   .replace("<head>", '<head><meta name="rs-build" content="' + webBuild + '">');
 await writeFile(htmlPath, html);
+const gamesHtmlPath = join(assets, "games", "index.html");
+const gamesHtml = (await readFile(gamesHtmlPath, "utf8"))
+  .replace('href="./styles.css"', `href="./styles.css?v=${webBuild}"`)
+  .replace('src="./engine.js"', `src="./engine.js?v=${webBuild}"`)
+  .replace('src="./app.js"', `src="./app.js?v=${webBuild}"`);
+await writeFile(gamesHtmlPath, gamesHtml);
 await writeFile(join(assets, "web-build.json"), JSON.stringify({build:webBuild}));
 await writeFile(join(assets, "sw.js"), (await readFile(join(root, "sw.js"), "utf8")).replace("5.3.3-web", webBuild));
 await writeFile(join(output, "config.json"), JSON.stringify({
