@@ -1404,6 +1404,7 @@
   function clearBlockPreview() {
     $("#gsBoard").querySelectorAll(".is-preview, .is-will-clear").forEach((el) => {
       el.classList.remove("is-preview", "is-will-clear");
+      el.style.removeProperty("--preview-bg");
     });
   }
 
@@ -1413,12 +1414,16 @@
     if (!g || g.gameKey !== "blocks" || !E.fitsBlock(g, piece, anchorIdx)) return;
     const ar = Math.floor(anchorIdx / g.n);
     const ac = anchorIdx % g.n;
+    const previewColor = PIECE_COLORS[piece.color] || "#fde047";
     const placed = new Set();
     for (const [dx, dy] of piece.points) {
       const id = (ar + dy) * g.n + (ac + dx);
       placed.add(id);
       const cell = $(`#gsBoard .gs-cell[data-idx="${id}"]`);
-      if (cell) cell.classList.add("is-preview");
+      if (cell) {
+        cell.classList.add("is-preview");
+        cell.style.setProperty("--preview-bg", previewColor);
+      }
     }
     for (let r = 0; r < g.n; r++) {
       let fullR = true, fullC = true;
@@ -1433,7 +1438,23 @@
 
   function startPieceDrag(slot, piece, startEv) {
     if (appState.readyLocked || isBoardFrozen()) return;
+    if (startEv.cancelable) startEv.preventDefault();
+    const g = appState.game;
+    const board = $("#gsBoard");
     const ghost = $("#gsDragGhost");
+    const srcSlot = $(`#gsHandTray .gs-piece-slot[data-slot="${slot}"]`);
+    if (!g || !board || !ghost) return;
+
+    const br = board.getBoundingClientRect();
+    const bStyle = getComputedStyle(board);
+    const pad = parseFloat(bStyle.paddingLeft) || 4;
+    const gap = parseFloat(bStyle.gap) || 3;
+    const n = g.n;
+    const cellW = (br.width - pad * 2 - gap * (n - 1)) / n;
+    const cellH = (br.height - pad * 2 - gap * (n - 1)) / n;
+    const stepX = cellW + gap;
+    const stepY = cellH + gap;
+
     const maxX = Math.max(...piece.points.map((p) => p[0])) + 1;
     const maxY = Math.max(...piece.points.map((p) => p[1])) + 1;
     const set = new Set(piece.points.map(([x, y]) => `${x},${y}`));
@@ -1443,51 +1464,125 @@
         html += set.has(`${x},${y}`) ? `<i style="background:${PIECE_COLORS[piece.color]}"></i>` : `<i></i>`;
       }
     }
-    ghost.style.gridTemplateColumns = `repeat(${maxX}, 28px)`;
+    ghost.style.setProperty("--g-cell", `${Math.max(18, Math.round(cellW))}px`);
+    ghost.style.setProperty("--g-gap", `${gap}px`);
+    ghost.style.gridTemplateColumns = `repeat(${maxX}, var(--g-cell))`;
     ghost.innerHTML = html;
-    ghost.style.left = `${startEv.clientX}px`;
-    ghost.style.top = `${startEv.clientY}px`;
-    ghost.hidden = false;
+    ghost.classList.remove("is-snapped", "is-invalid");
 
-    const getAnchorFromPoint = (cx, cy) => {
-      const board = $("#gsBoard");
-      const br = board.getBoundingClientRect();
-      const cellW = br.width / appState.game.n;
-      const cellH = br.height / appState.game.n;
-      // Offset upward slightly so finger doesn't cover placement
-      const adjY = cy - (startEv.pointerType === "touch" ? 72 : 42);
-      const col = Math.floor((cx - br.left) / cellW - (maxX - 1) / 2);
-      const row = Math.floor((adjY - br.top) / cellH - (maxY - 1) / 2);
-      if (row < 0 || col < 0 || row >= appState.game.n || col >= appState.game.n) return -1;
-      return row * appState.game.n + col;
+    const liftY = startEv.pointerType === "touch"
+      ? Math.max(64, Math.min(115, Math.round(cellH * (maxY * 0.5 + 1.35))))
+      : 0;
+
+    ghost.style.left = `${startEv.clientX}px`;
+    ghost.style.top = `${startEv.clientY - liftY}px`;
+    ghost.hidden = false;
+    srcSlot?.classList.add("is-dragging");
+
+    const getAnchorCenter = (anchorIdx) => {
+      const ar = Math.floor(anchorIdx / n);
+      const ac = anchorIdx % n;
+      const x = br.left + pad + ac * stepX + (maxX * cellW + (maxX - 1) * gap) / 2;
+      const y = br.top + pad + ar * stepY + (maxY * cellH + (maxY - 1) * gap) / 2;
+      return { x, y };
+    };
+
+    const findSmartAnchor = (gx, gy) => {
+      const cur = appState.game;
+      if (!cur) return -1;
+      const margin = cellW * 0.9;
+      if (gx < br.left - margin || gx > br.right + margin || gy < br.top - margin || gy > br.bottom + margin) {
+        return -1;
+      }
+      const fCol = (gx - (br.left + pad)) / stepX - maxX / 2;
+      const fRow = (gy - (br.top + pad)) / stepY - maxY / 2;
+      const maxR = Math.max(0, n - maxY);
+      const maxC = Math.max(0, n - maxX);
+      const r0 = Math.max(0, Math.min(maxR, Math.round(fRow)));
+      const c0 = Math.max(0, Math.min(maxC, Math.round(fCol)));
+      if (E.fitsBlock(cur, piece, r0 * n + c0)) return r0 * n + c0;
+
+      // Magnetic snap to nearest valid adjacent anchor (handles slight overlap & board edges)
+      let bestAnchor = -1;
+      let bestDist = 1.35;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const r = r0 + dr;
+          const c = c0 + dc;
+          if (r < 0 || c < 0 || r > maxR || c > maxC) continue;
+          const dist = Math.hypot(r - fRow, c - fCol);
+          if (dist <= bestDist && E.fitsBlock(cur, piece, r * n + c)) {
+            bestDist = dist;
+            bestAnchor = r * n + c;
+          }
+        }
+      }
+      return bestAnchor;
     };
 
     let lastAnchor = -1;
+    let lastValidAnchor = -1;
+    let lastValidAt = 0;
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      srcSlot?.classList.remove("is-dragging");
+      ghost.hidden = true;
+      ghost.classList.remove("is-snapped", "is-invalid");
+      clearBlockPreview();
+    };
+
     const onMove = (ev) => {
-      ghost.style.left = `${ev.clientX}px`;
-      ghost.style.top = `${ev.clientY}px`;
-      const anchor = getAnchorFromPoint(ev.clientX, ev.clientY);
+      if (isBoardFrozen() || appState.matchOverSent || appState.finishShowing) {
+        cleanup();
+        return;
+      }
+      const gx = ev.clientX;
+      const gy = ev.clientY - liftY;
+      const anchor = findSmartAnchor(gx, gy);
+      if (anchor >= 0) {
+        const snap = getAnchorCenter(anchor);
+        ghost.style.left = `${gx * 0.35 + snap.x * 0.65}px`;
+        ghost.style.top = `${gy * 0.35 + snap.y * 0.65}px`;
+        ghost.classList.add("is-snapped");
+        ghost.classList.remove("is-invalid");
+        lastValidAnchor = anchor;
+        lastValidAt = Date.now();
+      } else {
+        ghost.style.left = `${gx}px`;
+        ghost.style.top = `${gy}px`;
+        ghost.classList.remove("is-snapped");
+        const insideBoard = gx >= br.left && gx <= br.right && gy >= br.top && gy <= br.bottom;
+        ghost.classList.toggle("is-invalid", insideBoard);
+      }
       if (anchor !== lastAnchor) {
         lastAnchor = anchor;
         if (anchor >= 0) showBlockPreview(piece, anchor);
         else clearBlockPreview();
       }
     };
+
+    const onCancel = () => cleanup();
+
     const onUp = (ev) => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      ghost.hidden = true;
-      clearBlockPreview();
-      const anchor = getAnchorFromPoint(ev.clientX, ev.clientY);
-      if (anchor >= 0 && E.fitsBlock(appState.game, piece, anchor)) {
+      let anchor = findSmartAnchor(ev.clientX, ev.clientY - liftY);
+      if (anchor < 0 && lastValidAnchor >= 0 && Date.now() - lastValidAt <= 90) {
+        anchor = lastValidAnchor;
+      }
+      cleanup();
+      if (anchor >= 0 && appState.game && E.fitsBlock(appState.game, piece, anchor)) {
         appState.selectedSlot = slot;
         onBoardCellClick(anchor);
       }
     };
+
+    onMove(startEv);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("pointercancel", onCancel);
   }
 
   function renderHand() {
@@ -2110,10 +2205,50 @@
       perform2048Dir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 0) : (dy > 0 ? 3 : 1));
     }, { passive: true });
 
+    let pendingLeaveAction = null;
+    const performExitStudio = () => {
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rs-games-close" }, "*");
+      else if (window.opener && !window.opener.closed) window.close();
+      else location.href = "https://research.id.vn";
+    };
+    const openLeaveConfirm = (action) => {
+      pendingLeaveAction = action;
+      const msgEl = $("#gsLeaveConfirmMsg");
+      if (msgEl) {
+        msgEl.textContent = appState.opponentType === "solo"
+          ? "Ván chơi hiện tại sẽ kết thúc và lưu điểm bạn đang có."
+          : "Nếu rời trận ngay lúc này, bạn sẽ bị xử thua. Bạn có chắc muốn rời không?";
+      }
+      $("#gsLeaveConfirmModal")?.showModal();
+    };
+    const closeLeaveConfirm = () => {
+      pendingLeaveAction = null;
+      $("#gsLeaveConfirmModal")?.close();
+    };
+
     $("#gsForfeitBtn").onclick = () => {
+      if (appState.matchOverSent || appState.finishShowing) return;
+      openLeaveConfirm("forfeit");
+    };
+
+    $("#gsLeaveCloseX").onclick = closeLeaveConfirm;
+    $("#gsLeaveCancelBtn").onclick = closeLeaveConfirm;
+    $("#gsLeaveConfirmModal").addEventListener("click", (ev) => {
+      if (ev.target === $("#gsLeaveConfirmModal")) closeLeaveConfirm();
+    });
+    $("#gsLeaveConfirmModal").addEventListener("cancel", () => { pendingLeaveAction = null; });
+    $("#gsLeaveConfirmBtn").onclick = () => {
+      const action = pendingLeaveAction;
+      closeLeaveConfirm();
       if (appState.opponentType === "pvp" || appState.opponentType === "room") wsSend({ type: "forfeit" });
-      clearMatchIntervals();
-      endMatch(appState.opponentType === "solo" ? "finish" : "loss", appState.opponentScore);
+      if (action === "exit") {
+        clearMatchIntervals();
+        setBgm("none", 100);
+        performExitStudio();
+      } else {
+        clearMatchIntervals();
+        endMatch(appState.opponentType === "solo" ? "finish" : "loss", appState.opponentScore);
+      }
     };
 
     $("#gsSoundBtn").onclick = () => {
@@ -2140,9 +2275,11 @@
       if (ev.target === $("#gsGuideModal")) $("#gsGuideModal").close();
     });
     $("#gsExitBtn").onclick = () => {
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rs-games-close" }, "*");
-      else if (window.opener && !window.opener.closed) window.close();
-      else location.href = "https://research.id.vn";
+      if ($("#viewArena")?.classList.contains("is-active") && !appState.matchOverSent && !appState.finishShowing) {
+        openLeaveConfirm("exit");
+        return;
+      }
+      performExitStudio();
     };
 
     $("#gsShareResultBtn").onclick = () => {

@@ -1204,6 +1204,7 @@ function getExchangeBannerForUser(db, userId) {
   const tokenCount = getUserItemCount(db, userId, banner.tokenItemKey);
   return {
     ...banner,
+    isVisible: Boolean(banner.isOpen),
     mushroomCount: tokenCount,
     tokenCount,
     rewards: banner.rewards.map(r => ({
@@ -2550,6 +2551,7 @@ function handleHandbookApi(ctx) {
         recentWins: [],
         studyBackgrounds: STUDY_WALLPAPER_CATALOG,
         exchangeBanner: getExchangeBannerForUser(db, 0),
+        rotatingChest: getRotatingChestStateForUser(db, 0),
         chestCatalog: getChestCatalogWithRates()
       });
     }
@@ -3439,10 +3441,25 @@ function handleHandbookApi(ctx) {
       const body = await readJSON(request).catch(() => ({}));
       const execute = () => {
         const mode = body.mode === "x10" ? "x10" : "x1";
-        const isRotating = body.pool === "rotating";
-        const rotBanner = isRotating ? getActiveRotatingChestBanner() : null;
-        if (isRotating && (!rotBanner || !rotBanner.isOpen)) {
-          return error(response, 403, "Rương báu kỳ mới hiện chưa mở (bắt đầu từ 31/12/2026, luân phiên mỗi 40 ngày).");
+        const rotBanner = getActiveRotatingChestBanner();
+        const classicBanner = getActiveExchangeBanner();
+        let isRotating = false;
+        if (body.pool === "rotating") {
+          if (!rotBanner || !rotBanner.isOpen) {
+            return error(response, 403, "Rương báu kỳ mới hiện chưa mở (bắt đầu từ 31/12/2026, luân phiên mỗi 40 ngày).");
+          }
+          isRotating = true;
+        } else if (body.pool === "classic") {
+          if (!classicBanner || !classicBanner.isOpen) {
+            return error(response, 403, "Banner Rương báu này đã kết thúc.");
+          }
+          isRotating = false;
+        } else if (rotBanner && rotBanner.isOpen) {
+          isRotating = true;
+        } else if (classicBanner && classicBanner.isOpen) {
+          isRotating = false;
+        } else {
+          return error(response, 403, "Hiện không có banner Rương báu nào đang mở.");
         }
         if (
           mode === "x10" &&

@@ -1245,11 +1245,76 @@
       : "Đổi thưởng Thảo nguyên kỳ bí chỉ mở từ 01/12 đến 30/12.";
   }
 
+  function parseBannerEndMs(endInput) {
+    if (!endInput) return NaN;
+    const raw = String(endInput);
+    return /^\d{4}-\d{2}-\d{2}$/.test(raw)
+      ? Date.parse(`${raw}T00:00:00+07:00`)
+      : Date.parse(raw);
+  }
+
+  function isBannerTimeExpired(endInput) {
+    const endMs = parseBannerEndMs(endInput);
+    return Number.isFinite(endMs) && Date.now() >= endMs;
+  }
+
+  function isRotatingBannerVisible(data) {
+    const banner = data?.rotatingChest?.banner;
+    return Boolean(
+      data?.rotatingChest?.isVisible &&
+      banner?.isOpen !== false &&
+      banner?.status !== "ended" &&
+      !isBannerTimeExpired(banner?.endAt)
+    );
+  }
+
+  function isClassicBannerVisible(data) {
+    const banner = data?.exchangeBanner;
+    return Boolean(
+      banner?.isOpen === true &&
+      banner?.isVisible !== false &&
+      banner?.status !== "ended" &&
+      !isBannerTimeExpired(banner?.endAt)
+    );
+  }
+
+  function isTetBannerVisible(data) {
+    const series = Array.isArray(data?.collection?.series) ? data.collection.series : [];
+    const season = data?.collection?.season;
+    return Boolean(
+      series.length > 3 &&
+      season?.isVisible === true &&
+      season?.isOpen !== false &&
+      !isBannerTimeExpired(season?.reset)
+    );
+  }
+
+  function isEventBannerVisible(data) {
+    const ev = data?.specialEvent;
+    return Boolean(
+      ev?.title &&
+      ev.isOpen !== false &&
+      ev.status !== "ended" &&
+      !isBannerTimeExpired(ev.endAt || ev.endsAt)
+    );
+  }
+
+  function getDefaultLimitedTab(data) {
+    if (isRotatingBannerVisible(data)) return "chest_rot";
+    if (isClassicBannerVisible(data)) return "chest";
+    return "blind";
+  }
+
+  window.hbGetDefaultChestTab = () => getDefaultLimitedTab(hbState.data);
+
   function renderExchangeBannerCard(data) {
     const el = document.getElementById("hbExchangeBannerCard");
     if (!el) return;
     const banner = data?.exchangeBanner || {};
-    const isOpen = banner.isOpen === true;
+    const isOpen = isClassicBannerVisible(data);
+    el.hidden = !isOpen;
+    el.style.display = isOpen ? "" : "none";
+    if (!isOpen) return;
     const bgUrl = banner.imageUrl || "/public/assets/banners/thao-nguyen-ky-bi.webp";
     el.style.backgroundImage = `url('${bgUrl}')`;
     el.classList.toggle("is-locked", !isOpen);
@@ -1377,7 +1442,7 @@
 
     const limMeta = document.getElementById("hbLimitedBannerMeta");
     if (limMeta) {
-      const evName = data?.specialEvent?.title ? ` · ${data.specialEvent.title}` : "";
+      const evName = isEventBannerVisible(data) ? ` · ${data.specialEvent.title}` : "";
       limMeta.textContent = `Rương báu · Hộp mù · Đổi thưởng${evName}`;
     }
     renderRewardBannerCarousel(data);
@@ -1405,7 +1470,20 @@
     }
     if (!hbState.data) await loadHandbookState(true);
     const resolvedPool = pool || ((hbState.limitedTab === "chest_rot" || hbState.limitedTab === "exchange_rot") ? "rotating" : "classic");
-    const targetTab = resolvedPool === "rotating" && hbState.data?.rotatingChest?.isVisible ? "exchange_rot" : "exchange";
+    const rotVisible = isRotatingBannerVisible(hbState.data);
+    const classicVisible = isClassicBannerVisible(hbState.data);
+    let targetTab = "";
+    if (resolvedPool === "rotating" && rotVisible) targetTab = "exchange_rot";
+    else if (resolvedPool === "classic" && classicVisible) targetTab = "exchange";
+    else if (rotVisible) targetTab = "exchange_rot";
+    else if (classicVisible) targetTab = "exchange";
+    if (!targetTab) {
+      const closedBanner = resolvedPool === "rotating"
+        ? hbState.data?.rotatingChest?.banner
+        : hbState.data?.exchangeBanner;
+      if (typeof window.toast === "function") window.toast(getExchangeClosedMessage(closedBanner));
+      return;
+    }
     return window.hbOpenLimitedModal(targetTab);
   };
 
@@ -3209,27 +3287,32 @@
 
   function buildActiveRewardBanners(data) {
     const slides = [];
-    if (data?.rotatingChest?.isVisible) {
+    if (isRotatingBannerVisible(data)) {
       const rotBanner = data.rotatingChest.banner || {};
-      const rotRemaining = Number(rotBanner.remainingMs || 0);
+      const rotRemaining = Number(rotBanner.remainingMs || 0) || (rotBanner.endAt ? Math.max(0, parseBannerEndMs(rotBanner.endAt) - Date.now()) : 0);
       slides.push({
         id: "chest-rot",
         pill: "Mở thưởng",
-        bg: rotBanner.bannerImageUrl || "/public/assets/banners/luu-thuy-lap-lanh.webp",
+        bg: rotBanner.imageUrl || rotBanner.bannerImageUrl || "/public/assets/banners/luu-thuy-lap-lanh.webp",
         tab: "chest_rot",
         label: rotBanner.name || "Lưu thuỷ lấp lánh",
+        endAt: rotBanner.endAt || null,
         remainingMs: rotRemaining > 0 ? rotRemaining : 0
       });
     }
-    const classicRemaining = Number(data?.exchangeBanner?.remainingMs || 0);
-    slides.push({
-      id: "chest",
-      pill: "Mở thưởng",
-      bg: "/public/assets/banners/thao-nguyen-chest-bg.jpg",
-      tab: "chest",
-      label: "Thảo nguyên kỳ bí",
-      remainingMs: classicRemaining > 0 ? classicRemaining : 0
-    });
+    if (isClassicBannerVisible(data)) {
+      const classicBanner = data?.exchangeBanner || {};
+      const classicRemaining = Number(classicBanner.remainingMs || 0) || (classicBanner.endAt ? Math.max(0, parseBannerEndMs(classicBanner.endAt) - Date.now()) : 0);
+      slides.push({
+        id: "chest",
+        pill: "Mở thưởng",
+        bg: classicBanner.imageUrl || "/public/assets/banners/thao-nguyen-chest-bg.jpg",
+        tab: "chest",
+        label: classicBanner.name || "Thảo nguyên kỳ bí",
+        endAt: classicBanner.endAt || null,
+        remainingMs: classicRemaining > 0 ? classicRemaining : 0
+      });
+    }
     const series = Array.isArray(data?.collection?.series) ? data.collection.series : [];
     // Merge all 3 permanent blindbox series into 1 banner
     if (series.length > 0) {
@@ -3240,13 +3323,15 @@
         tab: "blind",
         series: 0,
         label: "Hộp mù",
+        endAt: null,
         remainingMs: 0
       });
     }
     // Limited seasonal blindbox (series index 3)
-    if (series.length > 3 && data?.collection?.season?.isVisible !== false) {
+    if (isTetBannerVisible(data)) {
       const resetIso = data?.collection?.season?.reset;
-      const tetRemaining = resetIso ? Math.max(0, Date.parse(resetIso) - Date.now()) : 0;
+      const tetEndMs = parseBannerEndMs(resetIso);
+      const tetRemaining = Number.isFinite(tetEndMs) ? Math.max(0, tetEndMs - Date.now()) : 0;
       slides.push({
         id: "tet-3",
         pill: "Mở thưởng",
@@ -3254,18 +3339,21 @@
         tab: "tet",
         series: 3,
         label: series[3],
+        endAt: resetIso || null,
         remainingMs: tetRemaining
       });
     }
-    if (data?.specialEvent?.title) {
-      const evEnd = data.specialEvent.endAt ? Date.parse(data.specialEvent.endAt) : 0;
-      const evRem = Number(data.specialEvent.remainingMs || 0) || (evEnd > 0 ? Math.max(0, evEnd - Date.now()) : 0);
+    if (isEventBannerVisible(data)) {
+      const evEndInput = data.specialEvent.endAt || data.specialEvent.endsAt || null;
+      const evEnd = parseBannerEndMs(evEndInput);
+      const evRem = Number(data.specialEvent.remainingMs || 0) || (Number.isFinite(evEnd) ? Math.max(0, evEnd - Date.now()) : 0);
       slides.push({
         id: "event",
         pill: "Mở thưởng",
         bg: data.specialEvent.bannerUrl || "/public/assets/banners/thao-nguyen-chest-bg.jpg",
         tab: "event",
         label: data.specialEvent.title,
+        endAt: evEndInput,
         remainingMs: evRem
       });
     }
@@ -3274,6 +3362,10 @@
 
   function applyRewardBannerSlide(idx) {
     if (!rewardBannerList.length) return;
+    if (rewardBannerList.some((s) => s.endAt && isBannerTimeExpired(s.endAt))) {
+      renderRewardBannerCarousel(hbState.data);
+      return;
+    }
     rewardSlideIdx = ((idx % rewardBannerList.length) + rewardBannerList.length) % rewardBannerList.length;
     const cur = rewardBannerList[rewardSlideIdx];
     const track = document.getElementById("hbLimitedBannerTrack");
@@ -3285,8 +3377,11 @@
     }
     if (pill) pill.textContent = cur.pill;
     if (timer) {
-      if (Number(cur.remainingMs || 0) > 0) {
-        timer.textContent = formatCountdownDH(cur.remainingMs);
+      const liveRem = cur.endAt
+        ? Math.max(0, parseBannerEndMs(cur.endAt) - Date.now())
+        : Number(cur.remainingMs || 0);
+      if (liveRem > 0) {
+        timer.textContent = formatCountdownDH(liveRem);
         timer.style.display = "inline-flex";
       } else {
         timer.textContent = "";
@@ -3308,6 +3403,25 @@
     if (!card || !track || !dots) return;
 
     const nextSlides = buildActiveRewardBanners(data);
+    if (rewardSlideTimer) {
+      clearInterval(rewardSlideTimer);
+      rewardSlideTimer = null;
+    }
+    if (nextSlides.length === 0) {
+      rewardBannerList = [];
+      rewardSlideIdx = 0;
+      card.dataset.slidesSig = "";
+      track.innerHTML = "";
+      dots.innerHTML = "";
+      card.hidden = true;
+      card.style.display = "none";
+      return;
+    }
+    card.hidden = false;
+    card.style.display = "";
+    if (rewardSlideIdx >= nextSlides.length || rewardSlideIdx < 0) {
+      rewardSlideIdx = 0;
+    }
     const sig = nextSlides.map(s => `${s.id}:${s.bg}`).join("|");
     if (card.dataset.slidesSig !== sig) {
       card.dataset.slidesSig = sig;
@@ -3323,10 +3437,6 @@
     }
     applyRewardBannerSlide(rewardSlideIdx);
 
-    if (rewardSlideTimer) {
-      clearInterval(rewardSlideTimer);
-      rewardSlideTimer = null;
-    }
     if (!card.dataset.hoverBound) {
       card.dataset.hoverBound = "1";
       card.addEventListener("mouseenter", () => { card.dataset.paused = "1"; });
@@ -3336,6 +3446,10 @@
       rewardSlideTimer = setInterval(() => {
         if (card.dataset.paused === "1") return;
         if (!card.offsetParent) return;
+        if (rewardBannerList.some((s) => s.endAt && isBannerTimeExpired(s.endAt))) {
+          renderRewardBannerCarousel(hbState.data);
+          return;
+        }
         applyRewardBannerSlide(rewardSlideIdx + 1);
       }, 4500);
     }
@@ -3346,12 +3460,13 @@
   };
 
   window.hbOpenCurrentRewardBanner = () => {
-    const cur = rewardBannerList[rewardSlideIdx] || { tab: "chest" };
+    const fallbackTab = getDefaultLimitedTab(hbState.data);
+    const cur = rewardBannerList[rewardSlideIdx] || { tab: fallbackTab };
     if (cur.tab === "blind" && typeof cur.series === "number") {
       regularSeries = cur.series;
     }
     if (typeof window.hbOpenLimitedModal === "function") {
-      window.hbOpenLimitedModal(cur.tab || "chest");
+      window.hbOpenLimitedModal(cur.tab || fallbackTab);
     }
   };
   let switching=false;
@@ -3600,24 +3715,26 @@
 
     const keys = Number(data.keysCount || 0);
     const rp = getCurrentRP(data);
-    const rotVisible = Boolean(data?.rotatingChest?.isVisible);
-    const tetVisible = data?.collection?.season?.isVisible !== false;
+    const rotVisible = isRotatingBannerVisible(data);
+    const classicVisible = isClassicBannerVisible(data);
+    const tetVisible = isTetBannerVisible(data);
+    const eventVisible = isEventBannerVisible(data);
     const rotState = data?.rotatingChest || {};
     const rotBannerObj = rotState.banner || { name: "Lưu thuỷ lấp lánh", themeKey: "water", tokenItemKey: "ngoc_luu_thuy", tokenName: "Ngọc lưu thuỷ", bannerImageUrl: "/public/assets/banners/luu-thuy-lap-lanh.webp", chestBgUrl: "/public/assets/banners/luu-thuy-chest-bg.webp", rewards: [] };
     const classicBannerObj = data.exchangeBanner || { name: "Thảo nguyên kỳ bí", themeKey: "meadow", tokenItemKey: "mythic_mushroom", tokenName: "Nấm thần kỳ", chestBgUrl: "/public/assets/banners/thao-nguyen-chest-bg.jpg", isOpen: false, mushroomCount: 0, rewards: [] };
 
-    const defaultChestTab = rotVisible ? "chest_rot" : "chest";
+    const defaultTab = getDefaultLimitedTab(data);
     const activeTab = (tab === "chest_rot" || tab === "exchange_rot") && rotVisible
       ? tab
-      : tab === "chest"
-        ? "chest"
-        : tab === "exchange"
-          ? "exchange"
-          : (tab === "blind" || (tab === "tet" && tetVisible))
-            ? tab
-            : tab === "event" && data.specialEvent
+      : (tab === "chest" || tab === "exchange") && classicVisible
+        ? tab
+        : tab === "blind"
+          ? "blind"
+          : tab === "tet" && tetVisible
+            ? "tet"
+            : tab === "event" && eventVisible
               ? "event"
-              : defaultChestTab;
+              : defaultTab;
     hbState.limitedTab = activeTab;
     if(activeTab==="tet"||activeTab==="blind")boxSeries=activeTab==="tet"?3:regularSeries;
 
@@ -3841,15 +3958,15 @@
         </header>
         <nav class="convene-banner-rail" aria-label="Danh sách sự kiện giới hạn">
           ${rotVisible ? `<button type="button" class="convene-banner-card ${activeTab === "chest_rot" || activeTab === "exchange_rot" ? "is-active" : ""}" onclick="hbSwitchLimitedTab('chest_rot')">
-            <img src="${escapeHtml(rotBannerObj.bannerImageUrl || "/public/assets/banners/luu-thuy-lap-lanh.webp")}" alt="" />
+            <img src="${escapeHtml(rotBannerObj.imageUrl || rotBannerObj.bannerImageUrl || "/public/assets/banners/luu-thuy-lap-lanh.webp")}" alt="" />
             <span class="convene-banner-tag">RƯƠNG</span>
             <span class="convene-banner-name">${escapeHtml(rotBannerObj.name || "Lưu thuỷ lấp lánh")}</span>
           </button>` : ""}
-          <button type="button" class="convene-banner-card ${activeTab === "chest" || activeTab === "exchange" ? "is-active" : ""}" onclick="hbSwitchLimitedTab('chest')">
-            <img src="/public/assets/banners/thao-nguyen-chest-bg.jpg" alt="" />
+          ${classicVisible ? `<button type="button" class="convene-banner-card ${activeTab === "chest" || activeTab === "exchange" ? "is-active" : ""}" onclick="hbSwitchLimitedTab('chest')">
+            <img src="${escapeHtml(classicBannerObj.imageUrl || "/public/assets/banners/thao-nguyen-chest-bg.jpg")}" alt="" />
             <span class="convene-banner-tag">RƯƠNG</span>
-            <span class="convene-banner-name">Thảo nguyên kỳ bí</span>
-          </button>
+            <span class="convene-banner-name">${escapeHtml(classicBannerObj.name || "Thảo nguyên kỳ bí")}</span>
+          </button>` : ""}
           <button type="button" class="convene-banner-card is-may ${activeTab === "blind" ? "is-active" : ""}" onclick="hbSwitchLimitedTab('blind')">
             <img src="/public/assets/banners/blindbox-regular-banner.jpg" alt="Hộp mù thường" />
             <span class="convene-banner-tag is-pink">HỘP MÙ</span>
@@ -3860,8 +3977,8 @@
             <span class="convene-banner-tag">GIỚI HẠN</span>
             <span class="convene-banner-name">Tết 2027</span>
           </button>` : ""}
-          ${data.specialEvent ? `<button type="button" class="convene-banner-card ${activeTab === "event" ? "is-active" : ""}" onclick="hbSwitchLimitedTab('event')">
-            <img src="/public/assets/banners/thao-nguyen-chest-bg.jpg" alt="" />
+          ${eventVisible ? `<button type="button" class="convene-banner-card ${activeTab === "event" ? "is-active" : ""}" onclick="hbSwitchLimitedTab('event')">
+            <img src="${escapeHtml(data.specialEvent.bannerUrl || "/public/assets/banners/thao-nguyen-chest-bg.jpg")}" alt="" />
             <span class="convene-banner-tag is-pink">SỰ KIỆN</span>
             <span class="convene-banner-name">${escapeHtml(data.specialEvent.title || "Sự kiện")}</span>
           </button>` : ""}
@@ -3882,7 +3999,7 @@
       window.toast?.("Cần mở Sổ tay khám phá ở cấp 10 để vào Mở thưởng giới hạn.");
       return window.go?.("handbook");
     }
-    const defaultChestTab = hbState.data?.rotatingChest?.isVisible ? "chest_rot" : "chest";
+    const defaultChestTab = getDefaultLimitedTab(hbState.data);
     window.hbSwitchLimitedTab(tab || hbState.limitedTab || defaultChestTab);
   };
 

@@ -423,6 +423,23 @@
     </div>
   </dialog>
 
+  <!-- Leave / Forfeit Confirmation Modal -->
+  <dialog class="gs-confirm-modal" id="gsLeaveConfirmModal" aria-labelledby="gsLeaveConfirmTitle">
+    <div class="gs-arcade-popup is-confirm">
+      <div class="gs-ribbon-header is-confirm">
+        <h2 id="gsLeaveConfirmTitle">XÁC NHẬN RỜI TRẬN</h2>
+        <button type="button" class="gs-popup-close" id="gsLeaveCloseX" aria-label="Đóng">×</button>
+      </div>
+      <div class="gs-confirm-body">
+        <p id="gsLeaveConfirmMsg">Nếu rời trận ngay lúc này, bạn sẽ bị xử thua.</p>
+      </div>
+      <div class="gs-confirm-actions">
+        <button type="button" class="gs-3d-btn is-blue is-sm" id="gsLeaveCancelBtn">Ở lại</button>
+        <button type="button" class="gs-3d-btn is-red is-sm" id="gsLeaveConfirmBtn">Rời trận</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Opponent Full-Board Inspector & Tactical Strike Modal -->
   <dialog class="gs-inspect-modal" id="gsOppInspectModal" aria-label="Bàn chơi đối thủ">
     <div class="gs-arcade-popup is-inspect">

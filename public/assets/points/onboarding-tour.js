@@ -1863,13 +1863,10 @@
               const chestBtn = document.getElementById("hbOpenChestX10Btn");
               const isBtnVisible = chestBtn && chestBtn.getBoundingClientRect().width > 0;
               if (!isBtnVisible && typeof window.hbOpenLimitedModal === "function") {
-                const targetTab = (typeof window.hbState !== "undefined" && window.hbState?.data?.rotatingChest?.isVisible)
-                  ? "chest_rot"
-                  : "chest";
+                const targetTab = typeof window.hbGetDefaultChestTab === "function"
+                  ? window.hbGetDefaultChestTab()
+                  : "chest_rot";
                 await window.hbOpenLimitedModal(targetTab);
-                if (!document.getElementById("hbOpenChestX10Btn")) {
-                  await window.hbOpenLimitedModal("chest");
-                }
               }
               await waitForVisible(["#hbOpenChestX10Btn", ".hb-lim-pull-btn.is-x10"], 2000);
             },

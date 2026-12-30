@@ -323,14 +323,14 @@ html, body {
   transition: transform 0.35s ease;
 }
 .gs-slash-art.is-pvp { object-position: 62% 22%; }
-.gs-slash-art.is-pve { object-position: 36% 20%; }
+.gs-slash-art.is-pve { object-position: 26% 18%; }
 .gs-slash-banner:hover .gs-slash-art { transform: scale(1.05); }
 .gs-slash-vignette {
   position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(6,16,52,0.82) 0%, rgba(6,16,52,0.28) 48%, transparent 78%);
 }
 .gs-slash-banner.is-pve .gs-slash-vignette {
-  background: linear-gradient(0deg, rgba(76,5,25,0.78) 0%, rgba(76,5,25,0.16) 44%, transparent 72%);
+  background: linear-gradient(270deg, rgba(76,5,25,0.84) 0%, rgba(76,5,25,0.24) 50%, transparent 78%);
 }
 .gs-slash-tag {
   position: absolute; top: 18px; left: 20px; z-index: 3;
@@ -344,11 +344,13 @@ html, body {
   transform: skewX(-10deg);
 }
 .gs-slash-tag.is-warm { background: #e11d48; }
+.gs-slash-banner.is-pve .gs-slash-tag { left: auto; right: 18px; }
 
 .gs-slash-wordmark {
   position: absolute; left: 18px; bottom: 20px; z-index: 3;
   display: flex; flex-direction: column; gap: 4px;
 }
+.gs-slash-banner.is-pve .gs-slash-wordmark { left: auto; right: 18px; align-items: flex-end; text-align: right; }
 .gs-extrude {
   font: 900 clamp(34px, 7vw, 56px)/0.95 var(--gs-display);
   letter-spacing: -0.02em;
@@ -871,7 +873,14 @@ html, body {
   text-align: center;
 }
 .gs-inspect-target-bar span { font: 800 12px/1.2 var(--gs-font); color: #fef08a; }
-.gs-board-cabinet.is-modal-cab { max-width: 340px; padding: 10px; }
+.gs-board-cabinet.is-modal-cab {
+  --cab-size: min(calc(95vw - 36px), 46dvh, 340px);
+  width: var(--cab-size);
+  height: var(--cab-size);
+  max-width: 340px;
+  padding: 10px;
+}
+.gs-board-cabinet.is-modal-cab .gs-board { inset: 10px; }
 .gs-inspect-attacks { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 
 .gs-sb-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
@@ -904,7 +913,11 @@ html, body {
 
 /* Glossy Sky-Blue Beveled 3D Board Frame (Reference #3) */
 .gs-board-cabinet {
-  position: relative; width: min(100%, 44dvh, 360px); aspect-ratio: 1;
+  --cab-size: min(calc(100vw - 24px), 46dvh, 360px);
+  position: relative;
+  width: var(--cab-size);
+  height: var(--cab-size);
+  flex: 0 0 auto;
   padding: 8px;
   border-radius: 20px;
   background: linear-gradient(180deg, #67e8f9 0%, #0ea5e9 18%, #1d4ed8 86%, #1e3a8a 100%);
@@ -912,9 +925,16 @@ html, body {
   box-shadow: 0 7px 0 #172554, 0 18px 34px rgba(0,0,0,0.44), inset 0 3px 0 rgba(255,255,255,0.65);
   overflow: hidden; touch-action: none;
 }
-.gs-board { width: 100%; height: 100%; display: grid; gap: 3px; background: #0c2461; padding: 4px; border-radius: 13px; box-shadow: inset 0 4px 10px rgba(0,0,0,0.45); }
+.gs-board {
+  position: absolute; inset: 8px;
+  display: grid; gap: 3px;
+  background: #0c2461; padding: 4px; border-radius: 13px;
+  box-shadow: inset 0 4px 10px rgba(0,0,0,0.45);
+  overflow: hidden;
+}
 .gs-cell {
   position: relative; border-radius: 7px;
+  min-width: 0; min-height: 0;
   background: rgba(30, 58, 138, 0.58);
   box-shadow: inset 0 2px 3px rgba(0,0,0,0.42), inset 0 -1px 0 rgba(125,211,252,0.16);
   display: grid; place-items: center;
@@ -922,7 +942,11 @@ html, body {
   color: #fff; cursor: pointer;
 }
 .gs-cell.is-hammer-target { outline: 2.5px dashed #fde047; outline-offset: -2px; }
-.gs-cell.is-preview { background: rgba(253,224,71,0.52) !important; box-shadow: inset 0 0 0 2px #fff; }
+.gs-cell.is-preview {
+  background: var(--preview-bg, rgba(253,224,71,0.55)) !important;
+  opacity: 0.68;
+  box-shadow: inset 0 0 0 2.5px rgba(255,255,255,0.92), 0 0 10px rgba(255,255,255,0.35);
+}
 .gs-cell.is-will-clear { box-shadow: inset 0 0 0 2.5px #fef08a, 0 0 12px #fde047 !important; filter: brightness(1.3); }
 .gs-cell.is-frozen::after {
   content: "❄"; position: absolute; inset: 0; border-radius: 7px;
@@ -1054,7 +1078,7 @@ html, body {
 .gs-fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 
 /* Hand Tray + Floating Drag Ghost */
-.gs-hand-tray { width: min(100%, 44dvh, 360px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gs-hand-tray { width: min(calc(100vw - 24px), 46dvh, 360px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .gs-piece-slot {
   height: 62px; border-radius: 14px;
   background: linear-gradient(180deg, rgba(14,42,118,0.9), rgba(7,24,78,0.95));
@@ -1063,17 +1087,21 @@ html, body {
   display: grid; place-items: center; cursor: grab; touch-action: none;
 }
 .gs-piece-slot.is-selected { border-color: #fde047; box-shadow: 0 0 20px rgba(253,224,71,0.55); transform: translateY(-2px); }
+.gs-piece-slot.is-dragging { opacity: 0.28; transform: scale(0.94); }
 .gs-piece-slot.is-empty { opacity: 0.3; cursor: default; }
 .gs-piece-mini { display: grid; gap: 2px; pointer-events: none; }
 .gs-piece-mini i { width: 10.5px; height: 10.5px; border-radius: 3px; display: block; }
 .gs-piece-mini i[style] { box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(0,0,0,0.28); }
 .gs-drag-ghost {
   position: fixed; z-index: 9998; pointer-events: none;
-  transform: translate(-50%, -115%);
-  display: grid; gap: 3px;
-  filter: drop-shadow(0 16px 24px rgba(0,0,0,0.5));
+  transform: translate(-50%, -50%);
+  display: grid; gap: var(--g-gap, 3px);
+  filter: drop-shadow(0 16px 24px rgba(0,0,0,0.48));
+  transition: opacity 0.12s ease;
 }
-.gs-drag-ghost i { width: 28px; height: 28px; border-radius: 6px; display: block; }
+.gs-drag-ghost.is-snapped { opacity: 0.96; }
+.gs-drag-ghost.is-invalid { opacity: 0.58; filter: drop-shadow(0 10px 16px rgba(225,29,72,0.55)); }
+.gs-drag-ghost i { width: var(--g-cell, 34px); height: var(--g-cell, 34px); border-radius: 7px; display: block; }
 .gs-drag-ghost i[style] { box-shadow: inset 0 3px 0 rgba(255,255,255,0.65), inset 0 -4px 0 rgba(0,0,0,0.3); }
 
 /* D-Pad */
@@ -1219,6 +1247,34 @@ html, body {
   border-top: 1.5px solid rgba(59,130,246,0.22);
 }
 .gs-guide-done-btn { width: 100%; }
+
+/* Leave / Forfeit Confirmation Modal */
+.gs-confirm-modal {
+  border: 0; padding: 0; background: transparent; margin: auto;
+  width: min(390px, 92vw); max-height: 90dvh; overflow: visible;
+}
+.gs-confirm-modal::backdrop { background: rgba(5,10,28,0.8); backdrop-filter: blur(5px); }
+.gs-arcade-popup.is-confirm {
+  margin: 0; padding: 14px 16px 16px;
+  display: flex; flex-direction: column; gap: 14px; overflow: hidden;
+  border-color: #fda4af;
+  box-shadow: 0 10px 0 #881337, 0 26px 52px rgba(0,0,0,0.55);
+}
+.gs-ribbon-header.is-confirm {
+  position: static; transform: none; flex: 0 0 auto;
+  width: 100%; min-width: 0; margin: 0;
+  justify-content: space-between; padding: 8px 10px 8px 16px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fb7185, #be123c);
+  box-shadow: 0 5px 0 #4c0519;
+}
+.gs-ribbon-header.is-confirm h2 { font-size: 13.5px; }
+.gs-ribbon-header.is-confirm .gs-popup-close { position: static; flex: 0 0 32px; width: 32px; height: 32px; margin: 0; }
+.gs-confirm-body p {
+  margin: 2px 2px; font-size: 13.5px; line-height: 1.5; font-weight: 600;
+  color: #1e293b; text-align: center;
+}
+.gs-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .gs-guide-body h3 { margin: 12px 0 6px; font: 800 13px/1 var(--gs-display); color: #be123c; }
 .gs-guide-body p { margin: 4px 0; font-size: 13px; line-height: 1.45; color: #1e293b; }
 .gs-guide-skills { display: grid; gap: 8px; }
@@ -1275,8 +1331,10 @@ html, body {
   .gs-status-banner { padding: 8px 14px; font-size: 12.5px; }
   .gs-arena-stage { flex-direction: row; align-items: flex-start; justify-content: center; gap: 18px; }
   .gs-cabinet-wrap { gap: 10px; }
-  .gs-board-cabinet { width: 100%; padding: 12px; border-radius: 26px; border-width: 4px; box-shadow: 0 10px 0 #172554, 0 22px 44px rgba(0,0,0,0.48), inset 0 4px 0 rgba(255,255,255,0.65); }
-  .gs-board { padding: 6px; gap: 4px; border-radius: 16px; }
+  .gs-board-cabinet { width: 100%; height: auto; aspect-ratio: 1 / 1; padding: 12px; border-radius: 26px; border-width: 4px; box-shadow: 0 10px 0 #172554, 0 22px 44px rgba(0,0,0,0.48), inset 0 4px 0 rgba(255,255,255,0.65); }
+  .gs-board-cabinet.is-modal-cab { width: 100%; max-width: 340px; height: auto; aspect-ratio: 1 / 1; padding: 10px; }
+  .gs-board { inset: 12px; padding: 6px; gap: 4px; border-radius: 16px; }
+  .gs-board-cabinet.is-modal-cab .gs-board { inset: 10px; }
   .gs-freeze-overlay { inset: 12px; border-radius: 16px; }
   .gs-hand-tray { width: 100%; gap: 8px; }
   .gs-piece-slot { height: 88px; border-radius: 18px; border-width: 2.5px; border-bottom-width: 5px; }
