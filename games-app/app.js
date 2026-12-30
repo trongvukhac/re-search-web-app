@@ -28,12 +28,23 @@
     durationSec: 120,
     boardSize: 8,
     difficulty: "medium",
-    soundOn: true,
+    soundOn: localStorage.getItem("rs_games_sound") !== "0",
+    bgmMode: "none",
+    readyLocked: false,
+    readyTimers: [],
+    finishShowing: false,
+    finishTimers: [],
+    finishCleanup: null,
     ws: null,
     matchId: null,
     matchTimerInterval: 0,
     queueCountdownInterval: 0,
     virtualQueueTimer: 0,
+    matchTipInterval: 0,
+    matchTipDeck: [],
+    matchTipIdx: 0,
+    matchFoundTimer: 0,
+    matchFoundInterval: 0,
     pvpFailCount: Number(sessionStorage.getItem("rs_games_pvp_fails") || 0),
     isVirtualPvp: false,
     botInterval: 0,
@@ -93,79 +104,330 @@
     } catch {}
   }
 
+  // ==================== ADAPTIVE BGM & SFX ENGINE ====================
+  const BGM_TRACKS = {
+    lobby: { src: "./assets/audio/bgm-lobby.m4a", vol: 0.16, loop: true },
+    battleMain: { src: "./assets/audio/bgm-battle-main.m4a", vol: 0.18, loop: true },
+    battleClimax: { src: "./assets/audio/bgm-battle-climax.m4a", vol: 0.22, loop: false },
+  };
+  const bgmPool = {};
+  const bgmFades = {};
+  let bgmNeedsUnlock = false;
+  let bgmDuckRatio = 1;
+  let bgmDuckTimer = 0;
+  let clockAudio = null;
+
+  const SFX_FILE_MAP = {
+    victory: { src: "./assets/audio/victory.mp3", vol: 0.72 },
+    readyFight: { src: "./assets/audio/sfx-ready-fight.m4a", vol: 0.85 },
+    fog: { src: "./assets/audio/sfx-freeze.m4a", vol: 0.88, duckMs: 1400 },
+    freeze: { src: "./assets/audio/sfx-charge.m4a", vol: 0.82, duckMs: 1200 },
+    shieldBlock: { src: "./assets/audio/sfx-shield-block.m4a", vol: 0.85, duckMs: 1200 },
+    hazard: { src: "./assets/audio/sfx-hazard.m4a", vol: 0.86, duckMs: 900 },
+  };
+  const sfxCache = {};
+
+  function getEffectiveBgmVol(key) {
+    return (BGM_TRACKS[key]?.vol || 0) * bgmDuckRatio;
+  }
+
+  function resetBgmDuck() {
+    clearTimeout(bgmDuckTimer);
+    bgmDuckTimer = 0;
+    bgmDuckRatio = 1;
+  }
+
+  function duckBgm(holdMs = 950, ratio = 0.32) {
+    if (!appState.soundOn || appState.bgmMode === "none" || appState.finishShowing) return;
+    const key = appState.bgmMode;
+    const el = bgmPool[key];
+    if (!el || el.paused) return;
+    bgmDuckRatio = Math.min(bgmDuckRatio, ratio);
+    fadeBgmTo(key, getEffectiveBgmVol(key), 90, false);
+    clearTimeout(bgmDuckTimer);
+    bgmDuckTimer = setTimeout(() => {
+      bgmDuckTimer = 0;
+      bgmDuckRatio = 1;
+      if (appState.soundOn && appState.bgmMode !== "none" && !appState.finishShowing && bgmPool[appState.bgmMode] && !bgmPool[appState.bgmMode].paused) {
+        fadeBgmTo(appState.bgmMode, getEffectiveBgmVol(appState.bgmMode), 360, false);
+      }
+    }, holdMs);
+  }
+
+  function getBgmEl(key) {
+    if (!BGM_TRACKS[key]) return null;
+    if (!bgmPool[key]) {
+      const a = new Audio(BGM_TRACKS[key].src);
+      a.loop = BGM_TRACKS[key].loop !== false;
+      a.preload = "auto";
+      a.volume = 0;
+      bgmPool[key] = a;
+    }
+    return bgmPool[key];
+  }
+
+  function stopClockTicking() {
+    if (!clockAudio) return;
+    try {
+      clockAudio.pause();
+      clockAudio.currentTime = 0;
+      clockAudio.playbackRate = 1;
+    } catch {}
+  }
+
+  function syncClockTicking() {
+    const active =
+      appState.soundOn &&
+      appState.mode === "timed" &&
+      !appState.readyLocked &&
+      !appState.matchOverSent &&
+      !appState.finishShowing &&
+      appState.timeLeftSec > 0 &&
+      appState.timeLeftSec <= 15 &&
+      $("#viewArena")?.classList.contains("is-active");
+    if (!active) {
+      stopClockTicking();
+      return;
+    }
+    if (!clockAudio) {
+      clockAudio = new Audio("./assets/audio/sfx-clock-tick.m4a");
+      clockAudio.loop = true;
+      clockAudio.preload = "auto";
+    }
+    const p = Math.max(0, Math.min(1, (15 - appState.timeLeftSec) / 14));
+    clockAudio.playbackRate = Number((0.95 + p * 1.05).toFixed(2));
+    clockAudio.volume = Math.min(0.68, 0.34 + p * 0.34);
+    if (clockAudio.paused) {
+      clockAudio.play().catch(() => {});
+    }
+  }
+
+  function fadeBgmTo(key, targetVol, fadeMs = 600, pauseOnZero = false) {
+    const el = bgmPool[key];
+    if (!el) return;
+    if (bgmFades[key]) {
+      clearInterval(bgmFades[key]);
+      bgmFades[key] = 0;
+    }
+    const startVol = el.volume;
+    const steps = Math.max(1, Math.round(fadeMs / 30));
+    let step = 0;
+    if (fadeMs <= 30) {
+      el.volume = Math.max(0, Math.min(1, targetVol));
+      if (pauseOnZero && targetVol <= 0.001) el.pause();
+      return;
+    }
+    bgmFades[key] = setInterval(() => {
+      step += 1;
+      const t = Math.min(1, step / steps);
+      el.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * t));
+      if (t >= 1) {
+        clearInterval(bgmFades[key]);
+        bgmFades[key] = 0;
+        if (pauseOnZero && targetVol <= 0.001) el.pause();
+      }
+    }, 30);
+  }
+
+  function setBgm(targetKey, fadeMs = 650) {
+    const key = BGM_TRACKS[targetKey] ? targetKey : "none";
+    appState.bgmMode = key;
+    if (key === "none" || !appState.soundOn) {
+      resetBgmDuck();
+    }
+    for (const k of Object.keys(BGM_TRACKS)) {
+      if (k !== key || !appState.soundOn) {
+        if (bgmPool[k]) fadeBgmTo(k, 0, fadeMs, true);
+      }
+    }
+    if (!appState.soundOn || key === "none") return;
+    const el = getBgmEl(key);
+    if (!el) return;
+    const p = el.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        bgmNeedsUnlock = false;
+        if (appState.bgmMode === key && appState.soundOn) {
+          fadeBgmTo(key, getEffectiveBgmVol(key), fadeMs, false);
+        } else {
+          fadeBgmTo(key, 0, 200, true);
+        }
+      }).catch(() => {
+        bgmNeedsUnlock = true;
+      });
+    } else {
+      fadeBgmTo(key, getEffectiveBgmVol(key), fadeMs, false);
+    }
+  }
+
+  function syncBgmWithSoundToggle() {
+    if (!appState.soundOn) {
+      resetBgmDuck();
+      stopClockTicking();
+      for (const k of Object.keys(BGM_TRACKS)) {
+        if (bgmPool[k]) fadeBgmTo(k, 0, 180, true);
+      }
+      return;
+    }
+    if (appState.bgmMode && appState.bgmMode !== "none") {
+      setBgm(appState.bgmMode, 350);
+    } else if ($("#viewLobby")?.classList.contains("is-active") || $("#viewSetup")?.classList.contains("is-active") || $("#viewMatch")?.classList.contains("is-active")) {
+      setBgm("lobby", 350);
+    } else if ($("#viewArena")?.classList.contains("is-active") && appState.game && !appState.game.over) {
+      setBgm("battleMain", 350);
+    }
+    syncClockTicking();
+  }
+
+  function syncArenaBgmIntensity() {
+    const g = appState.game;
+    if (!g || g.over || appState.readyLocked || appState.finishShowing || !$("#viewArena")?.classList.contains("is-active")) return;
+    const now = Date.now();
+    const timedSprint = appState.mode === "timed" && appState.timeLeftSec > 0 && appState.timeLeftSec <= 34;
+    let survivalDanger = false;
+    if (appState.mode === "survival") {
+      if (g.gameKey === "blocks") {
+        let filled = 0;
+        for (let i = 0; i < g.cells.length; i++) if (g.cells[i]) filled += 1;
+        survivalDanger = filled / Math.max(1, g.cells.length) >= 0.62;
+      } else {
+        let maxTile = 0, empties = 0;
+        for (let i = 0; i < g.cells.length; i++) {
+          const v = g.cells[i] || 0;
+          if (v === 0) empties += 1;
+          else if (v > maxTile) maxTile = v;
+        }
+        survivalDanger = maxTile >= 256 || empties <= 3;
+      }
+      if (!survivalDanger && now - (appState.matchStartedAt || now) >= 75000 && g.score >= 1200) {
+        survivalDanger = true;
+      }
+    }
+    const desired = timedSprint || survivalDanger ? "battleClimax" : "battleMain";
+    if (appState.bgmMode !== desired) {
+      setBgm(desired, 650);
+    }
+  }
+
+  function playSfxFile(key, fallbackFn) {
+    const def = SFX_FILE_MAP[key];
+    if (!def) {
+      fallbackFn();
+      return;
+    }
+    if (def.duckMs) duckBgm(def.duckMs, 0.32);
+    try {
+      const base = sfxCache[key] || (sfxCache[key] = new Audio(def.src));
+      const clip = base.paused ? base : base.cloneNode();
+      clip.currentTime = 0;
+      clip.volume = def.vol;
+      const pr = clip.play();
+      if (pr && typeof pr.catch === "function") pr.catch(fallbackFn);
+    } catch {
+      fallbackFn();
+    }
+  }
+
   function playSfx(kind, combo = 0) {
     if (!appState.soundOn) return;
     if (kind === "snap") {
-      playTone(300, 0.055, "triangle", 0.055);
-      playTone(430, 0.04, "sine", 0.03, 0.02);
+      playTone(300, 0.055, "triangle", 0.11);
+      playTone(430, 0.04, "sine", 0.07, 0.02);
     } else if (kind === "merge") {
       const base = Math.min(820, 420 + combo * 45);
-      playTone(base, 0.09, "triangle", 0.055);
-      playTone(base * 1.25, 0.08, "sine", 0.04, 0.04);
+      playTone(base, 0.09, "triangle", 0.13);
+      playTone(base * 1.25, 0.08, "sine", 0.09, 0.04);
     } else if (kind === "clear") {
-      playTone(523, 0.1, "triangle", 0.06, 0);
-      playTone(659, 0.1, "triangle", 0.06, 0.05);
-      playTone(784, 0.14, "sine", 0.065, 0.1);
+      duckBgm(450, 0.55);
+      playTone(523, 0.1, "triangle", 0.14, 0);
+      playTone(659, 0.1, "triangle", 0.14, 0.05);
+      playTone(784, 0.14, "sine", 0.16, 0.1);
     } else if (kind === "freeze") {
-      playTone(1180, 0.09, "sine", 0.045, 0);
-      playTone(860, 0.14, "triangle", 0.05, 0.04);
+      playSfxFile("freeze", () => {
+        playTone(1180, 0.09, "sine", 0.11, 0);
+        playTone(860, 0.14, "triangle", 0.12, 0.04);
+      });
     } else if (kind === "fog") {
-      const ctx = getAudioCtx();
-      if (!ctx) return;
-      try {
-        const len = Math.floor(ctx.sampleRate * 0.25);
-        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        const ch = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        const flt = ctx.createBiquadFilter();
-        flt.type = "lowpass";
-        flt.frequency.value = 620;
-        const gain = ctx.createGain();
-        gain.gain.value = 0.06;
-        src.connect(flt);
-        flt.connect(gain);
-        gain.connect(ctx.destination);
-        src.start();
-      } catch {}
+      playSfxFile("fog", () => {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        try {
+          const len = Math.floor(ctx.sampleRate * 0.25);
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const flt = ctx.createBiquadFilter();
+          flt.type = "lowpass";
+          flt.frequency.value = 620;
+          const gain = ctx.createGain();
+          gain.gain.value = 0.12;
+          src.connect(flt);
+          flt.connect(gain);
+          gain.connect(ctx.destination);
+          src.start();
+        } catch {}
+      });
     } else if (kind === "hazard") {
-      playTone(165, 0.18, "sawtooth", 0.06, 0);
-      playTone(110, 0.22, "square", 0.045, 0.06);
+      playSfxFile("hazard", () => {
+        playTone(165, 0.18, "sawtooth", 0.14, 0);
+        playTone(110, 0.22, "square", 0.11, 0.06);
+      });
     } else if (kind === "shield") {
-      playTone(540, 0.11, "sine", 0.055, 0);
-      playTone(720, 0.16, "triangle", 0.05, 0.05);
+      duckBgm(650, 0.42);
+      playTone(540, 0.11, "sine", 0.15, 0);
+      playTone(720, 0.16, "triangle", 0.14, 0.05);
+    } else if (kind === "shieldBlock") {
+      playSfxFile("shieldBlock", () => {
+        playTone(587, 0.09, "triangle", 0.14, 0);
+        playTone(880, 0.14, "sine", 0.15, 0.05);
+      });
     } else if (kind === "parry") {
-      playTone(784, 0.1, "sine", 0.06, 0);
-      playTone(1046, 0.12, "triangle", 0.065, 0.04);
-      playTone(1318, 0.2, "sine", 0.06, 0.09);
+      playSfxFile("shieldBlock", () => {
+        playTone(784, 0.1, "sine", 0.14, 0);
+        playTone(1046, 0.12, "triangle", 0.15, 0.04);
+        playTone(1318, 0.2, "sine", 0.16, 0.09);
+      });
     } else if (kind === "hammer") {
-      playTone(260, 0.08, "square", 0.055, 0);
-      playTone(140, 0.12, "sawtooth", 0.05, 0.03);
+      duckBgm(600, 0.42);
+      playTone(260, 0.08, "square", 0.15, 0);
+      playTone(140, 0.12, "sawtooth", 0.13, 0.03);
+    } else if (kind === "readyFight") {
+      playSfxFile("readyFight", () => {
+        playTone(440, 0.12, "triangle", 0.13, 0);
+        playTone(554, 0.12, "triangle", 0.13, 0.08);
+        playTone(659, 0.16, "sine", 0.14, 0.16);
+        playTone(523, 0.12, "sawtooth", 0.11, 0.72);
+        playTone(784, 0.2, "triangle", 0.16, 0.76);
+      });
     } else if (kind === "victory") {
-      try {
-        const audio = playSfx._winAudio || (playSfx._winAudio = new Audio("./assets/audio/victory.mp3"));
-        audio.currentTime = 0;
-        audio.volume = 0.55;
-        audio.play().catch(() => {
-          playTone(523, 0.14, "triangle", 0.07, 0);
-          playTone(659, 0.14, "triangle", 0.07, 0.1);
-          playTone(784, 0.22, "sine", 0.08, 0.2);
-        });
-      } catch {
-        playTone(523, 0.14, "triangle", 0.07, 0);
-        playTone(659, 0.14, "triangle", 0.07, 0.1);
-        playTone(784, 0.22, "sine", 0.08, 0.2);
-      }
+      playSfxFile("victory", () => {
+        playTone(523, 0.14, "triangle", 0.15, 0);
+        playTone(659, 0.14, "triangle", 0.15, 0.1);
+        playTone(784, 0.22, "sine", 0.17, 0.2);
+      });
     } else if (kind === "defeat") {
-      playTone(320, 0.18, "sawtooth", 0.05, 0);
-      playTone(240, 0.22, "sawtooth", 0.05, 0.12);
-      playTone(170, 0.34, "triangle", 0.06, 0.24);
+      playTone(320, 0.18, "sawtooth", 0.13, 0);
+      playTone(240, 0.22, "sawtooth", 0.13, 0.12);
+      playTone(170, 0.34, "triangle", 0.15, 0.24);
+    } else if (kind === "matchFound") {
+      playTone(523, 0.1, "triangle", 0.14, 0);
+      playTone(659, 0.1, "triangle", 0.14, 0.07);
+      playTone(784, 0.12, "triangle", 0.16, 0.14);
+      playTone(1046, 0.2, "sine", 0.18, 0.22);
+    } else if (kind === "tick") {
+      playTone(680, 0.05, "triangle", 0.10, 0);
     }
   }
 
   function setView(id) {
     $$(".gs-view").forEach((v) => v.classList.toggle("is-active", v.id === id));
+    if (id === "viewLobby" || id === "viewSetup") {
+      setBgm("lobby", 500);
+    } else if (id === "viewMatch" && !$("#viewMatch")?.classList.contains("is-matched")) {
+      setBgm("lobby", 400);
+    }
   }
 
   const LEGACY_AVATAR_FRAME_MAP = {
@@ -476,28 +738,199 @@
     return { id: 0, displayName, avatar, initials: avatar, role: "student", avatarFrame, streakTier };
   }
 
+  const MATCH_TIPS = {
+    shared: [
+      "Kích hoạt Khiên chắn đúng trong 2,5 giây đầu khi trúng đòn sẽ phản chặn hoàn hảo và hoàn lại 20 năng lượng.",
+      "Đóng băng tốn 75 năng lượng nhưng khóa toàn bộ thao tác bàn đối thủ trong 3 giây, cực mạnh vào cuối trận.",
+      "Giữ thanh năng lượng trên 40 điểm trước khi tấn công để luôn có thể bật Khiên chắn kịp thời.",
+      "Chạm vào bàn nhỏ của đối thủ để phóng to toàn bộ bàn chơi và ngắm chính xác ô cần Khóa ô hoặc Phá bàn.",
+      "Tạo combo liên tiếp giúp nạp thanh Fever nhanh hơn, nhân đôi toàn bộ điểm nhận được trong 8 giây.",
+      "Đừng dồn mọi đòn phá cùng lúc, hãy đợi đối thủ vừa tắt Khiên chắn để tối đa hóa hiệu quả.",
+    ],
+    blocks: [
+      "Ưu tiên giữ trống khu vực trung tâm để dễ đặt các khối dài 4 ô hoặc khối chữ L lớn.",
+      "Dùng Búa phá nhắm vào cụm đá 3x3 sẽ hoàn lại 10 năng lượng cho mỗi ô đá bị phá vỡ.",
+      "Đổi gạch thông minh sẽ ưu tiên trả về ít nhất một khối có thể đặt được lên bàn hiện tại.",
+      "Trong chế độ tính điểm, xóa nhiều hàng cùng lúc giúp điểm nhảy vọt và kích hoạt Fever nhanh hơn.",
+    ],
+    merge: [
+      "Giữ ô số lớn nhất ở một góc cố định và chỉ trượt theo hai hướng chính để tránh kẹt bàn.",
+      "Nếu lỡ trượt sai hướng khiến ô lớn bị tách rời, dùng Quay lại ngay trước khi thực hiện nước tiếp theo.",
+      "Khóa ô nhắm vào hai ô gần kề giá trị cao của đối thủ để làm gián đoạn chuỗi ghép của họ.",
+      "Phá bàn trong 2048 sẽ đảo góc các ô số, rất hiệu quả khi đối thủ đang giữ thế bàn gọn.",
+    ],
+  };
+
+  function buildShuffledTips(gameKey) {
+    const pool = [...(MATCH_TIPS[gameKey] || []), ...MATCH_TIPS.shared];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool;
+  }
+
+  function renderCurrentMatchTip() {
+    const textEl = $("#gsVsTipText");
+    const progEl = $("#gsVsTipProgress");
+    if (!textEl || !appState.matchTipDeck.length) return;
+    textEl.textContent = appState.matchTipDeck[appState.matchTipIdx % appState.matchTipDeck.length];
+    textEl.classList.remove("is-entering");
+    void textEl.offsetWidth;
+    textEl.classList.add("is-entering");
+    if (progEl) {
+      progEl.classList.remove("is-running");
+      void progEl.offsetWidth;
+      progEl.classList.add("is-running");
+    }
+  }
+
+  function startMatchTips(gameKey) {
+    stopMatchTips();
+    const box = $("#gsVsTipBox");
+    if (!box) return;
+    appState.matchTipDeck = buildShuffledTips(gameKey);
+    appState.matchTipIdx = 0;
+    box.hidden = false;
+    renderCurrentMatchTip();
+    appState.matchTipInterval = setInterval(() => {
+      appState.matchTipIdx = (appState.matchTipIdx + 1) % appState.matchTipDeck.length;
+      renderCurrentMatchTip();
+    }, 10000);
+  }
+
+  function stopMatchTips() {
+    clearInterval(appState.matchTipInterval);
+    appState.matchTipInterval = 0;
+    const box = $("#gsVsTipBox");
+    if (box) box.hidden = true;
+    const progEl = $("#gsVsTipProgress");
+    if (progEl) progEl.classList.remove("is-running");
+  }
+
+  function renderVsMeta(gameKey, boardSize, mode, durationSec) {
+    const el = $("#gsVsMeta");
+    if (!el) return;
+    const gameLabel = gameKey === "merge" ? "2048" : "Xếp gạch";
+    const sizeLabel = `${boardSize}×${boardSize}`;
+    const modeLabel = mode === "timed" ? `${Math.max(1, Math.round((durationSec || 120) / 60))} phút` : "Sinh tồn";
+    el.innerHTML = `<span>${gameLabel}</span><span>${sizeLabel}</span><span>${modeLabel}</span>`;
+  }
+
+  function stopMatchFoundTimers() {
+    clearTimeout(appState.matchFoundTimer);
+    clearInterval(appState.matchFoundInterval);
+    appState.matchFoundTimer = 0;
+    appState.matchFoundInterval = 0;
+  }
+
+  function resetMatchmakingView(heading, oppLabel, oppEmoji) {
+    stopQueueTimers();
+    const view = $("#viewMatch");
+    view?.classList.remove("is-matched");
+    renderVsMeta(appState.gameKey, appState.boardSize, appState.mode, appState.durationSec);
+    $("#gsVsHeading").textContent = heading;
+    $("#gsVsTimer").textContent = "00:00";
+    const cdEl = $("#gsVsCountdown");
+    if (cdEl) cdEl.hidden = true;
+    const readyEl = $("#gsVsReadyPill");
+    if (readyEl) readyEl.hidden = true;
+    $("#gsVsWaitActions").hidden = false;
+    $("#gsVsTimeoutActions").hidden = true;
+    $("#gsRoomCodeDisplay").hidden = true;
+    $("#gsVsOppName").textContent = oppLabel;
+    const oppAvatarEl = $("#gsVsOppAvatar");
+    applyResearchAvatar(oppAvatarEl, null, oppEmoji);
+    oppAvatarEl.classList.add("is-opp-placeholder");
+    oppAvatarEl.closest(".gs-fighter-ring")?.classList.add("is-radar");
+    startMatchTips(appState.gameKey);
+  }
+
+  function showMatchFoundSequence(opponentProfile, meta, onReady) {
+    stopQueueTimers();
+    setView("viewMatch");
+    const view = $("#viewMatch");
+    if (view) {
+      view.classList.remove("is-matched");
+      void view.offsetWidth;
+      view.classList.add("is-matched");
+    }
+    renderVsMeta(
+      meta?.gameKey || appState.gameKey,
+      meta?.boardSize || appState.boardSize,
+      meta?.mode || appState.mode,
+      meta?.durationSec ?? appState.durationSec
+    );
+    $("#gsVsHeading").textContent = "GHÉP ĐẤU THÀNH CÔNG";
+    $("#gsVsTimer").textContent = "VS";
+    $("#gsVsWaitActions").hidden = true;
+    $("#gsVsTimeoutActions").hidden = true;
+    $("#gsRoomCodeDisplay").hidden = true;
+    const tipBox = $("#gsVsTipBox");
+    if (tipBox) tipBox.hidden = true;
+    $("#gsVsOppName").textContent = opponentProfile?.displayName || "Đối thủ";
+    const oppAvatarEl = $("#gsVsOppAvatar");
+    applyResearchAvatar(oppAvatarEl, opponentProfile, "👤");
+    oppAvatarEl.closest(".gs-fighter-ring")?.classList.remove("is-radar");
+
+    const cdEl = $("#gsVsCountdown");
+    const readyEl = $("#gsVsReadyPill");
+    let count = 3;
+    const showCount = (val) => {
+      if (cdEl) {
+        cdEl.textContent = String(val);
+        cdEl.hidden = false;
+        cdEl.classList.remove("is-pop");
+        void cdEl.offsetWidth;
+        cdEl.classList.add("is-pop");
+      }
+      if (readyEl) {
+        readyEl.textContent = `Vào trận sau ${val} giây`;
+        readyEl.hidden = false;
+      }
+    };
+    showCount(count);
+    setBgm("none", 300);
+    playSfx("matchFound");
+
+    appState.matchFoundInterval = setInterval(() => {
+      count -= 1;
+      if (count >= 1) {
+        showCount(count);
+        playSfx("tick");
+      }
+    }, 800);
+
+    appState.matchFoundTimer = setTimeout(() => {
+      stopMatchFoundTimers();
+      view?.classList.remove("is-matched");
+      if (cdEl) cdEl.hidden = true;
+      if (readyEl) readyEl.hidden = true;
+      onReady();
+    }, 2400);
+  }
+
   function launchVirtualPvpMatch() {
     stopQueueTimers();
     wsSend({ type: "queue_cancel" });
     setPvpFailCount(0);
     const profile = pickVirtualPlayerProfile();
-    $("#gsVsHeading").textContent = "ĐÃ TÌM THẤY ĐỐI THỦ";
-    $("#gsVsTimer").textContent = "VS";
-    $("#gsVsWaitActions").hidden = true;
-    $("#gsVsTimeoutActions").hidden = true;
-    $("#gsVsOppName").textContent = profile.displayName;
-    const oppAvatarEl = $("#gsVsOppAvatar");
-    applyResearchAvatar(oppAvatarEl, profile, "👤");
-    oppAvatarEl.closest(".gs-fighter-ring")?.classList.remove("is-radar");
-    playSfx("clear");
-    appState.virtualQueueTimer = setTimeout(() => {
-      appState.virtualQueueTimer = 0;
-      appState.isVirtualPvp = true;
-      appState.opponentType = "bot";
-      appState.difficulty = "medium";
-      appState.opponentProfile = profile;
-      beginArenaMatch(Math.floor(Math.random() * 1e9));
-    }, 950);
+    showMatchFoundSequence(
+      profile,
+      {
+        gameKey: appState.gameKey,
+        boardSize: appState.boardSize,
+        mode: appState.mode,
+        durationSec: appState.durationSec,
+      },
+      () => {
+        appState.isVirtualPvp = true;
+        appState.opponentType = "bot";
+        appState.difficulty = "medium";
+        appState.opponentProfile = profile;
+        beginArenaMatch(Math.floor(Math.random() * 1e9));
+      }
+    );
   }
 
   function stopQueueDisplayTimer() {
@@ -509,6 +942,8 @@
     stopQueueDisplayTimer();
     clearTimeout(appState.virtualQueueTimer);
     appState.virtualQueueTimer = 0;
+    stopMatchTips();
+    stopMatchFoundTimers();
   }
 
   function formatWaitTime(sec) {
@@ -545,7 +980,9 @@
       return;
     }
     if (msg.type === "room_created") {
-      stopQueueTimers();
+      stopQueueDisplayTimer();
+      clearTimeout(appState.virtualQueueTimer);
+      appState.virtualQueueTimer = 0;
       $("#gsVsTimer").textContent = "VS";
       $("#gsVsHeading").textContent = "MÃ PHÒNG BẠN BÈ";
       $("#gsRoomCodeText").textContent = msg.code;
@@ -555,7 +992,6 @@
       return;
     }
     if (msg.type === "match_start") {
-      stopQueueTimers();
       setPvpFailCount(0);
       appState.isVirtualPvp = false;
       appState.matchId = msg.matchId;
@@ -565,9 +1001,16 @@
       appState.boardSize = msg.boardSize;
       appState.opponentType = msg.opponentType || "pvp";
       appState.opponentProfile = msg.opponent || { displayName: "Đối thủ", avatar: "👤", role: "guest" };
-      $("#gsVsOppName").textContent = appState.opponentProfile.displayName || "Đối thủ";
-      applyResearchAvatar($("#gsVsOppAvatar"), appState.opponentProfile, "👤");
-      beginArenaMatch(msg.seed);
+      showMatchFoundSequence(
+        appState.opponentProfile,
+        {
+          gameKey: msg.gameKey,
+          boardSize: msg.boardSize,
+          mode: msg.mode,
+          durationSec: msg.durationSec || 0,
+        },
+        () => beginArenaMatch(msg.seed)
+      );
       return;
     }
     if (msg.type === "opponent_state") {
@@ -588,7 +1031,7 @@
     if (msg.type === "attack_blocked") {
       showStatusBanner(msg.perfectParry ? "Đối thủ phản chặn hoàn hảo" : "Khiên đối thủ đã chặn đòn phá", true);
       flashOpponentBoard();
-      playSfx("shield");
+      playSfx(msg.perfectParry ? "parry" : "shieldBlock");
       return;
     }
     if (msg.type === "match_end") {
@@ -597,20 +1040,10 @@
   }
 
   async function startQueueMatchmaking() {
-    stopQueueTimers();
     appState.isVirtualPvp = false;
     appState.opponentType = "pvp";
     setView("viewMatch");
-    $("#gsVsHeading").textContent = "ĐANG TÌM ĐỐI THỦ";
-    $("#gsVsTimer").textContent = "00:00";
-    $("#gsVsWaitActions").hidden = false;
-    $("#gsVsTimeoutActions").hidden = true;
-    $("#gsRoomCodeDisplay").hidden = true;
-    $("#gsVsOppName").textContent = "Đang tìm";
-    const oppAvatarEl = $("#gsVsOppAvatar");
-    applyResearchAvatar(oppAvatarEl, null, "?");
-    oppAvatarEl.classList.add("is-opp-placeholder");
-    oppAvatarEl.closest(".gs-fighter-ring")?.classList.add("is-radar");
+    resetMatchmakingView("ĐANG TÌM ĐỐI THỦ", "Đang tìm", "?");
 
     const scheduleVirtual = appState.pvpFailCount >= 3;
     if (scheduleVirtual) {
@@ -633,6 +1066,7 @@
         }, 1000);
         return;
       }
+      stopQueueTimers();
       showToast(err.message);
       setView("viewSetup");
     }
@@ -640,12 +1074,12 @@
 
   async function createFriendRoom() {
     setView("viewMatch");
-    $("#gsVsOppName").textContent = "Chờ bạn bè";
-    $("#gsVsOppAvatar").textContent = "👥";
+    resetMatchmakingView("ĐANG CHỜ BẠN BÈ", "Chờ bạn bè", "👥");
     try {
       await ensureWs();
       wsSend({ type: "room_create", gameKey: appState.gameKey, mode: appState.mode, durationSec: appState.durationSec, boardSize: appState.boardSize });
     } catch (err) {
+      stopQueueTimers();
       showToast(err.message);
       setView("viewSetup");
     }
@@ -655,23 +1089,96 @@
     const clean = String(code || "").trim().toUpperCase();
     if (clean.length < 4) { showToast("Vui lòng nhập mã phòng hợp lệ."); return; }
     setView("viewMatch");
+    resetMatchmakingView("ĐANG VÀO PHÒNG", "Chờ chủ phòng", "👥");
     try {
       await ensureWs();
       wsSend({ type: "room_join", code: clean });
     } catch (err) {
+      stopQueueTimers();
       showToast(err.message);
       setView("viewSetup");
     }
   }
 
   // ==================== ARENA ====================
-  function clearMatchIntervals() {
+  function clearReadyIntro() {
+    for (const tid of appState.readyTimers || []) clearTimeout(tid);
+    appState.readyTimers = [];
+    appState.readyLocked = false;
+    const ov = $("#gsReadyOverlay");
+    if (ov) {
+      ov.hidden = true;
+      ov.classList.remove("is-fight", "is-fading");
+    }
+  }
+
+  const isBoardFrozen = () => Boolean(appState.game && Date.now() < (appState.game.fogUntil || 0));
+
+  function clearFinishOverlay() {
+    for (const tid of appState.finishTimers || []) clearTimeout(tid);
+    appState.finishTimers = [];
+    if (typeof appState.finishCleanup === "function") {
+      appState.finishCleanup();
+      appState.finishCleanup = null;
+    }
+    appState.finishShowing = false;
+    const fov = $("#gsFinishOverlay");
+    if (fov) {
+      fov.hidden = true;
+      fov.classList.remove("is-fading");
+    }
+  }
+
+  function runReadyFightIntro(onGo) {
+    clearReadyIntro();
+    const ov = $("#gsReadyOverlay");
+    const word = $("#gsReadyWord");
+    if (!ov || !word) {
+      setBgm("battleMain", 350);
+      onGo();
+      return;
+    }
+    appState.readyLocked = true;
+    ov.hidden = false;
+    ov.classList.remove("is-fight", "is-fading");
+    word.textContent = "SẴN SÀNG";
+    word.style.animation = "none";
+    void word.offsetWidth;
+    word.style.animation = "";
+    playSfx("readyFight");
+
+    const t1 = setTimeout(() => {
+      ov.classList.add("is-fight");
+      word.textContent = "BẮT ĐẦU!";
+      word.style.animation = "none";
+      void word.offsetWidth;
+      word.style.animation = "";
+      setBgm("battleMain", 350);
+    }, 1620);
+
+    const t2 = setTimeout(() => {
+      ov.classList.add("is-fading");
+    }, 2220);
+
+    const t3 = setTimeout(() => {
+      clearReadyIntro();
+      onGo();
+    }, 2400);
+
+    appState.readyTimers = [t1, t2, t3];
+  }
+
+  function clearMatchIntervals(keepFinish = false) {
     clearInterval(appState.matchTimerInterval);
     clearInterval(appState.botInterval);
     clearInterval(appState.fxInterval);
     appState.matchTimerInterval = 0;
     appState.botInterval = 0;
     appState.fxInterval = 0;
+    stopMatchFoundTimers();
+    stopClockTicking();
+    clearReadyIntro();
+    if (!keepFinish) clearFinishOverlay();
   }
 
   let statusTimer = 0;
@@ -702,7 +1209,11 @@
     appState.opponentFever = false;
     appState.matchStartedAt = Date.now();
     if (appState.opponentType === "bot" && !appState.isVirtualPvp) {
-      appState.opponentProfile = { displayName: { easy: "Máy dễ", medium: "Máy vừa", hard: "Máy khó" }[appState.difficulty] || "Máy", avatar: "🤖", role: "guest" };
+      appState.opponentProfile = {
+        displayName: { easy: "Máy dễ", medium: "Máy vừa", hard: "Máy khó", insane: "Máy siêu khó" }[appState.difficulty] || "Máy",
+        avatar: "🤖",
+        role: "guest",
+      };
     } else if (appState.opponentType === "solo") {
       appState.opponentProfile = { displayName: "Chơi đơn", avatar: "⭐", role: "guest" };
     }
@@ -729,69 +1240,120 @@
     renderSkillDock();
     renderOpponentViews();
     setView("viewArena");
+    setBgm("none", 260);
 
-    appState.fxInterval = setInterval(() => {
-      if (!appState.game) return;
-      $("#gsFogOverlay").hidden = Date.now() >= appState.game.fogUntil;
-      const feverOn = Date.now() < appState.game.feverUntil;
-      const feverPct = feverOn ? Math.max(0, Math.round(((appState.game.feverUntil - Date.now()) / 8000) * 100)) : appState.game.fever;
-      $("#gsFeverFill").style.width = `${feverPct}%`;
-      $("#gsFeverTrack").classList.toggle("is-on", feverOn);
-      $("#gsFeverLabel").textContent = feverOn ? "FEVER ×2!" : "Fever x2";
-      if (appState.opponentType === "bot" && appState.botGame) {
-        syncBotTelemetry();
-      }
-      renderSkillDock();
-      renderOpponentModalAttacks();
-    }, 250);
-
-    if (appState.mode === "timed") {
-      appState.matchTimerInterval = setInterval(() => {
-        appState.timeLeftSec = Math.max(0, appState.timeLeftSec - 1);
-        renderTimerHud();
-        if (appState.timeLeftSec <= 0) {
-          clearMatchIntervals();
-          if (appState.opponentType === "solo") endMatch("finish", 0);
-          else if (appState.opponentType === "bot") {
-            const my = appState.game.score;
-            const opp = appState.botGame?.score || 0;
-            endMatch(my > opp ? "win" : my < opp ? "loss" : "draw", opp);
-          }
+    const startArenaLoops = () => {
+      appState.matchStartedAt = Date.now();
+      appState.fxInterval = setInterval(() => {
+        if (!appState.game) return;
+        const freezeRemMs = Math.max(0, (appState.game.fogUntil || 0) - Date.now());
+        $("#gsFogOverlay").hidden = freezeRemMs <= 0;
+        if (freezeRemMs > 0) {
+          const ft = $("#gsFreezeTimer");
+          if (ft) ft.textContent = `${(freezeRemMs / 1000).toFixed(1)}s`;
         }
-      }, 1000);
-    }
-
-    if (appState.opponentType === "bot" && appState.botGame) {
-      const stepMs = appState.difficulty === "easy" ? 2400 : appState.difficulty === "hard" ? 1050 : 1600;
-      const attackChance = appState.difficulty === "easy" ? 0.04 : appState.difficulty === "hard" ? 0.14 : 0.08;
-      syncBotTelemetry();
-      appState.botInterval = setInterval(() => {
-        if (!appState.botGame || appState.matchOverSent) return;
-        const r = E.stepBot(appState.botGame, appState.difficulty);
-        syncBotTelemetry();
-        if (r.action === "over") {
-          if (appState.mode === "survival") endMatch("win", appState.botGame.score);
-          return;
-        }
-        // Smart bot defensive shield when player has high energy
+        const feverOn = Date.now() < appState.game.feverUntil;
+        const feverPct = feverOn ? Math.max(0, Math.round(((appState.game.feverUntil - Date.now()) / 8000) * 100)) : appState.game.fever;
+        $("#gsFeverFill").style.width = `${feverPct}%`;
+        $("#gsFeverTrack").classList.toggle("is-on", feverOn);
+        $("#gsFeverLabel").textContent = feverOn ? "FEVER ×2!" : "Fever x2";
+        syncArenaBgmIntensity();
+        // Guard Survival mode so climax outro chord never plays mid-match
         if (
-          (appState.difficulty === "medium" || appState.difficulty === "hard") &&
-          appState.game?.energy >= 50 &&
-          Date.now() >= appState.botGame.shieldUntil &&
-          Math.random() < (appState.difficulty === "hard" ? 0.16 : 0.09)
+          appState.mode === "survival" &&
+          appState.bgmMode === "battleClimax" &&
+          !appState.matchOverSent &&
+          !appState.finishShowing &&
+          bgmPool.battleClimax &&
+          bgmPool.battleClimax.currentTime >= 30.48
         ) {
-          appState.botGame.shieldUntil = Date.now() + 8000;
-          appState.botGame.shieldActivatedAt = Date.now();
+          bgmPool.battleClimax.currentTime = 0;
+        }
+        if (appState.opponentType === "bot" && appState.botGame) {
           syncBotTelemetry();
         }
-        if (Math.random() < attackChance) {
-          const pool = ["freeze", "fog", "hazard"];
-          const skill = pool[Math.floor(Math.random() * pool.length)];
-          const targetIdx = E.pickBotTargetIdx(appState.game, skill, appState.difficulty);
-          handleIncomingAttack(skill, appState.opponentProfile.displayName, targetIdx);
-        }
-      }, stepMs);
-    }
+        renderSkillDock();
+        renderOpponentModalAttacks();
+      }, 120);
+
+      if (appState.mode === "timed") {
+        syncClockTicking();
+        appState.matchTimerInterval = setInterval(() => {
+          appState.timeLeftSec = Math.max(0, appState.timeLeftSec - 1);
+          renderTimerHud();
+          syncClockTicking();
+          if (appState.timeLeftSec <= 0) {
+            clearMatchIntervals(true);
+            if (appState.opponentType === "solo") endMatch("finish", 0, "time_up");
+            else if (appState.opponentType === "bot") {
+              const my = appState.game.score;
+              const opp = appState.botGame?.score || 0;
+              endMatch(my > opp ? "win" : my < opp ? "loss" : "draw", opp, "time_up");
+            }
+          }
+        }, 1000);
+      }
+
+      if (appState.opponentType === "bot" && appState.botGame) {
+        const diff = appState.difficulty;
+        const isInsane = diff === "insane";
+        const stepMs = diff === "easy" ? 2400 : isInsane ? 580 : diff === "hard" ? 1050 : 1600;
+        const attackChance = diff === "easy" ? 0.04 : isInsane ? 0.24 : diff === "hard" ? 0.14 : 0.08;
+        const minAttackGapMs = isInsane ? 5500 : diff === "hard" ? 7000 : 8000;
+        let lastBotAttackAt = Date.now();
+        syncBotTelemetry();
+        appState.botInterval = setInterval(() => {
+          if (!appState.botGame || appState.matchOverSent || appState.finishShowing) return;
+          const now = Date.now();
+          // Bot is truly frozen while full-board freeze is active
+          if (now < (appState.botGame.fogUntil || 0)) {
+            syncBotTelemetry();
+            return;
+          }
+          const r = E.stepBot(appState.botGame, diff);
+          syncBotTelemetry();
+          if (r.action === "over") {
+            if (appState.mode === "survival") endMatch("win", appState.botGame.score, "opp_over");
+            return;
+          }
+          // Smart bot defensive shield when player has high energy
+          const shieldTriggerEnergy = isInsane ? 45 : 50;
+          const shieldChance = isInsane ? 0.26 : diff === "hard" ? 0.16 : 0.09;
+          if (
+            (diff === "medium" || diff === "hard" || isInsane) &&
+            appState.game?.energy >= shieldTriggerEnergy &&
+            now >= appState.botGame.shieldUntil &&
+            Math.random() < shieldChance
+          ) {
+            appState.botGame.shieldUntil = now + 8000;
+            appState.botGame.shieldActivatedAt = now;
+            syncBotTelemetry();
+          }
+          if (now - lastBotAttackAt >= minAttackGapMs && Math.random() < attackChance) {
+            let skill;
+            if (isInsane) {
+              const playerUrgent =
+                now < (appState.game?.feverUntil || 0) ||
+                (appState.mode === "timed" && appState.timeLeftSec > 0 && appState.timeLeftSec <= 35);
+              const roll = Math.random();
+              if (playerUrgent) {
+                skill = roll < 0.55 ? "fog" : roll < 0.85 ? "hazard" : "freeze";
+              } else {
+                skill = roll < 0.35 ? "fog" : roll < 0.75 ? "hazard" : "freeze";
+              }
+            } else {
+              const pool = ["freeze", "fog", "hazard"];
+              skill = pool[Math.floor(Math.random() * pool.length)];
+            }
+            const targetIdx = E.pickBotTargetIdx(appState.game, skill, diff);
+            lastBotAttackAt = now;
+            handleIncomingAttack(skill, appState.opponentProfile.displayName, targetIdx);
+          }
+        }, stepMs);
+      }
+    };
+
+    runReadyFightIntro(startArenaLoops);
   }
 
   function syncBotTelemetry() {
@@ -870,6 +1432,7 @@
   }
 
   function startPieceDrag(slot, piece, startEv) {
+    if (appState.readyLocked || isBoardFrozen()) return;
     const ghost = $("#gsDragGhost");
     const maxX = Math.max(...piece.points.map((p) => p[0])) + 1;
     const maxY = Math.max(...piece.points.map((p) => p[1])) + 1;
@@ -965,7 +1528,7 @@
     const out = [];
     if (appState.opponentShield) out.push(`<span class="gs-opp-badge is-shield">Khiên</span>`);
     if (appState.opponentFever) out.push(`<span class="gs-opp-badge is-fever">Fever ×2</span>`);
-    if (appState.opponentFog) out.push(`<span class="gs-opp-badge is-fog">Bị sương mù</span>`);
+    if (appState.opponentFog) out.push(`<span class="gs-opp-badge is-fog">Bị đóng băng</span>`);
     if (appState.opponentStealth) out.push(`<span class="gs-opp-badge is-stealth">Đang ẩn bàn</span>`);
     return out.join("");
   }
@@ -1043,9 +1606,11 @@
     $("#gsOppModalBadges").innerHTML = badgesHtml;
     $("#gsOppBoardFrame").classList.toggle("is-shield-aura", appState.opponentShield);
     $("#gsOppModalFrame").classList.toggle("is-shield-aura", appState.opponentShield);
+    $("#gsOppBoardFrame").classList.toggle("is-frozen-aura", appState.opponentFog);
+    $("#gsOppModalFrame").classList.toggle("is-frozen-aura", appState.opponentFog);
 
     const targetLabel = appState.armedAttack === "freeze"
-      ? "Chọn 1 ô để Đóng băng"
+      ? "Chọn 1 ô để Khóa ô"
       : appState.armedAttack === "hazard"
         ? "Chọn 1 ô để Phá bàn"
         : "";
@@ -1096,10 +1661,6 @@
     appState.cooldowns[skillId] = Date.now() + sk.cooldownSec * 1000;
     appState.armedAttack = null;
 
-    if (skillId === "fog") {
-      g.stealthUntil = Date.now() + 5000;
-    }
-
     if (appState.opponentType === "bot" && appState.botGame) {
       const res = E.applyIncomingAttack(appState.botGame, skillId, targetIdx);
       syncBotTelemetry();
@@ -1107,10 +1668,10 @@
       if (res.blocked) {
         const oppName = appState.opponentProfile?.displayName || "Đối thủ";
         showStatusBanner(res.perfectParry ? `${oppName} phản chặn hoàn hảo` : `${oppName} đã chặn đòn phá`, true);
-        playSfx("shield");
+        playSfx(res.perfectParry ? "parry" : "shieldBlock");
       } else {
         showStatusBanner(
-          skillId === "fog" ? "Đã tung Sương mù và ẩn bàn 5 giây" : `Đã tung ${sk.name} vào đối thủ`,
+          skillId === "fog" ? "Đã đóng băng bàn đối thủ 3 giây" : `Đã tung ${sk.name} vào đối thủ`,
           false
         );
         playSfx(skillId);
@@ -1119,7 +1680,7 @@
       wsSend({ type: "attack", skill: skillId, targetIdx });
       flashOpponentBoard();
       showStatusBanner(
-        skillId === "fog" ? "Đã tung Sương mù và ẩn bàn 5 giây" : `Đã tung ${sk.name} vào đối thủ`,
+        skillId === "fog" ? "Đã đóng băng bàn đối thủ 3 giây" : `Đã tung ${sk.name} vào đối thủ`,
         false
       );
       playSfx(skillId);
@@ -1137,11 +1698,20 @@
     if (!g) return;
     const grid = $("#gsSkillGrid");
     const now = Date.now();
-    const list = Object.values(E.SKILL_DEFS).filter((sk) => {
-      if (!sk.games.includes(appState.gameKey)) return false;
-      if (appState.opponentType === "solo" && sk.kind === "attack") return false;
-      return true;
-    });
+    const supports = [];
+    const attacks = [];
+    for (const sk of Object.values(E.SKILL_DEFS)) {
+      if (!sk.games.includes(appState.gameKey)) continue;
+      if (appState.opponentType === "solo" && sk.kind === "attack") continue;
+      if (sk.kind === "attack") attacks.push(sk);
+      else supports.push(sk);
+    }
+    const list = [...supports, ...attacks];
+    const isVersus = attacks.length > 0;
+    grid.classList.toggle("is-versus-grid", isVersus);
+    grid.classList.toggle("is-solo-grid", !isVersus);
+    const colHeads = $("#gsSkillColHeads");
+    if (colHeads) colHeads.hidden = !isVersus;
     grid.innerHTML = list
       .map((sk) => {
         const cdLeft = Math.max(0, Math.ceil(((appState.cooldowns[sk.id] || 0) - now) / 1000));
@@ -1150,7 +1720,7 @@
           (sk.id === "hammer" && appState.armedHammer) || appState.armedAttack === sk.id
             ? "is-armed"
             : "";
-        return `<button type="button" class="gs-skill-btn ${sk.kind === "attack" ? "is-attack" : ""} ${armedCls}" data-skill="${sk.id}" ${disabled ? "disabled" : ""} title="${sk.desc}">
+        return `<button type="button" class="gs-skill-btn ${sk.kind === "attack" ? "is-attack" : ""} ${armedCls}" data-skill="${sk.id}" data-kind="${sk.kind}" ${disabled ? "disabled" : ""} title="${sk.desc}" aria-label="${sk.name} (${sk.cost} năng lượng)">
           <span class="gs-skill-cost">${cdLeft > 0 ? `${cdLeft}s` : sk.cost}</span>
           ${sk.icon}
           <span>${sk.name}</span>
@@ -1165,7 +1735,7 @@
   function triggerSkill(skillId, fromModal = false) {
     const g = appState.game;
     const sk = E.SKILL_DEFS[skillId];
-    if (!g || !sk || g.over) return;
+    if (!g || !sk || g.over || appState.readyLocked || isBoardFrozen()) return;
     if (g.energy < sk.cost || Date.now() < (appState.cooldowns[skillId] || 0)) return;
     if (skillId === "hammer") {
       appState.armedAttack = null;
@@ -1239,7 +1809,7 @@
         true
       );
       wsSend({ type: "shield_blocked", skill: skillId, perfectParry: Boolean(res.perfectParry) });
-      playSfx(res.perfectParry ? "parry" : "shield");
+      playSfx(res.perfectParry ? "parry" : "shieldBlock");
       renderBoard();
       renderSkillDock();
     } else {
@@ -1270,7 +1840,7 @@
 
   function onBoardCellClick(idx) {
     const g = appState.game;
-    if (!g || g.over) return;
+    if (!g || g.over || appState.readyLocked || isBoardFrozen()) return;
     if (appState.armedHammer) {
       const sk = E.SKILL_DEFS.hammer;
       const prevEnergy = g.energy;
@@ -1302,7 +1872,7 @@
 
   function perform2048Dir(dir) {
     const g = appState.game;
-    if (!g || g.gameKey !== "merge" || g.over) return;
+    if (!g || g.gameKey !== "merge" || g.over || appState.readyLocked || isBoardFrozen()) return;
     const r = E.slide2048(g, dir);
     if (!r.moved) return;
     playSfx(r.mergedCount > 0 ? "merge" : "snap", g.combo);
@@ -1330,9 +1900,15 @@
     }, 780);
   }
 
-  async function endMatch(outcome, oppScore) {
-    clearMatchIntervals();
+  async function endMatch(outcome, oppScore, reason = "") {
+    if (appState.finishShowing) return;
+    clearMatchIntervals(true);
+    stopClockTicking();
     appState.matchOverSent = true;
+    appState.finishShowing = true;
+    const fogEl = $("#gsFogOverlay");
+    if (fogEl) fogEl.hidden = true;
+
     const score = appState.game?.score || 0;
     const durationSec = Math.max(1, Math.round((Date.now() - (appState.matchStartedAt || Date.now())) / 1000));
     const isWin = outcome === "win";
@@ -1347,31 +1923,123 @@
     $("#gsResRecordBadge").hidden = true;
     appState.lastResult = { outcome, score, oppScore, isNewRecord: false };
 
-    if (!isLoss) { $("#gsBoard")?.classList.add("is-win-wave"); playSfx("victory"); }
-    else { playSfx("defeat"); }
-    setTimeout(() => { $("#gsBoard")?.classList.remove("is-win-wave"); $("#gsResultModal").showModal(); }, 650);
+    const fov = $("#gsFinishOverlay");
+    const fsub = $("#gsFinishSub");
+    if (fsub) {
+      fsub.textContent = reason === "time_up"
+        ? "Hết giờ thi đấu"
+        : isWin
+          ? "Bạn đã giành chiến thắng"
+          : outcome === "finish"
+            ? "Hoàn thành ván chơi"
+            : "Đang tổng kết điểm số";
+    }
+    if (fov) {
+      fov.classList.remove("is-fading");
+      fov.hidden = false;
+    }
+    if (!isLoss) $("#gsBoard")?.classList.add("is-win-wave");
 
+    // Submit match result in background while finish screen + outro plays
     if (appState.token) {
-      try {
-        const res = await apiFetch("/api/games/result", {
-          method: "POST",
-          body: JSON.stringify({
-            gameKey: appState.gameKey,
-            mode: appState.mode,
-            opponentType: appState.isVirtualPvp ? "pvp" : appState.opponentType,
-            difficulty: appState.opponentType === "bot" && !appState.isVirtualPvp ? appState.difficulty : "",
-            boardSize: appState.boardSize,
-            score,
-            opponentScore: Number(oppScore || 0),
-            outcome,
-            durationSec,
-          }),
-        });
-        appState.records = res.records || appState.records;
-        appState.stats = res.stats || appState.stats;
-        if (res.isNewRecord) { appState.lastResult.isNewRecord = true; $("#gsResRecordBadge").hidden = false; }
-        syncProfileHud();
-      } catch {}
+      apiFetch("/api/games/result", {
+        method: "POST",
+        body: JSON.stringify({
+          gameKey: appState.gameKey,
+          mode: appState.mode,
+          opponentType: appState.isVirtualPvp ? "pvp" : appState.opponentType,
+          difficulty: appState.opponentType === "bot" && !appState.isVirtualPvp ? appState.difficulty : "",
+          boardSize: appState.boardSize,
+          score,
+          opponentScore: Number(oppScore || 0),
+          outcome,
+          durationSec,
+        }),
+      })
+        .then((res) => {
+          appState.records = res.records || appState.records;
+          appState.stats = res.stats || appState.stats;
+          if (res.isNewRecord) {
+            if (appState.lastResult) appState.lastResult.isNewRecord = true;
+            $("#gsResRecordBadge").hidden = false;
+          }
+          syncProfileHud();
+        })
+        .catch(() => {});
+    }
+
+    let revealed = false;
+    const revealResultCinema = () => {
+      if (revealed) return;
+      revealed = true;
+      if (typeof appState.finishCleanup === "function") {
+        appState.finishCleanup();
+        appState.finishCleanup = null;
+      }
+      if (fov) fov.classList.add("is-fading");
+      const t = setTimeout(() => {
+        clearFinishOverlay();
+        $("#gsBoard")?.classList.remove("is-win-wave");
+        setBgm("none", 120);
+        playSfx(!isLoss ? "victory" : "defeat");
+        $("#gsResultModal").showModal();
+      }, 240);
+      appState.finishTimers.push(t);
+    };
+
+    if (!appState.soundOn) {
+      setBgm("none", 150);
+      appState.finishTimers.push(setTimeout(revealResultCinema, 1600));
+      return;
+    }
+
+    const climax = getBgmEl("battleClimax");
+    const dur = climax && Number.isFinite(climax.duration) && climax.duration > 30 ? climax.duration : 38.03;
+    const climaxRunningNearEnd =
+      climax && !climax.paused && !climax.ended && dur - climax.currentTime >= 0.4 && dur - climax.currentTime <= 7.5;
+
+    if (climaxRunningNearEnd) {
+      climax.loop = false;
+      const remMs = Math.max(800, Math.round((dur - climax.currentTime) * 1000));
+      const onEnd = () => revealResultCinema();
+      climax.addEventListener("ended", onEnd, { once: true });
+      appState.finishCleanup = () => climax.removeEventListener("ended", onEnd);
+      appState.finishTimers.push(setTimeout(revealResultCinema, remMs + 700));
+    } else {
+      if (bgmPool.battleMain) fadeBgmTo("battleMain", 0, 180, true);
+      if (climax) {
+        appState.bgmMode = "battleClimax";
+        climax.loop = false;
+        climax.volume = BGM_TRACKS.battleClimax.vol;
+        const onEnd = () => revealResultCinema();
+        climax.addEventListener("ended", onEnd, { once: true });
+        const startAtFinale = () => {
+          try { climax.currentTime = 33.65; } catch {}
+          const pr = climax.play();
+          if (pr && typeof pr.catch === "function") {
+            pr.catch(() => {
+              appState.finishTimers.push(setTimeout(revealResultCinema, 1800));
+            });
+          }
+        };
+        if (climax.readyState >= 1) {
+          startAtFinale();
+        } else {
+          const onMeta = () => startAtFinale();
+          climax.addEventListener("loadedmetadata", onMeta, { once: true });
+          climax.load();
+          appState.finishCleanup = () => {
+            climax.removeEventListener("ended", onEnd);
+            climax.removeEventListener("loadedmetadata", onMeta);
+          };
+        }
+        if (!appState.finishCleanup) {
+          appState.finishCleanup = () => climax.removeEventListener("ended", onEnd);
+        }
+        appState.finishTimers.push(setTimeout(revealResultCinema, 5200));
+      } else {
+        appState.finishTimers.push(setTimeout(revealResultCinema, 1800));
+      }
     }
   }
 
@@ -1435,7 +2103,7 @@
     const frame = $("#gsBoardFrame");
     frame.addEventListener("touchstart", (e) => { if (appState.gameKey !== "merge") return; tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
     frame.addEventListener("touchend", (e) => {
-      if (appState.gameKey !== "merge") return;
+      if (appState.gameKey !== "merge" || appState.readyLocked || isBoardFrozen()) return;
       const dx = e.changedTouches[0].clientX - tx;
       const dy = e.changedTouches[0].clientY - ty;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
@@ -1448,16 +2116,29 @@
       endMatch(appState.opponentType === "solo" ? "finish" : "loss", appState.opponentScore);
     };
 
-    $("#gsSoundBtn").onclick = () => { appState.soundOn = !appState.soundOn; $("#gsSoundBtn").classList.toggle("is-muted", !appState.soundOn); };
+    $("#gsSoundBtn").onclick = () => {
+      appState.soundOn = !appState.soundOn;
+      try { localStorage.setItem("rs_games_sound", appState.soundOn ? "1" : "0"); } catch {}
+      $("#gsSoundBtn").classList.toggle("is-muted", !appState.soundOn);
+      syncBgmWithSoundToggle();
+    };
     $("#gsOppMiniBtn").onclick = () => openOpponentInspector();
     $("#gsOppModalCloseBtn").onclick = () => { clearAttackTargeting(); $("#gsOppInspectModal").close(); };
     $("#gsOppInspectModal").addEventListener("cancel", () => clearAttackTargeting());
+    $("#gsOppInspectModal").addEventListener("click", (ev) => {
+      if (ev.target === $("#gsOppInspectModal")) { clearAttackTargeting(); $("#gsOppInspectModal").close(); }
+    });
     $("#gsOppRandomFireBtn").onclick = () => { if (appState.armedAttack) fireAttackSkill(appState.armedAttack, -1); };
     $("#gsOppCancelTargetBtn").onclick = () => clearAttackTargeting();
     $("#gsOppModalRandomBtn").onclick = () => { if (appState.armedAttack) fireAttackSkill(appState.armedAttack, -1); };
     $("#gsOppModalCancelBtn").onclick = () => { clearAttackTargeting(); };
     $("#gsGuideBtn").onclick = () => $("#gsGuideModal").showModal();
     $("#gsLobbyGuideBtn").onclick = () => $("#gsGuideModal").showModal();
+    $("#gsGuideCloseX").onclick = () => $("#gsGuideModal").close();
+    $("#gsGuideCloseBtn").onclick = () => $("#gsGuideModal").close();
+    $("#gsGuideModal").addEventListener("click", (ev) => {
+      if (ev.target === $("#gsGuideModal")) $("#gsGuideModal").close();
+    });
     $("#gsExitBtn").onclick = () => {
       if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rs-games-close" }, "*");
       else if (window.opener && !window.opener.closed) window.close();
@@ -1482,6 +2163,18 @@
   }
 
   async function init() {
+    $("#gsSoundBtn")?.classList.toggle("is-muted", !appState.soundOn);
+    const unlockAudio = () => {
+      if (bgmNeedsUnlock || (appState.soundOn && appState.bgmMode === "none" && $("#viewLobby")?.classList.contains("is-active"))) {
+        if ($("#viewArena")?.classList.contains("is-active") && appState.game && !appState.game.over) {
+          syncArenaBgmIntensity();
+        } else {
+          setBgm("lobby", 500);
+        }
+      }
+    };
+    window.addEventListener("pointerdown", unlockAudio, { once: true });
+    window.addEventListener("keydown", unlockAudio, { once: true });
     renderGuideSkills();
     bindEvents();
     $$(".gs-ribbon-tab").forEach((t) => {
@@ -1490,6 +2183,7 @@
       t.setAttribute("aria-selected", String(on));
     });
     appState.boardSize = E.VALID_SIZES[appState.gameKey][0];
+    setBgm("lobby", 400);
     await bootstrapAuth();
   }
 

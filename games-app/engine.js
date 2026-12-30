@@ -68,19 +68,19 @@
       cost: 45,
       cooldownSec: 9,
       games: ["merge", "blocks"],
-      name: "Đóng băng",
+      name: "Khóa ô",
       desc: "Chọn 1 ô trên bàn đối thủ để khóa ô đó và 1 ô kề trong 3 lượt.",
-      icon: `<svg viewBox="0 0 40 40" width="28" height="28"><defs><linearGradient id="skFr" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e0f2fe"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs><polygon points="20,4 33,12 33,28 20,36 7,28 7,12" fill="url(#skFr)" stroke="#fff" stroke-width="2"/><g stroke="#fff" stroke-width="2.4" stroke-linecap="round"><line x1="20" y1="9" x2="20" y2="31"/><line x1="10" y1="15" x2="30" y2="25"/><line x1="30" y1="15" x2="10" y2="25"/></g><circle cx="20" cy="20" r="3" fill="#fff"/></svg>`,
+      icon: `<svg viewBox="0 0 40 40" width="28" height="28"><defs><linearGradient id="skLock" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fde047"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><path d="M13 18v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#e0f2fe" stroke-width="3.6" stroke-linecap="round"/><rect x="8" y="17" width="24" height="17" rx="5" fill="url(#skLock)" stroke="#fff" stroke-width="2"/><circle cx="20" cy="24.5" r="2.6" fill="#451a03"/><path d="M20 26.5v3.5" stroke="#451a03" stroke-width="2.6" stroke-linecap="round"/></svg>`,
     },
     fog: {
       id: "fog",
       kind: "attack",
-      cost: 40,
-      cooldownSec: 9,
+      cost: 75,
+      cooldownSec: 14,
       games: ["merge", "blocks"],
-      name: "Sương mù",
-      desc: "Che mờ bàn đối thủ và ẩn bàn của bạn trong 5 giây.",
-      icon: `<svg viewBox="0 0 40 40" width="28" height="28"><defs><linearGradient id="skFg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f1f5f9"/><stop offset="1" stop-color="#94a3b8"/></linearGradient></defs><path d="M11 26h18a7 7 0 0 0 1-14 9 9 0 0 0-17-2 6 6 0 0 0-2 16z" fill="url(#skFg)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><line x1="9" y1="31" x2="24" y2="31" stroke="#cbd5e1" stroke-width="2.6" stroke-linecap="round"/><line x1="16" y1="35" x2="31" y2="35" stroke="#e2e8f0" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+      name: "Đóng băng",
+      desc: "Đóng băng toàn bộ bàn đối thủ trong 3 giây, ngăn mọi thao tác.",
+      icon: `<svg viewBox="0 0 40 40" width="28" height="28"><defs><linearGradient id="skFr" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e0f2fe"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs><polygon points="20,3 34,11 34,29 20,37 6,29 6,11" fill="url(#skFr)" stroke="#fff" stroke-width="2.2"/><g stroke="#fff" stroke-width="2.5" stroke-linecap="round"><line x1="20" y1="8.5" x2="20" y2="31.5"/><line x1="9.5" y1="14.5" x2="30.5" y2="25.5"/><line x1="30.5" y1="14.5" x2="9.5" y2="25.5"/></g><circle cx="20" cy="20" r="3.2" fill="#fff"/></svg>`,
     },
     hazard: {
       id: "hazard",
@@ -434,7 +434,7 @@
       return { blocked: false, affected };
     }
     if (skill === "fog") {
-      g.fogUntil = now + 5000;
+      g.fogUntil = now + 3000;
       return { blocked: false };
     }
     if (skill === "hazard") {
@@ -508,29 +508,293 @@
       }
       return bestIdx;
     }
-    // Blocks: target empty cell in densest row/col or nearest center
+    // Blocks: target empty cell in densest row/col or nearest center (insane also prioritizes blocking near-full lines)
     let bestIdx = -1, bestScore = -1;
     const center = (n - 1) / 2;
+    const isInsane = difficulty === "insane";
     for (let i = 0; i < cells.length; i++) {
       if (cells[i] !== 0 || playerGame.frozen[i]) continue;
       const r = Math.floor(i / n), c = i % n;
-      let fill = 0;
+      let fillR = 0, fillC = 0;
       for (let j = 0; j < n; j++) {
-        if (cells[r * n + j] > 0) fill++;
-        if (cells[j * n + c] > 0) fill++;
+        if (cells[r * n + j] > 0) fillR++;
+        if (cells[j * n + c] > 0) fillC++;
       }
+      const fill = fillR + fillC;
+      const nearFullBonus = isInsane ? ((fillR >= n - 2 ? 10 : 0) + (fillC >= n - 2 ? 10 : 0)) : 0;
       const centerBonus = n - (Math.abs(r - center) + Math.abs(c - center));
-      const sc = skill === "hazard" ? centerBonus * 2 + fill : fill * 2 + centerBonus;
+      const sc = (skill === "hazard" ? centerBonus * 2 + fill : fill * 2 + centerBonus) + nearFullBonus;
       if (sc > bestScore) { bestScore = sc; bestIdx = i; }
     }
     return bestIdx;
+  }
+
+  function eval2048Board(cells, n) {
+    let empty = 0;
+    let maxTile = 0;
+    let snake = 0;
+    let smooth = 0;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const idx = r * n + c;
+        const v = cells[idx] || 0;
+        if (v === 0) {
+          empty++;
+          continue;
+        }
+        if (v > maxTile) maxTile = v;
+        // Snake weights anchored at bottom-left (n-1, 0)
+        const rowFromBottom = n - 1 - r;
+        const colInSnake = rowFromBottom % 2 === 0 ? c : n - 1 - c;
+        const rank = rowFromBottom * n + (n - 1 - colInSnake);
+        snake += v * Math.pow(0.55, n * n - 1 - rank);
+        const lv = Math.log2(v);
+        if (c + 1 < n && cells[idx + 1] > 0) {
+          smooth -= Math.abs(lv - Math.log2(cells[idx + 1]));
+        }
+        if (r + 1 < n && cells[idx + n] > 0) {
+          smooth -= Math.abs(lv - Math.log2(cells[idx + n]));
+        }
+      }
+    }
+    const cornerIdx = (n - 1) * n;
+    const cornerBonus = cells[cornerIdx] === maxTile ? maxTile * 6 : -maxTile * 1.5;
+    return empty * 140 + snake * 8 + smooth * 18 + cornerBonus;
+  }
+
+  function simulate2048Slide(botState, dir) {
+    const n = botState.n;
+    const cells = botState.cells.slice();
+    const frozen = { ...botState.frozen };
+    let moved = false;
+    let scoreGain = 0;
+    let mergedCount = 0;
+    const horizontal = dir === 0 || dir === 2;
+    const reverse = dir === 2 || dir === 3;
+
+    for (let line = 0; line < n; line++) {
+      const idxs = [];
+      for (let k = 0; k < n; k++) {
+        const p = reverse ? n - 1 - k : k;
+        idxs.push(horizontal ? line * n + p : p * n + line);
+      }
+      let seg = [];
+      const flushSeg = () => {
+        if (!seg.length) return;
+        const vals = seg.map((i) => cells[i]).filter((v) => v > 0);
+        const merged = [];
+        for (let i = 0; i < vals.length; i++) {
+          if (i + 1 < vals.length && vals[i] === vals[i + 1]) {
+            const nv = vals[i] * 2;
+            merged.push(nv);
+            scoreGain += nv;
+            mergedCount++;
+            i++;
+          } else {
+            merged.push(vals[i]);
+          }
+        }
+        while (merged.length < seg.length) merged.push(0);
+        for (let i = 0; i < seg.length; i++) {
+          if (cells[seg[i]] !== merged[i]) moved = true;
+          cells[seg[i]] = merged[i];
+        }
+        seg = [];
+      };
+      for (const idx of idxs) {
+        if (frozen[idx]) flushSeg();
+        else seg.push(idx);
+      }
+      flushSeg();
+    }
+    return { moved, scoreGain, mergedCount, evalScore: moved ? eval2048Board(cells, n) : -1e9 };
+  }
+
+  function countLinesIfPlaced(botState, piece, anchorIdx) {
+    const n = botState.n;
+    const ar = Math.floor(anchorIdx / n);
+    const ac = anchorIdx % n;
+    const placed = new Set();
+    for (const [dx, dy] of piece.points) placed.add((ar + dy) * n + (ac + dx));
+    let lines = 0;
+    for (let r = 0; r < n; r++) {
+      let fullR = true, fullC = true;
+      for (let c = 0; c < n; c++) {
+        if (!botState.cells[r * n + c] && !placed.has(r * n + c)) fullR = false;
+        if (!botState.cells[c * n + r] && !placed.has(c * n + r)) fullC = false;
+      }
+      if (fullR) lines++;
+      if (fullC) lines++;
+    }
+    return lines;
+  }
+
+  function evalBlocksPlacement(botState, piece, anchorIdx) {
+    const n = botState.n;
+    const cells = botState.cells.slice();
+    const ar = Math.floor(anchorIdx / n);
+    const ac = anchorIdx % n;
+    let touching = 0;
+    for (const [dx, dy] of piece.points) {
+      const r = ar + dy;
+      const c = ac + dx;
+      const idx = r * n + c;
+      cells[idx] = piece.color;
+      if (r === 0 || r === n - 1 || c === 0 || c === n - 1) touching++;
+      for (const [nr, nc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+        if (nr >= 0 && nr < n && nc >= 0 && nc < n && botState.cells[nr * n + nc] > 0) touching++;
+      }
+    }
+    const clearRows = [];
+    const clearCols = [];
+    for (let r = 0; r < n; r++) {
+      let fullR = true, fullC = true;
+      for (let c = 0; c < n; c++) {
+        if (!cells[r * n + c]) fullR = false;
+        if (!cells[c * n + r]) fullC = false;
+      }
+      if (fullR) clearRows.push(r);
+      if (fullC) clearCols.push(r);
+    }
+    const toClear = new Set();
+    for (const r of clearRows) for (let c = 0; c < n; c++) toClear.add(r * n + c);
+    for (const c of clearCols) for (let r = 0; r < n; r++) toClear.add(r * n + c);
+    let stonesCleared = 0;
+    for (const idx of toClear) {
+      if (cells[idx] === 9) stonesCleared++;
+      cells[idx] = 0;
+    }
+    let occupied = 0;
+    let isolatedHoles = 0;
+    let nearComplete = 0;
+    for (let r = 0; r < n; r++) {
+      let rFill = 0, cFill = 0;
+      for (let c = 0; c < n; c++) {
+        const idx = r * n + c;
+        if (cells[idx] > 0) {
+          occupied++;
+          rFill++;
+        } else {
+          let blockedSides = 0;
+          if (r === 0 || cells[(r - 1) * n + c] > 0) blockedSides++;
+          if (r === n - 1 || cells[(r + 1) * n + c] > 0) blockedSides++;
+          if (c === 0 || cells[r * n + (c - 1)] > 0) blockedSides++;
+          if (c === n - 1 || cells[r * n + (c + 1)] > 0) blockedSides++;
+          if (blockedSides === 4) isolatedHoles++;
+        }
+        if (cells[c * n + r] > 0) cFill++;
+      }
+      if (rFill === n - 1) nearComplete++;
+      if (cFill === n - 1) nearComplete++;
+    }
+    let has3x3Open = 0;
+    for (let r = 0; r <= n - 3 && !has3x3Open; r++) {
+      for (let c = 0; c <= n - 3; c++) {
+        let open = true;
+        for (let dy = 0; dy < 3 && open; dy++) {
+          for (let dx = 0; dx < 3; dx++) {
+            if (cells[(r + dy) * n + (c + dx)] > 0) { open = false; break; }
+          }
+        }
+        if (open) { has3x3Open = 1; break; }
+      }
+    }
+    const lines = clearRows.length + clearCols.length;
+    return (
+      lines * 160 +
+      lines * lines * 70 +
+      stonesCleared * 45 +
+      touching * 6 +
+      nearComplete * 9 +
+      has3x3Open * 30 -
+      isolatedHoles * 24 -
+      occupied * 1.5
+    );
+  }
+
+  function tryInsaneHammerRescue(botState) {
+    if (botState.energy < 50) return false;
+    const { n, cells } = botState;
+    let bestIdx = -1, bestVal = -1, totalStones = 0;
+    for (let i = 0; i < cells.length; i++) if (cells[i] === 9) totalStones++;
+    if (totalStones < 2) return false;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        let val = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr, nc = c + dc;
+            if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+            const v = cells[nr * n + nc];
+            if (v === 9) val += 10;
+            else if (v > 0) val += 1;
+          }
+        }
+        if (val > bestVal) { bestVal = val; bestIdx = r * n + c; }
+      }
+    }
+    if (bestIdx >= 0 && bestVal >= 12) {
+      const prevEnergy = botState.energy;
+      const hRes = applyHammer(botState, bestIdx);
+      if (hRes?.ok) {
+        botState.energy = Math.min(100, Math.max(0, prevEnergy - 50 + (hRes.stonesBroken || 0) * 10));
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function findBestBlocksMove(botState, difficulty) {
+    let bestPick = null;
+    for (let slot = 0; slot < botState.hand.length; slot++) {
+      const p = botState.hand[slot];
+      if (!p) continue;
+      for (let i = 0; i < botState.cells.length; i++) {
+        if (!fitsBlock(botState, p, i)) continue;
+        let rank;
+        if (difficulty === "insane") {
+          rank = evalBlocksPlacement(botState, p, i);
+        } else if (difficulty === "hard") {
+          rank = countLinesIfPlaced(botState, p, i) * 60 + p.points.length + Math.random() * 6;
+        } else {
+          rank = Math.random() * 2;
+        }
+        if (!bestPick || rank > bestPick.rank) bestPick = { slot, i, rank };
+      }
+    }
+    return bestPick;
   }
 
   function stepBot(botState, difficulty) {
     if (botState.over) return { action: "over" };
     if (botState.gameKey === "merge") {
       const dirs = [0, 1, 2, 3];
-      const preferred = difficulty === "hard" ? [0, 3, 2, 1] : dirs;
+      if (difficulty === "insane") {
+        let bestDir = -1, bestRank = -1e12;
+        for (const d of dirs) {
+          const sim = simulate2048Slide(botState, d);
+          if (!sim.moved) continue;
+          const rank = sim.evalScore + sim.scoreGain * 2.5 + sim.mergedCount * 45;
+          if (rank > bestRank) { bestRank = rank; bestDir = d; }
+        }
+        if (bestDir >= 0) {
+          const r = slide2048(botState, bestDir);
+          if (r.moved) return { action: "move", score: botState.score };
+        }
+      } else if (difficulty === "hard" && Math.random() < 0.7) {
+        let bestDir = -1, bestRank = -1e12;
+        for (const d of dirs) {
+          const sim = simulate2048Slide(botState, d);
+          if (!sim.moved) continue;
+          const rank = sim.scoreGain * 1.5 + sim.mergedCount * 35 + Math.random() * 40;
+          if (rank > bestRank) { bestRank = rank; bestDir = d; }
+        }
+        if (bestDir >= 0) {
+          const r = slide2048(botState, bestDir);
+          if (r.moved) return { action: "move", score: botState.score };
+        }
+      }
+      const preferred = difficulty === "hard" || difficulty === "insane" ? [0, 3, 2, 1] : dirs;
       for (const d of preferred) {
         const order = difficulty === "easy" ? dirs[Math.floor(Math.random() * 4)] : d;
         const r = slide2048(botState, order);
@@ -544,14 +808,24 @@
       return { action: "over" };
     }
     // Block Blast bot
-    let bestPick = null;
-    for (let slot = 0; slot < botState.hand.length; slot++) {
-      const p = botState.hand[slot];
-      if (!p) continue;
-      for (let i = 0; i < botState.cells.length; i++) {
-        if (!fitsBlock(botState, p, i)) continue;
-        const rank = difficulty === "hard" ? Math.random() * 0.4 + p.points.length : Math.random() * 2;
-        if (!bestPick || rank > bestPick.rank) bestPick = { slot, i, rank };
+    if (difficulty === "insane") {
+      let filled = 0;
+      for (let i = 0; i < botState.cells.length; i++) if (botState.cells[i] > 0) filled++;
+      if (filled / botState.cells.length >= 0.72) {
+        if (tryInsaneHammerRescue(botState)) {
+          return { action: "move", score: botState.score };
+        }
+      }
+    }
+    let bestPick = findBestBlocksMove(botState, difficulty);
+    if (!bestPick && difficulty === "insane") {
+      if (tryInsaneHammerRescue(botState)) {
+        bestPick = findBestBlocksMove(botState, difficulty);
+      }
+      if (!bestPick && botState.energy >= 30) {
+        botState.energy -= 30;
+        botState.hand = createSmartHand(botState);
+        bestPick = findBestBlocksMove(botState, difficulty);
       }
     }
     if (!bestPick) {

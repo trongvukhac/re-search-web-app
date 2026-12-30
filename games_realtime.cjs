@@ -314,7 +314,7 @@ async function handleGamesHttp(request, response, pathName, method, deps) {
     }
     const mode = ["survival", "timed"].includes(body?.mode) ? body.mode : "survival";
     const opponentType = ["solo", "bot", "pvp", "room"].includes(body?.opponentType) ? body.opponentType : "solo";
-    const difficulty = ["easy", "medium", "hard"].includes(body?.difficulty) ? body.difficulty : "";
+    const difficulty = ["easy", "medium", "hard", "insane"].includes(body?.difficulty) ? body.difficulty : "";
     const score = Math.max(0, Math.min(50_000_000, Math.floor(Number(body?.score || 0))));
     const opponentScore = Math.max(0, Math.min(50_000_000, Math.floor(Number(body?.opponentScore || 0))));
     const outcome = ["win", "loss", "draw", "finish"].includes(body?.outcome) ? body.outcome : "finish";
@@ -507,7 +507,7 @@ function attachGamesWebSocket(httpServer, deps) {
         if (p0.score > p1.score) finishMatch(match, p0, "time_up");
         else if (p1.score > p0.score) finishMatch(match, p1, "time_up");
         else finishMatch(match, null, "time_up");
-      }, (durationSec + 2) * 1000);
+      }, (durationSec + 7) * 1000);
     }
 
     const base = {

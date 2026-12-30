@@ -161,10 +161,11 @@
 
           <div class="gs-setup-block" id="gsBotDiffGroup" hidden>
             <label>Độ khó máy</label>
-            <div class="gs-tactile-row" id="gsDiffChoices">
+            <div class="gs-tactile-row is-four" id="gsDiffChoices">
               <button type="button" class="gs-tactile-opt is-easy" data-diff="easy"><b>Dễ</b></button>
               <button type="button" class="gs-tactile-opt is-med is-active" data-diff="medium"><b>Vừa</b></button>
               <button type="button" class="gs-tactile-opt is-hard" data-diff="hard"><b>Khó</b></button>
+              <button type="button" class="gs-tactile-opt is-insane" data-diff="insane"><b>Siêu khó</b></button>
             </div>
           </div>
 
@@ -199,6 +200,7 @@
       </div>
 
       <h2 class="gs-vs-headline" id="gsVsHeading">ĐANG TÌM ĐỐI THỦ</h2>
+      <div class="gs-vs-meta" id="gsVsMeta" aria-label="Thông tin trận đấu"></div>
 
       <div class="gs-vs-fighters">
         <div class="gs-fighter is-me">
@@ -208,7 +210,10 @@
           <div class="gs-fighter-plate" id="gsVsMeName">Bạn</div>
         </div>
 
-        <div class="gs-vs-timer" id="gsVsTimer">00:00</div>
+        <div class="gs-vs-center">
+          <div class="gs-vs-timer" id="gsVsTimer">00:00</div>
+          <div class="gs-vs-countdown" id="gsVsCountdown" hidden>3</div>
+        </div>
 
         <div class="gs-fighter is-opp">
           <div class="gs-fighter-ring is-radar">
@@ -219,6 +224,14 @@
       </div>
 
       <div class="gs-vs-dock">
+        <div class="gs-vs-tip" id="gsVsTipBox" hidden>
+          <div class="gs-vs-tip-row">
+            <span class="gs-vs-tip-tag">MẸO</span>
+            <p class="gs-vs-tip-text" id="gsVsTipText"></p>
+          </div>
+          <span class="gs-vs-tip-bar" aria-hidden="true"><i id="gsVsTipProgress"></i></span>
+        </div>
+        <div class="gs-vs-ready-pill" id="gsVsReadyPill" hidden>Vào trận sau 3 giây</div>
         <div class="gs-room-code-box" id="gsRoomCodeDisplay" hidden>
           <span id="gsRoomCodeText">------</span>
           <button type="button" class="gs-3d-btn is-blue is-sm" id="gsCopyRoomCodeBtn">Sao chép</button>
@@ -273,7 +286,12 @@
         <div class="gs-cabinet-wrap is-me-full">
           <div class="gs-board-cabinet" id="gsBoardFrame">
             <div class="gs-board" id="gsBoard"></div>
-            <div class="gs-fog-overlay" id="gsFogOverlay" hidden></div>
+            <div class="gs-freeze-overlay" id="gsFogOverlay" hidden>
+              <div class="gs-freeze-badge">
+                <span class="gs-freeze-title">ĐÓNG BĂNG</span>
+                <b id="gsFreezeTimer">3.0s</b>
+              </div>
+            </div>
             <div class="gs-fx-layer" id="gsFxLayer" aria-hidden="true"></div>
           </div>
           <div class="gs-hand-tray" id="gsHandTray" hidden></div>
@@ -291,6 +309,10 @@
             <svg viewBox="0 0 28 28" width="22" height="22" aria-hidden="true"><path d="M16 2 4 16h8l-2 10 14-14h-8l2-10z" fill="#fde047" stroke="#b45309" stroke-width="1.5" stroke-linejoin="round"/></svg>
             <div class="gs-energy-fill-track"><i id="gsEnergyFill"></i></div>
             <b id="gsEnergyVal">0</b>
+          </div>
+          <div class="gs-skill-col-heads" id="gsSkillColHeads">
+            <span class="is-support">Cá nhân</span>
+            <span class="is-attack">Đối thủ</span>
           </div>
           <div class="gs-skill-grid" id="gsSkillGrid"></div>
           <button type="button" class="gs-3d-btn is-red is-sm gs-leave-btn" id="gsForfeitBtn">Rời trận</button>
@@ -327,6 +349,21 @@
   <!-- Dragging ghost piece layer -->
   <div class="gs-drag-ghost" id="gsDragGhost" hidden></div>
 
+  <!-- Ready / Fight Intro Overlay -->
+  <div class="gs-ready-overlay" id="gsReadyOverlay" hidden aria-live="assertive">
+    <div class="gs-ready-ribbon">
+      <span class="gs-ready-word" id="gsReadyWord">SẴN SÀNG</span>
+    </div>
+  </div>
+
+  <!-- Game Over / Finish Overlay (plays before Result Cinema) -->
+  <div class="gs-finish-overlay" id="gsFinishOverlay" hidden aria-live="assertive">
+    <div class="gs-finish-ribbon">
+      <span class="gs-finish-word" id="gsFinishWord">KẾT THÚC TRÒ CHƠI</span>
+      <small class="gs-finish-sub" id="gsFinishSub">Đang tổng kết điểm số</small>
+    </div>
+  </div>
+
   <!-- Full-Screen Victory / Defeat Cinema (Reference #7) -->
   <dialog class="gs-cinema-modal" id="gsResultModal">
     <div class="gs-cinema-stage" id="gsResultCard">
@@ -355,10 +392,10 @@
 
   <!-- Guide Popup -->
   <dialog class="gs-guide-modal" id="gsGuideModal">
-    <form method="dialog" class="gs-arcade-popup is-guide">
+    <div class="gs-arcade-popup is-guide">
       <div class="gs-ribbon-header is-guide">
         <h2>HƯỚNG DẪN</h2>
-        <button type="submit" class="gs-popup-close" aria-label="Đóng">×</button>
+        <button type="button" class="gs-popup-close" id="gsGuideCloseX" aria-label="Đóng">×</button>
       </div>
       <div class="gs-guide-body">
         <section>
@@ -380,7 +417,10 @@
           <p>Ghép số hoặc xóa hàng liên tiếp để làm đầy thanh Fever. Khi đầy sẽ nhân đôi toàn bộ điểm trong 8 giây.</p>
         </section>
       </div>
-    </form>
+      <div class="gs-guide-footer">
+        <button type="button" class="gs-3d-btn is-blue is-sm gs-guide-done-btn" id="gsGuideCloseBtn">Đã hiểu</button>
+      </div>
+    </div>
   </dialog>
 
   <!-- Opponent Full-Board Inspector & Tactical Strike Modal -->

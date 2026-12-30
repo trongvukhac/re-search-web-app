@@ -1,6 +1,22 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
+  ["5.5.2", [
+    "Nội dung chính trong phiên bản 5.5.2",
+    "",
+    "Tiêu điểm chính",
+    "- Bổ sung cấp độ Máy siêu khó trong chế độ Chơi với máy cho cả Xếp gạch và 2048 với thuật toán tính nước đi tối ưu, tốc độ cao và chủ động dùng kỹ năng phòng thủ lẫn phá bàn.",
+    "- Nâng cấp hệ thống âm thanh đấu trường trò chơi: nhạc nền sảnh và nhạc nền trong trận chuyển mượt theo diễn biến cao trào cuối trận, bổ sung hiệu ứng đồng hồ tăng tốc 15 giây cuối và bộ âm thanh kỹ năng riêng biệt có tự động giảm nền nhạc khi kích hoạt vật phẩm.",
+    "- Thay thế kỹ năng Sương mù bằng Đóng băng toàn bộ bàn đối thủ trong 3 giây (75 năng lượng) và đổi tên kỹ năng khóa 2 ô thành Khóa ô (45 năng lượng).",
+    "- Bổ sung màn hình Ghép đấu thành công có đếm ngược, mẹo chiến thuật xoay mỗi 10 giây khi tìm trận, màn hình Sẵn sàng và Bắt đầu đầu trận, cùng màn hình Kết thúc trò chơi chờ dứt nhạc trước khi mở bảng kết quả.",
+    "",
+    "Cải thiện trải nghiệm",
+    "- Sửa lỗi modal Hướng dẫn trong đấu trường trò chơi bị kẹt không đóng được bằng thanh tiêu đề ghim cố định, nút Đã hiểu và bấm nền ngoài để đóng.",
+    "- Tối giản thanh vật phẩm trên điện thoại thành một hàng 6 biểu tượng gọn gàng, không cần cuộn trang để bấm kỹ năng.",
+    "- Trên máy tính ở chế độ đối kháng (PvP, PvE và Chơi với bạn), tách rõ kỹ năng Cá nhân ở cột trái và kỹ năng Đối thủ ở cột phải.",
+    "",
+    "RE:SEARCH không ngừng cải tiến nhằm mang đến trải nghiệm học tập thuận tiện, trực quan và kết nối hơn cho sinh viên. Mỗi bản cập nhật đều hướng đến việc hoàn thiện nền tảng, bổ sung tính năng mới và nâng cao trải nghiệm sử dụng trong quá trình học tập, nghiên cứu."
+  ].join("\n")],
   ["5.5.1", [
     "Nội dung chính trong phiên bản 5.5.1",
     "",
