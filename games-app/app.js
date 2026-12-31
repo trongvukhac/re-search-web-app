@@ -29,12 +29,15 @@
     boardSize: 8,
     difficulty: "medium",
     soundOn: localStorage.getItem("rs_games_sound") !== "0",
+    vfxOn: localStorage.getItem("rs_games_vfx") !== "0",
     bgmMode: "none",
     readyLocked: false,
     readyTimers: [],
     finishShowing: false,
     finishTimers: [],
     finishCleanup: null,
+    rescueDeadline: 0,
+    lastFxTickAt: 0,
     ws: null,
     matchId: null,
     matchTimerInterval: 0,
@@ -60,6 +63,10 @@
     opponentFog: false,
     opponentStealth: false,
     opponentFever: false,
+    lastOppBoardSig: "",
+    lastOppMiniSig: "",
+    lastOppModalSig: "",
+    lastBotStatusSig: "",
     selectedSlot: -1,
     armedHammer: false,
     armedAttack: null,
@@ -79,10 +86,130 @@
     toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
   }
 
+  function syncVfxUi() {
+    document.body.classList.toggle("gs-vfx-off", !appState.vfxOn);
+    $("#gsVfxBtn")?.classList.toggle("is-muted", !appState.vfxOn);
+  }
+
+  // ==================== VFX ENGINE ====================
+  function getCellCenterPct(idx, n) {
+    const r = Math.floor(idx / n);
+    const c = idx % n;
+    return {
+      x: ((c + 0.5) / n) * 100,
+      y: ((r + 0.5) / n) * 100,
+    };
+  }
+
+  function addFxNode(layer, el, ttlMs = 900) {
+    if (!layer || !appState.vfxOn) return;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), ttlMs);
+  }
+
+  function spawnFxFloat(layerId, text, color = "#fef08a", opts = {}) {
+    if (!appState.vfxOn) return;
+    const layer = $(layerId);
+    if (!layer) return;
+    const el = document.createElement("div");
+    el.className = `gs-fx-float${opts.big ? " is-big" : ""}`;
+    el.textContent = text;
+    el.style.setProperty("--fx-c", color);
+    if (typeof opts.x === "number") el.style.left = `${opts.x}%`;
+    if (typeof opts.y === "number") el.style.top = `${opts.y}%`;
+    addFxNode(layer, el, 900);
+  }
+
+  function spawnFxRing(layerId, color = "#fde047", x = 50, y = 50) {
+    if (!appState.vfxOn) return;
+    const layer = $(layerId);
+    if (!layer) return;
+    const el = document.createElement("div");
+    el.className = "gs-fx-ring";
+    el.style.setProperty("--fx-c", color);
+    el.style.left = `${x}%`;
+    el.style.top = `${y}%`;
+    addFxNode(layer, el, 520);
+  }
+
+  function spawnFxSparks(layerId, color = "#fde047", count = 10, ox = 50, oy = 50) {
+    if (!appState.vfxOn) return;
+    const layer = $(layerId);
+    if (!layer) return;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const dist = 34 + Math.random() * 58;
+      const el = document.createElement("i");
+      el.className = "gs-fx-spark";
+      el.style.setProperty("--fx-c", color);
+      el.style.setProperty("--ox", `${ox}%`);
+      el.style.setProperty("--oy", `${oy}%`);
+      el.style.setProperty("--dx", `${Math.round(Math.cos(ang) * dist)}px`);
+      el.style.setProperty("--dy", `${Math.round(Math.sin(ang) * dist)}px`);
+      addFxNode(layer, el, 560);
+    }
+  }
+
+  function spawnLineSweeps(layerId, rows, cols, n) {
+    if (!appState.vfxOn) return;
+    const layer = $(layerId);
+    if (!layer) return;
+    for (const r of rows || []) {
+      const el = document.createElement("div");
+      el.className = "gs-fx-sweep";
+      el.style.left = "0";
+      el.style.right = "0";
+      el.style.top = `${(r / n) * 100}%`;
+      el.style.height = `${100 / n}%`;
+      addFxNode(layer, el, 380);
+    }
+    for (const c of cols || []) {
+      const el = document.createElement("div");
+      el.className = "gs-fx-sweep is-col";
+      el.style.top = "0";
+      el.style.bottom = "0";
+      el.style.left = `${(c / n) * 100}%`;
+      el.style.width = `${100 / n}%`;
+      addFxNode(layer, el, 380);
+    }
+  }
+
+  function shakeCabinet(sel, heavy = false) {
+    if (!appState.vfxOn) return;
+    const el = $(sel);
+    if (!el) return;
+    const cls = heavy ? "is-shake-heavy" : "is-shake-light";
+    el.classList.remove("is-shake-light", "is-shake-heavy");
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
+  function spawnShieldBlockVfx(layerId, cabinetSel, perfectParry = false) {
+    if (!appState.vfxOn) return;
+    const layer = $(layerId);
+    if (!layer) return;
+    const dome = document.createElement("div");
+    dome.className = `gs-fx-shield-block${perfectParry ? " is-parry" : ""}`;
+    dome.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 10 14v16c0 14 9 23 22 28 13-5 22-14 22-28V14L32 6z" fill="${perfectParry ? "rgba(253,224,71,0.34)" : "rgba(52,211,153,0.34)"}" stroke="${perfectParry ? "#fef08a" : "#6ee7b7"}" stroke-width="3.5" stroke-linejoin="round"/><path d="M22 31l7 7 14-16" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    addFxNode(layer, dome, 620);
+    spawnFxRing(layerId, perfectParry ? "#fde047" : "#34d399");
+    setTimeout(() => spawnFxRing(layerId, "#6ee7b7"), 90);
+    spawnFxSparks(layerId, perfectParry ? "#fef08a" : "#6ee7b7", perfectParry ? 22 : 16);
+    if (cabinetSel) shakeCabinet(cabinetSel, false);
+    spawnFxFloat(
+      layerId,
+      perfectParry ? "PHẢN CHẶN +20⚡" : "KHIÊN CHẮN!",
+      perfectParry ? "#fef08a" : "#6ee7b7",
+      { big: true }
+    );
+  }
+
   function getAudioCtx() {
     if (!appState.soundOn) return null;
     try {
-      return getAudioCtx._ctx || (getAudioCtx._ctx = new (window.AudioContext || window.webkitAudioContext)());
+      const ctx = getAudioCtx._ctx || (getAudioCtx._ctx = new (window.AudioContext || window.webkitAudioContext)());
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      return ctx;
     } catch { return null; }
   }
 
@@ -112,6 +239,7 @@
   };
   const bgmPool = {};
   const bgmFades = {};
+  const bgmOpIds = {};
   let bgmNeedsUnlock = false;
   let bgmDuckRatio = 1;
   let bgmDuckTimer = 0;
@@ -125,7 +253,7 @@
     shieldBlock: { src: "./assets/audio/sfx-shield-block.m4a", vol: 0.85, duckMs: 1200 },
     hazard: { src: "./assets/audio/sfx-hazard.m4a", vol: 0.86, duckMs: 900 },
   };
-  const sfxCache = {};
+  const sfxPool = {};
 
   function getEffectiveBgmVol(key) {
     return (BGM_TRACKS[key]?.vol || 0) * bgmDuckRatio;
@@ -236,6 +364,7 @@
       resetBgmDuck();
     }
     for (const k of Object.keys(BGM_TRACKS)) {
+      bgmOpIds[k] = (bgmOpIds[k] || 0) + 1;
       if (k !== key || !appState.soundOn) {
         if (bgmPool[k]) fadeBgmTo(k, 0, fadeMs, true);
       }
@@ -243,17 +372,23 @@
     if (!appState.soundOn || key === "none") return;
     const el = getBgmEl(key);
     if (!el) return;
+    if (bgmFades[key]) {
+      clearInterval(bgmFades[key]);
+      bgmFades[key] = 0;
+    }
+    const opId = bgmOpIds[key];
     const p = el.play();
     if (p && typeof p.then === "function") {
       p.then(() => {
         bgmNeedsUnlock = false;
-        if (appState.bgmMode === key && appState.soundOn) {
+        if (bgmOpIds[key] !== opId) return;
+        if (appState.bgmMode === key && appState.soundOn && !document.hidden) {
           fadeBgmTo(key, getEffectiveBgmVol(key), fadeMs, false);
         } else {
           fadeBgmTo(key, 0, 200, true);
         }
       }).catch(() => {
-        bgmNeedsUnlock = true;
+        if (bgmOpIds[key] === opId) bgmNeedsUnlock = true;
       });
     } else {
       fadeBgmTo(key, getEffectiveBgmVol(key), fadeMs, false);
@@ -317,8 +452,16 @@
     }
     if (def.duckMs) duckBgm(def.duckMs, 0.32);
     try {
-      const base = sfxCache[key] || (sfxCache[key] = new Audio(def.src));
-      const clip = base.paused ? base : base.cloneNode();
+      let slots = sfxPool[key];
+      if (!slots) {
+        const a0 = new Audio(def.src);
+        a0.preload = "auto";
+        const a1 = new Audio(def.src);
+        a1.preload = "auto";
+        slots = [a0, a1];
+        sfxPool[key] = slots;
+      }
+      const clip = slots.find((a) => a.paused || a.ended) || slots[0];
       clip.currentTime = 0;
       clip.volume = def.vol;
       const pr = clip.play();
@@ -423,6 +566,7 @@
 
   function setView(id) {
     $$(".gs-view").forEach((v) => v.classList.toggle("is-active", v.id === id));
+    if (id !== "viewArena") stopClockTicking();
     if (id === "viewLobby" || id === "viewSetup") {
       setBgm("lobby", 500);
     } else if (id === "viewMatch" && !$("#viewMatch")?.classList.contains("is-matched")) {
@@ -1031,6 +1175,7 @@
     if (msg.type === "attack_blocked") {
       showStatusBanner(msg.perfectParry ? "Đối thủ phản chặn hoàn hảo" : "Khiên đối thủ đã chặn đòn phá", true);
       flashOpponentBoard();
+      spawnShieldBlockVfx("#gsOppFxLayer", "#gsOppBoardFrame", Boolean(msg.perfectParry));
       playSfx(msg.perfectParry ? "parry" : "shieldBlock");
       return;
     }
@@ -1191,8 +1336,90 @@
     statusTimer = setTimeout(() => { el.hidden = true; }, 2400);
   }
 
+  function clearRescueOverlay() {
+    appState.rescueDeadline = 0;
+    const rov = $("#gsRescueOverlay");
+    if (rov) rov.hidden = true;
+  }
+
+  function hasAffordableRescueSkill(g, now) {
+    if (!g) return false;
+    const canHammer = g.energy >= E.SKILL_DEFS.hammer.cost && now >= (appState.cooldowns.hammer || 0);
+    if (canHammer) return true;
+    if (g.gameKey === "blocks") {
+      return g.energy >= E.SKILL_DEFS.reroll.cost && now >= (appState.cooldowns.reroll || 0);
+    }
+    return g.history.length > 0 && g.energy >= E.SKILL_DEFS.undo.cost && now >= (appState.cooldowns.undo || 0);
+  }
+
+  function canAffordRescueSoon(g, now) {
+    if (!g) return false;
+    if (hasAffordableRescueSkill(g, now)) return true;
+    const maxSoon = g.energy + 4.5; // reachable within 3s at 1.5 energy/sec
+    if (maxSoon >= E.SKILL_DEFS.hammer.cost && now + 3000 >= (appState.cooldowns.hammer || 0)) return true;
+    if (g.gameKey === "blocks" && maxSoon >= E.SKILL_DEFS.reroll.cost && now + 3000 >= (appState.cooldowns.reroll || 0)) return true;
+    if (g.gameKey === "merge" && g.history.length > 0 && maxSoon >= E.SKILL_DEFS.undo.cost && now + 3000 >= (appState.cooldowns.undo || 0)) return true;
+    return false;
+  }
+
+  function syncDeadEndState(now) {
+    const g = appState.game;
+    const rov = $("#gsRescueOverlay");
+    if (!g || g.over || appState.matchOverSent || appState.finishShowing) {
+      clearRescueOverlay();
+      return;
+    }
+    if (!g.noMoves) {
+      clearRescueOverlay();
+      return;
+    }
+    const titleEl = $("#gsRescueTitle");
+    const subEl = $("#gsRescueSub");
+    const rescueHint = g.gameKey === "blocks"
+      ? (g.energy >= 30 ? "Dùng Đổi gạch hoặc Búa phá" : `Hồi năng lượng để đổi gạch (${g.energy}/30)`)
+      : (g.history.length > 0 && g.energy >= 30
+        ? "Dùng Quay lại hoặc Búa phá"
+        : g.energy >= 50
+          ? "Dùng Búa phá để mở đường"
+          : `Đang hồi năng lượng (${g.energy}/${g.history.length > 0 ? 30 : 50})`);
+
+    if (appState.mode === "timed") {
+      // Never lock the player out in timed mode — let them rescue with items / passive energy regen
+      if (rov) {
+        rov.hidden = false;
+        if (titleEl) titleEl.textContent = "Hết nước đi";
+        if (subEl) subEl.textContent = rescueHint;
+      }
+      return;
+    }
+
+    // Survival mode: short rescue window if a rescue skill is ready or nearly ready
+    if (!appState.rescueDeadline) {
+      if (canAffordRescueSoon(g, now)) {
+        appState.rescueDeadline = now + 5000;
+      } else {
+        g.over = true;
+        handleLocalOver();
+        return;
+      }
+    }
+    const remMs = appState.rescueDeadline - now;
+    if (remMs <= 0) {
+      clearRescueOverlay();
+      g.over = true;
+      handleLocalOver();
+      return;
+    }
+    if (rov) {
+      rov.hidden = false;
+      if (titleEl) titleEl.textContent = `Cứu bàn (${(remMs / 1000).toFixed(1)}s)`;
+      if (subEl) subEl.textContent = rescueHint;
+    }
+  }
+
   function beginArenaMatch(seed) {
     clearMatchIntervals();
+    clearRescueOverlay();
     appState.game = E.createGame(appState.gameKey, appState.boardSize, seed || Math.floor(Math.random() * 1e9));
     appState.botGame = appState.opponentType === "bot" ? E.createGame(appState.gameKey, appState.boardSize, (seed || 12345) + 77) : null;
     appState.selectedSlot = appState.gameKey === "blocks" ? 0 : -1;
@@ -1207,7 +1434,19 @@
     appState.opponentFog = false;
     appState.opponentStealth = false;
     appState.opponentFever = false;
+    appState.lastOppBoardSig = "";
+    appState.lastOppMiniSig = "";
+    appState.lastOppModalSig = "";
+    appState.lastBotStatusSig = "";
     appState.matchStartedAt = Date.now();
+    appState.lastFxTickAt = Date.now();
+
+    // Always start battle music cleanly from the beginning of each match
+    for (const k of ["battleMain", "battleClimax"]) {
+      if (bgmPool[k]) {
+        try { bgmPool[k].pause(); bgmPool[k].currentTime = 0; } catch {}
+      }
+    }
     if (appState.opponentType === "bot" && !appState.isVirtualPvp) {
       appState.opponentProfile = {
         displayName: { easy: "Máy dễ", medium: "Máy vừa", hard: "Máy khó", insane: "Máy siêu khó" }[appState.difficulty] || "Máy",
@@ -1235,6 +1474,9 @@
 
     appState.timeLeftSec = appState.mode === "timed" ? appState.durationSec : 0;
     renderTimerHud();
+    initOpponentBoards();
+    buildSkillDock();
+    buildOpponentModalAttacks();
     renderBoard();
     renderHand();
     renderSkillDock();
@@ -1243,20 +1485,47 @@
     setBgm("none", 260);
 
     const startArenaLoops = () => {
-      appState.matchStartedAt = Date.now();
+      const startNow = Date.now();
+      appState.matchStartedAt = startNow;
+      appState.lastFxTickAt = startNow;
       appState.fxInterval = setInterval(() => {
-        if (!appState.game) return;
-        const freezeRemMs = Math.max(0, (appState.game.fogUntil || 0) - Date.now());
+        const g = appState.game;
+        if (!g) return;
+        const now = Date.now();
+        const dtSec = Math.max(0, Math.min(0.5, (now - (appState.lastFxTickAt || now)) / 1000));
+        appState.lastFxTickAt = now;
+
+        // Passive energy regen (1.5/s) so players can escape dead ends
+        if (!appState.matchOverSent && !appState.finishShowing) {
+          if (E.tickPassiveEnergy(g, dtSec)) {
+            $("#gsEnergyFill").style.width = `${g.energy}%`;
+            $("#gsEnergyVal").textContent = String(g.energy);
+          }
+          if (appState.botGame && !appState.botGame.over) {
+            E.tickPassiveEnergy(appState.botGame, dtSec);
+          }
+        }
+
+        const freezeRemMs = Math.max(0, (g.fogUntil || 0) - now);
         $("#gsFogOverlay").hidden = freezeRemMs <= 0;
         if (freezeRemMs > 0) {
           const ft = $("#gsFreezeTimer");
           if (ft) ft.textContent = `${(freezeRemMs / 1000).toFixed(1)}s`;
         }
-        const feverOn = Date.now() < appState.game.feverUntil;
-        const feverPct = feverOn ? Math.max(0, Math.round(((appState.game.feverUntil - Date.now()) / 8000) * 100)) : appState.game.fever;
+        const feverOn = now < g.feverUntil;
+        const feverPct = feverOn ? Math.max(0, Math.round(((g.feverUntil - now) / 8000) * 100)) : g.fever;
         $("#gsFeverFill").style.width = `${feverPct}%`;
         $("#gsFeverTrack").classList.toggle("is-on", feverOn);
         $("#gsFeverLabel").textContent = feverOn ? "FEVER ×2!" : "Fever x2";
+
+        const shieldOn = now < g.shieldUntil;
+        const cab = $("#gsBoardFrame");
+        if (cab) {
+          cab.classList.toggle("is-shield-active", shieldOn);
+          cab.classList.toggle("is-fever-active", feverOn);
+        }
+
+        syncDeadEndState(now);
         syncArenaBgmIntensity();
         // Guard Survival mode so climax outro chord never plays mid-match
         if (
@@ -1270,7 +1539,12 @@
           bgmPool.battleClimax.currentTime = 0;
         }
         if (appState.opponentType === "bot" && appState.botGame) {
-          syncBotTelemetry();
+          const bg = appState.botGame;
+          const bSig = `${now < (bg.shieldUntil || 0) ? 1 : 0}${now < (bg.fogUntil || 0) ? 1 : 0}${now < (bg.stealthUntil || 0) ? 1 : 0}${now < (bg.feverUntil || 0) ? 1 : 0}`;
+          if (bSig !== appState.lastBotStatusSig) {
+            appState.lastBotStatusSig = bSig;
+            syncBotTelemetry();
+          }
         }
         renderSkillDock();
         renderOpponentModalAttacks();
@@ -1298,18 +1572,14 @@
         const diff = appState.difficulty;
         const isInsane = diff === "insane";
         const stepMs = diff === "easy" ? 2400 : isInsane ? 580 : diff === "hard" ? 1050 : 1600;
-        const attackChance = diff === "easy" ? 0.04 : isInsane ? 0.24 : diff === "hard" ? 0.14 : 0.08;
-        const minAttackGapMs = isInsane ? 5500 : diff === "hard" ? 7000 : 8000;
+        const attackChance = diff === "easy" ? 0.035 : isInsane ? 0.22 : diff === "hard" ? 0.12 : 0.07;
+        const minAttackGapMs = diff === "easy" ? 14000 : isInsane ? 7500 : diff === "hard" ? 9000 : 11000;
         let lastBotAttackAt = Date.now();
         syncBotTelemetry();
         appState.botInterval = setInterval(() => {
           if (!appState.botGame || appState.matchOverSent || appState.finishShowing) return;
           const now = Date.now();
-          // Bot is truly frozen while full-board freeze is active
-          if (now < (appState.botGame.fogUntil || 0)) {
-            syncBotTelemetry();
-            return;
-          }
+          if (now < (appState.botGame.fogUntil || 0)) return;
           const r = E.stepBot(appState.botGame, diff);
           syncBotTelemetry();
           if (r.action === "over") {
@@ -1318,14 +1588,14 @@
           }
           // Smart bot defensive shield when player has high energy
           const shieldTriggerEnergy = isInsane ? 45 : 50;
-          const shieldChance = isInsane ? 0.26 : diff === "hard" ? 0.16 : 0.09;
+          const shieldChance = isInsane ? 0.24 : diff === "hard" ? 0.14 : 0.08;
           if (
             (diff === "medium" || diff === "hard" || isInsane) &&
             appState.game?.energy >= shieldTriggerEnergy &&
             now >= appState.botGame.shieldUntil &&
             Math.random() < shieldChance
           ) {
-            appState.botGame.shieldUntil = now + 8000;
+            appState.botGame.shieldUntil = now + 5000;
             appState.botGame.shieldActivatedAt = now;
             syncBotTelemetry();
           }
@@ -1367,6 +1637,7 @@
     appState.opponentFog = now < (bg.fogUntil || 0);
     appState.opponentStealth = now < (bg.stealthUntil || 0);
     appState.opponentFever = now < (bg.feverUntil || 0);
+    appState.lastBotStatusSig = `${appState.opponentShield ? 1 : 0}${appState.opponentFog ? 1 : 0}${appState.opponentStealth ? 1 : 0}${appState.opponentFever ? 1 : 0}`;
     renderOpponentViews();
   }
 
@@ -1377,28 +1648,56 @@
     $("#gsMatchTimer").textContent = `${m}:${s}`;
   }
 
-  function renderBoard() {
+  function renderBoard(popCells = null) {
     const g = appState.game;
     const board = $("#gsBoard");
-    board.style.gridTemplateColumns = `repeat(${g.n}, minmax(0, 1fr))`;
-    board.style.gridTemplateRows = `repeat(${g.n}, minmax(0, 1fr))`;
-    board.innerHTML = g.cells
-      .map((val, idx) => {
-        const frozenCls = g.frozen[idx] ? "is-frozen" : "";
-        const hammerCls = appState.armedHammer ? "is-hammer-target" : "";
-        if (g.gameKey === "merge") {
-          return `<div class="gs-cell ${frozenCls} ${hammerCls}" data-idx="${idx}" data-v="${val || ""}" style="--ci:${idx % 36}">${val > 0 ? val : ""}</div>`;
+    if (!g || !board) return;
+    const total = g.n * g.n;
+    if (board.children.length !== total || board.dataset.gameKey !== g.gameKey) {
+      board.dataset.gameKey = g.gameKey;
+      board.style.gridTemplateColumns = `repeat(${g.n}, minmax(0, 1fr))`;
+      board.style.gridTemplateRows = `repeat(${g.n}, minmax(0, 1fr))`;
+      board.innerHTML = Array.from({ length: total }, (_, idx) => `<div class="gs-cell" data-idx="${idx}" style="--ci:${idx % 36}"></div>`).join("");
+    }
+    if (!board.dataset.clickBound) {
+      board.dataset.clickBound = "1";
+      board.addEventListener("click", (ev) => {
+        const cell = ev.target.closest?.(".gs-cell[data-idx]");
+        if (cell) onBoardCellClick(Number(cell.dataset.idx));
+      });
+    }
+    const popSet = Array.isArray(popCells) && popCells.length ? new Set(popCells) : null;
+    const cells = board.children;
+    for (let idx = 0; idx < total; idx++) {
+      const el = cells[idx];
+      const val = g.cells[idx] || 0;
+      const isFrozen = Boolean(g.frozen[idx]);
+      const isStone = g.gameKey === "blocks" && val === 9;
+      el.classList.toggle("is-frozen", isFrozen);
+      el.classList.toggle("is-hammer-target", appState.armedHammer);
+      el.classList.toggle("is-stone", isStone);
+      if (g.gameKey === "merge") {
+        const nextV = val > 0 ? String(val) : "";
+        if (el.dataset.v !== nextV) {
+          el.dataset.v = nextV;
+          el.textContent = nextV;
         }
-        const stoneCls = val === 9 ? "is-stone" : "";
-        return `<div class="gs-cell ${frozenCls} ${hammerCls} ${stoneCls}" data-idx="${idx}" data-c="${val > 0 && val < 9 ? val : ""}" style="--ci:${idx % 36}"></div>`;
-      })
-      .join("");
+        el.removeAttribute("data-c");
+      } else {
+        const nextC = val > 0 && val < 9 ? String(val) : "";
+        if (el.dataset.c !== nextC) el.dataset.c = nextC;
+        if (el.textContent) el.textContent = "";
+        el.removeAttribute("data-v");
+      }
+      if (popSet?.has(idx) && appState.vfxOn) {
+        el.classList.remove("is-cell-pop");
+        void el.offsetWidth;
+        el.classList.add("is-cell-pop");
+      }
+    }
     $("#gsMyScore").textContent = g.score.toLocaleString("vi-VN");
     $("#gsEnergyFill").style.width = `${g.energy}%`;
     $("#gsEnergyVal").textContent = String(g.energy);
-    board.querySelectorAll(".gs-cell").forEach((cell) => {
-      cell.onclick = () => onBoardCellClick(Number(cell.dataset.idx));
-    });
   }
 
   function clearBlockPreview() {
@@ -1628,53 +1927,128 @@
     return out.join("");
   }
 
-  function renderOpponentBoardInto(boardEl, stealthEl) {
+  function initOpponentBoards() {
+    const n = appState.boardSize;
+    const total = n * n;
+    const mini = $("#gsOppMiniBoard");
+    if (mini) {
+      mini.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+      mini.innerHTML = Array.from({ length: total }, () => `<i></i>`).join("");
+    }
+    for (const id of ["#gsOppFullBoard", "#gsOppModalBoard"]) {
+      const boardEl = $(id);
+      if (!boardEl) continue;
+      boardEl.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+      boardEl.style.gridTemplateRows = `repeat(${n}, minmax(0, 1fr))`;
+      boardEl.innerHTML = Array.from({ length: total }, (_, idx) => `<div class="gs-cell" data-opp-idx="${idx}"></div>`).join("");
+      if (!boardEl.dataset.clickBound) {
+        boardEl.dataset.clickBound = "1";
+        boardEl.addEventListener("click", (ev) => {
+          const cell = ev.target.closest?.(".gs-cell[data-opp-idx]");
+          if (!cell || !appState.armedAttack || appState.opponentStealth) return;
+          fireAttackSkill(appState.armedAttack, Number(cell.dataset.oppIdx));
+        });
+      }
+    }
+    appState.lastOppBoardSig = "";
+    appState.lastOppMiniSig = "";
+    appState.lastOppModalSig = "";
+  }
+
+  function buildOpponentModalAttacks() {
+    const box = $("#gsOppModalAttacks");
+    if (!box) return;
+    const list = Object.values(E.SKILL_DEFS).filter((sk) => sk.kind === "attack" && sk.games.includes(appState.gameKey));
+    box.innerHTML = list
+      .map((sk) => `<button type="button" class="gs-skill-btn is-attack" data-modal-skill="${sk.id}" title="${sk.desc}">
+          <span class="gs-skill-cost">${sk.cost}</span>
+          ${sk.icon}
+          <span>${sk.name}</span>
+        </button>`)
+      .join("");
+    if (!box.dataset.clickBound) {
+      box.dataset.clickBound = "1";
+      box.addEventListener("click", (ev) => {
+        const btn = ev.target.closest?.("button[data-modal-skill]");
+        if (!btn || btn.disabled) return;
+        triggerSkill(btn.dataset.modalSkill, true);
+      });
+    }
+  }
+
+  function patchOpponentBoardInto(boardEl, stealthEl, sigKey) {
     if (!boardEl) return;
     if (stealthEl) stealthEl.hidden = !appState.opponentStealth;
     const n = appState.boardSize;
-    boardEl.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
-    boardEl.style.gridTemplateRows = `repeat(${n}, minmax(0, 1fr))`;
+    const total = n * n;
+    if (boardEl.children.length !== total) initOpponentBoards();
     const isTargeting = Boolean(appState.armedAttack) && !appState.opponentStealth;
     boardEl.classList.toggle("is-targeting", isTargeting);
-    const frozenSet = new Set(appState.opponentFrozen || []);
+
     const cells = appState.opponentCells || [];
-    boardEl.innerHTML = Array.from({ length: n * n }, (_, idx) => {
+    const frozen = appState.opponentFrozen || [];
+    const sig = `${appState.gameKey}|${appState.opponentStealth ? 1 : 0}|${cells.join(",")}|${frozen.join(",")}`;
+    if (appState[sigKey] === sig) return;
+    const hadPrior = Boolean(appState[sigKey]);
+    appState[sigKey] = sig;
+
+    const frozenSet = new Set(frozen);
+    const nodes = boardEl.children;
+    for (let idx = 0; idx < total; idx++) {
+      const el = nodes[idx];
       const val = Number(cells[idx] || 0);
-      const frozenCls = frozenSet.has(idx) ? "is-frozen" : "";
-      if (appState.gameKey === "merge") {
-        return `<div class="gs-cell ${frozenCls}" data-opp-idx="${idx}" data-v="${val || ""}">${val > 0 ? val : ""}</div>`;
+      const isFrozen = frozenSet.has(idx);
+      const isStone = appState.gameKey === "blocks" && val === 9;
+      let changed = false;
+      if (el.classList.contains("is-frozen") !== isFrozen) {
+        el.classList.toggle("is-frozen", isFrozen);
+        changed = true;
       }
-      const stoneCls = val === 9 ? "is-stone" : "";
-      return `<div class="gs-cell ${frozenCls} ${stoneCls}" data-opp-idx="${idx}" data-c="${val > 0 && val < 9 ? val : ""}"></div>`;
-    }).join("");
-    boardEl.querySelectorAll(".gs-cell").forEach((cell) => {
-      cell.onclick = () => {
-        if (!appState.armedAttack || appState.opponentStealth) return;
-        fireAttackSkill(appState.armedAttack, Number(cell.dataset.oppIdx));
-      };
-    });
+      if (el.classList.contains("is-stone") !== isStone) {
+        el.classList.toggle("is-stone", isStone);
+        changed = true;
+      }
+      if (appState.gameKey === "merge") {
+        const nextV = val > 0 ? String(val) : "";
+        if (el.dataset.v !== nextV) {
+          el.dataset.v = nextV;
+          el.textContent = nextV;
+          changed = true;
+        }
+        el.removeAttribute("data-c");
+      } else {
+        const nextC = val > 0 && val < 9 ? String(val) : "";
+        if (el.dataset.c !== nextC) {
+          el.dataset.c = nextC;
+          changed = true;
+        }
+        if (el.textContent) el.textContent = "";
+        el.removeAttribute("data-v");
+      }
+      if (hadPrior && changed && appState.vfxOn) {
+        el.classList.remove("is-cell-pop");
+        void el.offsetWidth;
+        el.classList.add("is-cell-pop");
+      }
+    }
   }
 
   function renderOpponentModalAttacks() {
     const box = $("#gsOppModalAttacks");
     const g = appState.game;
     if (!box || !g) return;
+    if (!box.children.length) buildOpponentModalAttacks();
     const now = Date.now();
-    const list = Object.values(E.SKILL_DEFS).filter((sk) => sk.kind === "attack" && sk.games.includes(appState.gameKey));
-    box.innerHTML = list
-      .map((sk) => {
-        const cdLeft = Math.max(0, Math.ceil(((appState.cooldowns[sk.id] || 0) - now) / 1000));
-        const disabled = g.energy < sk.cost || cdLeft > 0 || g.over;
-        const armedCls = appState.armedAttack === sk.id ? "is-armed" : "";
-        return `<button type="button" class="gs-skill-btn is-attack ${armedCls}" data-modal-skill="${sk.id}" ${disabled ? "disabled" : ""} title="${sk.desc}">
-          <span class="gs-skill-cost">${cdLeft > 0 ? `${cdLeft}s` : sk.cost}</span>
-          ${sk.icon}
-          <span>${sk.name}</span>
-        </button>`;
-      })
-      .join("");
     box.querySelectorAll("button[data-modal-skill]").forEach((btn) => {
-      btn.onclick = () => triggerSkill(btn.dataset.modalSkill, true);
+      const sk = E.SKILL_DEFS[btn.dataset.modalSkill];
+      if (!sk) return;
+      const cdLeft = Math.max(0, Math.ceil(((appState.cooldowns[sk.id] || 0) - now) / 1000));
+      const disabled = g.energy < sk.cost || cdLeft > 0 || g.over;
+      if (btn.disabled !== disabled) btn.disabled = disabled;
+      btn.classList.toggle("is-armed", appState.armedAttack === sk.id);
+      const costEl = btn.querySelector(".gs-skill-cost");
+      const costTxt = cdLeft > 0 ? `${cdLeft}s` : String(sk.cost);
+      if (costEl && costEl.textContent !== costTxt) costEl.textContent = costTxt;
     });
   }
 
@@ -1686,21 +2060,31 @@
 
     const mini = $("#gsOppMiniBoard");
     const n = appState.boardSize;
-    mini.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
-    const frozenSet = new Set(appState.opponentFrozen || []);
+    const total = n * n;
+    if (mini && mini.children.length !== total) initOpponentBoards();
     const cells = appState.opponentCells || [];
-    mini.innerHTML = Array.from({ length: n * n }, (_, i) => {
-      if (appState.opponentStealth) return `<i class="stone"></i>`;
-      const v = cells[i] || 0;
-      const cls = frozenSet.has(i) ? "ice" : v === 9 ? "stone" : v >= 64 ? "hot" : v > 0 ? "on" : "";
-      return `<i class="${cls}"></i>`;
-    }).join("");
+    const frozen = appState.opponentFrozen || [];
+    const miniSig = `${appState.opponentStealth ? 1 : 0}|${cells.join(",")}|${frozen.join(",")}`;
+    if (mini && appState.lastOppMiniSig !== miniSig) {
+      appState.lastOppMiniSig = miniSig;
+      const frozenSet = new Set(frozen);
+      const nodes = mini.children;
+      for (let i = 0; i < total; i++) {
+        const v = cells[i] || 0;
+        const cls = appState.opponentStealth
+          ? "stone"
+          : frozenSet.has(i) ? "ice" : v === 9 ? "stone" : v >= 64 ? "hot" : v > 0 ? "on" : "";
+        if (nodes[i].className !== cls) nodes[i].className = cls;
+      }
+    }
 
     const badgesHtml = buildOppBadgesHtml();
-    $("#gsOppFullBadges").innerHTML = badgesHtml;
-    $("#gsOppModalBadges").innerHTML = badgesHtml;
+    if ($("#gsOppFullBadges").innerHTML !== badgesHtml) $("#gsOppFullBadges").innerHTML = badgesHtml;
+    if ($("#gsOppModalBadges").innerHTML !== badgesHtml) $("#gsOppModalBadges").innerHTML = badgesHtml;
     $("#gsOppBoardFrame").classList.toggle("is-shield-aura", appState.opponentShield);
     $("#gsOppModalFrame").classList.toggle("is-shield-aura", appState.opponentShield);
+    $("#gsOppBoardFrame").classList.toggle("is-fever-active", appState.opponentFever);
+    $("#gsOppModalFrame").classList.toggle("is-fever-active", appState.opponentFever);
     $("#gsOppBoardFrame").classList.toggle("is-frozen-aura", appState.opponentFog);
     $("#gsOppModalFrame").classList.toggle("is-frozen-aura", appState.opponentFog);
 
@@ -1716,9 +2100,9 @@
     $("#gsOppModalTargetBar").hidden = !appState.armedAttack;
     $("#gsOppModalTargetText").textContent = targetLabel || "Chạm vào 1 ô trên bàn đối thủ";
 
-    renderOpponentBoardInto($("#gsOppFullBoard"), $("#gsOppStealthCover"));
+    patchOpponentBoardInto($("#gsOppFullBoard"), $("#gsOppStealthCover"), "lastOppBoardSig");
     if ($("#gsOppInspectModal").open) {
-      renderOpponentBoardInto($("#gsOppModalBoard"), $("#gsOppModalStealthCover"));
+      patchOpponentBoardInto($("#gsOppModalBoard"), $("#gsOppModalStealthCover"), "lastOppModalSig");
       renderOpponentModalAttacks();
     }
   }
@@ -1742,7 +2126,9 @@
   function openOpponentInspector() {
     if (appState.opponentType === "solo") return;
     const dlg = $("#gsOppInspectModal");
-    renderOpponentBoardInto($("#gsOppModalBoard"), $("#gsOppModalStealthCover"));
+    appState.lastOppModalSig = "";
+    patchOpponentBoardInto($("#gsOppModalBoard"), $("#gsOppModalStealthCover"), "lastOppModalSig");
+    buildOpponentModalAttacks();
     renderOpponentModalAttacks();
     if (!dlg.open) dlg.showModal();
   }
@@ -1752,7 +2138,7 @@
     const sk = E.SKILL_DEFS[skillId];
     if (!g || !sk || g.over) return;
     if (g.energy < sk.cost || Date.now() < (appState.cooldowns[skillId] || 0)) return;
-    g.energy -= sk.cost;
+    E.addEnergy(g, -sk.cost);
     appState.cooldowns[skillId] = Date.now() + sk.cooldownSec * 1000;
     appState.armedAttack = null;
 
@@ -1763,12 +2149,17 @@
       if (res.blocked) {
         const oppName = appState.opponentProfile?.displayName || "Đối thủ";
         showStatusBanner(res.perfectParry ? `${oppName} phản chặn hoàn hảo` : `${oppName} đã chặn đòn phá`, true);
+        spawnShieldBlockVfx("#gsOppFxLayer", "#gsOppBoardFrame", Boolean(res.perfectParry));
         playSfx(res.perfectParry ? "parry" : "shieldBlock");
       } else {
         showStatusBanner(
           skillId === "fog" ? "Đã đóng băng bàn đối thủ 3 giây" : `Đã tung ${sk.name} vào đối thủ`,
           false
         );
+        const fxColor = skillId === "fog" || skillId === "freeze" ? "#7dd3fc" : "#fb7185";
+        spawnFxRing("#gsOppFxLayer", fxColor);
+        spawnFxSparks("#gsOppFxLayer", fxColor, 12);
+        spawnFxFloat("#gsOppFxLayer", sk.name.toUpperCase(), fxColor, { big: true });
         playSfx(skillId);
       }
     } else {
@@ -1778,6 +2169,9 @@
         skillId === "fog" ? "Đã đóng băng bàn đối thủ 3 giây" : `Đã tung ${sk.name} vào đối thủ`,
         false
       );
+      const fxColor = skillId === "fog" || skillId === "freeze" ? "#7dd3fc" : "#fb7185";
+      spawnFxRing("#gsOppFxLayer", fxColor);
+      spawnFxSparks("#gsOppFxLayer", fxColor, 12);
       playSfx(skillId);
     }
 
@@ -1788,11 +2182,9 @@
     syncStateOut();
   }
 
-  function renderSkillDock() {
-    const g = appState.game;
-    if (!g) return;
+  function buildSkillDock() {
     const grid = $("#gsSkillGrid");
-    const now = Date.now();
+    if (!grid) return;
     const supports = [];
     const attacks = [];
     for (const sk of Object.values(E.SKILL_DEFS)) {
@@ -1808,22 +2200,46 @@
     const colHeads = $("#gsSkillColHeads");
     if (colHeads) colHeads.hidden = !isVersus;
     grid.innerHTML = list
-      .map((sk) => {
-        const cdLeft = Math.max(0, Math.ceil(((appState.cooldowns[sk.id] || 0) - now) / 1000));
-        const disabled = g.energy < sk.cost || cdLeft > 0 || g.over;
-        const armedCls =
-          (sk.id === "hammer" && appState.armedHammer) || appState.armedAttack === sk.id
-            ? "is-armed"
-            : "";
-        return `<button type="button" class="gs-skill-btn ${sk.kind === "attack" ? "is-attack" : ""} ${armedCls}" data-skill="${sk.id}" data-kind="${sk.kind}" ${disabled ? "disabled" : ""} title="${sk.desc}" aria-label="${sk.name} (${sk.cost} năng lượng)">
-          <span class="gs-skill-cost">${cdLeft > 0 ? `${cdLeft}s` : sk.cost}</span>
+      .map((sk) => `<button type="button" class="gs-skill-btn ${sk.kind === "attack" ? "is-attack" : ""}" data-skill="${sk.id}" data-kind="${sk.kind}" title="${sk.desc}" aria-label="${sk.name} (${sk.cost} năng lượng)">
+          <span class="gs-skill-cost">${sk.cost}</span>
           ${sk.icon}
           <span>${sk.name}</span>
-        </button>`;
-      })
+        </button>`)
       .join("");
+    if (!grid.dataset.clickBound) {
+      grid.dataset.clickBound = "1";
+      grid.addEventListener("click", (ev) => {
+        const btn = ev.target.closest?.("button[data-skill]");
+        if (!btn || btn.disabled) return;
+        triggerSkill(btn.dataset.skill, false);
+      });
+    }
+  }
+
+  function renderSkillDock() {
+    const g = appState.game;
+    const grid = $("#gsSkillGrid");
+    if (!g || !grid) return;
+    if (!grid.children.length) buildSkillDock();
+    const now = Date.now();
+    const needsRescue = Boolean(g.noMoves && !g.over);
     grid.querySelectorAll("button[data-skill]").forEach((btn) => {
-      btn.onclick = () => triggerSkill(btn.dataset.skill, false);
+      const sk = E.SKILL_DEFS[btn.dataset.skill];
+      if (!sk) return;
+      const cdLeft = Math.max(0, Math.ceil(((appState.cooldowns[sk.id] || 0) - now) / 1000));
+      const disabled = g.energy < sk.cost || cdLeft > 0 || g.over || (sk.id === "undo" && g.history.length === 0);
+      if (btn.disabled !== disabled) btn.disabled = disabled;
+      const armed = (sk.id === "hammer" && appState.armedHammer) || appState.armedAttack === sk.id;
+      btn.classList.toggle("is-armed", armed);
+      const isRescue =
+        needsRescue &&
+        !disabled &&
+        ((g.gameKey === "blocks" && (sk.id === "reroll" || sk.id === "hammer")) ||
+          (g.gameKey === "merge" && (sk.id === "undo" || sk.id === "hammer")));
+      btn.classList.toggle("is-rescue-glow", isRescue);
+      const costEl = btn.querySelector(".gs-skill-cost");
+      const costTxt = cdLeft > 0 ? `${cdLeft}s` : String(sk.cost);
+      if (costEl && costEl.textContent !== costTxt) costEl.textContent = costTxt;
     });
   }
 
@@ -1843,12 +2259,23 @@
     }
     if (skillId === "freeze" || skillId === "hazard") {
       appState.armedHammer = false;
+      // 1-tap instant smart strike from the booster bar!
+      if (!fromModal) {
+        const smartIdx = appState.opponentStealth
+          ? -1
+          : E.pickSmartTargetIdx(appState.opponentCells, appState.opponentFrozen, appState.boardSize, appState.gameKey, skillId);
+        fireAttackSkill(skillId, smartIdx);
+        return;
+      }
+      // Inside Opponent Inspector Modal: first tap arms precision targeting, second tap auto-fires
       if (appState.armedAttack === skillId) {
-        clearAttackTargeting();
+        const smartIdx = appState.opponentStealth
+          ? -1
+          : E.pickSmartTargetIdx(appState.opponentCells, appState.opponentFrozen, appState.boardSize, appState.gameKey, skillId);
+        fireAttackSkill(skillId, smartIdx);
         return;
       }
       if (appState.opponentStealth) {
-        showToast("Đối thủ đang ẩn bàn, tự động tung ngẫu nhiên");
         fireAttackSkill(skillId, -1);
         return;
       }
@@ -1856,36 +2283,49 @@
       renderBoard();
       renderSkillDock();
       renderOpponentViews();
-      if (fromModal || window.innerWidth < 1025) {
-        openOpponentInspector();
-      } else {
-        showToast(`Chọn ô trên bàn đối thủ để ${sk.name}`);
-      }
       return;
     }
     if (skillId === "fog") {
       fireAttackSkill("fog", -1);
       return;
     }
-    g.energy -= sk.cost;
+    if (skillId === "undo" && g.history.length === 0) {
+      showToast("Không còn nước đi để quay lại");
+      return;
+    }
+    E.addEnergy(g, -sk.cost);
     appState.cooldowns[skillId] = Date.now() + sk.cooldownSec * 1000;
     appState.armedAttack = null;
     if (skillId === "undo" && g.history.length > 0) {
       const prev = g.history.pop();
-      g.cells = prev.cells; g.score = prev.score; g.frozen = prev.frozen;
+      g.cells = prev.cells;
+      g.score = prev.score;
+      g.frozen = prev.frozen;
+      g.noMoves = E.checkNoMoves(g);
+      if (!g.noMoves) clearRescueOverlay();
+      spawnFxRing("#gsFxLayer", "#38bdf8");
+      spawnFxFloat("#gsFxLayer", "QUAY LẠI", "#7dd3fc");
       playSfx("snap");
       showToast("Đã quay lại 1 nước đi");
     } else if (skillId === "reroll") {
       g.hand = E.createSmartHand(g);
+      g.noMoves = E.checkNoMoves(g);
+      if (!g.noMoves) clearRescueOverlay();
       appState.selectedSlot = 0;
+      spawnFxRing("#gsFxLayer", "#c084fc");
+      spawnFxSparks("#gsFxLayer", "#fde047", 10);
+      spawnFxFloat("#gsFxLayer", "ĐỔI GẠCH", "#fef08a");
       playSfx("snap");
       renderHand();
       showToast("Đã đổi khay gạch mới");
     } else if (skillId === "shield") {
-      g.shieldUntil = Date.now() + 10_000;
+      g.shieldUntil = Date.now() + 5_000;
       g.shieldActivatedAt = Date.now();
+      spawnFxRing("#gsFxLayer", "#34d399");
+      spawnFxSparks("#gsFxLayer", "#6ee7b7", 10);
+      spawnFxFloat("#gsFxLayer", "KHIÊN CHẮN", "#6ee7b7", { big: true });
       playSfx("shield");
-      showStatusBanner("Khiên chắn kích hoạt 10 giây", true);
+      showStatusBanner("Khiên chắn kích hoạt 5 giây", true);
     }
     renderBoard();
     renderSkillDock();
@@ -1903,15 +2343,21 @@
         res.perfectParry ? "Phản chặn hoàn hảo, hoàn 20 năng lượng" : "Khiên chắn đã chặn đòn phá",
         true
       );
+      spawnShieldBlockVfx("#gsFxLayer", "#gsBoardFrame", Boolean(res.perfectParry));
       wsSend({ type: "shield_blocked", skill: skillId, perfectParry: Boolean(res.perfectParry) });
       playSfx(res.perfectParry ? "parry" : "shieldBlock");
       renderBoard();
       renderSkillDock();
     } else {
       showStatusBanner(`${fromName} vừa dùng ${sk.name}`, false);
+      const fxColor = skillId === "fog" || skillId === "freeze" ? "#7dd3fc" : "#fb7185";
+      shakeCabinet("#gsBoardFrame", skillId === "hazard" || skillId === "fog");
+      spawnFxRing("#gsFxLayer", fxColor);
+      spawnFxSparks("#gsFxLayer", fxColor, 12);
+      spawnFxFloat("#gsFxLayer", sk.name.toUpperCase(), fxColor, { big: true });
       playSfx(skillId);
-      renderBoard();
-      if (g.over) handleLocalOver();
+      renderBoard(res.affected || null);
+      if (g.noMoves) syncDeadEndState(Date.now());
     }
   }
 
@@ -1938,15 +2384,20 @@
     if (!g || g.over || appState.readyLocked || isBoardFrozen()) return;
     if (appState.armedHammer) {
       const sk = E.SKILL_DEFS.hammer;
-      const prevEnergy = g.energy;
       const hRes = E.applyHammer(g, idx);
       if (hRes?.ok) {
-        g.energy = Math.min(100, Math.max(0, prevEnergy - sk.cost + (hRes.stonesBroken || 0) * 10));
+        E.addEnergy(g, -sk.cost);
         appState.cooldowns.hammer = Date.now() + sk.cooldownSec * 1000;
         appState.armedHammer = false;
+        if (!g.noMoves) clearRescueOverlay();
+        const pos = getCellCenterPct(idx, g.n);
+        shakeCabinet("#gsBoardFrame", true);
+        spawnFxRing("#gsFxLayer", "#f59e0b", pos.x, pos.y);
+        spawnFxSparks("#gsFxLayer", "#fef08a", 12, pos.x, pos.y);
+        spawnFxFloat("#gsFxLayer", hRes.stonesBroken > 0 ? `+${hRes.stonesBroken * 10}⚡` : "BÚA PHÁ", "#fef08a", { x: pos.x, y: pos.y });
         playSfx("hammer");
         if (hRes.stonesBroken > 0) showToast(`Hoàn ${hRes.stonesBroken * 10} năng lượng từ phá đá`);
-        renderBoard();
+        renderBoard(hRes.affected || null);
         renderSkillDock();
         syncStateOut();
       } else showToast("Hãy chọn ô có gạch để phá");
@@ -1956,13 +2407,20 @@
     if (appState.selectedSlot < 0 || !g.hand[appState.selectedSlot]) return;
     const r = E.placeBlock(g, appState.selectedSlot, idx);
     if (!r.placed) return;
+    if (r.lines > 0) {
+      spawnLineSweeps("#gsFxLayer", r.clearRows, r.clearCols, g.n);
+      const pos = getCellCenterPct(idx, g.n);
+      spawnFxSparks("#gsFxLayer", PIECE_COLORS[r.color] || "#fde047", Math.min(18, 6 + r.lines * 5), pos.x, pos.y);
+      spawnFxFloat("#gsFxLayer", r.combo >= 2 ? `+${r.gained} COMBO ×${r.combo}` : `+${r.gained}`, r.feverActive ? "#fef08a" : "#ffffff", { x: pos.x, y: pos.y, big: r.lines >= 2 || r.combo >= 2 });
+      shakeCabinet("#gsBoardFrame", r.lines >= 2);
+    }
     playSfx(r.lines > 0 ? "clear" : "snap", g.combo);
     appState.selectedSlot = g.hand.findIndex((p) => p !== null);
-    renderBoard();
+    renderBoard(r.placedCells);
     renderHand();
     renderSkillDock();
     syncStateOut();
-    if (g.over) handleLocalOver();
+    if (g.noMoves) syncDeadEndState(Date.now());
   }
 
   function perform2048Dir(dir) {
@@ -1970,15 +2428,25 @@
     if (!g || g.gameKey !== "merge" || g.over || appState.readyLocked || isBoardFrozen()) return;
     const r = E.slide2048(g, dir);
     if (!r.moved) return;
+    if (r.mergedCount > 0) {
+      const mIdx = r.mergedCells?.[0] ?? 0;
+      const pos = getCellCenterPct(mIdx, g.n);
+      spawnFxRing("#gsFxLayer", r.feverActive ? "#fde047" : "#38bdf8", pos.x, pos.y);
+      spawnFxFloat("#gsFxLayer", `+${r.gained}`, r.feverActive ? "#fef08a" : "#e0f2fe", { x: pos.x, y: pos.y, big: r.mergedCount >= 2 });
+      if (r.mergedCount >= 2) shakeCabinet("#gsBoardFrame", false);
+    }
     playSfx(r.mergedCount > 0 ? "merge" : "snap", g.combo);
-    renderBoard();
+    const pops = [...(r.mergedCells || [])];
+    if (r.spawnedIdx >= 0) pops.push(r.spawnedIdx);
+    renderBoard(pops);
     renderSkillDock();
     syncStateOut();
-    if (g.over) handleLocalOver();
+    if (g.noMoves) syncDeadEndState(Date.now());
   }
 
   function handleLocalOver() {
     if (appState.matchOverSent) return;
+    clearRescueOverlay();
     appState.matchOverSent = true;
     const board = $("#gsBoard");
     board.classList.add("is-lose-wave");
@@ -1998,6 +2466,7 @@
   async function endMatch(outcome, oppScore, reason = "") {
     if (appState.finishShowing) return;
     clearMatchIntervals(true);
+    clearRescueOverlay();
     stopClockTicking();
     appState.matchOverSent = true;
     appState.finishShowing = true;
@@ -2090,10 +2559,14 @@
 
     const climax = getBgmEl("battleClimax");
     const dur = climax && Number.isFinite(climax.duration) && climax.duration > 30 ? climax.duration : 38.03;
+    const climaxAlreadyEnded = Boolean(climax && climax.ended && appState.bgmMode === "battleClimax");
     const climaxRunningNearEnd =
       climax && !climax.paused && !climax.ended && dur - climax.currentTime >= 0.4 && dur - climax.currentTime <= 7.5;
 
-    if (climaxRunningNearEnd) {
+    if (climaxAlreadyEnded) {
+      setBgm("none", 150);
+      appState.finishTimers.push(setTimeout(revealResultCinema, 900));
+    } else if (climaxRunningNearEnd) {
       climax.loop = false;
       const remMs = Math.max(800, Math.round((dur - climax.currentTime) * 1000));
       const onEnd = () => revealResultCinema();
@@ -2251,6 +2724,12 @@
       }
     };
 
+    $("#gsVfxBtn")?.addEventListener("click", () => {
+      appState.vfxOn = !appState.vfxOn;
+      try { localStorage.setItem("rs_games_vfx", appState.vfxOn ? "1" : "0"); } catch {}
+      syncVfxUi();
+      showToast(appState.vfxOn ? "Đã bật hiệu ứng" : "Đã tắt hiệu ứng");
+    });
     $("#gsSoundBtn").onclick = () => {
       appState.soundOn = !appState.soundOn;
       try { localStorage.setItem("rs_games_sound", appState.soundOn ? "1" : "0"); } catch {}
@@ -2300,8 +2779,12 @@
   }
 
   async function init() {
+    syncVfxUi();
     $("#gsSoundBtn")?.classList.toggle("is-muted", !appState.soundOn);
     const unlockAudio = () => {
+      if (getAudioCtx._ctx?.state === "suspended") {
+        getAudioCtx._ctx.resume().catch(() => {});
+      }
       if (bgmNeedsUnlock || (appState.soundOn && appState.bgmMode === "none" && $("#viewLobby")?.classList.contains("is-active"))) {
         if ($("#viewArena")?.classList.contains("is-active") && appState.game && !appState.game.over) {
           syncArenaBgmIntensity();
@@ -2309,9 +2792,24 @@
           setBgm("lobby", 500);
         }
       }
+      if (!bgmNeedsUnlock && (!getAudioCtx._ctx || getAudioCtx._ctx.state === "running")) {
+        window.removeEventListener("pointerdown", unlockAudio);
+        window.removeEventListener("keydown", unlockAudio);
+      }
     };
-    window.addEventListener("pointerdown", unlockAudio, { once: true });
-    window.addEventListener("keydown", unlockAudio, { once: true });
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopClockTicking();
+        for (const k of Object.keys(BGM_TRACKS)) {
+          if (bgmPool[k] && !bgmPool[k].paused) fadeBgmTo(k, 0, 150, true);
+        }
+      } else if (appState.soundOn) {
+        if (appState.bgmMode && appState.bgmMode !== "none") setBgm(appState.bgmMode, 300);
+        syncClockTicking();
+      }
+    });
     renderGuideSkills();
     bindEvents();
     $$(".gs-ribbon-tab").forEach((t) => {

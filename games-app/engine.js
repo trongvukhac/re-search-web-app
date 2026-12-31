@@ -59,7 +59,7 @@
       cooldownSec: 8,
       games: ["merge", "blocks"],
       name: "Khiên chắn",
-      desc: "Chặn 1 đòn kế tiếp trong 10 giây. Chặn trong 2,5 giây đầu hoàn lại 20 năng lượng.",
+      desc: "Chặn 1 đòn kế tiếp trong 5 giây. Chặn trong 2,5 giây đầu hoàn lại 20 năng lượng.",
       icon: `<svg viewBox="0 0 40 40" width="28" height="28"><defs><linearGradient id="skSh" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6ee7b7"/><stop offset=".55" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></linearGradient></defs><path d="M20 4 6 9v10c0 9 6 15 14 17 8-2 14-8 14-17V9L20 4z" fill="url(#skSh)" stroke="#fef08a" stroke-width="2.6" stroke-linejoin="round"/><path d="M20 9v22" stroke="#ffffff55" stroke-width="2"/><path d="M14 19l4 4 8-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     },
     freeze: {
@@ -116,6 +116,22 @@
     });
   }
 
+  function addEnergy(g, delta) {
+    const base = typeof g.energyFloat === "number" ? g.energyFloat : (Number(g.energy) || 0);
+    g.energyFloat = Math.max(0, Math.min(100, base + delta));
+    g.energy = Math.floor(g.energyFloat);
+    return g.energy;
+  }
+
+  function tickPassiveEnergy(g, deltaSec) {
+    if (!g || g.over) return false;
+    const dt = Math.max(0, Math.min(1, Number(deltaSec) || 0));
+    if (dt <= 0) return false;
+    const prevInt = Math.floor(typeof g.energyFloat === "number" ? g.energyFloat : (Number(g.energy) || 0));
+    const nextInt = addEnergy(g, 1.5 * dt);
+    return nextInt !== prevInt;
+  }
+
   function createGame(gameKey, n, seed) {
     const rng = makeRng(seed);
     const state = {
@@ -127,7 +143,8 @@
       hand: gameKey === "blocks" ? createHand(rng) : [],
       score: 0,
       combo: 0,
-      energy: 25,
+      energy: 15,
+      energyFloat: 15,
       fever: 0,
       feverUntil: 0,
       shieldUntil: 0,
@@ -135,6 +152,7 @@
       fogUntil: 0,
       stealthUntil: 0,
       history: [],
+      noMoves: false,
       over: false,
       moves: 0,
     };
@@ -182,6 +200,7 @@
     let changed = false;
     let gained = 0;
     let mergedCount = 0;
+    const mergedCells = [];
 
     // dir: 0=left, 1=up, 2=right, 3=down
     for (let lineIdx = 0; lineIdx < n; lineIdx++) {
@@ -204,9 +223,11 @@
       for (const seg of segs) {
         const vals = seg.map((k) => cells[k]).filter((v) => v > 0);
         const out = [];
+        const mergedPos = [];
         for (let i = 0; i < vals.length; i++) {
           if (i + 1 < vals.length && vals[i] === vals[i + 1]) {
             const mv = vals[i] * 2;
+            mergedPos.push(out.length);
             out.push(mv);
             gained += mv;
             mergedCount++;
@@ -219,6 +240,7 @@
           const nv = out[pos] || 0;
           if (cells[k] !== nv) changed = true;
           cells[k] = nv;
+          if (mergedPos.includes(pos)) mergedCells.push(k);
         });
       }
     }
@@ -235,7 +257,7 @@
 
     if (mergedCount > 0) {
       g.combo++;
-      g.energy = Math.min(100, g.energy + 6 + mergedCount * 4);
+      addEnergy(g, 3 + Math.min(4, mergedCount) * 2);
       g.fever = Math.min(100, g.fever + 12 + mergedCount * 6);
       if (g.fever >= 100 && now >= g.feverUntil) {
         g.fever = 0;
@@ -243,13 +265,21 @@
       }
     } else {
       g.combo = 0;
-      g.energy = Math.min(100, g.energy + 2);
+      addEnergy(g, 0.8);
     }
 
     tickFrozen(g);
-    spawn2048(g);
-    g.over = check2048Over(g);
-    return { moved: true, gained: gained * mult, mergedCount, feverActive: now < g.feverUntil };
+    const spawnedIdx = spawn2048(g);
+    g.noMoves = check2048Over(g);
+    return {
+      moved: true,
+      gained: gained * mult,
+      mergedCount,
+      mergedCells,
+      spawnedIdx,
+      combo: g.combo,
+      feverActive: now < g.feverUntil,
+    };
   }
 
   function fitsBlock(g, piece, anchorIdx) {
@@ -275,18 +305,28 @@
     return true;
   }
 
+  function checkNoMoves(g) {
+    if (!g) return false;
+    return g.gameKey === "merge" ? check2048Over(g) : checkBlocksOver(g);
+  }
+
   function placeBlock(g, slot, anchorIdx) {
     if (g.over) return { placed: false };
     const piece = g.hand[slot];
     if (!fitsBlock(g, piece, anchorIdx)) return { placed: false };
     const ar = Math.floor(anchorIdx / g.n);
     const ac = anchorIdx % g.n;
+    const placedCells = [];
     for (const [dx, dy] of piece.points) {
-      g.cells[(ar + dy) * g.n + (ac + dx)] = piece.color;
+      const id = (ar + dy) * g.n + (ac + dx);
+      g.cells[id] = piece.color;
+      placedCells.push(id);
     }
     g.hand[slot] = null;
 
     const toClear = new Set();
+    const clearRows = [];
+    const clearCols = [];
     let lines = 0;
     for (let r = 0; r < g.n; r++) {
       let fullR = true;
@@ -297,10 +337,12 @@
       }
       if (fullR) {
         lines++;
+        clearRows.push(r);
         for (let j = 0; j < g.n; j++) toClear.add(r * g.n + j);
       }
       if (fullC) {
         lines++;
+        clearCols.push(r);
         for (let j = 0; j < g.n; j++) toClear.add(j * g.n + r);
       }
     }
@@ -317,7 +359,7 @@
 
     if (lines > 0) {
       g.combo++;
-      g.energy = Math.min(100, g.energy + 10 + lines * 12);
+      addEnergy(g, 5 + lines * 5);
       g.fever = Math.min(100, g.fever + 20 + lines * 16);
       if (g.fever >= 100 && now >= g.feverUntil) {
         g.fever = 0;
@@ -325,13 +367,25 @@
       }
     } else {
       g.combo = 0;
-      g.energy = Math.min(100, g.energy + 4);
+      addEnergy(g, 1.5);
     }
 
     tickFrozen(g);
     if (g.hand.every((p) => p === null)) g.hand = createHand(g.rng);
-    g.over = checkBlocksOver(g);
-    return { placed: true, lines, gained: basePts * mult, cleared: toClear.size, feverActive: now < g.feverUntil };
+    g.noMoves = checkBlocksOver(g);
+    return {
+      placed: true,
+      lines,
+      gained: basePts * mult,
+      cleared: toClear.size,
+      clearedCells: [...toClear],
+      clearRows,
+      clearCols,
+      placedCells,
+      combo: g.combo,
+      color: piece.color,
+      feverActive: now < g.feverUntil,
+    };
   }
 
   function getOrthogonalNeighbors(n, idx) {
@@ -358,21 +412,28 @@
       });
       if (fits) return candidate;
     }
+    // Guarantee at least one playable rescue piece if any empty unlocked cell exists
+    const single = { color: Math.floor(g.rng() * 6) + 1, points: [[0, 0]] };
+    const hasSingleFit = g.cells.some((_, i) => fitsBlock(g, single, i));
+    if (hasSingleFit) {
+      last[0] = single;
+    }
     return last;
   }
 
   function applyHammer(g, targetIdx) {
     if (g.gameKey === "merge") {
-      if (g.cells[targetIdx] === 0 && !g.frozen[targetIdx]) return { ok: false, stonesBroken: 0 };
+      if (g.cells[targetIdx] === 0 && !g.frozen[targetIdx]) return { ok: false, stonesBroken: 0, affected: [] };
       g.cells[targetIdx] = 0;
       delete g.frozen[targetIdx];
-      g.over = check2048Over(g);
-      return { ok: true, stonesBroken: 0 };
+      g.noMoves = check2048Over(g);
+      return { ok: true, stonesBroken: 0, affected: [targetIdx] };
     }
     const r0 = Math.floor(targetIdx / g.n);
     const c0 = targetIdx % g.n;
     let cleared = 0;
     let stonesBroken = 0;
+    const affected = [];
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
         const r = r0 + dr;
@@ -383,14 +444,15 @@
           if (g.cells[id] !== 0 || g.frozen[id]) {
             g.cells[id] = 0;
             delete g.frozen[id];
+            affected.push(id);
             cleared++;
           }
         }
       }
     }
-    if (stonesBroken > 0) g.energy = Math.min(100, g.energy + stonesBroken * 10);
-    g.over = checkBlocksOver(g);
-    return { ok: cleared > 0, stonesBroken };
+    if (stonesBroken > 0) addEnergy(g, stonesBroken * 10);
+    g.noMoves = checkBlocksOver(g);
+    return { ok: cleared > 0, stonesBroken, affected };
   }
 
   function applyIncomingAttack(g, skill, targetIdx = -1) {
@@ -399,7 +461,7 @@
       const perfectParry = now - (g.shieldActivatedAt || 0) <= 2500;
       g.shieldUntil = 0;
       g.shieldActivatedAt = 0;
-      if (perfectParry) g.energy = Math.min(100, g.energy + 20);
+      if (perfectParry) addEnergy(g, 20);
       return { blocked: true, perfectParry };
     }
     const hasTarget = Number.isInteger(targetIdx) && targetIdx >= 0 && targetIdx < g.cells.length;
@@ -431,6 +493,7 @@
           affected.push(idx);
         }
       }
+      g.noMoves = checkNoMoves(g);
       return { blocked: false, affected };
     }
     if (skill === "fog") {
@@ -460,7 +523,7 @@
             placed.push(idx);
           }
         }
-        g.over = checkBlocksOver(g);
+        g.noMoves = checkBlocksOver(g);
         return { blocked: false, affected: placed };
       } else if (hasTarget && g.cells[targetIdx] > 0) {
         const r = Math.floor(targetIdx / g.n);
@@ -484,14 +547,45 @@
           if (fb) g.frozen[targetIdx] = fb; else delete g.frozen[targetIdx];
           if (fa) g.frozen[oppIdx] = fa; else delete g.frozen[oppIdx];
         }
-        g.over = check2048Over(g);
+        g.noMoves = check2048Over(g);
         return { blocked: false, affected: [targetIdx, oppIdx] };
       } else {
         slide2048(g, Math.floor(Math.random() * 4));
       }
+      g.noMoves = checkNoMoves(g);
       return { blocked: false };
     }
     return { blocked: false };
+  }
+
+  function pickSmartTargetIdx(oppCells, oppFrozen, n, gameKey, skill) {
+    if (!Array.isArray(oppCells) || oppCells.length < n * n) return -1;
+    const frozenSet = new Set(Array.isArray(oppFrozen) ? oppFrozen : []);
+    if (gameKey === "merge") {
+      let bestIdx = -1, bestVal = 0;
+      for (let i = 0; i < n * n; i++) {
+        if (!frozenSet.has(i) && (oppCells[i] || 0) > bestVal) {
+          bestVal = oppCells[i];
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+    let bestIdx = -1, bestScore = -1;
+    const center = (n - 1) / 2;
+    for (let i = 0; i < n * n; i++) {
+      if ((oppCells[i] || 0) !== 0 || frozenSet.has(i)) continue;
+      const r = Math.floor(i / n), c = i % n;
+      let fill = 0;
+      for (let j = 0; j < n; j++) {
+        if ((oppCells[r * n + j] || 0) > 0) fill++;
+        if ((oppCells[j * n + c] || 0) > 0) fill++;
+      }
+      const centerBonus = n - (Math.abs(r - center) + Math.abs(c - center));
+      const sc = skill === "hazard" ? centerBonus * 2 + fill : fill * 2 + centerBonus;
+      if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+    }
+    return bestIdx;
   }
 
   function pickBotTargetIdx(playerGame, skill, difficulty) {
@@ -737,7 +831,8 @@
       const prevEnergy = botState.energy;
       const hRes = applyHammer(botState, bestIdx);
       if (hRes?.ok) {
-        botState.energy = Math.min(100, Math.max(0, prevEnergy - 50 + (hRes.stonesBroken || 0) * 10));
+        botState.energyFloat = Math.min(100, Math.max(0, prevEnergy - 50 + (hRes.stonesBroken || 0) * 10));
+        botState.energy = Math.floor(botState.energyFloat);
         return true;
       }
     }
@@ -823,16 +918,18 @@
         bestPick = findBestBlocksMove(botState, difficulty);
       }
       if (!bestPick && botState.energy >= 30) {
-        botState.energy -= 30;
+        addEnergy(botState, -30);
         botState.hand = createSmartHand(botState);
         bestPick = findBestBlocksMove(botState, difficulty);
       }
     }
     if (!bestPick) {
+      botState.noMoves = true;
       botState.over = true;
       return { action: "over" };
     }
     placeBlock(botState, bestPick.slot, bestPick.i);
+    botState.noMoves = checkBlocksOver(botState);
     return { action: "move", score: botState.score };
   }
 
@@ -842,12 +939,16 @@
     createGame,
     createHand,
     createSmartHand,
+    addEnergy,
+    tickPassiveEnergy,
+    checkNoMoves,
     slide2048,
     fitsBlock,
     placeBlock,
     applyHammer,
     applyIncomingAttack,
     pickBotTargetIdx,
+    pickSmartTargetIdx,
     stepBot,
   };
 })();
