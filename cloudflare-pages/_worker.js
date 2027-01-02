@@ -135,11 +135,56 @@ function adminLoginResponse() {
   });
 }
 
+const PUBLIC_IMMUTABLE_MEDIA_RE = [
+  /^\/api\/namecard-cover\/\d+\/[a-f0-9]{64}\.(?:gif|mp4|webp|png|jpg)(?:\/thumb)?$/,
+  /^\/api\/christmas-tree\/photos\/[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$/,
+];
+const PUBLIC_PREVIEW_MEDIA_RE = /^\/api\/protected-media\/[a-z0-9][a-z0-9_-]{2,63}\/preview$/i;
+
+function getPublicMediaCacheControl(pathname) {
+  if (PUBLIC_IMMUTABLE_MEDIA_RE.some((re) => re.test(pathname))) {
+    return "public, max-age=31536000, immutable";
+  }
+  if (PUBLIC_PREVIEW_MEDIA_RE.test(pathname)) {
+    return "public, max-age=86400";
+  }
+  return null;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const incoming = new URL(request.url);
     if (request.headers.get("sec-fetch-dest") === "document" && /^\/(covers|public\/assets\/wallpapers)\//i.test(incoming.pathname)) {
       return new Response("Hãy xem ảnh trong RE:SEARCH.", {status:403});
+    }
+
+    const mediaCacheControl = request.method === "GET" && !request.headers.get("range")
+      ? getPublicMediaCacheControl(incoming.pathname)
+      : null;
+    if (mediaCacheControl) {
+      const cache = caches.default;
+      const cacheKey = new Request(incoming.origin + incoming.pathname, { method: "GET" });
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+
+      const upstream = new URL(incoming.pathname, API_ORIGIN);
+      const upstreamRes = await fetch(new Request(upstream, {
+        method: "GET",
+        headers: { Origin: API_ORIGIN, Referer: `${API_ORIGIN}/` },
+        redirect: "manual",
+      }));
+      if (upstreamRes.status === 200) {
+        const headers = new Headers(upstreamRes.headers);
+        headers.set("Cache-Control", mediaCacheControl);
+        headers.delete("set-cookie");
+        const toServe = new Response(upstreamRes.body, {
+          status: 200,
+          headers,
+        });
+        ctx.waitUntil(cache.put(cacheKey, toServe.clone()));
+        return toServe;
+      }
+      return upstreamRes;
     }
 
     if (incoming.pathname === "/api" || incoming.pathname.startsWith("/api/") || incoming.pathname === "/ws/games") {
@@ -169,10 +214,47 @@ export default {
       (request.mode === "navigate" || accept.includes("text/html"));
 
     if (isHtmlNav && !/\.[a-z0-9]{2,6}$/i.test(incoming.pathname)) {
-      const probe = await fetch(`${API_ORIGIN}/api/app-version`, { method: "GET", headers: gateHeaders }).catch(() => null);
-      if (probe && probe.status === 503) {
-        const data = await probe.json().catch(() => ({}));
-        return maintenanceResponse(data.remaining);
+      let probeStatus = 0;
+      let probeRemaining = "";
+      if (!cookie) {
+        const cache = caches.default;
+        const probeKey = new Request(incoming.origin + "/__maint_probe_guest", { method: "GET" });
+        let cachedProbe = await cache.match(probeKey);
+        if (!cachedProbe) {
+          const upstreamProbe = await fetch(`${API_ORIGIN}/api/app-version`, { method: "GET", headers: gateHeaders }).catch(() => null);
+          if (upstreamProbe) {
+            const payload = upstreamProbe.status === 503
+              ? JSON.stringify({ status: 503, remaining: (await upstreamProbe.json().catch(() => ({}))).remaining || "" })
+              : JSON.stringify({ status: upstreamProbe.status });
+            cachedProbe = new Response(payload, {
+              status: 200,
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": "public, max-age=30",
+              },
+            });
+            ctx.waitUntil(cache.put(probeKey, cachedProbe.clone()));
+          }
+        }
+        if (cachedProbe) {
+          const meta = await cachedProbe.json().catch(() => null);
+          if (meta) {
+            probeStatus = Number(meta.status) || 0;
+            probeRemaining = meta.remaining || "";
+          }
+        }
+      } else {
+        const probe = await fetch(`${API_ORIGIN}/api/app-version`, { method: "GET", headers: gateHeaders }).catch(() => null);
+        if (probe) {
+          probeStatus = probe.status;
+          if (probe.status === 503) {
+            const data = await probe.json().catch(() => ({}));
+            probeRemaining = data.remaining || "";
+          }
+        }
+      }
+      if (probeStatus === 503) {
+        return maintenanceResponse(probeRemaining);
       }
     }
 

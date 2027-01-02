@@ -1,6 +1,19 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
+  ["5.5.4", [
+    "Nội dung chính trong phiên bản 5.5.4",
+    "",
+    "Tiêu điểm chính",
+    "- Tối ưu hiệu năng và lưu lượng máy chủ: bổ sung bộ nhớ đệm biên Cloudflare cho ảnh bìa cá nhân, ảnh xem trước và kiểm tra truy cập khách, đồng thời giảm tần suất tải nền từ các tab ẩn hoặc nhàn rỗi.",
+    "- Tách riêng toàn bộ mã nguồn sự kiện Giáng sinh 2026 (Cây thông 3D) thành mô-đun độc lập, giảm hơn 260 KB JS/CSS người dùng tải hằng ngày và tự động nạp theo nhu cầu khi xem Quả cầu Noel 2026 trong Thư viện cá nhân.",
+    "- Giữ hiển thị các trang trí Giáng sinh (khung, ảnh bìa và nền Phòng tự học) dưới dạng sự kiện hạn giờ theo đúng thời hạn còn lại của từng tài khoản.",
+    "",
+    "Cải thiện trải nghiệm",
+    "- Cập nhật ảnh xem trước khi chia sẻ liên kết RE:SEARCH sang ảnh bìa giới thiệu nền tảng thay vì logo vuông.",
+    "",
+    "RE:SEARCH không ngừng cải tiến nhằm mang đến trải nghiệm học tập thuận tiện, trực quan và kết nối hơn cho sinh viên. Mỗi bản cập nhật đều hướng đến việc hoàn thiện nền tảng, bổ sung tính năng mới và nâng cao trải nghiệm sử dụng trong quá trình học tập, nghiên cứu."
+  ].join("\n")],
   ["5.5.3", [
     "Nội dung chính trong phiên bản 5.5.3",
     "",

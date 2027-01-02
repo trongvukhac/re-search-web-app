@@ -196,17 +196,34 @@ window.rsSnowGlobe = (() => {
     pitch=Math.max(.035,Math.min(1.56,pitch+dy*.008));
   }
   let keepsakeLoaded = false;
+  let christmasClientLoading = false;
+  function ensureChristmas2026Client() {
+    if (christmasClientLoading || typeof window.buildChristmasTreeGeometry === "function") return;
+    christmasClientLoading = true;
+    const existing = document.querySelector('script[data-rs-event="christmas-2026"]');
+    if (existing) return;
+    const script = document.createElement("script");
+    script.src = "/public/assets/events/christmas-2026/client.js";
+    script.defer = true;
+    script.dataset.rsEvent = "christmas-2026";
+    script.onerror = () => { christmasClientLoading = false; };
+    document.head.appendChild(script);
+  }
   // The shelf uses the event camera, glass, tree and ornaments without the landscape.
   const shelfState = {projected:[], hitBoxes:[], starRotation:0};
   function keepsake(canvas, degrees) {
     if (!window.THREE || !window.createWinterScene || engine === null) return false;
+    if (typeof window.buildChristmasTreeGeometry !== "function" || typeof christmasTreeState === "undefined") {
+      ensureChristmas2026Client();
+      return false;
+    }
     if (!keepsakeLoaded) {
       keepsakeLoaded = true;
       if (typeof window.fetchChristmasTreeData === "function") {
         Promise.resolve(window.fetchChristmasTreeData(false)).catch(() => {});
       }
     }
-    if (!christmasTreeState.baseItems.length) buildChristmasTreeGeometry(false);
+    if (!christmasTreeState.baseItems.length) window.buildChristmasTreeGeometry(false);
     const ctx = canvas.getContext("2d");
     const rot = degrees*Math.PI/180;
     if (!engine) engine = window.createWinterScene(window.THREE,flakes,logo);

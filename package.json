@@ -1,11 +1,11 @@
 {
   "name": "research-web-app",
-  "version": "5.5.3",
+  "version": "5.5.4",
   "private": true,
   "description": "RE:SEARCH — cộng đồng học thuật cho lớp Phương pháp nghiên cứu khoa học",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check games_realtime.cjs && node --check cover-guard.cjs && node --check achievements.cjs && node --check public/assets/titles/ui.js && node --check public/assets/titles/art.js && node --check namecard-grid.js && node --check app.js && node --check handbook_ui.js && node --check handbook_system.js && node --check progression.cjs && node --check public/assets/points/journey.js && node --check public/assets/points/onboarding-tour.js && node --check public/assets/bookshelf/cozy-art.js && node --check book-reader.js && node --check public/assets/games/arcade.js && node --check public/assets/games/arcade-core.js && node --check public/assets/games/brain-core.js && node --check public/assets/games/brain-games.js && node --check games-app/engine.js && node --check games-app/app.js",
+    "check": "node --check server.js && node --check events/christmas-2026/server.cjs && node --check public/assets/events/christmas-2026/client.js && node --check games_realtime.cjs && node --check cover-guard.cjs && node --check achievements.cjs && node --check public/assets/titles/ui.js && node --check public/assets/titles/art.js && node --check namecard-grid.js && node --check app.js && node --check handbook_ui.js && node --check handbook_system.js && node --check progression.cjs && node --check public/assets/points/journey.js && node --check public/assets/points/onboarding-tour.js && node --check public/assets/bookshelf/cozy-art.js && node --check book-reader.js && node --check public/assets/games/arcade.js && node --check public/assets/games/arcade-core.js && node --check public/assets/games/brain-core.js && node --check public/assets/games/brain-games.js && node --check games-app/engine.js && node --check games-app/app.js",
     "optimize-images": "python3 scripts/optimize_images.py",
     "trial": "node server.js --trial",
     "test:trial": "node tests/trial.cjs && node tests/trial.cjs --control",

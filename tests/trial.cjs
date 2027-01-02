@@ -26,6 +26,8 @@ for (const file of [
   "styles.css",
 ])
   fs.copyFileSync(path.join(__dirname, "..", file), path.join(dir, file));
+fs.cpSync(path.join(__dirname, "../events"), path.join(dir, "events"), { recursive: true });
+fs.cpSync(path.join(__dirname, "../public/assets/events"), path.join(dir, "public/assets/events"), { recursive: true });
 fs.cpSync(path.join(__dirname, "../public/assets/points"), path.join(dir, "public/assets/points"), {
   recursive: true,
 });

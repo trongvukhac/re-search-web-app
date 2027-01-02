@@ -2197,8 +2197,16 @@
 
   function startSilentActivityObservers() {
     setInterval(() => {
-      if (window.session && document.visibilityState === "visible") loadHandbookState(true);
-    }, 30000);
+      if (!window.session || document.visibilityState !== "visible") return;
+      const hbOpen =
+        document.getElementById("handbook")?.classList.contains("active-page") ||
+        document.getElementById("handbookItemModal")?.open ||
+        document.getElementById("handbookChestModal")?.open ||
+        document.getElementById("handbookBackpackModal")?.open ||
+        document.getElementById("handbookChestHistoryModal")?.open ||
+        document.getElementById("handbookChestRatesModal")?.open;
+      if (hbOpen) loadHandbookState(true);
+    }, 180000);
 
     let owner = null;
     let sending = false;
@@ -2216,7 +2224,7 @@
         hbState.visibleSecondsAcc = Math.min(90, hbState.visibleSecondsAcc + Math.min(90, elapsed / 1000));
       }
       visible = !document.hidden;
-      if (!ready || sending || hbState.visibleSecondsAcc < (flush ? 1 : 15)) return;
+      if (!ready || sending || hbState.visibleSecondsAcc < (flush ? 1 : 60)) return;
       const seconds = Math.floor(hbState.visibleSecondsAcc);
       hbState.visibleSecondsAcc -= seconds;
       sending = true;
