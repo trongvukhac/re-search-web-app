@@ -1,6 +1,20 @@
 const { version: APP_VERSION } = require("./package.json");
 
 const APP_CHANGELOGS = new Map([
+  ["5.5.3", [
+    "Nội dung chính trong phiên bản 5.5.3",
+    "",
+    "Tiêu điểm chính",
+    "- Đại tu Đấu trường với bảng thống kê mới, xem lại bài làm sau khi kết thúc pha, luyện tập lại các tuần đã kết thúc bất cứ lúc nào, hiệu ứng đóng băng thời gian khi dùng đồng hồ cát và âm thanh đồng hồ tíc tắc 15 giây cuối.",
+    "- Cập nhật cơ chế tính điểm và phần thưởng Đấu trường: trả lời sai nhận tối đa 1/2 điểm thời gian, sửa bằng áo choàng nhận tối đa 3/4 điểm thời gian (làm tròn), chuyển thưởng pha và thưởng tuần sang RP cùng chìa khóa, vé thường và vé độc bản, đồng thời quy đổi vật phẩm trùng hoàn toàn sang RP.",
+    "- Hoàn thiện Cộng đồng và Thông báo: bổ sung bộ lọc Chưa đọc và Sổ tay, nút Đọc tất cả, công cụ quản trị cộng đồng (ảnh đại diện, chủ đề, ghim tối đa 3 bài, chặn thành viên, chuyển quyền sở hữu, hủy giải thể) và hiển thị đầy đủ trên điện thoại.",
+    "",
+    "Cải thiện trải nghiệm",
+    "- Tăng cường bảo mật và độ ổn định cho Trang cá nhân, Phòng tự học và Sổ tay: kiểm soát ảnh bìa, thu hồi phiên khác khi đổi mật khẩu, khóa phòng tự học có mã PIN, giữ hiện diện khi hoàn tất phiên học và chống bấm đúp khi đổi thưởng.",
+    "- Tối ưu hiệu năng máy chủ Đấu trường bằng cơ chế gửi từng câu hỏi theo phiên, đồng bộ trạng thái theo sự kiện và bộ nhớ đệm bảng xếp hạng ngắn hạn.",
+    "",
+    "RE:SEARCH không ngừng cải tiến nhằm mang đến trải nghiệm học tập thuận tiện, trực quan và kết nối hơn cho sinh viên. Mỗi bản cập nhật đều hướng đến việc hoàn thiện nền tảng, bổ sung tính năng mới và nâng cao trải nghiệm sử dụng trong quá trình học tập, nghiên cứu."
+  ].join("\n")],
   ["5.5.2", [
     "Nội dung chính trong phiên bản 5.5.2",
     "",
