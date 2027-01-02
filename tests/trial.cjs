@@ -600,11 +600,11 @@ async function main() {
     assert.equal(handbook.awardArenaPhasePoints(db, comp, phase).awarded, 0);
   }
   assert.equal(p().today, 15);
-  assert.equal(p().ap, 42);
-  assert.equal(p().rp, savedRP + 320 + 35);
-  assert.equal((await state()).specialQuest.rewardClaimed, true);
+  assert.equal(p().ap, 22);
+  assert.equal(p().rp, savedRP + 315);
   handbook.recordSpecialQuestProgress(db, uid, "activity_points", 15, "repeat");
-  assert.equal(p().rp, savedRP + 355);
+  assert.equal((await state()).specialQuest.rewardClaimed, true);
+  assert.equal(p().rp, savedRP + 350);
   const beforeChest = p();
   const keysBefore = (await state()).keysCount;
   const result = await api("/api/handbook/chest/open", { mode: "x10" });
@@ -968,7 +968,7 @@ async function main() {
     assert.equal((await api(arena+"heartbeat",{sessionToken})).status,"in_progress");
     const result = await api(arena+"cloak-submit",{sessionToken,corrections:[{questionIndex:2,selectedOption:"A"}]});
     assert.equal(result.finalResult.correctCount,10);
-    assert.equal(result.finalResult.correctPoints,580);
+    assert.equal(result.finalResult.correctPoints,600);
     await api(arena+"cloak-submit",{sessionToken,corrections:[]},400);
   }
   if (process.argv.includes("--preview")) {

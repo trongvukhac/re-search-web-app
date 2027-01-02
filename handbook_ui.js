@@ -1656,7 +1656,9 @@
     }
   };
 
+  let _hbRedeeming = false;
   window.hbRedeemExchangeReward = async function (rewardKey, pool = "classic") {
+    if (_hbRedeeming) return;
     const isRot = pool === "rotating";
     const banner = isRot ? hbState.data?.rotatingChest?.banner : hbState.data?.exchangeBanner;
     if (!banner || banner.isOpen !== true) {
@@ -1677,6 +1679,7 @@
         })
       : Promise.resolve(true));
     if (!ok) return;
+    _hbRedeeming = true;
     try {
       const res = await window.requestAPI("/api/handbook/exchange/redeem", {
         method: "POST",
@@ -1688,6 +1691,8 @@
       await hbOpenExchangeModal(pool);
     } catch (e) {
       if (typeof window.toast === "function") window.toast(e.message || "Không thể đổi phần thưởng.");
+    } finally {
+      _hbRedeeming = false;
     }
   };
 
@@ -1934,7 +1939,10 @@
     } catch (_) { }
   };
 
+  let _hbUsingItem = false;
   window.hbUseInventoryItem = async function (invId) {
+    if (_hbUsingItem) return;
+    _hbUsingItem = true;
     try {
       const res = await window.requestAPI("/api/handbook/inventory/use", {
         method: "POST",
@@ -1954,6 +1962,8 @@
       }
     } catch (e) {
       if (typeof window.toast === "function") window.toast(e.message || "Không thể sử dụng vật phẩm này.");
+    } finally {
+      _hbUsingItem = false;
     }
   };
 
@@ -1990,7 +2000,8 @@
     const curKeys = Number(hbState.data?.keysCount || 0);
     if (curKeys < keyCostNeeded) {
       const missing = keyCostNeeded - curKeys;
-      const rpNeeded = missing * 50;
+      const unitKeyPrice = Number(hbState.data?.collection?.keyRpPrice) || 50;
+      const rpNeeded = missing * unitKeyPrice;
       const curRp = getCurrentRP(hbState.data || {});
       if (curRp < rpNeeded) {
         window.toast?.(`Không đủ chìa khóa và RP vàng (cần thêm ${rpNeeded.toLocaleString("vi-VN")} RP vàng để bù ${missing} chìa khóa).`);
@@ -2629,7 +2640,8 @@
       }
       if (res.freezeSeconds > 0) {
         hbState.freezeUntilMs = Date.now() + res.freezeSeconds * 1000;
-        if (typeof window.toast === "function") window.toast(`Ngưng đọng thời gian thêm ${res.freezeSeconds} giây!`);
+        if (typeof window.updateQuizTimerUI === "function") window.updateQuizTimerUI();
+        if (typeof window.toast === "function") window.toast(`Đóng băng thời gian ${res.freezeSeconds} giây!`);
       }
       if (res.hintText) {
         hbShowArenaHint(res.hintText);
@@ -2650,6 +2662,15 @@
     } catch (e) {
       if (typeof window.toast === "function") window.toast(e.message || "Không thể dùng vật phẩm.");
     }
+  };
+
+  window.hbGetFreezeRemainingSeconds = function () {
+    const left = (hbState.freezeUntilMs || 0) - Date.now();
+    return left > 0 ? Math.ceil(left / 1000) : 0;
+  };
+  window.hbSetFreezeSeconds = function (sec) {
+    const n = Number(sec) || 0;
+    hbState.freezeUntilMs = n > 0 ? Date.now() + n * 1000 : 0;
   };
 
   window.hbIsTimerPausedByItem = function () {
@@ -2813,10 +2834,12 @@
       const qGrid = document.getElementById("quizQuestionCard");
       const optsGrid = document.getElementById("quizOptionsGrid");
       const actionBar = document.getElementById("quizExamActionBar");
+      const itemBar = document.getElementById("arenaInMatchItemBar");
       if (panel) panel.style.display = "none";
       if (qGrid) qGrid.style.display = "";
       if (optsGrid) optsGrid.style.display = "";
       if (actionBar) actionBar.style.display = "";
+      if (itemBar) itemBar.style.display = "";
       if (typeof window.showQuizFinalResult === "function") {
         window.showQuizFinalResult(res.finalResult);
       }
@@ -4037,7 +4060,9 @@
           ${items.length ? `
             <div class="hb-hist-list">
               ${items.map((it) => {
-                const timeStr = it.createdAt ? new Date(it.createdAt).toLocaleString("vi-VN") : "";
+                const rawTs = String(it.createdAt || "").trim();
+                const isoTs = rawTs ? (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(rawTs) ? rawTs : rawTs.replace(" ", "T") + "Z") : "";
+                const timeStr = isoTs ? new Date(isoTs).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
                 return `
                   <div class="hb-hist-row">
                     <div class="hb-hist-item">
@@ -5027,6 +5052,7 @@
   window.hbCancelSupportOrder = async function (orderId) {
     try {
       const res = await window.requestAPI(`/api/handbook/membership/order/${orderId}/cancel`, { method: "POST", body: JSON.stringify({}) });
+      if (typeof stopSupportPolling === "function") stopSupportPolling();
       showMemberGift(res?.membership);
       if (hbState.data && res?.membership) hbState.data.membership = res.membership;
       hbState.shopSupportView = "card";
@@ -5036,15 +5062,21 @@
     }
   };
 
+  let _hbConvertingRedRp = false;
   window.hbConvertRedRp = async function () {
+    if (_hbConvertingRedRp) return;
     const input = document.getElementById("hbConvertRedRpInput");
     const amount = Math.floor(Number(input?.value || 0));
     if (!amount || amount <= 0) return window.toast?.("Nhập số RP đỏ hợp lệ.");
+    _hbConvertingRedRp = true;
     try {
       const res = await window.requestAPI("/api/handbook/membership/convert", { method: "POST", body: JSON.stringify({ amount }) });
       if (hbState.data) {
         if (res?.membership) hbState.data.membership = res.membership;
         if (res?.progression) hbState.data.progression = res.progression;
+      }
+      if (res?.progression && typeof window.rsJourney?.update === "function") {
+        window.rsJourney.update(res.progression);
       }
       window.toast?.(res?.message || "Đã đổi RP đỏ sang RP vàng.");
       hbState.shopSupportView = "card";
@@ -5052,6 +5084,8 @@
       renderShopModalContent("tickets");
     } catch (e) {
       window.toast?.(e.message || "Không thể đổi RP đỏ.");
+    } finally {
+      _hbConvertingRedRp = false;
     }
   };
 

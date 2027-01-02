@@ -209,7 +209,7 @@ function snapshot(db,uid,layout,track='main'){
   const date=Date.parse(w.start_date);run=date-lastWin===604800000?run+1:1;lastWin=date
   m[33]=Math.max(m[33],run);m[34]+=w.won
  }
- m[83]=one(`SELECT EXISTS(SELECT 1 FROM kv_store WHERE key='season_reward_awarded_AS1') AND :u IN (
+ m[83]=one(`SELECT (EXISTS(SELECT 1 FROM kv_store WHERE key='season_reward_awarded_AS1') OR EXISTS(SELECT 1 FROM kv_store WHERE key='as1_receipt_' || :u)) AND :u IN (
   SELECT r.user_id FROM competition_phase_results r JOIN users u ON u.id=r.user_id
   WHERE r.updated_at>='2026-10-04 17:00:00' AND r.updated_at<'2026-12-20 17:00:00'
   AND u.role NOT IN ('admin','lecturer','member') AND u.id!=89
@@ -226,7 +226,7 @@ function snapshot(db,uid,layout,track='main'){
  ]){
   const rows=db.prepare(`WITH weekly AS (SELECT a.user_id,date(a.${date},'+7 hours','-6 days','weekday 1') week,
    row_number() OVER(PARTITION BY date(a.${date},'+7 hours','-6 days','weekday 1') ORDER BY sum(a.${value}) DESC,${order.replace(/\((\w+_at)\)/,'(a.$1)')}) place
-   FROM ${table} a JOIN users u ON u.id=a.user_id WHERE u.role NOT IN ('admin','lecturer'${id===74?'':",'member'"}) AND u.id!=89
+   FROM ${table} a JOIN users u ON u.id=a.user_id WHERE u.role NOT IN ('admin','lecturer'${(id===32||id===74)?'':",'member'"}) AND u.id!=89
    GROUP BY week,a.user_id HAVING sum(a.${value})>0)
    SELECT user_id,count(*) n FROM weekly WHERE place<=3 AND week<date('now','+7 hours','-6 days','weekday 1') GROUP BY user_id`).all()
   boards.counts.set(id,new Map(rows.map(r=>[r.user_id,r.n])))

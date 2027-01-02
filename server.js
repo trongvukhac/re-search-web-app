@@ -170,6 +170,11 @@ function getArenaClassByStudentId(studentId) {
   if (CLASS_07_STUDENT_IDS.has(cleanId)) return "07";
   return "TD";
 }
+function getUserArenaClass(user) {
+  if (!user) return null;
+  if (user.role === "member") return "TD";
+  return getArenaClassByStudentId(user.student_id ?? user.studentId);
+}
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -621,17 +626,6 @@ try { db.exec("ALTER TABLE users ADD COLUMN avatar_frame TEXT DEFAULT 'default';
 try { db.exec("ALTER TABLE users ADD COLUMN namecard_theme TEXT DEFAULT 'default';"); } catch (e) { }
 
 try {
-  for (const id of CLASS_06_STUDENT_IDS) {
-    db.prepare("UPDATE users SET class_name = '261_71RESE30312_06' WHERE LOWER(TRIM(student_id)) = LOWER(?) AND (class_name IS NULL OR class_name != '261_71RESE30312_06')").run(id);
-  }
-  for (const id of CLASS_07_STUDENT_IDS) {
-    db.prepare("UPDATE users SET class_name = '261_71RESE30312_07' WHERE LOWER(TRIM(student_id)) = LOWER(?) AND (class_name IS NULL OR class_name != '261_71RESE30312_07')").run(id);
-  }
-} catch (e) {
-  console.warn("Lỗi đồng bộ mã lớp tự động:", e.message);
-}
-
-try {
   db.exec(`
     CREATE TABLE IF NOT EXISTS study_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -849,6 +843,15 @@ try {
       PRIMARY KEY(community_id, user_id)
     );
 
+    CREATE TABLE IF NOT EXISTS community_bans (
+      community_id INTEGER NOT NULL REFERENCES communities(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      banned_by INTEGER REFERENCES users(id),
+      reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(community_id, user_id)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_comm_slug ON communities(slug);
     CREATE INDEX IF NOT EXISTS idx_comm_privacy ON communities(privacy);
     CREATE INDEX IF NOT EXISTS idx_comm_status ON communities(status);
@@ -905,9 +908,42 @@ try { db.exec("ALTER TABLE community_members ADD COLUMN status TEXT NOT NULL DEF
 try { db.exec("ALTER TABLE community_members ADD COLUMN can_post INTEGER NOT NULL DEFAULT 1;"); } catch (e) { }
 try { db.exec("ALTER TABLE community_members ADD COLUMN can_comment INTEGER NOT NULL DEFAULT 1;"); } catch (e) { }
 
-try {
-  db.exec("DELETE FROM communities WHERE status = 'dissolving' AND delete_scheduled_at IS NOT NULL AND delete_scheduled_at <= CURRENT_TIMESTAMP;");
-} catch (e) { }
+function purgeExpiredDissolvingCommunities() {
+  try {
+    const expired = db.prepare(`
+      SELECT id FROM communities
+      WHERE status = 'dissolving'
+        AND delete_scheduled_at IS NOT NULL
+        AND datetime(delete_scheduled_at) <= datetime('now')
+    `).all();
+    for (const row of expired) {
+      db.exec("BEGIN");
+      try {
+        const postIds = db.prepare("SELECT id FROM posts WHERE community_id = ?").all(row.id).map(p => p.id);
+        for (const pid of postIds) {
+          const respIds = db.prepare("SELECT id FROM responses WHERE post_id = ?").all(pid).map(r => r.id);
+          for (const rid of respIds) {
+            db.prepare("DELETE FROM votes WHERE target_type = 'response' AND target_id = ?").run(rid);
+          }
+          db.prepare("DELETE FROM votes WHERE target_type = 'post' AND target_id = ?").run(pid);
+          db.prepare("DELETE FROM saved_posts WHERE post_id = ?").run(pid);
+          try { db.prepare("DELETE FROM post_documents WHERE post_id = ?").run(pid); } catch (_) { }
+          db.prepare("DELETE FROM responses WHERE post_id = ?").run(pid);
+        }
+        db.prepare("DELETE FROM posts WHERE community_id = ?").run(row.id);
+        db.prepare("DELETE FROM communities WHERE id = ?").run(row.id);
+        db.exec("COMMIT");
+      } catch (innerErr) {
+        try { db.exec("ROLLBACK"); } catch (_) { }
+        console.error("[Community Purge Error]", innerErr.message);
+      }
+    }
+  } catch (e) {
+    console.error("[Community Purge Scan]", e.message);
+  }
+}
+purgeExpiredDissolvingCommunities();
+setInterval(purgeExpiredDissolvingCommunities, 60 * 60 * 1000).unref();
 
 try { db.exec("ALTER TABLE posts ADD COLUMN community_id INTEGER REFERENCES communities(id) ON DELETE SET NULL;"); } catch (e) { }
 try { db.exec("CREATE INDEX IF NOT EXISTS idx_posts_comm_id ON posts(community_id);"); } catch (e) { }
@@ -1104,6 +1140,8 @@ try { db.exec("ALTER TABLE competition_sessions ADD COLUMN is_on_time INTEGER NO
 try { db.exec("ALTER TABLE competition_sessions ADD COLUMN on_time_bonus INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try { db.exec("ALTER TABLE competition_sessions ADD COLUMN is_shuffled INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try { db.exec("ALTER TABLE competition_phase_results ADD COLUMN on_time_bonus INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
+try { db.exec("ALTER TABLE competition_answers ADD COLUMN raw_time_seconds INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
+try { db.exec("ALTER TABLE competition_answers ADD COLUMN time_points_awarded INTEGER NOT NULL DEFAULT 0;"); } catch (e) { }
 try {
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_contrib_events_created_user_points ON contribution_events(created_at, user_id, points);
@@ -1111,6 +1149,9 @@ try {
     CREATE INDEX IF NOT EXISTS idx_posts_author_status ON posts(author_id, status);
     CREATE INDEX IF NOT EXISTS idx_comp_results_updated_user_score ON competition_phase_results(updated_at, user_id, best_score);
     CREATE INDEX IF NOT EXISTS idx_comp_results_comp_user_score ON competition_phase_results(competition_id, user_id, best_score);
+    CREATE INDEX IF NOT EXISTS idx_comp_results_comp_phase ON competition_phase_results(competition_id, phase, best_score DESC);
+    CREATE INDEX IF NOT EXISTS idx_comp_sessions_user_status ON competition_sessions(user_id, status, finished_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_comp_answers_session_q ON competition_answers(session_id, question_index);
     CREATE INDEX IF NOT EXISTS idx_study_logs_completed_user_minutes ON study_logs(completed_at, user_id, duration_minutes);
   `);
 } catch (e) { console.warn("Leaderboard index setup failed:", e.message); }
@@ -2426,7 +2467,12 @@ function deleteUserPermanently(userId) {
     db.prepare("DELETE FROM contribution_events WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM user_limited_items WHERE user_id = ?").run(userId);
 
-    db.prepare("DELETE FROM study_sessions WHERE user_id = ?").run(userId);
+    const existingRoom = db.prepare("SELECT room_id FROM study_sessions WHERE user_id = ?").get(userId);
+    if (existingRoom && existingRoom.room_id && existingRoom.room_id !== "solo") {
+      db.prepare("UPDATE study_sessions SET is_running = 0, target_end_ms = 0, last_ping_ms = ?, last_ping = CURRENT_TIMESTAMP WHERE user_id = ?").run(Date.now(), userId);
+    } else {
+      db.prepare("DELETE FROM study_sessions WHERE user_id = ?").run(userId);
+    }
     db.prepare("DELETE FROM study_logs WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM competition_sessions WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM competition_phase_results WHERE user_id = ?").run(userId);
@@ -3145,7 +3191,7 @@ function publicUser(user, streakInfo = null) {
     studentId: isAnonymized ? "" : (user.student_id || ""),
     realName: isAnonymized ? "" : (user.real_name || ""),
     className: isAnonymized ? "" : (user.class_name || ""),
-    arenaClass: isAnonymized ? "" : getArenaClassByStudentId(user.student_id),
+    arenaClass: isAnonymized ? "" : getUserArenaClass(user),
     isPrivilegedArena: isAnonymized ? false : Boolean(user.role === "admin" || user.role === "ta" || user.role === "lecturer"),
     bio: isAnonymized ? "" : (user.bio || ""),
     coverImage: isAnonymized ? "default" : (user.cover_image || "default"),
@@ -4973,14 +5019,61 @@ function getCompetitionPhaseRawQuestions(competitionId, phase, track) {
 }
 
 let competitionResultsVersion = Date.now();
+const arenaReadCache = new Map();
+const ARENA_CACHE_TTL_MS = 15000;
+const ARENA_CACHE_MAX_ENTRIES = 30;
+
+function arenaCacheGet(key) {
+  const entry = arenaReadCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    arenaReadCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+function arenaCacheSet(key, value) {
+  if (arenaReadCache.size >= ARENA_CACHE_MAX_ENTRIES) {
+    const firstKey = arenaReadCache.keys().next().value;
+    if (firstKey !== undefined) arenaReadCache.delete(firstKey);
+  }
+  arenaReadCache.set(key, { value, expiresAt: Date.now() + ARENA_CACHE_TTL_MS });
+}
+function getDynamicArenaSeasonMeta() {
+  try {
+    const row = db.prepare("SELECT value FROM kv_store WHERE key = 'arena_season_config'").get();
+    if (row?.value) {
+      const cfg = JSON.parse(row.value);
+      if (cfg && cfg.seasonCode && cfg.seasonTitle) {
+        return {
+          seasonCode: String(cfg.seasonCode),
+          seasonTitle: String(cfg.seasonTitle),
+          seasonDates: String(cfg.seasonDates || "")
+        };
+      }
+    }
+  } catch (_) { }
+  const cur = activeArenaSeason() || ARENA_SEASONS[ARENA_SEASONS.length - 1];
+  return cur ? {
+    seasonCode: `MÙA ${cur.code}`,
+    seasonTitle: cur.title || "Chinh phục bầu trời",
+    seasonDates: cur.dates || "05/10/2026 – 20/12/2026"
+  } : {
+    seasonCode: "MÙA AS1",
+    seasonTitle: "Chinh phục bầu trời",
+    seasonDates: "05/10/2026 – 20/12/2026"
+  };
+}
 
 function notifyCompetitionResultsChanged() {
   competitionResultsVersion = Date.now();
+  arenaReadCache.clear();
 }
 
 function updateUserPhaseBestScore(userId, competitionId, phase, score, sessionId, onTimeBonus = 0) {
-  // Do not update an archived result's timestamp or count late session settlements.
-  if (!activeArenaSeason()) return 0;
+  // Only skip archived/concluded competitions; allow active weeks even between named seasons.
+  const compRow = db.prepare("SELECT status FROM weekly_competitions WHERE id = ?").get(competitionId);
+  if (!compRow || (compRow.status === "concluded" && !activeArenaSeason())) return 0;
   const existing = db.prepare(
     "SELECT * FROM competition_phase_results WHERE user_id = ? AND competition_id = ? AND phase = ?"
   ).get(userId, competitionId, phase);
@@ -5126,8 +5219,8 @@ function syncUnpausedSessionTimeout(session, userId, nowMs, questionsOverride = 
 
   let questions = questionsOverride;
   if (!questions) {
-    const uRow = db.prepare("SELECT student_id FROM users WHERE id = ?").get(userId);
-    const cls = uRow ? getArenaClassByStudentId(uRow.student_id) : null;
+    const uRow = db.prepare("SELECT student_id, role FROM users WHERE id = ?").get(userId);
+    const cls = uRow ? getUserArenaClass(uRow) : null;
     const track = cls === "TD" ? "free" : "main";
     const rawQs = getCompetitionPhaseRawQuestions(session.competition_id, session.phase, track);
     questions = getCompetitionQuestionsForUser(rawQs, {
@@ -5472,9 +5565,7 @@ function getCompetitionTimeState(vnDate, comp, track = "main") {
 }
 
 function matchesArenaLeaderboardClass(row, classCode) {
-  const rosterClass = getArenaClassByStudentId(row.studentId);
-  return rosterClass === classCode || (classCode !== "TD" &&
-    row.className?.trim() === `261_71RESE30312_${classCode}`);
+  return getUserArenaClass(row) === classCode;
 }
 
 function getArenaFinalStandings(comp, phase, classCode) {
@@ -5526,12 +5617,15 @@ function awardCompetitionSundayRewards(competitionId) {
         u.class_name as className,
         count(DISTINCT r.phase) as phasesParticipated,
         sum(r.best_score) as totalStars,
+        sum(coalesce(cs.time_points, 0)) as totalTimePoints,
         min(r.updated_at) as firstCompletedAt
       FROM users u
       JOIN competition_phase_results r ON u.id = r.user_id
+      LEFT JOIN competition_sessions cs ON cs.id = r.best_session_id
       WHERE r.competition_id = ?
+        AND u.role NOT IN ('admin', 'ta', 'lecturer')
       GROUP BY u.id
-      ORDER BY totalStars DESC, firstCompletedAt ASC
+      ORDER BY totalStars DESC, totalTimePoints DESC, firstCompletedAt ASC
     `).all(competitionId);
 
     if (!participants.length) {
@@ -5545,10 +5639,10 @@ function awardCompetitionSundayRewards(competitionId) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    const insertEvent = db.prepare(`
-      INSERT INTO contribution_events (
-        user_id, event_type, points, reference_type, reference_id, reason
-      ) VALUES (?, ?, ?, ?, ?, ?)
+    const upsertTicket = db.prepare(`
+      INSERT INTO shelf_purchases (user_id, sku, qty)
+      VALUES (?, ?, ?)
+      ON CONFLICT(user_id, sku) DO UPDATE SET qty = qty + excluded.qty
     `);
 
     let awardedCount = 0;
@@ -5562,23 +5656,7 @@ function awardCompetitionSundayRewards(competitionId) {
       awardedCount = (p1Res.awarded || 0) + (p2Res.awarded || 0) + (p3Res.awarded || 0);
 
       for (const cls of classes) {
-        let classParts = [];
-        if (cls === "TD") {
-          classParts = participants.filter(p => {
-            const rowClass = getArenaClassByStudentId(p.studentId);
-            return rowClass === "TD";
-          });
-        } else {
-          const targetIds = cls === "07" ? CLASS_07_STUDENT_IDS : CLASS_06_STUDENT_IDS;
-          const targetName = cls === "07" ? "261_71RESE30312_07" : "261_71RESE30312_06";
-          classParts = participants.filter(p => {
-            if (p.studentId && targetIds.has(String(p.studentId).trim())) return true;
-            if (p.className && p.className.trim() === targetName) return true;
-            return false;
-          });
-        }
-
-        const clsLabel = cls === "TD" ? "Bảng thi Tự do" : `Bảng thi lớp ${cls}`;
+        const classParts = participants.filter(p => getUserArenaClass(p) === cls);
 
         for (let i = 0; i < classParts.length; i++) {
           const p = classParts[i];
@@ -5588,6 +5666,10 @@ function awardCompetitionSundayRewards(competitionId) {
           if (existing) continue;
 
           const weeklyKeys = rank === 1 ? 9 : (rank <= 3 ? 6 : (rank <= 10 ? 3 : 1));
+          const weeklyRp = rank === 1 ? 80 : (rank <= 3 ? 50 : (rank <= 10 ? 30 : 15));
+          const stdTickets = rank === 1 ? 3 : (rank <= 3 ? 2 : (rank <= 10 ? 1 : 0));
+          const ltdTickets = rank === 1 ? 2 : (rank <= 3 ? 1 : 0);
+
           if (weeklyKeys > 0) {
             db.prepare(`
               INSERT INTO user_chest_wallet (user_id, keys_count, pity_counter, total_opened)
@@ -5597,6 +5679,11 @@ function awardCompetitionSundayRewards(competitionId) {
                 updated_at = CURRENT_TIMESTAMP
             `).run(p.userId, weeklyKeys, weeklyKeys);
           }
+          if (weeklyRp > 0) {
+            progress.credit(db, p.userId, `arena_week:${competitionId}`, `Thưởng Hạng ${rank} tuần Đấu trường (${comp.week_key})`, 0, weeklyRp);
+          }
+          if (stdTickets > 0) upsertTicket.run(p.userId, "blind_tickets_bonus", stdTickets);
+          if (ltdTickets > 0) upsertTicket.run(p.userId, "blind_limited", ltdTickets);
 
           insertReward.run(
             competitionId,
@@ -6490,12 +6577,14 @@ async function api(request, response, url) {
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
         (SELECT count(*) FROM community_members cm WHERE cm.community_id = c.id AND (cm.status IS NULL OR cm.status = 'active')) as membersCount,
+        (SELECT count(*) FROM community_members cm WHERE cm.community_id = c.id AND cm.status = 'pending') as pendingCount,
         (SELECT count(*) FROM posts p WHERE p.community_id = c.id AND p.status = 'visible') as postsCount,
         ${viewerId ? `(SELECT role FROM community_members cm WHERE cm.community_id = c.id AND cm.user_id = ${viewerId})` : 'NULL'} as userRole,
         ${viewerId ? `(SELECT status FROM community_members cm WHERE cm.community_id = c.id AND cm.user_id = ${viewerId})` : 'NULL'} as memberStatus,
         ${viewerId ? `(SELECT can_post FROM community_members cm WHERE cm.community_id = c.id AND cm.user_id = ${viewerId})` : '1'} as userCanPost,
         ${viewerId ? `(SELECT can_comment FROM community_members cm WHERE cm.community_id = c.id AND cm.user_id = ${viewerId})` : '1'} as userCanComment,
-        ${viewerId ? `(SELECT is_muted FROM community_notification_settings cns WHERE cns.community_id = c.id AND cns.user_id = ${viewerId})` : '0'} as isMuted
+        ${viewerId ? `(SELECT is_muted FROM community_notification_settings cns WHERE cns.community_id = c.id AND cns.user_id = ${viewerId})` : '0'} as isMuted,
+        ${viewerId ? `(SELECT 1 FROM community_bans cb WHERE cb.community_id = c.id AND cb.user_id = ${viewerId})` : '0'} as isBanned
       FROM communities c
       JOIN users u ON u.id = c.creator_id
       ORDER BY c.created_at ASC
@@ -6528,7 +6617,7 @@ async function api(request, response, url) {
         createdAt: r.createdAt || null,
         avatar: r.avatar || "📚",
         privacy: r.privacy,
-        rules: isManager ? (r.rules || "") : "",
+        rules: r.rules || "",
         guide: r.guide || "",
         isHidden: Boolean(r.isHidden),
         status: r.status || "active",
@@ -6538,6 +6627,7 @@ async function api(request, response, url) {
         creatorId: r.creatorId,
         creatorName: r.creatorName,
         membersCount: Number(r.membersCount || 0),
+        pendingCount: isManager ? Number(r.pendingCount || 0) : 0,
         postsCount: Number(r.postsCount || 0),
         isMember,
         isPending,
@@ -6548,6 +6638,7 @@ async function api(request, response, url) {
         canPost: isCreator ? true : ((r.userRole != null && r.userCanPost === 0) ? false : (isManager || (isMember && r.userCanPost !== 0))),
         canComment: isCreator ? true : ((r.userRole != null && r.userCanComment === 0) ? false : (isManager || (isMember && r.userCanComment !== 0))),
         isMuted: Boolean(r.isMuted),
+        isBanned: Boolean(r.isBanned),
         canView: r.privacy !== "private" || isMember || isManager || isAdminOrTa,
         membersPreview: getCommunityMembersPreview(r.id, r.creatorId),
         moderators: getCommunityModerators(r.id, r.creatorId)
@@ -6572,12 +6663,14 @@ async function api(request, response, url) {
         c.creator_id as creatorId, c.created_at as createdAt,
         u.display_name as creatorName,
         (SELECT count(*) FROM community_members cm WHERE cm.community_id = c.id AND (cm.status IS NULL OR cm.status = 'active')) as membersCount,
+        (SELECT count(*) FROM community_members cm WHERE cm.community_id = c.id AND cm.status = 'pending') as pendingCount,
         (SELECT count(*) FROM posts p WHERE p.community_id = c.id AND p.status = 'visible') as postsCount,
         ${viewerId ? `(SELECT role FROM community_members cm WHERE cm.community_id = c.id AND cm.user_id = ${viewerId})` : 'NULL'} as userRole,
         ${viewerId ? `(SELECT status FROM community_members cm WHERE cm.community_id = c.id AND cm.user_id = ${viewerId})` : 'NULL'} as memberStatus,
         ${viewerId ? `(SELECT can_post FROM community_members cm WHERE cm.community_id = c.id AND cm.user_id = ${viewerId})` : '1'} as userCanPost,
         ${viewerId ? `(SELECT can_comment FROM community_members cm WHERE cm.community_id = c.id AND cm.user_id = ${viewerId})` : '1'} as userCanComment,
-        ${viewerId ? `(SELECT is_muted FROM community_notification_settings cns WHERE cns.community_id = c.id AND cns.user_id = ${viewerId})` : '0'} as isMuted
+        ${viewerId ? `(SELECT is_muted FROM community_notification_settings cns WHERE cns.community_id = c.id AND cns.user_id = ${viewerId})` : '0'} as isMuted,
+        ${viewerId ? `(SELECT 1 FROM community_bans cb WHERE cb.community_id = c.id AND cb.user_id = ${viewerId})` : '0'} as isBanned
       FROM communities c
       JOIN users u ON u.id = c.creator_id
       WHERE ${isNum ? "c.id = ?" : "c.slug = ?"}
@@ -6607,7 +6700,7 @@ async function api(request, response, url) {
         createdAt: comm.createdAt || null,
         avatar: comm.avatar || "📚",
         privacy: comm.privacy,
-        rules: isManager ? (comm.rules || "") : "",
+        rules: comm.rules || "",
         guide: comm.guide || "",
         isHidden: Boolean(comm.isHidden),
         status: comm.status || "active",
@@ -6617,6 +6710,7 @@ async function api(request, response, url) {
         creatorId: comm.creatorId,
         creatorName: comm.creatorName,
         membersCount: Number(comm.membersCount || 0),
+        pendingCount: isManager ? Number(comm.pendingCount || 0) : 0,
         postsCount: Number(comm.postsCount || 0),
         isMember,
         isPending,
@@ -6627,6 +6721,7 @@ async function api(request, response, url) {
         canPost: isCreator ? true : ((comm.userRole != null && comm.userCanPost === 0) ? false : (isManager || (isMember && comm.userCanPost !== 0))),
         canComment: isCreator ? true : ((comm.userRole != null && comm.userCanComment === 0) ? false : (isManager || (isMember && comm.userCanComment !== 0))),
         isMuted: Boolean(comm.isMuted),
+        isBanned: Boolean(comm.isBanned),
         canView,
         membersPreview: getCommunityMembersPreview(comm.id, comm.creatorId),
         moderators: getCommunityModerators(comm.id, comm.creatorId)
@@ -6711,6 +6806,8 @@ async function api(request, response, url) {
       recordContribution(user.id, "community_created", 15, "community", newCommId, `Sáng lập cộng đồng "${trimmedName}"`);
     } catch (e) { }
 
+    const createdSubject = String(subject || "").trim().slice(0, 80);
+    const createdAccent = /^#[0-9a-f]{6}$/i.test(accent) ? accent : "";
     return json(response, 201, {
       ok: true,
       community: {
@@ -6718,14 +6815,21 @@ async function api(request, response, url) {
         name: trimmedName,
         slug,
         description: description || "",
-        coverImage: coverImage || "default",
+        subject: createdSubject,
+        accent: createdAccent,
+        keyColor: createdAccent,
+        baseColor: "",
+        pinnedColor: "",
+        coverImage: rawCommCover.slice(0, 420000) || "default",
         avatar: avatar || "📚",
         privacy: cleanPrivacy,
         rules: defaultRules,
+        guide: defaultGuide,
         status: "active",
         creatorId: user.id,
         creatorName: user.displayName,
         membersCount: 1,
+        pendingCount: 0,
         postsCount: 0,
         isMember: true,
         isPending: false,
@@ -6753,6 +6857,11 @@ async function api(request, response, url) {
       return error(response, 400, "Cộng đồng đã giải tán, không thể tham gia.");
     }
 
+    const banned = db.prepare("SELECT 1 FROM community_bans WHERE community_id = ? AND user_id = ?").get(commId, user.id);
+    if (banned) {
+      return error(response, 403, "Bạn đã bị chặn khỏi cộng đồng này.");
+    }
+
     const existingMember = db.prepare("SELECT id, role, status FROM community_members WHERE community_id = ? AND user_id = ?").get(commId, user.id);
     if (existingMember) {
       if (existingMember.status === "pending") {
@@ -6763,6 +6872,23 @@ async function api(request, response, url) {
 
     if (comm.privacy === "private") {
       db.prepare("INSERT INTO community_members (community_id, user_id, role, status, can_post, can_comment) VALUES (?, ?, 'member', 'pending', 1, 1)").run(commId, user.id);
+      try {
+        const managerIds = new Set([comm.creator_id]);
+        const staffRows = db.prepare("SELECT user_id FROM community_members WHERE community_id = ? AND status = 'active' AND role IN ('admin', 'moderator')").all(commId);
+        for (const sr of staffRows) managerIds.add(sr.user_id);
+        managerIds.delete(user.id);
+        for (const mgrId of managerIds) {
+          createNotification(
+            mgrId,
+            "activity",
+            "community",
+            "Yêu cầu tham gia cộng đồng",
+            `${user.display_name} đã gửi yêu cầu tham gia "${comm.name}".`,
+            `/re/${comm.slug}`,
+            user.id
+          );
+        }
+      } catch (_) { }
       return json(response, 200, { ok: true, message: "Đã gửi yêu cầu tham gia. Vui lòng chờ quản trị viên phê duyệt.", isPending: true, isMember: false });
     }
 
@@ -6778,6 +6904,7 @@ async function api(request, response, url) {
         : `Đã tham gia cộng đồng "${comm.name}"!`,
       isMember: true,
       role: "member",
+      canPost: initialCanPost === 1,
       membersCount
     });
   }
@@ -6833,6 +6960,39 @@ async function api(request, response, url) {
     });
   }
 
+  const cancelDissolveMatch = pathName.match(/^\/api\/communities\/(\d+)\/cancel-dissolve$/);
+  if (method === "POST" && cancelDissolveMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(cancelDissolveMatch[1]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+
+    const isCreatorOrAdmin = user.role === "admin" || comm.creator_id === user.id;
+    if (!isCreatorOrAdmin) {
+      return error(response, 403, "Chỉ Quản trị viên (Admin) và Người sáng lập mới có quyền hủy giải tán.");
+    }
+    if (comm.status !== "dissolving") {
+      return error(response, 400, "Cộng đồng không ở trạng thái giải tán.");
+    }
+
+    db.prepare(`
+      UPDATE communities SET
+        status = 'active',
+        dissolved_at = NULL,
+        delete_scheduled_at = NULL,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(commId);
+
+    return json(response, 200, {
+      ok: true,
+      message: "Đã hủy giải tán và khôi phục hoạt động cho cộng đồng.",
+      status: "active",
+      deleteScheduledAt: null
+    });
+  }
+
   const appearanceMatch = pathName.match(/^\/api\/communities\/(\d+)\/appearance$/);
   if (method === "POST" && appearanceMatch) {
     const user = requireUser(request, response);
@@ -6840,8 +7000,10 @@ async function api(request, response, url) {
     const commId = Number(appearanceMatch[1]);
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
-    const isCreatorOrAdmin = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id;
-    if (!isCreatorOrAdmin) {
+    if (comm.status === "dissolving") {
+      return error(response, 400, "Cộng đồng đang giải tán, không thể chỉnh sửa giao diện.");
+    }
+    if (!isCommunityAdminOrHigher(comm, user)) {
       return error(response, 403, "Chỉ Người sáng lập hoặc Quản trị viên mới có quyền tùy chỉnh giao diện cộng đồng.");
     }
     const { keyColor, baseColor, pinnedColor, coverImage } = await readJSON(request);
@@ -6899,8 +7061,8 @@ async function api(request, response, url) {
     const commId = Number(patchCommMatch[1]);
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
-    const isCreatorOrAdmin = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id;
-    if (!isCreatorOrAdmin) return error(response, 403, "Không có quyền chỉnh sửa cộng đồng.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán, không thể chỉnh sửa.");
+    if (!isCommunityAdminOrHigher(comm, user)) return error(response, 403, "Không có quyền chỉnh sửa cộng đồng.");
     const { avatar } = await readJSON(request);
     if (typeof avatar === "string" && avatar.trim()) {
       db.prepare("UPDATE communities SET avatar = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(avatar.trim().slice(0, 16), commId);
@@ -6915,15 +7077,18 @@ async function api(request, response, url) {
     const commId = Number(modSettingsMatch[1]);
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
-    const memRow = db.prepare("SELECT role, status FROM community_members WHERE community_id = ? AND user_id = ?").get(commId, user.id);
-    const isCommMod = Boolean(memRow && memRow.status === "active" && (memRow.role === "admin" || memRow.role === "moderator"));
-    const canManage = user.role === "admin" || user.role === "ta" || comm.creator_id === user.id || isCommMod;
-    if (!canManage) {
+    if (comm.status === "dissolving") {
+      return error(response, 400, "Cộng đồng đang giải tán, không thể thay đổi cài đặt.");
+    }
+    if (!canManageCommunity(comm, user)) {
       return error(response, 403, "Bạn không có quyền quản lý cài đặt cộng đồng này.");
     }
-    const { section, name, description, guide, privacy, isHidden, rules } = await readJSON(request);
+    const { section, name, description, guide, avatar, subject, privacy, isHidden, rules } = await readJSON(request);
     if (section === "general") {
       const nextName = typeof name === "string" ? name.trim() : comm.name;
+      if (nextName !== comm.name && !isCommunityAdminOrHigher(comm, user)) {
+        return error(response, 403, "Chỉ Người sáng lập hoặc Quản trị viên mới có quyền đổi tên cộng đồng.");
+      }
       if (!nextName || nextName.length < 3 || nextName.length > 50) {
         return error(response, 400, "Tên cộng đồng phải từ 3 đến 50 ký tự.");
       }
@@ -6931,11 +7096,16 @@ async function api(request, response, url) {
       if (dup) return error(response, 400, "Tên cộng đồng này đã tồn tại.");
       const nextDesc = typeof description === "string" ? description.trim().slice(0, 500) : (comm.description || "");
       const nextGuide = typeof guide === "string" ? guide.trim().slice(0, 3000) : (comm.guide || "");
-      db.prepare("UPDATE communities SET name = ?, description = ?, guide = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .run(nextName, nextDesc, nextGuide, commId);
-      return json(response, 200, { ok: true, name: nextName, description: nextDesc, guide: nextGuide });
+      const nextAvatar = (typeof avatar === "string" && avatar.trim()) ? avatar.trim().slice(0, 16) : (comm.avatar || "📚");
+      const nextSubject = typeof subject === "string" ? subject.trim().slice(0, 80) : (comm.academic_subject || "");
+      db.prepare("UPDATE communities SET name = ?, description = ?, guide = ?, avatar = ?, academic_subject = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+        .run(nextName, nextDesc, nextGuide, nextAvatar, nextSubject, commId);
+      return json(response, 200, { ok: true, name: nextName, description: nextDesc, guide: nextGuide, avatar: nextAvatar, subject: nextSubject });
     }
     if (section === "privacy") {
+      if (!isCommunityAdminOrHigher(comm, user)) {
+        return error(response, 403, "Chỉ Người sáng lập hoặc Quản trị viên mới có quyền thay đổi quyền riêng tư.");
+      }
       const nextPrivacy = ["public", "restricted", "private"].includes(privacy) ? privacy : comm.privacy;
       const nextHidden = isHidden ? 1 : 0;
       db.prepare("UPDATE communities SET privacy = ?, is_hidden = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
@@ -6959,6 +7129,7 @@ async function api(request, response, url) {
     const commId = Number(editCommMatch[1]);
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán, không thể chỉnh sửa.");
 
     const isCreatorOrAdmin = user.role === "admin" || comm.creator_id === user.id;
     if (!isCreatorOrAdmin) {
@@ -6966,7 +7137,8 @@ async function api(request, response, url) {
     }
 
     if (user.role !== "admin" && comm.last_edited_at) {
-      const lastEdited = new Date(comm.last_edited_at).getTime();
+      const isoEdited = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(comm.last_edited_at) ? comm.last_edited_at : comm.last_edited_at.replace(" ", "T") + "Z";
+      const lastEdited = new Date(isoEdited).getTime();
       const diffMs = Date.now() - lastEdited;
       const diffDays = diffMs / (1000 * 60 * 60 * 24);
       if (diffDays < 14) {
@@ -7035,7 +7207,7 @@ async function api(request, response, url) {
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
 
-    const isManager = Boolean(viewer && (viewer.role === "admin" || comm.creator_id === viewer.id || isCommunityStaff(commId, viewer.id)));
+    const isManager = canManageCommunity(comm, viewer);
 
     if (comm.privacy === "private" && !isManager) {
       const isMember = viewerId ? db.prepare("SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ? AND status = 'active'").get(commId, viewerId) : false;
@@ -7068,10 +7240,7 @@ async function api(request, response, url) {
         userId: r.userId,
         displayName: r.displayName,
         avatar: r.avatar || getAvatarEmoji(r.displayName),
-        subject:r.subject || "", accent:r.accent || "",
-        keyColor: r.accent || "", baseColor: r.baseColor || "", pinnedColor: r.pinnedColor || "",
         coverImage: r.coverImage || "default",
-        createdAt: r.createdAt || null,
         userRole: r.userRole,
         commRole: r.commRole,
         isCreator: r.userId === comm.creator_id,
@@ -7091,20 +7260,52 @@ async function api(request, response, url) {
       }
     });
 
+    const bannedMembers = isManager ? db.prepare(`
+      SELECT cb.user_id as userId, cb.reason, cb.created_at as bannedAt,
+             u.display_name as displayName, u.avatar, u.role as userRole, u.avatar_frame as avatarFrame
+      FROM community_bans cb
+      JOIN users u ON u.id = cb.user_id
+      WHERE cb.community_id = ?
+      ORDER BY cb.created_at DESC
+    `).all(commId).map(b => ({
+      userId: b.userId,
+      displayName: b.displayName,
+      avatar: b.avatar || getAvatarEmoji(b.displayName),
+      userRole: b.userRole,
+      avatarFrame: b.avatarFrame || "default",
+      streakTier: getAuthorStreakTier(b.userId),
+      reason: b.reason || "",
+      bannedAt: b.bannedAt
+    })) : [];
+
     return json(response, 200, {
       members: activeMembers,
       pendingMembers: isManager ? pendingMembers : [],
+      bannedMembers,
       isManager,
       commPrivacy: comm.privacy,
       commStatus: comm.status,
       creatorId: comm.creator_id,
       totalCount: activeMembers.length,
-      pendingCount: pendingMembers.length
+      pendingCount: pendingMembers.length,
+      bannedCount: bannedMembers.length
     });
   }
 
+  function isPlatformMod(u) {
+    return Boolean(u && (u.role === "admin" || u.role === "ta"));
+  }
   function isCommunityStaff(id, uid) {
     return Boolean(db.prepare("SELECT 1 FROM community_members WHERE community_id=? AND user_id=? AND status='active' AND role IN ('admin','moderator')").get(id, uid));
+  }
+  function isCommunityAdminOrHigher(comm, u) {
+    if (!comm || !u) return false;
+    if (isPlatformMod(u) || comm.creator_id === u.id) return true;
+    return Boolean(db.prepare("SELECT 1 FROM community_members WHERE community_id=? AND user_id=? AND status='active' AND role='admin'").get(comm.id, u.id));
+  }
+  function canManageCommunity(comm, u) {
+    if (!comm || !u) return false;
+    return Boolean(isPlatformMod(u) || comm.creator_id === u.id || isCommunityStaff(comm.id, u.id));
   }
 
   const roleChange = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/role$/);
@@ -7113,8 +7314,10 @@ async function api(request, response, url) {
     if (!user || !requireCsrf(request, response, user)) return;
     const [, id, uid] = roleChange.map(Number);
     const { role } = await readJSON(request);
-    const comm = db.prepare("SELECT creator_id FROM communities WHERE id=?").get(id);
-    if (!comm || (user.role !== "admin" && user.id !== comm.creator_id) || uid === user.id || uid === comm.creator_id)
+    const comm = db.prepare("SELECT creator_id, status FROM communities WHERE id=?").get(id);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán, không thể thay đổi vai trò.");
+    if ((!isPlatformMod(user) && user.id !== comm.creator_id) || uid === user.id || uid === comm.creator_id)
       return error(response, 403, "Bạn không thể thay đổi vai trò này.");
     if (!["member","moderator"].includes(role)) return error(response, 400, "Vai trò không hợp lệ.");
     const result = db.prepare("UPDATE community_members SET role=? WHERE community_id=? AND user_id=? AND status='active' AND role IN ('member','moderator')").run(role,id,uid);
@@ -7130,15 +7333,13 @@ async function api(request, response, url) {
     const targetUserId = Number(kickMatch[2]);
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán.");
 
-    const isManager = user.role === "admin" || comm.creator_id === user.id ||
+    const isManager = isPlatformMod(user) || comm.creator_id === user.id ||
       (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
     if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
     if (!isManager) {
       return error(response, 403, "Bạn không có quyền mời thành viên rời cộng đồng.");
-    }
-    if (targetUserId === comm.creator_id) {
-      return error(response, 400, "Không thể mời người sáng lập rời cộng đồng.");
     }
 
     db.prepare("DELETE FROM community_members WHERE community_id = ? AND user_id = ?").run(commId, targetUserId);
@@ -7154,6 +7355,132 @@ async function api(request, response, url) {
     return json(response, 200, { ok: true, message: "Đã mời thành viên rời khỏi cộng đồng." });
   }
 
+  const banMatch = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/ban$/);
+  if (method === "POST" && banMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(banMatch[1]);
+    const targetUserId = Number(banMatch[2]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán.");
+    if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
+
+    const isManager = isPlatformMod(user) || comm.creator_id === user.id ||
+      (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
+    if (!isManager) return error(response, 403, "Bạn không có quyền chặn thành viên này.");
+
+    const { reason } = await readJSON(request).catch(() => ({ reason: "" }));
+    const cleanReason = typeof reason === "string" ? reason.trim().slice(0, 300) : "";
+    db.prepare("DELETE FROM community_members WHERE community_id = ? AND user_id = ?").run(commId, targetUserId);
+    db.prepare(`
+      INSERT INTO community_bans (community_id, user_id, banned_by, reason)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(community_id, user_id) DO UPDATE SET banned_by = excluded.banned_by, reason = excluded.reason, created_at = CURRENT_TIMESTAMP
+    `).run(commId, targetUserId, user.id, cleanReason);
+    createNotification(
+      targetUserId,
+      "activity",
+      "community",
+      `Bị chặn khỏi ${comm.name}`,
+      cleanReason ? `Bạn đã bị chặn khỏi "${comm.name}". Lý do: ${cleanReason}` : `Bạn đã bị chặn khỏi cộng đồng "${comm.name}".`,
+      `/re/${comm.slug}`,
+      user.id
+    );
+    return json(response, 200, { ok: true, message: "Đã chặn thành viên khỏi cộng đồng." });
+  }
+
+  const unbanMatch = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/unban$/);
+  if (method === "POST" && unbanMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(unbanMatch[1]);
+    const targetUserId = Number(unbanMatch[2]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán.");
+    if (!canManageCommunity(comm, user)) return error(response, 403, "Bạn không có quyền bỏ chặn thành viên.");
+
+    db.prepare("DELETE FROM community_bans WHERE community_id = ? AND user_id = ?").run(commId, targetUserId);
+    return json(response, 200, { ok: true, message: "Đã bỏ chặn thành viên." });
+  }
+
+  const transferOwnerMatch = pathName.match(/^\/api\/communities\/(\d+)\/transfer-ownership$/);
+  if (method === "POST" && transferOwnerMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(transferOwnerMatch[1]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán, không thể chuyển quyền sở hữu.");
+    if (user.role !== "admin" && user.id !== comm.creator_id) {
+      return error(response, 403, "Chỉ Người sáng lập hoặc Quản trị viên mới có quyền chuyển quyền sở hữu.");
+    }
+    const { targetUserId } = await readJSON(request);
+    const nextOwnerId = Number(targetUserId);
+    if (!nextOwnerId || nextOwnerId === comm.creator_id) {
+      return error(response, 400, "Hãy chọn một thành viên hợp lệ khác.");
+    }
+    const targetMember = db.prepare("SELECT id FROM community_members WHERE community_id = ? AND user_id = ? AND status = 'active'").get(commId, nextOwnerId);
+    if (!targetMember) {
+      return error(response, 400, "Người nhận phải là thành viên đang hoạt động của cộng đồng.");
+    }
+    db.exec("BEGIN");
+    try {
+      const oldCreatorId = comm.creator_id;
+      db.prepare("UPDATE communities SET creator_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(nextOwnerId, commId);
+      db.prepare("UPDATE community_members SET role = 'admin', can_post = 1, can_comment = 1 WHERE community_id = ? AND user_id = ?").run(commId, nextOwnerId);
+      db.prepare(`
+        INSERT INTO community_members (community_id, user_id, role, status, can_post, can_comment)
+        VALUES (?, ?, 'moderator', 'active', 1, 1)
+        ON CONFLICT(community_id, user_id) DO UPDATE SET role = 'moderator', status = 'active'
+      `).run(commId, oldCreatorId);
+      db.exec("COMMIT");
+    } catch (e) {
+      try { db.exec("ROLLBACK"); } catch (_) { }
+      return error(response, 500, "Không thể chuyển quyền sở hữu.");
+    }
+    createNotification(
+      nextOwnerId,
+      "activity",
+      "community",
+      "Nhận quyền sáng lập cộng đồng",
+      `Bạn đã trở thành người sáng lập của cộng đồng "${comm.name}".`,
+      `/re/${comm.slug}`,
+      user.id
+    );
+    return json(response, 200, { ok: true, message: "Đã chuyển quyền sáng lập thành công." });
+  }
+
+  const removeCommPostMatch = pathName.match(/^\/api\/communities\/(\d+)\/posts\/(\d+)\/remove$/);
+  if (method === "POST" && removeCommPostMatch) {
+    const user = requireUser(request, response);
+    if (!user || !requireCsrf(request, response, user)) return;
+    const commId = Number(removeCommPostMatch[1]);
+    const postId = Number(removeCommPostMatch[2]);
+    const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
+    if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán.");
+    if (!canManageCommunity(comm, user)) {
+      return error(response, 403, "Bạn không có quyền gỡ bài viết trong cộng đồng này.");
+    }
+    const post = db.prepare("SELECT id, author_id, title, community_id FROM posts WHERE id = ? AND community_id = ?").get(postId, commId);
+    if (!post) return error(response, 404, "Không tìm thấy bài viết trong cộng đồng này.");
+    db.prepare("UPDATE posts SET status = 'hidden', is_pinned = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(postId);
+    if (post.author_id && post.author_id !== user.id) {
+      createNotification(
+        post.author_id,
+        "activity",
+        "community",
+        "Bài viết đã bị gỡ khỏi cộng đồng",
+        `Bài "${String(post.title || "").slice(0, 45)}" trong "${comm.name}" đã bị ban điều hành gỡ.`,
+        `/re/${comm.slug}`,
+        user.id
+      );
+    }
+    return json(response, 200, { ok: true, message: "Đã gỡ bài viết khỏi cộng đồng." });
+  }
+
   const permMatch = pathName.match(/^\/api\/communities\/(\d+)\/members\/(\d+)\/permissions$/);
   if (method === "POST" && permMatch) {
     const user = requireUser(request, response);
@@ -7162,8 +7489,9 @@ async function api(request, response, url) {
     const targetUserId = Number(permMatch[2]);
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán.");
 
-    const isManager = user.role === "admin" || comm.creator_id === user.id ||
+    const isManager = isPlatformMod(user) || comm.creator_id === user.id ||
       (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
     if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
     if (!isManager) {
@@ -7189,8 +7517,9 @@ async function api(request, response, url) {
     const targetUserId = Number(approveMatch[2]);
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán.");
 
-    const isManager = user.role === "admin" || comm.creator_id === user.id ||
+    const isManager = isPlatformMod(user) || comm.creator_id === user.id ||
       (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
     if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
     if (!isManager) {
@@ -7227,8 +7556,9 @@ async function api(request, response, url) {
     const targetUserId = Number(rejectMatch[2]);
     const comm = db.prepare("SELECT * FROM communities WHERE id = ?").get(commId);
     if (!comm) return error(response, 404, "Cộng đồng không tồn tại.");
+    if (comm.status === "dissolving") return error(response, 400, "Cộng đồng đang giải tán.");
 
-    const isManager = user.role === "admin" || comm.creator_id === user.id ||
+    const isManager = isPlatformMod(user) || comm.creator_id === user.id ||
       (isCommunityStaff(commId, user.id) && !isCommunityStaff(commId, targetUserId));
     if (targetUserId === comm.creator_id || targetUserId === user.id) return error(response, 403, "Không thể thao tác với tài khoản này.");
     if (!isManager) {
@@ -7372,28 +7702,35 @@ async function api(request, response, url) {
     let validCommId = null;
     if (communityId) {
       const comm = db.prepare("SELECT id, privacy, status, creator_id FROM communities WHERE id = ?").get(Number(communityId));
-      if (comm) {
-        if (comm.status === "dissolving") {
-          return error(response, 400, "Cộng đồng đã giải tán, không thể đăng bài thảo luận mới.");
-        }
-        const isCommCreator = comm.creator_id === user.id;
-        const isPrivileged = user.role === "admin" || user.role === "ta" || isCommCreator;
-        const memRecord = db.prepare("SELECT status, can_post FROM community_members WHERE community_id = ? AND user_id = ?").get(comm.id, user.id);
-
-        if (!isCommCreator && memRecord && memRecord.can_post === 0) {
-          return error(response, 403, "Bạn đã bị hạn chế quyền đăng bài trong cộng đồng này.");
-        }
-        if (comm.privacy === "private") {
-          if (!isPrivileged && (!memRecord || memRecord.status !== "active")) {
-            return error(response, 403, "Bạn chưa phải thành viên chính thức của cộng đồng riêng tư này.");
-          }
-        } else if (comm.privacy === "restricted") {
-          if (!isPrivileged && (!memRecord || memRecord.status !== "active")) {
-            return error(response, 403, "Cộng đồng ở chế độ Hạn chế: Bạn cần tham gia và được quản trị viên cấp quyền đăng bài.");
-          }
-        }
-        validCommId = comm.id;
+      if (!comm) {
+        return error(response, 404, "Cộng đồng không tồn tại.");
       }
+      if (comm.status === "dissolving") {
+        return error(response, 400, "Cộng đồng đã giải tán, không thể đăng bài thảo luận mới.");
+      }
+      const isCommCreator = comm.creator_id === user.id;
+      const isPrivileged = user.role === "admin" || user.role === "ta" || isCommCreator;
+      if (!isPrivileged) {
+        const isBanned = db.prepare("SELECT 1 FROM community_bans WHERE community_id = ? AND user_id = ?").get(comm.id, user.id);
+        if (isBanned) {
+          return error(response, 403, "Bạn đã bị chặn khỏi cộng đồng này.");
+        }
+      }
+      const memRecord = db.prepare("SELECT status, can_post FROM community_members WHERE community_id = ? AND user_id = ?").get(comm.id, user.id);
+
+      if (!isCommCreator && memRecord && memRecord.can_post === 0) {
+        return error(response, 403, "Bạn đã bị hạn chế quyền đăng bài trong cộng đồng này.");
+      }
+      if (comm.privacy === "private") {
+        if (!isPrivileged && (!memRecord || memRecord.status !== "active")) {
+          return error(response, 403, "Bạn chưa phải thành viên chính thức của cộng đồng riêng tư này.");
+        }
+      } else if (comm.privacy === "restricted") {
+        if (!isPrivileged && (!memRecord || memRecord.status !== "active")) {
+          return error(response, 403, "Cộng đồng ở chế độ Hạn chế: Bạn cần tham gia và được quản trị viên cấp quyền đăng bài.");
+        }
+      }
+      validCommId = comm.id;
     }
 
     let rawIds = [];
@@ -7493,7 +7830,7 @@ async function api(request, response, url) {
           const authorDisplayName = anonymous ? "Thành viên ẩn danh" : user.display_name;
           const notifTitle = `Bài đăng mới trong ${commInfo.name}`;
           const notifContent = `${authorDisplayName} vừa đăng bài: "${title.trim().substring(0, 45)}" trong cộng đồng "${commInfo.name}"`;
-          const notifLink = `#post-${newPostId}`;
+          const notifLink = `#post/${newPostId}`;
 
           for (const m of membersToNotify) {
             createNotification(
@@ -7516,7 +7853,7 @@ async function api(request, response, url) {
         `SELECT p.*,
                 u.display_name,u.avatar,u.role,u.namecard_frame,u.avatar_frame,
                 doc.id as doc_id, doc.title as doc_title, doc.format as doc_format, doc.category as doc_category, doc.source_url as doc_source_url,
-                comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy,
+                comm.id as comm_id, comm.name as comm_name, comm.slug as comm_slug, comm.avatar as comm_avatar, comm.privacy as comm_privacy, comm.accent_color as comm_accent_color, comm.base_color as comm_base_color, comm.pinned_color as comm_pinned_color,
                 0 helpful_count,0 response_count
          FROM posts p
          JOIN users u ON u.id=p.author_id
@@ -7714,6 +8051,12 @@ async function api(request, response, url) {
         }
         const isCommCreator = comm.creator_id === user.id;
         const isPrivileged = user.role === "admin" || user.role === "ta" || isCommCreator;
+        if (!isPrivileged) {
+          const isBanned = db.prepare("SELECT 1 FROM community_bans WHERE community_id = ? AND user_id = ?").get(comm.id, user.id);
+          if (isBanned) {
+            return error(response, 403, "Bạn đã bị chặn khỏi cộng đồng này.");
+          }
+        }
         const memRecord = db.prepare("SELECT status, can_comment FROM community_members WHERE community_id = ? AND user_id = ?").get(comm.id, user.id);
         if (!isCommCreator && memRecord && memRecord.can_comment === 0) {
           return error(response, 403, "Bạn đã bị hạn chế quyền thảo luận/bình luận trong cộng đồng này.");
@@ -8170,7 +8513,7 @@ async function api(request, response, url) {
         min(r.updated_at) as firstCompletedAt
       FROM users u
       JOIN competition_phase_results r ON u.id = r.user_id AND ${timeFilter}
-      WHERE u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
+      WHERE u.role NOT IN ('admin', 'lecturer') AND u.id != 89
       GROUP BY u.id
       HAVING periodScore > 0
       ORDER BY periodScore DESC, firstCompletedAt ASC, u.id ASC
@@ -8193,7 +8536,7 @@ async function api(request, response, url) {
 
     let currentUserEntry = null;
     if (currentUserId) {
-      const isStudent = db.prepare("SELECT 1 FROM users WHERE id = ? AND role NOT IN ('admin', 'lecturer', 'member') AND id != 89").get(currentUserId);
+      const isStudent = db.prepare("SELECT 1 FROM users WHERE id = ? AND role NOT IN ('admin', 'lecturer') AND id != 89").get(currentUserId);
       const userIdx = rows.findIndex(r => r.id === currentUserId);
       if (userIdx !== -1) {
         const u = rows[userIdx];
@@ -8518,7 +8861,7 @@ async function api(request, response, url) {
       FROM users u
       JOIN competition_phase_results r ON u.id = r.user_id
       JOIN weekly_competitions c ON r.competition_id = c.id
-      WHERE r.updated_at >= ? AND r.updated_at < ? AND c.status = 'concluded' AND u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
+      WHERE r.updated_at >= ? AND r.updated_at < ? AND c.status = 'concluded' AND u.role NOT IN ('admin', 'lecturer') AND u.id != 89
       GROUP BY u.id
       ORDER BY totalScore DESC, firstCompletedAt ASC, u.id ASC
     `).all(toSqlUtcDateTime(season.startMs),toSqlUtcDateTime(season.endExclusiveMs)));
@@ -8633,7 +8976,7 @@ async function api(request, response, url) {
 
       let myArenaRank = null;
       let myArenaScore = 0;
-      if (isStudent) {
+      if (!isAdmin && !isLecturer) {
         const myArenaIdx = arenaRows.findIndex(r => r.userId === user.id);
         if (myArenaIdx !== -1) {
           myArenaRank = myArenaIdx + 1;
@@ -8703,7 +9046,7 @@ async function api(request, response, url) {
         arena: {
           rank: season ? myArenaRank : null,
           score: season ? myArenaScore : 0,
-          isParticipant: Boolean(season && isStudent)
+          isParticipant: Boolean(season && !isAdmin && !isLecturer)
         },
         likes: {
           rank: myLikesRank,
@@ -8836,7 +9179,7 @@ async function api(request, response, url) {
       db.prepare("UPDATE users SET namecard_layout=? WHERE id=?").run(JSON.stringify(layout),uid);
       return json(response,200,{title:choice});
     }
-    return json(response,200,{title:layout.title,...achievements.snapshot(db,uid,layout,getArenaClassByStudentId(user.student_id)==="TD"?"free":"main")});
+    return json(response,200,{title:layout.title,...achievements.snapshot(db,uid,layout,getUserArenaClass(user)==="TD"?"free":"main")});
   }
   if (method === "GET" && pathName === "/api/me/contributions") {
     const user = requireUser(request, response);
@@ -9559,8 +9902,10 @@ async function api(request, response, url) {
         newCoverImage = trimmedCover;
       } else if (/\/?covers\//i.test(trimmedCover) || /public\/assets\//i.test(trimmedCover)) {
         return error(response, 403, "Không thể sử dụng ảnh bìa thuộc bộ sưu tập giới hạn của RE:SEARCH.");
-      } else {
+      } else if (trimmedCover === "default" || /^color:#[0-9a-f]{6}$/i.test(trimmedCover) || /^[a-z0-9_-]{1,64}$/i.test(trimmedCover)) {
         newCoverImage = trimmedCover;
+      } else {
+        return error(response, 400, "Ảnh bìa không hợp lệ.");
       }
     }
 
@@ -9654,14 +9999,6 @@ async function api(request, response, url) {
     }
     const newRealName = typeof realName === "string" ? realName.trim().slice(0, 80) : currentUser.real_name;
     let newClassName = typeof className === "string" ? className.trim().slice(0, 50) : currentUser.class_name;
-    if (newStudentId) {
-      const matchedClass = getArenaClassByStudentId(newStudentId);
-      if (matchedClass === "06") {
-        newClassName = "261_71RESE30312_06";
-      } else if (matchedClass === "07") {
-        newClassName = "261_71RESE30312_07";
-      }
-    }
 
     let newRole = currentUser.role;
     if (currentUser.role !== "admin" && currentUser.role !== "ta" && currentUser.role !== "lecturer") {
@@ -9846,6 +10183,13 @@ async function api(request, response, url) {
     db.prepare(
       "UPDATE users SET password_hash=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
     ).run(hashPassword(newPassword), user.id);
+
+    const curToken = parseCookies(request).research_session;
+    if (curToken) {
+      db.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash!=?").run(user.id, sha(curToken));
+    } else {
+      db.prepare("DELETE FROM sessions WHERE user_id=?").run(user.id);
+    }
 
     return json(response, 200, {
       ok: true,
@@ -11250,7 +11594,7 @@ async function api(request, response, url) {
           "document",
           "Thảo luận mới về tài liệu",
           `${commenterName} đã thảo luận về tài liệu "${docOwner.title.substring(0, 45)}"`,
-          "#documents",
+          `#doc/${docId}`,
           isAnonymous ? null : user.id
         );
       }
@@ -11263,7 +11607,7 @@ async function api(request, response, url) {
             "saved",
             "Tài liệu đã lưu có thảo luận mới",
             `Tài liệu "${docOwner?.title.substring(0, 45)}" bạn đã lưu vừa có thảo luận mới`,
-            "#documents",
+            `#doc/${docId}`,
             user.id
           );
         }
@@ -11749,6 +12093,14 @@ async function api(request, response, url) {
     }
   }
 
+  function canAccessStudyRoom(room, user) {
+    if (!room) return false;
+    if (!room.pin_code) return true;
+    if (!user) return false;
+    if (isAdmin(user) || room.host_user_id === user.id) return true;
+    return Boolean(db.prepare("SELECT 1 FROM study_sessions WHERE user_id = ? AND room_id = ?").get(user.id, room.id));
+  }
+
   if (method === "POST" && pathName === "/api/study/rooms/task/cycle-status") {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
@@ -11760,6 +12112,7 @@ async function api(request, response, url) {
 
       const room = db.prepare("SELECT * FROM study_rooms WHERE id = ?").get(roomId);
       if (!room) return error(response, 404, "Phòng không tồn tại.");
+      if (!canAccessStudyRoom(room, user)) return error(response, 403, "Bạn cần tham gia phòng học có mã PIN trước.");
 
       let tasks = [];
       try { tasks = JSON.parse(room.shared_tasks_json || "[]"); } catch (e) { }
@@ -11800,6 +12153,7 @@ async function api(request, response, url) {
 
       const room = db.prepare("SELECT * FROM study_rooms WHERE id = ?").get(roomId);
       if (!room) return error(response, 404, "Phòng không tồn tại.");
+      if (!canAccessStudyRoom(room, user)) return error(response, 403, "Bạn cần tham gia phòng học có mã PIN trước.");
 
       let tasks = [];
       try { tasks = JSON.parse(room.shared_tasks_json || "[]"); } catch (e) { }
@@ -11836,6 +12190,7 @@ async function api(request, response, url) {
 
       const room = db.prepare("SELECT * FROM study_rooms WHERE id = ?").get(roomId);
       if (!room) return error(response, 404, "Phòng không tồn tại.");
+      if (!canAccessStudyRoom(room, user)) return error(response, 403, "Bạn cần tham gia phòng học có mã PIN trước.");
 
       let tasks = [];
       try { tasks = JSON.parse(room.shared_tasks_json || "[]"); } catch (e) { }
@@ -11876,6 +12231,7 @@ async function api(request, response, url) {
 
       const room = db.prepare("SELECT * FROM study_rooms WHERE id = ?").get(roomId);
       if (!room) return error(response, 404, "Phòng không tồn tại.");
+      if (!canAccessStudyRoom(room, user)) return error(response, 403, "Bạn cần tham gia phòng học có mã PIN trước.");
 
       let tasks = [];
       try { tasks = JSON.parse(room.shared_tasks_json || "[]"); } catch (e) { }
@@ -11909,6 +12265,7 @@ async function api(request, response, url) {
 
       const room = db.prepare("SELECT * FROM study_rooms WHERE id = ?").get(roomId);
       if (!room) return error(response, 404, "Phòng không tồn tại.");
+      if (!canAccessStudyRoom(room, user)) return error(response, 403, "Bạn cần tham gia phòng học có mã PIN trước.");
 
       let tasks = [];
       try { tasks = JSON.parse(room.shared_tasks_json || "[]"); } catch (e) { }
@@ -12039,10 +12396,13 @@ async function api(request, response, url) {
         } else {
           const meetingRoom = db.prepare("SELECT * FROM study_rooms WHERE id = ?").get(targetRoomId);
           if (meetingRoom) {
+            const hasAccess = canAccessStudyRoom(meetingRoom, user);
             let sharedTasks = [];
-            try { sharedTasks = JSON.parse(meetingRoom.shared_tasks_json || "[]"); } catch (e) { }
             let timerState = null;
-            try { timerState = JSON.parse(meetingRoom.timer_state_json || "null"); } catch (e) { }
+            if (hasAccess) {
+              try { sharedTasks = JSON.parse(meetingRoom.shared_tasks_json || "[]"); } catch (e) { }
+              try { timerState = JSON.parse(meetingRoom.timer_state_json || "null"); } catch (e) { }
+            }
             const hostUser = meetingRoom.host_user_id ? db.prepare("SELECT display_name FROM users WHERE id = ?").get(meetingRoom.host_user_id) : null;
 
             currentRoom = {
@@ -12051,6 +12411,7 @@ async function api(request, response, url) {
               type: "meeting",
               icon: meetingRoom.icon || "users",
               hasPin: Boolean(meetingRoom.pin_code),
+              pinLocked: Boolean(meetingRoom.pin_code && !hasAccess),
               hostId: meetingRoom.host_user_id,
               hostName: hostUser?.display_name || "Chủ phòng",
               isHost: user ? (user.id === meetingRoom.host_user_id) : false,
@@ -12252,7 +12613,7 @@ async function api(request, response, url) {
 
   if (method === "POST" && pathName === "/api/study/ping") {
     const user = requireUser(request, response);
-    if (!user) return;
+    if (!user || !requireCsrf(request, response, user)) return;
     try {
       const body = await readJSON(request);
       const goal = (body.goal || "").trim().slice(0, 100);
@@ -12376,7 +12737,12 @@ async function api(request, response, url) {
     const toastMessage = isTaskDone
       ? `Hoàn thành ${minutes >= 25 ? minutes : totalTodayMinutes} phút tự học!${pointsAwarded > 0 ? ` (+${pointsAwarded}đ)` : ""}${studyTaskRes?.addedEnergy ? ` (+${studyTaskRes.addedEnergy} năng lượng)` : ""}`
       : `Hoàn tất ca học (${minutes} phút)! Hoạt động đã được ghi nhận.`;
-    db.prepare("DELETE FROM study_sessions WHERE user_id = ?").run(userId);
+    const existingRoom = db.prepare("SELECT room_id FROM study_sessions WHERE user_id = ?").get(userId);
+    if (existingRoom && existingRoom.room_id && existingRoom.room_id !== "solo") {
+      db.prepare("UPDATE study_sessions SET is_running = 0, target_end_ms = 0, last_ping_ms = ?, last_ping = CURRENT_TIMESTAMP WHERE user_id = ?").run(Date.now(), userId);
+    } else {
+      db.prepare("DELETE FROM study_sessions WHERE user_id = ?").run(userId);
+    }
 
     const streakInfo = calculateUserStreak(userId);
     return {
@@ -12909,16 +13275,27 @@ async function api(request, response, url) {
     const user = requireUser(request, response);
     if (!user) return;
     if (!requireCsrf(request, response, user)) return;
-    if (!isAdmin(user))
-      return error(response, 403, "Chỉ TA/Admin mới có quyền này.");
     const { isPinned } = await readJSON(request);
     const postId = Number(pinMatch[1]);
+    const targetPost = db.prepare("SELECT id, community_id FROM posts WHERE id = ?").get(postId);
+    if (!targetPost) return error(response, 404, "Không tìm thấy bài đăng.");
+
+    const comm = targetPost.community_id != null
+      ? db.prepare("SELECT id, creator_id, status FROM communities WHERE id = ?").get(targetPost.community_id)
+      : null;
+    if (comm && comm.status === "dissolving") {
+      return error(response, 400, "Cộng đồng đang giải tán, không thể ghim bài.");
+    }
+    const allowed = isAdmin(user) || (comm && canManageCommunity(comm, user));
+    if (!allowed) {
+      return error(response, 403, "Chỉ Ban điều hành cộng đồng hoặc TA/Admin mới có quyền này.");
+    }
     if (isPinned) {
-      const currentPinned = db
-        .prepare("SELECT COUNT(*) AS count FROM posts WHERE is_pinned = 1 AND id != ? AND deleted_at IS NULL AND status = 'visible'")
-        .get(postId);
+      const currentPinned = targetPost.community_id != null
+        ? db.prepare("SELECT COUNT(*) AS count FROM posts WHERE is_pinned = 1 AND community_id = ? AND id != ? AND status = 'visible'").get(targetPost.community_id, postId)
+        : db.prepare("SELECT COUNT(*) AS count FROM posts WHERE is_pinned = 1 AND community_id IS NULL AND id != ? AND status = 'visible'").get(postId);
       if (currentPinned && currentPinned.count >= 3) {
-        return error(response, 400, "Chỉ được ghim tối đa 3 bài đăng cùng lúc. Vui lòng bỏ ghim bài khác trước.");
+        return error(response, 400, "Chỉ được ghim tối đa 3 bài đăng cùng lúc trong phạm vi này. Vui lòng bỏ ghim bài khác trước.");
       }
     }
     const changed = db
@@ -12997,7 +13374,7 @@ async function api(request, response, url) {
             "document",
             "Tài liệu được duyệt",
             `Tài liệu "${doc.title ? doc.title.substring(0, 45) : ''}" của bạn đã được duyệt thành công`,
-            "#documents",
+            `#doc/${id}`,
             user.id
           );
         }
@@ -13407,7 +13784,7 @@ async function api(request, response, url) {
     const user = sessionFrom(request);
     const vnNow = getVietnamNow();
     const comp = getOrCreateCurrentCompetition(vnNow);
-    const studentClass = user ? getArenaClassByStudentId(user.student_id) : null;
+    const studentClass = user ? getUserArenaClass(user) : null;
     const track = (studentClass === "TD") ? "free" : "main";
     const isFree = (track === "free");
     const timeState = getCompetitionTimeState(vnNow, comp, track);
@@ -13436,7 +13813,7 @@ async function api(request, response, url) {
       const bestScore = phaseRes?.best_score || 0;
       const hasPlayedPhase = attemptsUsed > 0;
       const isPrivileged = Boolean(user && (user.role === "admin" || user.role === "ta" || user.role === "lecturer"));
-      const arenaClass = getArenaClassByStudentId(user.student_id);
+      const arenaClass = getUserArenaClass(user);
       const requiresStudentId = Boolean(!isPrivileged && !arenaClass);
       const canPlay = !requiresStudentId && timeState.isReady && attemptsUsed < unlockedAttempts &&
         canUseArenaAttempts(comp, phaseToQuery, vnNow, timeState, isSuperAdmin(user));
@@ -13488,9 +13865,7 @@ async function api(request, response, url) {
       ...timeState,
       isArenaPaused: compPaused,
       track,
-      seasonCode: "MÙA AS1",
-      seasonTitle: "Chinh phục bầu trời",
-      seasonDates: "05/10/2026 – 20/12/2026",
+      ...getDynamicArenaSeasonMeta(),
       userStatus
     });
   }
@@ -13504,7 +13879,7 @@ async function api(request, response, url) {
     let items=[];
     db.exec("BEGIN IMMEDIATE");
     try {
-      const rank=arenaSeasonRows(start,end).findIndex(r=>r.userId===user.id)+1;
+      const rank=arenaSeasonRows(start,end,false).findIndex(r=>r.userId===user.id)+1;
       const status=as1Reward(user,rank,season);
       if(status!=="available"){
         db.exec("ROLLBACK");
@@ -13535,7 +13910,7 @@ async function api(request, response, url) {
   if (method === "GET" && pathName === "/api/competition/as1-recap") {
     const user = sessionFrom(request);
     const season = ARENA_SEASONS.find(s=>s.code==="AS1");
-    const rows = arenaSeasonRows(toSqlUtcDateTime(season.startMs),toSqlUtcDateTime(season.endExclusiveMs));
+    const rows = arenaSeasonRows(toSqlUtcDateTime(season.startMs),toSqlUtcDateTime(season.endExclusiveMs),false);
     const mine = user ? rows.findIndex(r=>r.userId===user.id) : -1;
     const entry = (r,i)=>({rank:i+1,userId:r.userId,displayName:r.name,score:r.periodScore,
       avatar:r.avatar,initials:r.avatar||getAvatarEmoji(r.name),role:r.role,coverImage:r.coverImage,
@@ -13549,7 +13924,7 @@ async function api(request, response, url) {
     const user = sessionFrom(request);
     const vnNow = getVietnamNow();
     const comp = getOrCreateCurrentCompetition(vnNow);
-    const studentClass = user ? getArenaClassByStudentId(user.student_id) : null;
+    const studentClass = user ? getUserArenaClass(user) : null;
     const track = (studentClass === "TD") ? "free" : "main";
     const isFree = (track === "free");
     const paused = isFree ? Boolean(comp && comp.free_is_paused) : Boolean(comp && comp.is_paused);
@@ -13712,7 +14087,7 @@ async function api(request, response, url) {
     }
 
     const isPrivileged = Boolean(user && (user.role === "admin" || user.role === "ta" || user.role === "lecturer"));
-    const arenaClass = user ? getArenaClassByStudentId(user.student_id) : null;
+    const arenaClass = user ? getUserArenaClass(user) : null;
     const requiresStudentId = Boolean(user && !isPrivileged && !arenaClass);
 
     return json(response, 200, {
@@ -13741,9 +14116,7 @@ async function api(request, response, url) {
       phasesStatus,
       isArenaPaused: paused,
       track,
-      seasonCode: "MÙA AS1",
-      seasonTitle: "Chinh phục bầu trời",
-      seasonDates: "05/10/2026 – 20/12/2026"
+      ...getDynamicArenaSeasonMeta()
     });
   }
 
@@ -13753,24 +14126,43 @@ async function api(request, response, url) {
 
     const vnNow = getVietnamNow();
     const comp = getOrCreateCurrentCompetition(vnNow);
-    const studentClass = getArenaClassByStudentId(user.student_id);
+    const studentClass = getUserArenaClass(user);
     const track = (studentClass === "TD") ? "free" : "main";
     const isPaused = (track === "free") ? Boolean(comp && comp.free_is_paused) : Boolean(comp && comp.is_paused);
     if (comp && isPaused && user.role !== "admin") {
       return error(response, 403, "Đấu trường tạm ngưng hoạt động trong tuần này. Hãy chờ thông báo mới nhất từ Quản trị viên về các tuần thi đấu tiếp theo nhé!");
     }
 
-    if (!isVLUEmail(user)) {
-      return error(response, 403, "Đấu trường Arena chỉ dành cho sinh viên Văn Lang (email @vanlanguni.vn hoặc @vlu.edu.vn).");
+    if (!isVLUEmail(user) && user.role !== "member") {
+      return error(response, 403, "Tài khoản của bạn không có quyền tham gia Đấu trường Arena.");
     }
 
     const isPrivileged = Boolean(user && (user.role === "admin" || user.role === "ta" || user.role === "lecturer"));
+    const requestedCompId = Number(url.searchParams.get("competitionId") || 0);
+    let practiceComp = null;
+    if (requestedCompId > 0) {
+      const candidate = db.prepare("SELECT * FROM weekly_competitions WHERE id = ?").get(requestedCompId);
+      if (candidate && (candidate.status === "concluded" || candidate.id < comp.id || isPrivileged)) {
+        practiceComp = candidate;
+      }
+    }
     const timeState = getCompetitionTimeState(vnNow, comp, track);
-    if (!timeState.isSunday && !timeState.isPracticeWindow && !isPrivileged) {
+    if (!practiceComp) {
+      if (timeState.isSunday || timeState.isPracticeWindow || isPrivileged) {
+        practiceComp = (timeState.isPracticeWindow && !timeState.isSunday)
+          ? (db.prepare("SELECT * FROM weekly_competitions WHERE id < ? ORDER BY id DESC LIMIT 1").get(comp.id) || comp)
+          : comp;
+      } else {
+        // Allow practicing any concluded past week anytime (even off-season or mid-week).
+        practiceComp = db.prepare("SELECT * FROM weekly_competitions WHERE status = 'concluded' ORDER BY id DESC LIMIT 1").get()
+          || db.prepare("SELECT * FROM weekly_competitions WHERE id < ? ORDER BY id DESC LIMIT 1").get(comp.id);
+      }
+    }
+    if (!practiceComp) {
       return error(response, 403, "Chế độ luyện tập và xem đáp án mở từ Chủ Nhật 12:00 đến Thứ Hai 10:00.");
     }
     if (!isPrivileged) {
-      const arenaClass = getArenaClassByStudentId(user.student_id);
+      const arenaClass = getUserArenaClass(user);
       if (!arenaClass) {
         return json(response, 403, {
           ok: false,
@@ -13780,43 +14172,232 @@ async function api(request, response, url) {
       }
     }
 
-    const practiceComp = (timeState.isPracticeWindow && !timeState.isSunday)
-      ? (db.prepare("SELECT * FROM weekly_competitions WHERE id < ? ORDER BY id DESC LIMIT 1").get(comp.id) || comp)
-      : comp;
-
     const targetPhase = Math.max(1, Math.min(3, parseInt(url.searchParams.get("phase") || "1", 10)));
+    const pCacheKey = `practice:${practiceComp.id}:${targetPhase}:${track}:${competitionResultsVersion}`;
+    const cachedPractice = arenaCacheGet(pCacheKey);
+    if (cachedPractice) return json(response, 200, cachedPractice);
+
     const phaseTopic = (track === "free")
       ? ((targetPhase === 1 ? practiceComp.free_phase1_topic : targetPhase === 2 ? practiceComp.free_phase2_topic : practiceComp.free_phase3_topic) || practiceComp.free_topic_name || practiceComp.topic_name)
       : (practiceComp[`phase${targetPhase}_topic`] || practiceComp.topic_name || "Nội dung câu hỏi chuyên đề");
 
     let questions = db.prepare(
-      "SELECT id, question_index, question_text, option_a, option_b, option_c, option_d, correct_option, explanation FROM competition_questions WHERE competition_id = ? AND phase = ? AND track = ? ORDER BY question_index ASC"
+      "SELECT id, question_index, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, hint FROM competition_questions WHERE competition_id = ? AND phase = ? AND track = ? ORDER BY question_index ASC"
     ).all(practiceComp.id, targetPhase, track);
 
     if (questions.length === 0 && track === "free") {
       seedSampleCompetitionQuestions(practiceComp.id, "free");
       questions = db.prepare(
-        "SELECT id, question_index, question_text, option_a, option_b, option_c, option_d, correct_option, explanation FROM competition_questions WHERE competition_id = ? AND phase = ? AND track = ? ORDER BY question_index ASC"
+        "SELECT id, question_index, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, hint FROM competition_questions WHERE competition_id = ? AND phase = ? AND track = ? ORDER BY question_index ASC"
       ).all(practiceComp.id, targetPhase, track);
     }
 
-    return json(response, 200, {
+    const payload = {
       ok: true,
       mode: "practice",
+      competitionId: practiceComp.id,
+      weekKey: practiceComp.week_key,
       phase: targetPhase,
       phaseTopic,
       weekTopic: practiceComp.topic_name,
-      questions: questions.map(q => ({
-        id: q.id,
-        questionIndex: q.question_index,
-        questionText: q.question_text,
-        optionA: q.option_a,
-        optionB: q.option_b,
-        optionC: q.option_c,
-        optionD: q.option_d || null,
-        correctOption: q.correct_option,
-        explanation: q.explanation || ""
-      }))
+      questions: questions.map(q => {
+        const unifiedExp = String(q.explanation || q.hint || "").trim();
+        return {
+          id: q.id,
+          questionIndex: q.question_index,
+          questionText: q.question_text,
+          optionA: q.option_a,
+          optionB: q.option_b,
+          optionC: q.option_c,
+          optionD: q.option_d || null,
+          correctOption: q.correct_option,
+          hint: q.hint || "",
+          explanation: unifiedExp
+        };
+      })
+    };
+    arenaCacheSet(pCacheKey, payload);
+    return json(response, 200, payload);
+  }
+
+  if (method === "GET" && pathName === "/api/competition/dashboard") {
+    const user = requireUser(request, response);
+    if (!user) return;
+    const vnNow = getVietnamNow();
+    const isPrivileged = Boolean(user.role === "admin" || user.role === "ta" || user.role === "lecturer");
+
+    const agg = db.prepare(`
+      SELECT
+        COUNT(*) as totalSessions,
+        COALESCE(SUM(correct_count), 0) as totalCorrect,
+        COALESCE(MAX(total_score), 0) as bestScore,
+        COALESCE(SUM(total_score), 0) as totalScore,
+        COALESCE(SUM(time_points), 0) as totalTimePoints,
+        COUNT(DISTINCT competition_id) as weeksParticipated
+      FROM competition_sessions
+      WHERE user_id = ? AND status = 'completed'
+    `).get(user.id) || {};
+
+    const totalQRow = db.prepare(`
+      SELECT COUNT(*) as totalQuestions
+      FROM competition_answers ca
+      JOIN competition_sessions cs ON cs.id = ca.session_id
+      WHERE cs.user_id = ? AND cs.status = 'completed'
+    `).get(user.id);
+    const totalQuestions = Number(totalQRow?.totalQuestions || 0);
+    const totalCorrect = Number(agg.totalCorrect || 0);
+    const accuracyPct = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+
+    const avgRawTimeRow = db.prepare(`
+      SELECT AVG(CASE WHEN ca.raw_time_seconds > 0 THEN (60 - ca.raw_time_seconds) ELSE NULL END) as avgSec
+      FROM competition_answers ca
+      JOIN competition_sessions cs ON cs.id = ca.session_id
+      WHERE cs.user_id = ? AND cs.status = 'completed'
+    `).get(user.id);
+    const avgSecondsPerQuestion = avgRawTimeRow?.avgSec != null ? Math.round(Number(avgRawTimeRow.avgSec) * 10) / 10 : null;
+
+    const recentRows = db.prepare(`
+      SELECT
+        cs.id, cs.competition_id as competitionId, cs.phase, cs.attempt_number as attemptNumber,
+        cs.correct_count as correctCount, cs.correct_points as correctPoints,
+        cs.time_points as timePoints, cs.on_time_bonus as onTimeBonus,
+        cs.total_score as totalScore, cs.finished_at as finishedAt,
+        wc.week_key as weekKey, wc.topic_name as weekTopic, wc.status as compStatus,
+        wc.phase1_topic as p1Topic, wc.phase2_topic as p2Topic, wc.phase3_topic as p3Topic,
+        (SELECT COUNT(*) FROM competition_answers ca WHERE ca.session_id = cs.id) as questionCount
+      FROM competition_sessions cs
+      JOIN weekly_competitions wc ON wc.id = cs.competition_id
+      WHERE cs.user_id = ? AND cs.status = 'completed'
+      ORDER BY cs.finished_at DESC, cs.id DESC
+      LIMIT 20
+    `).all(user.id);
+
+    const sessions = recentRows.map(r => {
+      const compMeta = { id: r.competitionId, status: r.compStatus, week_key: r.weekKey };
+      const phaseClosed = r.compStatus === "concluded" || (() => {
+        try {
+          const ts = getCompetitionTimeState(vnNow, compMeta, "main");
+          return Boolean(ts.isSunday || ts.isPracticeWindow || Number(ts.currentPhase || 0) > Number(r.phase));
+        } catch (_) { return false; }
+      })();
+      return {
+        id: r.id,
+        competitionId: r.competitionId,
+        weekKey: r.weekKey,
+        weekTopic: r.weekTopic || "",
+        phase: r.phase,
+        phaseTopic: r.phase === 1 ? r.p1Topic : r.phase === 2 ? r.p2Topic : r.p3Topic,
+        attemptNumber: r.attemptNumber,
+        correctCount: Number(r.correctCount || 0),
+        questionCount: Number(r.questionCount || 10),
+        correctPoints: Number(r.correctPoints || 0),
+        timePoints: Number(r.timePoints || 0),
+        onTimeBonus: Number(r.onTimeBonus || 0),
+        totalScore: Number(r.totalScore || 0),
+        finishedAt: r.finishedAt,
+        canReview: Boolean(isPrivileged || phaseClosed)
+      };
+    });
+
+    const practiceWeeks = db.prepare(`
+      SELECT id, week_key as weekKey, topic_name as topicName, status
+      FROM weekly_competitions
+      WHERE status = 'concluded' OR id < (SELECT COALESCE(MAX(id), 0) FROM weekly_competitions)
+      ORDER BY id DESC
+      LIMIT 12
+    `).all();
+
+    return json(response, 200, {
+      ok: true,
+      summary: {
+        totalSessions: Number(agg.totalSessions || 0),
+        totalCorrect,
+        totalQuestions,
+        totalWrong: Math.max(0, totalQuestions - totalCorrect),
+        accuracyPct,
+        bestScore: Number(agg.bestScore || 0),
+        totalScore: Number(agg.totalScore || 0),
+        avgSecondsPerQuestion,
+        weeksParticipated: Number(agg.weeksParticipated || 0)
+      },
+      sessions,
+      practiceWeeks
+    });
+  }
+
+  const sessionReviewMatch = pathName.match(/^\/api\/competition\/session\/(\d+)\/review$/);
+  if (method === "GET" && sessionReviewMatch) {
+    const user = requireUser(request, response);
+    if (!user) return;
+    const sid = Number(sessionReviewMatch[1]);
+    const sess = db.prepare(`
+      SELECT cs.*, wc.week_key as weekKey, wc.topic_name as weekTopic, wc.status as compStatus
+      FROM competition_sessions cs
+      JOIN weekly_competitions wc ON wc.id = cs.competition_id
+      WHERE cs.id = ?
+    `).get(sid);
+    if (!sess) return error(response, 404, "Không tìm thấy phiên thi đấu.");
+    const isPrivileged = Boolean(user.role === "admin" || user.role === "ta" || user.role === "lecturer");
+    if (sess.user_id !== user.id && !isPrivileged) {
+      return error(response, 403, "Bạn không có quyền xem bài làm này.");
+    }
+    if (sess.status !== "completed") {
+      return error(response, 400, "Phiên thi chưa hoàn thành.");
+    }
+    const vnNow = getVietnamNow();
+    const phaseClosed = sess.compStatus === "concluded" || (() => {
+      try {
+        const ts = getCompetitionTimeState(vnNow, { id: sess.competition_id, status: sess.compStatus, week_key: sess.weekKey }, "main");
+        return Boolean(ts.isSunday || ts.isPracticeWindow || Number(ts.currentPhase || 0) > Number(sess.phase));
+      } catch (_) { return false; }
+    })();
+    if (!isPrivileged && !phaseClosed) {
+      return error(response, 403, "Xem lại bài làm sẽ mở sau khi chặng thi kết thúc.");
+    }
+
+    const ansRows = db.prepare(`
+      SELECT ca.question_index as questionIndex, ca.is_correct as isCorrect, ca.history_json as historyJson,
+             ca.raw_time_seconds as rawTimeSeconds, ca.time_points_awarded as timePointsAwarded,
+             q.question_text as questionText, q.option_a as optionA, q.option_b as optionB,
+             q.option_c as optionC, q.option_d as optionD, q.correct_option as correctOption,
+             q.explanation, q.hint
+      FROM competition_answers ca
+      JOIN competition_questions q ON q.id = ca.question_id
+      WHERE ca.session_id = ?
+      ORDER BY ca.question_index ASC
+    `).all(sid);
+
+    return json(response, 200, {
+      ok: true,
+      session: {
+        id: sess.id,
+        weekKey: sess.weekKey,
+        weekTopic: sess.weekTopic || "",
+        phase: sess.phase,
+        attemptNumber: sess.attempt_number,
+        totalScore: Number(sess.total_score || 0),
+        correctCount: Number(sess.correct_count || 0),
+        finishedAt: sess.finished_at
+      },
+      items: ansRows.map(a => {
+        let hist = [];
+        try { hist = JSON.parse(a.historyJson || "[]"); } catch (_) { }
+        const selectedOption = hist.length ? String(hist[hist.length - 1]).toUpperCase() : null;
+        return {
+          questionIndex: a.questionIndex,
+          questionText: a.questionText,
+          optionA: a.optionA,
+          optionB: a.optionB,
+          optionC: a.optionC,
+          optionD: a.optionD || null,
+          selectedOption,
+          correctOption: a.correctOption,
+          isCorrect: Boolean(a.isCorrect),
+          rawTimeSeconds: Number(a.rawTimeSeconds || 0),
+          timePointsAwarded: Number(a.timePointsAwarded || 0),
+          explanation: String(a.explanation || a.hint || "").trim()
+        };
+      })
     });
   }
 
@@ -13838,10 +14419,9 @@ async function api(request, response, url) {
     const comp = getOrCreateCurrentCompetition(vnNow);
     const user = sessionFrom(request);
     const isPrivileged = Boolean(user && (user.role === "admin" || user.role === "ta" || user.role === "lecturer"));
-    const isMember = Boolean(user && user.role === "member");
 
-    let targetClass = "06";
-    if (isPrivileged || isMember) {
+    let targetClass = (CLASS_06_STUDENT_IDS.size === 0 && CLASS_07_STUDENT_IDS.size === 0) ? "TD" : "06";
+    if (isPrivileged) {
       const qClass = url.searchParams.get("class");
       if (qClass === "07" || qClass === "06" || qClass === "TD") {
         targetClass = qClass;
@@ -13850,7 +14430,7 @@ async function api(request, response, url) {
       if (!user) {
         return error(response, 401, "Bạn cần đăng nhập để xem Bảng xếp hạng.");
       }
-      const studentClass = getArenaClassByStudentId(user.student_id);
+      const studentClass = getUserArenaClass(user);
       if (!studentClass) {
         return json(response, 403, {
           ok: false,
@@ -13888,14 +14468,17 @@ async function api(request, response, url) {
           u.class_name as className,
           coalesce(s.shields, 0) as shields,
           sum(r.best_score) as totalScore,
+          sum(coalesce(cs.time_points, 0)) as totalTimePoints,
           count(DISTINCT r.phase) as phasesCount,
           min(r.updated_at) as firstCompletedAt
         FROM users u
         JOIN competition_phase_results r ON u.id = r.user_id
+        LEFT JOIN competition_sessions cs ON cs.id = r.best_session_id
         LEFT JOIN user_streak_shields s ON s.user_id = u.id
         WHERE r.competition_id = ?
+          AND u.role NOT IN ('admin', 'ta', 'lecturer')
         GROUP BY u.id
-        ORDER BY totalScore DESC, firstCompletedAt ASC
+        ORDER BY totalScore DESC, totalTimePoints DESC, firstCompletedAt ASC
       `).all(comp.id);
     } else if (canShow) {
       results = db.prepare(`
@@ -13910,13 +14493,16 @@ async function api(request, response, url) {
           u.class_name as className,
           coalesce(s.shields, 0) as shields,
           r.best_score as totalScore,
+          coalesce(cs.time_points, 0) as totalTimePoints,
           r.attempts_used as attemptsUsed,
           r.updated_at as completedAt
         FROM users u
         JOIN competition_phase_results r ON u.id = r.user_id
+        LEFT JOIN competition_sessions cs ON cs.id = r.best_session_id
         LEFT JOIN user_streak_shields s ON s.user_id = u.id
         WHERE r.competition_id = ? AND r.phase = ?
-        ORDER BY r.best_score DESC, r.updated_at ASC
+          AND u.role NOT IN ('admin', 'ta', 'lecturer')
+        ORDER BY r.best_score DESC, totalTimePoints DESC, r.updated_at ASC
       `).all(comp.id, Number(phase));
     }
 
@@ -13946,7 +14532,7 @@ async function api(request, response, url) {
     const top10 = formatted.filter(row => row.rank <= 10).slice(0, 10);
     let currentUserEntry = null;
 
-    if (user && !isMember) {
+    if (user) {
       const myIndex = formatted.findIndex(r => r.userId === user.id);
       if (myIndex !== -1) {
         const myRank = formatted[myIndex].rank;
@@ -13985,8 +14571,8 @@ async function api(request, response, url) {
       weekNumberStr: String(targetClass === "TD" ? (comp.free_week_number || 1) : (comp.week_number || 1)).padStart(2, "0"),
       canShow,
       isPrivileged,
-      isMember,
-      isSpectator: isMember,
+      isMember: Boolean(user && user.role === "member"),
+      isSpectator: false,
       message: canShow ? null : "Bảng xếp hạng chỉ hiển thị khi đến khung giờ tổng kết",
       totalParticipants: canShow ? formatted.length : 0,
       top10: canShow ? top10 : [],
@@ -14003,20 +14589,20 @@ async function api(request, response, url) {
 
     const vnNow = getVietnamNow();
     const curComp = getOrCreateCurrentCompetition(vnNow);
-    const studentClass = getArenaClassByStudentId(user.student_id);
+    const studentClass = getUserArenaClass(user);
     const track = (studentClass === "TD") ? "free" : "main";
     const isCompPaused = (track === "free") ? Boolean(curComp && curComp.free_is_paused) : Boolean(curComp && curComp.is_paused);
     if (curComp && isCompPaused && user.role !== "admin") {
       return error(response, 403, "Đấu trường tạm ngưng hoạt động trong tuần này. Hãy chờ thông báo mới nhất từ Quản trị viên về các tuần thi đấu tiếp theo nhé!");
     }
 
-    if (!isVLUEmail(user)) {
-      return error(response, 403, "Đấu trường Arena chỉ dành cho sinh viên Văn Lang (email @vanlanguni.vn hoặc @vlu.edu.vn).");
+    if (!isVLUEmail(user) && user.role !== "member") {
+      return error(response, 403, "Tài khoản của bạn không có quyền tham gia Đấu trường Arena.");
     }
 
     const isPrivileged = Boolean(user && (user.role === "admin" || user.role === "ta" || user.role === "lecturer"));
     if (!isPrivileged) {
-      const arenaClass = getArenaClassByStudentId(user.student_id);
+      const arenaClass = getUserArenaClass(user);
       if (!arenaClass) {
         return json(response, 403, {
           ok: false,
@@ -14197,12 +14783,18 @@ async function api(request, response, url) {
     const allowArenaItems = true;
     const arenaInventory = handbook.getFormattedUserInventory(db, user.id).filter(it => it.category === "dau_truong");
 
-    const phaseTopic = phase === 1 ? comp.phase1_topic : (phase === 2 ? comp.phase2_topic : comp.phase3_topic);
+    const phaseTopic = (track === "free")
+      ? ((phase === 1 ? comp.free_phase1_topic : phase === 2 ? comp.free_phase2_topic : comp.free_phase3_topic) || comp.free_topic_name || comp.topic_name)
+      : (phase === 1 ? comp.phase1_topic : (phase === 2 ? comp.phase2_topic : comp.phase3_topic));
     const phaseDays = phase === 1 ? "Thứ Hai – Thứ Ba" : (phase === 2 ? "Thứ Tư – Thứ Năm" : "Thứ Sáu – Thứ Bảy");
     const phaseName = `Chặng ${phase} (${phaseDays})`;
 
     const isSessionOnTime = Boolean(activeSession.is_on_time && isPhaseOnTimeWindow(comp, phase, vnNow));
     const questionRemainingSec = Math.min(ARENA_QUESTION_SECONDS, Math.max(0, Number(activeSession.remaining_seconds) || ARENA_QUESTION_SECONDS));
+    const nowMsStart = getVietnamTimestampMs();
+    const freezeRemainingSeconds = activeSession.server_start_timestamp_ms > nowMsStart
+      ? Math.max(0, Math.ceil((activeSession.server_start_timestamp_ms - nowMsStart) / 1000))
+      : 0;
 
     return json(response, 200, {
       ok: true,
@@ -14221,6 +14813,7 @@ async function api(request, response, url) {
       remainingSeconds: questionRemainingSec,
       durationSeconds: questionRemainingSec,
       initialSeconds: ARENA_QUESTION_SECONDS,
+      freezeRemainingSeconds,
       exitCount: activeSession.exit_count || 0,
       exitsLeft: Math.max(0, 2 - (activeSession.exit_count || 0)),
       isPaused: false,
@@ -14235,7 +14828,6 @@ async function api(request, response, url) {
         hintText: curQEffects.hintText || null
       },
       arenaInventory,
-      questions: formattedQuestions,
       question: {
         id: currentQ.id,
         index: currentQ.questionIndex,
@@ -14269,7 +14861,7 @@ async function api(request, response, url) {
     const qKey = `q_${qIdx}`;
     const qEffect = itemEffects[qKey] || {};
 
-    const studentClass = getArenaClassByStudentId(user.student_id);
+    const studentClass = getUserArenaClass(user);
     const track = (studentClass === "TD") ? "free" : "main";
     const rawQuestions = getCompetitionPhaseRawQuestions(session.competition_id, session.phase, track);
     const shuffledQuestions = getCompetitionQuestionsForUser(rawQuestions, {
@@ -14296,6 +14888,7 @@ async function api(request, response, url) {
       qEffect.disabledOptions = [...existingDisabled, ...shuffledWrong];
       effectResult = { itemKey: invRow.item_key, removedOptions: shuffledWrong, disabledOptions: qEffect.disabledOptions };
     } else if (invRow.item_key === "arena_hourglass") {
+      if (qEffect.hourglassUsed) return error(response, 400, "Bạn đã dùng Đồng hồ cát ở câu này rồi.");
       let meta = {};
       try { meta = JSON.parse(invRow.meta_json || "{}"); } catch { meta = {}; }
       const freezeSec = Number(meta.freezeSeconds || invRow.level * 5 || 5);
@@ -14305,7 +14898,7 @@ async function api(request, response, url) {
       effectResult = { itemKey: "arena_hourglass", freezeSeconds: freezeSec };
     } else if (invRow.item_key === "arena_lamp") {
       if (qEffect.hintText) return error(response, 400, "Bạn đã mở gợi ý ở câu này rồi.");
-      const hintText = (question.hint && question.hint.trim()) ? question.hint.trim() : (question.explanation ? `Gợi ý trọng tâm: ${question.explanation}` : "Hãy đọc kỹ từ khóa trọng tâm trong câu hỏi.");
+      const hintText = (question.hint && question.hint.trim()) ? question.hint.trim() : ((question.explanation && question.explanation.trim()) ? question.explanation.trim() : "Hãy đọc kỹ từ khóa trọng tâm trong câu hỏi.");
       qEffect.hintText = hintText;
       effectResult = { itemKey: "arena_lamp", hintText };
     } else if (invRow.item_key === "arena_hammer") {
@@ -14386,7 +14979,7 @@ async function api(request, response, url) {
       return error(response, 400, "Đáp án không hợp lệ.");
     }
 
-    const studentClass = getArenaClassByStudentId(user.student_id);
+    const studentClass = getUserArenaClass(user);
     const track = (studentClass === "TD") ? "free" : "main";
     const rawQuestions = getCompetitionPhaseRawQuestions(session.competition_id, session.phase, track);
     const shuffledQuestions = getCompetitionQuestionsForUser(rawQuestions, {
@@ -14472,9 +15065,11 @@ async function api(request, response, url) {
     }
 
     const isPhase3 = Number(session.phase) === 3;
+    const rawTimePts = Math.max(0, Math.min(60, Math.round(Number(effectiveRemaining) || 0)));
     const addCorrectPts = isCorrect ? (isPhase3 ? 90 : 60) : 0;
     const addBonusPts = 0;
-    const addTimePts = Math.max(0, Math.min(60, Number(effectiveRemaining) || 0));
+    // Wrong answers earn at most half of remaining time points (rounded).
+    const addTimePts = isCorrect ? rawTimePts : Math.round(rawTimePts / 2);
 
     const newCorrectPoints = (session.correct_points || 0) + addCorrectPts;
     const newFirstTryBonus = (session.first_try_bonus || 0) + addBonusPts;
@@ -14492,9 +15087,11 @@ async function api(request, response, url) {
           is_correct = ?,
           is_first_try = ?,
           history_json = ?,
+          raw_time_seconds = ?,
+          time_points_awarded = ?,
           is_finalized = 1
       WHERE id = ?
-    `).run((answerRow.tries_count || 0) + 1, isCorrect ? 1 : 0, isCorrect ? 1 : 0, JSON.stringify(prevHist), answerRow.id);
+    `).run((answerRow.tries_count || 0) + 1, isCorrect ? 1 : 0, isCorrect ? 1 : 0, JSON.stringify(prevHist), rawTimePts, addTimePts, answerRow.id);
 
     const nextQIndex = questionIndex + 1;
     if (nextQIndex > shuffledQuestions.length) {
@@ -14598,7 +15195,7 @@ async function api(request, response, url) {
     const cloakLimit = Number(activeItems.cloakLimit || 0);
     if (cloakLimit <= 0 || activeItems.cloakUsed) return error(response, 400, "Không có Áo choàng tiên tri khả dụng.");
 
-    const studentClass = getArenaClassByStudentId(user.student_id);
+    const studentClass = getUserArenaClass(user);
     const track = (studentClass === "TD") ? "free" : "main";
     const rawQuestions = getCompetitionPhaseRawQuestions(session.competition_id, session.phase, track);
     const shuffledQuestions = getCompetitionQuestionsForUser(rawQuestions, {
@@ -14618,6 +15215,8 @@ async function api(request, response, url) {
     let addBonusPts = 0;
     let addTimePts = 0;
 
+    const isPhase3Cloak = Number(session.phase) === 3;
+    const cloakBasePts = isPhase3Cloak ? 90 : 60;
     for (const corr of list) {
       const qIdx = Number(corr?.questionIndex);
       const opt = String(corr?.selectedOption || "").toUpperCase().trim();
@@ -14626,11 +15225,19 @@ async function api(request, response, url) {
       const q = shuffledQuestions[qIdx - 1];
       if (!ans || !q || ans.is_correct === 1) continue;
       if (opt === q.correctOption) {
+        const rawTime = Math.max(0, Math.min(60, Number(ans.raw_time_seconds || 0)));
+        const prevTimePts = Math.max(0, Number(ans.time_points_awarded || 0));
+        // Cloak corrections earn up to 3/4 of original remaining time points (rounded, delta only).
+        const targetCloakTimePts = Math.round((rawTime * 3) / 4);
+        const deltaTimePts = Math.max(0, targetCloakTimePts - prevTimePts);
+        let hist = [];
+        try { hist = JSON.parse(ans.history_json || "[]"); } catch { hist = []; }
+        hist.push(opt);
         addCorrect++;
-        addCorrectPts += 40;
-        addBonusPts += 10;
-        addTimePts += 30;
-        db.prepare("UPDATE competition_answers SET is_correct = 1, tries_count = tries_count + 1 WHERE id = ?").run(ans.id);
+        addCorrectPts += cloakBasePts;
+        addTimePts += deltaTimePts;
+        db.prepare("UPDATE competition_answers SET is_correct = 1, tries_count = tries_count + 1, time_points_awarded = ?, history_json = ? WHERE id = ?")
+          .run(prevTimePts + deltaTimePts, JSON.stringify(hist), ans.id);
       }
     }
 
@@ -14672,19 +15279,41 @@ async function api(request, response, url) {
   if (method === "POST" && pathName === "/api/competition/session/heartbeat") {
     const user = requireUser(request, response);
     if (!user) return;
+    if (!requireCsrf(request, response, user)) return;
     const { sessionToken } = await readJSON(request);
     const session = db.prepare("SELECT * FROM competition_sessions WHERE session_token = ? AND user_id = ?").get(sessionToken, user.id);
     if (!session) return error(response, 404, "Không tìm thấy phiên.");
 
     const nowMs = getVietnamTimestampMs();
     const syncState = syncUnpausedSessionTimeout(session, user.id, nowMs);
+    const curIdx = syncState.session.current_question_index || 1;
+    let nextQuestion = null;
+    if (syncState.session.status === "in_progress" && curIdx !== session.current_question_index) {
+      const studentClass = getUserArenaClass(user);
+      const track = (studentClass === "TD") ? "free" : "main";
+      const rawQs = getCompetitionPhaseRawQuestions(syncState.session.competition_id, syncState.session.phase, track);
+      const qs = getCompetitionQuestionsForUser(rawQs, {
+        userId: user.id,
+        competitionId: syncState.session.competition_id,
+        phase: syncState.session.phase,
+        track,
+        isShuffled: Boolean(syncState.session.is_shuffled)
+      });
+      nextQuestion = formatNextQuestionPayload(qs[curIdx - 1] || null);
+    }
+    const freezeRemainingSeconds = syncState.session.server_start_timestamp_ms > nowMs
+      ? Math.max(0, Math.ceil((syncState.session.server_start_timestamp_ms - nowMs) / 1000))
+      : 0;
     return json(response, 200, {
       ok: true,
       remainingSeconds: syncState.remaining,
-      currentQuestionIndex: syncState.session.current_question_index || 1,
+      freezeRemainingSeconds,
+      currentQuestionIndex: curIdx,
       status: syncState.session.status,
+      sessionCompleted: syncState.session.status === "completed",
       isPaused: Boolean(syncState.session.is_paused),
-      exitCount: syncState.session.exit_count || 0
+      exitCount: syncState.session.exit_count || 0,
+      ...(nextQuestion ? { nextQuestion } : {})
     });
   }
 
@@ -14745,6 +15374,7 @@ async function api(request, response, url) {
       `).run(newExitCount, onTimeBonus > 0 ? 1 : 0, onTimeBonus, totalScore, syncedSession.id);
 
       updateUserPhaseBestScore(user.id, syncedSession.competition_id, syncedSession.phase, totalScore, syncedSession.id, onTimeBonus);
+      try { handbook.recordSpecialQuestProgress(db, user.id, "arena_points", totalScore, `arena-session:${syncedSession.id}`); } catch (_) { }
 
       const resData = getArenaResultPayload(user.id, syncedSession.competition_id, syncedSession.phase, syncedSession.id);
 
@@ -14773,7 +15403,7 @@ async function api(request, response, url) {
       completed: false,
       isPaused: true,
       remainingSeconds: serverRemaining,
-      currentQuestionIndex: session.current_question_index,
+      currentQuestionIndex: syncedSession.current_question_index,
       exitCount: newExitCount,
       exitsLeft: 2 - newExitCount,
       message: `Đã lưu tiến trình câu hỏi và tạm dừng thời gian. Bạn còn ${2 - newExitCount} lần thoát.`
@@ -14873,15 +15503,14 @@ async function api(request, response, url) {
     });
   }
 
-  if ((method === "POST" || method === "GET") && pathName === "/api/admin/competition/toggle-status") {
+  if (method === "POST" && pathName === "/api/admin/competition/toggle-status") {
     const user = requireUser(request, response);
     if (!user || !isSuperAdmin(user)) return user ? error(response, 403, "Chỉ TA/Admin mới có quyền này.") : undefined;
+    if (!requireCsrf(request, response, user)) return;
     let body = {};
-    if (method === "POST") {
-      try {
-        body = (await readJSON(request)) || {};
-      } catch (e) { }
-    }
+    try {
+      body = (await readJSON(request)) || {};
+    } catch (e) { }
     const targetCompId = Number(body?.competitionId || url.searchParams.get("competitionId"));
     if (!targetCompId) return error(response, 400, "Thiếu competitionId.");
     const paused = body?.paused !== undefined ? Boolean(body.paused) : (url.searchParams.get("paused") === "true" || url.searchParams.get("paused") === "1");
@@ -14967,16 +15596,17 @@ async function api(request, response, url) {
 
     db.exec("BEGIN");
     try {
-      db.prepare(`
-        DELETE FROM competition_answers 
-        WHERE question_id IN (
-          SELECT id FROM competition_questions WHERE competition_id = ? AND phase = ? AND track = ?
-        )
-      `).run(competitionId, phase, track);
-
-      db.prepare("DELETE FROM competition_questions WHERE competition_id = ? AND phase = ? AND track = ?").run(competitionId, phase, track);
-
-      const insert = db.prepare(`
+      const findExisting = db.prepare(`
+        SELECT id FROM competition_questions
+        WHERE competition_id = ? AND phase = ? AND question_index = ? AND track = ?
+      `);
+      const updateQ = db.prepare(`
+        UPDATE competition_questions
+        SET question_text = ?, option_a = ?, option_b = ?, option_c = ?, option_d = ?,
+            correct_option = ?, explanation = ?, hint = ?
+        WHERE id = ?
+      `);
+      const insertQ = db.prepare(`
         INSERT INTO competition_questions (
           competition_id, phase, question_index, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, hint, track
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -14985,21 +15615,29 @@ async function api(request, response, url) {
       for (let i = 0; i < questions.length; i++) {
         const q = questions[i];
         const idx = i + 1;
-        insert.run(
-          competitionId,
-          phase,
-          idx,
-          q.question_text || q.questionText || q.text || `Câu hỏi ${idx}`,
-          q.option_a || q.optionA || "Đáp án A",
-          q.option_b || q.optionB || "Đáp án B",
-          q.option_c || q.optionC || "Đáp án C",
-          q.option_d || q.optionD || null,
-          q.correct_option || q.correctOption || q.correct || "A",
-          q.explanation || "",
-          q.hint || q.explanation || "",
-          track
-        );
+        const qText = q.question_text || q.questionText || q.text || `Câu hỏi ${idx}`;
+        const optA = q.option_a || q.optionA || "Đáp án A";
+        const optB = q.option_b || q.optionB || "Đáp án B";
+        const optC = q.option_c || q.optionC || "Đáp án C";
+        const optD = q.option_d || q.optionD || null;
+        const correct = q.correct_option || q.correctOption || q.correct || "A";
+        const explanation = String(q.explanation || q.hint || "").trim();
+        const hint = String(q.hint || q.explanation || "").trim();
+        const existing = findExisting.get(competitionId, phase, idx, track);
+        if (existing) {
+          updateQ.run(qText, optA, optB, optC, optD, correct, explanation, hint, existing.id);
+        } else {
+          insertQ.run(competitionId, phase, idx, qText, optA, optB, optC, optD, correct, explanation, hint, track);
+        }
       }
+      // Remove trailing questions beyond new length only if they have no recorded student answers.
+      db.prepare(`
+        DELETE FROM competition_questions
+        WHERE competition_id = ? AND phase = ? AND track = ? AND question_index > ?
+          AND id NOT IN (SELECT DISTINCT question_id FROM competition_answers)
+      `).run(competitionId, phase, track, questions.length);
+
+      notifyCompetitionResultsChanged();
       db.exec("COMMIT");
       return json(response, 200, { ok: true, count: questions.length, track });
     } catch (e) {
@@ -15185,6 +15823,7 @@ async function api(request, response, url) {
           FROM community_members 
           WHERE community_id = ? 
             AND user_id != ? 
+            AND (status IS NULL OR status = 'active')
             AND created_at >= datetime('now', '-7 days')
         `).get(mc.id, user.id)?.count || 0;
 
@@ -15194,6 +15833,7 @@ async function api(request, response, url) {
             WHERE user_id = ? 
               AND category = 'community' 
               AND link = ?
+              AND title LIKE 'Cộng đồng % phát triển'
               AND created_at >= datetime('now', '-7 days')
           `).get(user.id, `/re/${mc.slug}`);
 
@@ -15221,7 +15861,9 @@ async function api(request, response, url) {
       whereClause += " AND n.stream = 'announcement'";
     } else {
       whereClause += " AND n.stream = 'activity'";
-      if (category && category !== "all") {
+      if (category === "unread") {
+        whereClause += " AND n.is_read = 0";
+      } else if (category && category !== "all") {
         whereClause += " AND n.category = ?";
         params.push(category);
         countParams.push(category);
@@ -15297,13 +15939,19 @@ async function api(request, response, url) {
   if (method === "POST" && pathName === "/api/notifications/mark-read") {
     const user = requireUser(request, response);
     if (!user || !requireCsrf(request, response, user)) return;
-    const { ids, all, stream } = await readJSON(request);
+    const { ids, all, stream, category } = await readJSON(request);
     if (all) {
+      let sql = "UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0 AND link NOT LIKE '#gift-claim/%'";
+      const qParams = [user.id];
       if (stream) {
-        db.prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ? AND stream = ?").run(user.id, stream);
-      } else {
-        db.prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ?").run(user.id);
+        sql += " AND stream = ?";
+        qParams.push(stream);
       }
+      if (stream !== "announcement" && category && category !== "all" && category !== "unread") {
+        sql += " AND category = ?";
+        qParams.push(category);
+      }
+      db.prepare(sql).run(...qParams);
     } else if (Array.isArray(ids) && ids.length > 0) {
       const placeholders = ids.map(() => "?").join(",");
       db.prepare(`UPDATE notifications SET is_read = 1 WHERE user_id = ? AND id IN (${placeholders})`).run(user.id, ...ids);
@@ -15325,12 +15973,14 @@ async function api(request, response, url) {
     if (!user || !requireCsrf(request, response, user)) return;
     const { ids, all, stream, category } = await readJSON(request);
     if (all) {
-      if (stream && category && category !== "all") {
-        db.prepare("DELETE FROM notifications WHERE user_id = ? AND stream = ? AND category = ?").run(user.id, stream, category);
+      if (stream !== "announcement" && stream && category === "unread") {
+        db.prepare("DELETE FROM notifications WHERE user_id = ? AND stream = ? AND is_read = 0 AND link NOT LIKE '#gift-claim/%'").run(user.id, stream);
+      } else if (stream !== "announcement" && stream && category && category !== "all") {
+        db.prepare("DELETE FROM notifications WHERE user_id = ? AND stream = ? AND category = ? AND link NOT LIKE '#gift-claim/%'").run(user.id, stream, category);
       } else if (stream) {
-        db.prepare("DELETE FROM notifications WHERE user_id = ? AND stream = ?").run(user.id, stream);
+        db.prepare("DELETE FROM notifications WHERE user_id = ? AND stream = ? AND link NOT LIKE '#gift-claim/%'").run(user.id, stream);
       } else {
-        db.prepare("DELETE FROM notifications WHERE user_id = ?").run(user.id);
+        db.prepare("DELETE FROM notifications WHERE user_id = ? AND link NOT LIKE '#gift-claim/%'").run(user.id);
       }
     } else if (Array.isArray(ids) && ids.length > 0) {
       const placeholders = ids.map(() => "?").join(",");
@@ -16313,14 +16963,15 @@ function grantStudyBackgroundWithExpiry(userId, bgKey, expiresAtIso) {
   return false;
 }
 
-function arenaSeasonRows(startUtc, endUtc) {
+function arenaSeasonRows(startUtc, endUtc, includeMembers = true) {
+  const roleFilter = includeMembers ? "u.role NOT IN ('admin', 'lecturer')" : "u.role NOT IN ('admin', 'lecturer', 'member')";
   return db.prepare(`
     SELECT u.id as userId, u.display_name AS name,u.avatar,u.role,u.cover_image coverImage,u.namecard_frame namecardFrame,
            sum(r.best_score) as periodScore,
            min(r.updated_at) as firstCompletedAt
     FROM users u
     JOIN competition_phase_results r ON u.id = r.user_id AND r.updated_at >= ? AND r.updated_at < ?
-    WHERE u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
+    WHERE ${roleFilter} AND u.id != 89
     GROUP BY u.id
     HAVING periodScore > 0
     ORDER BY periodScore DESC, firstCompletedAt ASC, u.id ASC
@@ -16365,7 +17016,7 @@ function awardArenaSeasonRewards(season, nowMs = Date.now(), force = false) {
     JOIN users u ON u.id = cs.user_id
     WHERE cs.status IN ('completed', 'expired')
       AND COALESCE(cs.finished_at, cs.created_at) >= ? AND COALESCE(cs.finished_at, cs.created_at) < ?
-      AND u.role NOT IN ('admin', 'lecturer', 'member') AND u.id != 89
+      AND u.role NOT IN ('admin', 'lecturer') AND u.id != 89
     GROUP BY cs.user_id
     HAVING completedCount >= 2
   `).all(startUtc, endUtc);

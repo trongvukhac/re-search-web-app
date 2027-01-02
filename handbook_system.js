@@ -1,5 +1,8 @@
 const { randomInt, randomUUID, timingSafeEqual } = require("node:crypto");
 const progression = require("./progression.cjs");
+const ARENA_ROSTER = require("./arena_roster.json");
+const CLASS_06_STUDENT_IDS = new Set((ARENA_ROSTER["06"]?.studentIds || []).map(x => String(x).trim()));
+const CLASS_07_STUDENT_IDS = new Set((ARENA_ROSTER["07"]?.studentIds || []).map(x => String(x).trim()));
 
 const VN_TZ = "Asia/Ho_Chi_Minh";
 
@@ -404,7 +407,7 @@ const ITEM_METADATA = {
 
   pet_claim: { name:"Thú cưng", category:"trang_tri", rarity:"common", desc:"Kích hoạt để thêm vào bộ sưu tập thú cưng." },
   shelf_claim: { name:"Trang trí kệ sách", category:"trang_tri", rarity:"rare", desc:"Kích hoạt để sử dụng trong thư viện." },
-  trial_decor: { name: "Thẻ trang trí namecard", category: "trang_tri", rarity: "epic", desc: "Bấm dùng trong kho vật phẩm để kích hoạt khung hoặc ảnh bìa. Nếu đã sở hữu vĩnh viễn món đồ đó, hệ thống tự động quy đổi thành +1 / +2 / +3 Điểm hoạt động (cơ chế Quy đổi trùng).", whereUsed: "Thẻ tên cá nhân" },
+  trial_decor: { name: "Thẻ trang trí namecard", category: "trang_tri", rarity: "epic", desc: "Bấm dùng trong kho vật phẩm để kích hoạt khung hoặc ảnh bìa. Nếu đã sở hữu vĩnh viễn món đồ đó, hệ thống tự động quy đổi thành RP.", whereUsed: "Thẻ tên cá nhân" },
   shop_decor: { name: "Trang trí thẻ tên", category: "trang_tri", rarity: "rare", desc: "Vật phẩm trang trí thẻ tên mua từ Cửa hàng. Bấm Sử dụng trong Kho vật phẩm để kích hoạt vĩnh viễn.", whereUsed: "Thẻ tên" },
 
   mythic_mushroom: { name: "Nấm thần kỳ", category: "cuc_pham", rarity: "mythic", desc: "Vật phẩm Cực phẩm vĩnh viễn không hạn dùng. Dùng để đổi Khung thẻ tên, Ảnh bìa hoặc Hình nền phòng tự học tại kỳ Thảo nguyên kỳ bí. Được bảo lưu trong Kho vật phẩm để tích trữ cho các đợt mở của kỳ này.", whereUsed: "Đổi thưởng Thảo nguyên kỳ bí" },
@@ -1602,8 +1605,8 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
 
     if (permOwned) {
       const convPts = entry.convertPts || 3;
-      if (progression.enabled) progression.credit(db,userId,ctxOpts.source,"Vật phẩm trùng",0,convPts*progression.rate);
-      else grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi thẻ trang trí trùng (${pick.name}): +${convPts}đ`);
+      const convRp = convPts * progression.rate;
+      progression.credit(db, userId, ctxOpts.source, "Vật phẩm trùng", 0, convRp);
       return {
         itemKey: entry.itemKey,
         name: formatRolledDisplayName(entry, { decorName: pick.name }),
@@ -1611,8 +1614,8 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
         category: "trang_tri",
         quantity: 1,
         isConverted: true,
-        convertedPoints: progression.enabled ? 0 : convPts,
-        convertedRP: progression.enabled ? convPts*progression.rate : undefined,
+        convertedPoints: 0,
+        convertedRP: convRp,
         autoActivated: false
       };
     }
@@ -1632,8 +1635,8 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
     const bgPick = eligibleBgs.length ? eligibleBgs[Math.floor(Math.random() * eligibleBgs.length)] : null;
     if (!bgPick) {
       const convPts = 2;
-      if (progression.enabled) progression.credit(db,userId,ctxOpts.source,"Vật phẩm trùng",0,convPts*progression.rate);
-      else grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi ảnh nền tự học: +2đ`);
+      const convRp = convPts * progression.rate;
+      progression.credit(db, userId, ctxOpts.source, "Vật phẩm trùng", 0, convRp);
       return {
         itemKey: entry.itemKey,
         name: "Ảnh nền Phòng tự học",
@@ -1641,8 +1644,8 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
         category: "trang_tri",
         quantity: 1,
         isConverted: true,
-        convertedPoints: progression.enabled ? 0 : convPts,
-        convertedRP: progression.enabled ? convPts*progression.rate : undefined,
+        convertedPoints: 0,
+        convertedRP: convRp,
         autoActivated: false
       };
     }
@@ -1651,8 +1654,8 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
       .some((r) => { try { return JSON.parse(r.meta_json || "{}").bgKey === bgPick.key; } catch { return false; } });
     if (ownedInBg || ownedInBag) {
       const convPts = 2;
-      if (progression.enabled) progression.credit(db,userId,ctxOpts.source,"Vật phẩm trùng",0,convPts*progression.rate);
-      else grantActivityPointsWithDouble(db, userId, "gacha_convert", convPts, "chest", 0, `Quy đổi ảnh nền tự học trùng (${bgPick.name}): +2đ`);
+      const convRp = convPts * progression.rate;
+      progression.credit(db, userId, ctxOpts.source, "Vật phẩm trùng", 0, convRp);
       return {
         itemKey: entry.itemKey,
         name: formatRolledDisplayName(entry, { bgName: bgPick.name }),
@@ -1660,8 +1663,8 @@ function processChestRollForUser(db, userId, entry, userRow, ctxOpts = {}) {
         category: "trang_tri",
         quantity: 1,
         isConverted: true,
-        convertedPoints: progression.enabled ? 0 : convPts,
-        convertedRP: progression.enabled ? convPts*progression.rate : undefined,
+        convertedPoints: 0,
+        convertedRP: convRp,
         autoActivated: false
       };
     }
@@ -1895,14 +1898,14 @@ function awardArenaPhasePoints(db, competitionId, phase) {
   const tierPts = phasePtsMap[phase] || phasePtsMap[1];
 
   const rows = db.prepare(`
-    SELECT r.user_id as userId, r.best_score as score, u.student_id as studentId, u.class_name as className,
-           coalesce(s.remaining_seconds, 0) as remSec
+    SELECT r.user_id as userId, r.best_score as score, u.role as role, u.student_id as studentId, u.class_name as className,
+           coalesce(s.time_points, 0) as timePts, r.updated_at as updatedAt
     FROM competition_phase_results r
     JOIN users u ON u.id = r.user_id
     LEFT JOIN competition_sessions s ON s.id = r.best_session_id
     WHERE r.competition_id = ? AND r.phase = ? AND r.best_score > 0
-      AND u.role NOT IN ('admin', 'ta', 'lecturer', 'member')
-    ORDER BY r.best_score DESC, remSec DESC, r.user_id ASC
+      AND u.role NOT IN ('admin', 'ta', 'lecturer')
+    ORDER BY r.best_score DESC, timePts DESC, updatedAt ASC, r.user_id ASC
   `).all(competitionId, phase);
 
   const classes = ["06", "07", "TD"];
@@ -1910,11 +1913,11 @@ function awardArenaPhasePoints(db, competitionId, phase) {
 
   for (const cls of classes) {
     const classRows = rows.filter(p => {
+      if (p.role === "member") return cls === "TD";
       const sId = String(p.studentId || "").trim();
-      const cName = String(p.className || "").trim();
-      if (cls === "06") return cName === "261_71RESE30312_06" || (!cName && sId);
-      if (cls === "07") return cName === "261_71RESE30312_07";
-      return cName !== "261_71RESE30312_06" && cName !== "261_71RESE30312_07";
+      if (cls === "06") return CLASS_06_STUDENT_IDS.has(sId);
+      if (cls === "07") return CLASS_07_STUDENT_IDS.has(sId);
+      return !CLASS_06_STUDENT_IDS.has(sId) && !CLASS_07_STUDENT_IDS.has(sId);
     });
 
     for (let i = 0; i < classRows.length; i++) {
@@ -1928,20 +1931,20 @@ function awardArenaPhasePoints(db, competitionId, phase) {
       else if (rank === 2) pts = tierPts[1];
       else if (rank === 3) pts = tierPts[2];
       else if (rank <= 10) pts = tierPts[3];
+      const rpAward = pts * progression.rate;
 
       db.prepare(`
         INSERT OR IGNORE INTO competition_phase_rewards (competition_id, phase, user_id, class_code, rank, points_awarded)
         VALUES (?, ?, ?, ?, ?, ?)
-      `).run(competitionId, phase, p.userId, cls, rank, pts);
+      `).run(competitionId, phase, p.userId, cls, rank, rpAward);
 
-      grantActivityPointsWithDouble(
+      progression.credit(
         db,
         p.userId,
-        "arena_phase_reward",
-        pts,
-        "competition",
-        competitionId,
-        `Thưởng Hạng ${rank} Chặng ${phase} Đấu trường (${comp.week_key} - Bảng ${cls}): +${pts}đ`, phase
+        `arena_phase:${competitionId}:${phase}`,
+        `Thưởng Hạng ${rank} Chặng ${phase} Đấu trường (${comp.week_key})`,
+        0,
+        rpAward
       );
       awarded++;
     }
@@ -2288,7 +2291,7 @@ function collectionAction(db, uid, body) {
       const qty = Math.floor(Number(body.qty || 0));
       if (!Number.isFinite(qty) || qty <= 0 || qty > 99) throw Error("Số lượng chìa khóa không hợp lệ.");
       const totalRp = qty * KEY_RP_PRICE;
-      if (!progression.debit(db, uid, `buy_keys:${Date.now()}`, `Đổi ${qty} chìa khóa`, 0, totalRp)) {
+      if (!progression.debit(db, uid, `buy_keys:${randomUUID()}`, `Đổi ${qty} chìa khóa`, 0, totalRp)) {
         throw Error(`Không đủ RP vàng (cần ${totalRp} RP).`);
       }
       getOrCreateChestWallet(db, uid);
@@ -2394,7 +2397,7 @@ function collectionAction(db, uid, body) {
         if (qty > 1) throw Error("Vật phẩm vĩnh viễn chỉ mua được một lần.");
       }
       const totalRp = offer.price * qty;
-      if (!progression.debit(db, uid, `shelf:${offer.key}:${Date.now()}`, `Mua ${qty} vật phẩm kệ sách`, 0, totalRp)) {
+      if (!progression.debit(db, uid, `shelf:${offer.key}:${randomUUID()}`, `Mua ${qty} vật phẩm kệ sách`, 0, totalRp)) {
         throw Error("Không đủ RP vàng.");
       }
       if (offer.category === "studio") {
@@ -2449,6 +2452,7 @@ function collectionAction(db, uid, body) {
   });
 }
 
+let lastSepaySyncMs = 0;
 function handleHandbookApi(ctx) {
   const { method, pathName, request, response, db, requireUser, requireCsrf, readJSON, json, error, sessionFrom, calculateUserStreak, isAdmin } = ctx;
 
@@ -2926,7 +2930,7 @@ function handleHandbookApi(ctx) {
     try {
       dbConn.prepare(`
         INSERT INTO notifications (user_id, stream, category, title, content, link)
-        VALUES (?, 'system', 'handbook', ?, ?, '#handbook')
+        VALUES (?, 'activity', 'handbook', ?, ?, '#handbook')
       `).run(
         uid,
         "Nhận RP đỏ từ Thẻ thành viên",
@@ -3059,7 +3063,7 @@ function handleHandbookApi(ctx) {
     try {
       dbConn.prepare(`
         INSERT INTO notifications (user_id, stream, category, title, content, link)
-        VALUES (?, 'system', 'handbook', ?, ?, '#handbook')
+        VALUES (?, 'activity', 'handbook', ?, ?, '#handbook')
       `).run(
         order.user_id,
         "Thẻ hội viên RE:SEARCH đã kích hoạt",
@@ -3087,7 +3091,6 @@ function handleHandbookApi(ctx) {
     return Number.isFinite(n) ? Math.floor(n) : 0;
   }
 
-  let lastSepaySyncMs = 0;
   function processBankTransactions(dbConn, txList) {
     const openOrders = dbConn.prepare(`
       SELECT * FROM support_orders
@@ -3127,7 +3130,7 @@ function handleHandbookApi(ctx) {
         continue;
       }
       if (!openOrders.length) {
-        recordEvent(null, "no_open_order");
+        // Do not permanently ignore early transfers before the order row exists.
         ignoredCount++;
         continue;
       }
@@ -3142,7 +3145,7 @@ function handleHandbookApi(ctx) {
         }
       }
       if (matchedIdx < 0) {
-        recordEvent(null, "no_matching_order");
+        // Keep eligible for future polls if the matching order arrives slightly later.
         ignoredCount++;
         continue;
       }
@@ -3172,7 +3175,7 @@ function handleHandbookApi(ctx) {
 
   async function syncSepayTransactionsIfConfigured(dbConn, force = false) {
     const apiToken = String(process.env.SUPPORT_SEPAY_API_TOKEN || "").trim();
-    if (!apiToken || progression.trial) return null;
+    if (!apiToken || progression.trial || process.env.SUPPORT_AUTO_APPROVE !== "1") return null;
     const now = Date.now();
     if (!force && now - lastSepaySyncMs < 6000) return null;
     lastSepaySyncMs = now;
@@ -3296,11 +3299,12 @@ function handleHandbookApi(ctx) {
       if (!order) return error(response, 404, "Không tìm thấy yêu cầu ủng hộ.");
       if (order.status !== "pending") return error(response, 400, "Yêu cầu này không ở trạng thái chờ chuyển khoản.");
       const note = String(body?.note || "").trim().slice(0, 200);
-      db.prepare(`
+      const upd = db.prepare(`
         UPDATE support_orders
         SET status = 'paid_reported', note = ?, user_marked_paid_at = CURRENT_TIMESTAMP
-        WHERE id = ?
+        WHERE id = ? AND status = 'pending'
       `).run(note, orderId);
+      if (!upd.changes) return error(response, 409, "Yêu cầu đã được cập nhật trước đó.");
       const autoOn = process.env.SUPPORT_AUTO_APPROVE === "1" && Boolean(String(process.env.SUPPORT_WEBHOOK_SECRET || "").trim());
       return json(response, 200, {
         ok: true,
@@ -3320,7 +3324,8 @@ function handleHandbookApi(ctx) {
     const order = db.prepare("SELECT * FROM support_orders WHERE id = ? AND user_id = ?").get(orderId, user.id);
     if (!order) return error(response, 404, "Không tìm thấy yêu cầu ủng hộ.");
     if (!["pending", "paid_reported"].includes(order.status)) return error(response, 400, "Không thể hủy yêu cầu đã xử lý.");
-    db.prepare("UPDATE support_orders SET status = 'cancelled', reviewed_at = CURRENT_TIMESTAMP WHERE id = ?").run(orderId);
+    const upd = db.prepare("UPDATE support_orders SET status = 'cancelled', reviewed_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('pending', 'paid_reported')").run(orderId);
+    if (!upd.changes) return error(response, 409, "Không thể hủy yêu cầu đã xử lý.");
     return json(response, 200, { ok: true, membership: getMembershipSnapshot(db, user.id) });
   }
 
@@ -3396,7 +3401,8 @@ function handleHandbookApi(ctx) {
       if (!["pending", "paid_reported"].includes(order.status)) return error(response, 400, "Đơn này đã được xử lý trước đó.");
 
       if (decision === "reject") {
-        db.prepare("UPDATE support_orders SET status = 'rejected', reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ? WHERE id = ?").run(user.id, orderId);
+        const upd = db.prepare("UPDATE support_orders SET status = 'rejected', reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ? WHERE id = ? AND status IN ('pending', 'paid_reported')").run(user.id, orderId);
+        if (!upd.changes) return error(response, 409, "Đơn này đã được xử lý trước đó.");
         return json(response, 200, { ok: true, message: "Đã từ chối đơn ủng hộ." });
       }
 
@@ -3757,50 +3763,58 @@ function handleHandbookApi(ctx) {
       const cost = Number(targetReward.cost || 1);
       const reqTokenKey = banner.tokenItemKey || "mythic_mushroom";
       const reqTokenName = banner.tokenName || "Nấm thần kỳ";
-      const tokenCount = getUserItemCount(db, user.id, reqTokenKey);
-      if (tokenCount < cost) {
-        return error(response, 400, `Bạn cần ${cost} ${reqTokenName} để đổi phần thưởng này (hiện có ${tokenCount}).`);
-      }
-
-      let toDeduct = cost;
-      const tokenRows = db.prepare("SELECT id, quantity FROM user_inventory WHERE user_id = ? AND item_key = ? AND quantity > 0 ORDER BY id ASC").all(user.id, reqTokenKey);
-      for (const r of tokenRows) {
-        if (toDeduct <= 0) break;
-        const take = Math.min(toDeduct, r.quantity);
-        if (r.quantity - take <= 0) {
-          db.prepare("DELETE FROM user_inventory WHERE id = ?").run(r.id);
-        } else {
-          db.prepare("UPDATE user_inventory SET quantity = quantity - ? WHERE id = ?").run(take, r.id);
-        }
-        toDeduct -= take;
-      }
-
-      db.prepare("INSERT OR IGNORE INTO user_banner_redemptions (user_id, banner_key, reward_key) VALUES (?, ?, ?)")
-        .run(user.id, banner.bannerKey, rewardKey);
-
-      if (targetReward.decorType && targetReward.decorId) {
-        addInventoryStackItem(db, user.id, "trial_decor", 4, 1, {
-          rarity: "mythic",
-          meta: {
-            decorType: targetReward.decorType,
-            itemId: targetReward.decorId,
-            decorName: targetReward.name,
-            durationDays: 0,
-            permanent: true
+      let atomicErr = "";
+      try {
+        progression.atomic(db, () => {
+          const ins = db.prepare("INSERT OR IGNORE INTO user_banner_redemptions (user_id, banner_key, reward_key) VALUES (?, ?, ?)")
+            .run(user.id, banner.bannerKey, rewardKey);
+          if (!ins.changes) {
+            throw new Error("Bạn đã sở hữu hoặc đã đổi phần thưởng này rồi.");
+          }
+          const tokenCount = getUserItemCount(db, user.id, reqTokenKey);
+          if (tokenCount < cost) {
+            throw new Error(`Bạn cần ${cost} ${reqTokenName} để đổi phần thưởng này (hiện có ${tokenCount}).`);
+          }
+          let toDeduct = cost;
+          const tokenRows = db.prepare("SELECT id, quantity FROM user_inventory WHERE user_id = ? AND item_key = ? AND quantity > 0 ORDER BY id ASC").all(user.id, reqTokenKey);
+          for (const r of tokenRows) {
+            if (toDeduct <= 0) break;
+            const take = Math.min(toDeduct, r.quantity);
+            if (r.quantity - take <= 0) {
+              db.prepare("DELETE FROM user_inventory WHERE id = ?").run(r.id);
+            } else {
+              db.prepare("UPDATE user_inventory SET quantity = quantity - ? WHERE id = ?").run(take, r.id);
+            }
+            toDeduct -= take;
+          }
+          if (targetReward.decorType && targetReward.decorId) {
+            addInventoryStackItem(db, user.id, "trial_decor", 4, 1, {
+              rarity: "mythic",
+              meta: {
+                decorType: targetReward.decorType,
+                itemId: targetReward.decorId,
+                decorName: targetReward.name,
+                durationDays: 0,
+                permanent: true
+              }
+            });
+          } else if (targetReward.bgKey) {
+            addInventoryStackItem(db, user.id, "study_bg", 1, 1, {
+              rarity: "mythic",
+              meta: {
+                bgKey: targetReward.bgKey,
+                bgName: targetReward.name,
+                imageUrl: targetReward.imageUrl || "",
+                cssBg: targetReward.cssBg || "",
+                permanent: true
+              }
+            });
           }
         });
-      } else if (targetReward.bgKey) {
-        addInventoryStackItem(db, user.id, "study_bg", 1, 1, {
-          rarity: "mythic",
-          meta: {
-            bgKey: targetReward.bgKey,
-            bgName: targetReward.name,
-            imageUrl: targetReward.imageUrl || "",
-            cssBg: targetReward.cssBg || "",
-            permanent: true
-          }
-        });
+      } catch (e) {
+        atomicErr = e.message || "Không thể đổi phần thưởng.";
       }
+      if (atomicErr) return error(response, 400, atomicErr);
 
       return json(response, 200, {
         ok: true,

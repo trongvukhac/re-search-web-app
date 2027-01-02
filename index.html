@@ -651,6 +651,14 @@
               </div>
 
               <div class="notif-header-actions">
+                <button type="button" class="notif-header-action-btn" id="notifMarkAllReadBtn"
+                  onclick="markAllNotificationsRead()" title="Đọc tất cả" aria-label="Đọc tất cả">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 7 17l-5-5"></path>
+                    <path d="m22 10-7.5 7.5L13 16"></path>
+                  </svg>
+                </button>
                 <button type="button" class="notif-header-action-btn" id="notifSelectToggleBtn"
                   onclick="toggleNotifSelectMode()" title="Chọn nhiều" aria-label="Chọn nhiều">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -682,6 +690,8 @@
             <div class="notif-filter-bar" id="notifFilterBar">
               <button type="button" class="notif-filter-chip active" data-filter="all"
                 onclick="filterNotifCategory('all')">Tất cả</button>
+              <button type="button" class="notif-filter-chip" data-filter="unread"
+                onclick="filterNotifCategory('unread')">Chưa đọc</button>
               <button type="button" class="notif-filter-chip" data-filter="community"
                 onclick="filterNotifCategory('community')">Cộng đồng</button>
               <button type="button" class="notif-filter-chip" data-filter="post"
@@ -692,8 +702,8 @@
                 onclick="filterNotifCategory('document')">Tài liệu</button>
               <button type="button" class="notif-filter-chip" data-filter="saved"
                 onclick="filterNotifCategory('saved')">Đã lưu</button>
-              <button type="button" class="notif-filter-chip" data-filter="study"
-                onclick="filterNotifCategory('study')">Phòng tự học</button>
+              <button type="button" class="notif-filter-chip" data-filter="handbook"
+                onclick="filterNotifCategory('handbook')">Sổ tay</button>
               <button type="button" class="notif-filter-chip" data-filter="arena"
                 onclick="filterNotifCategory('arena')">Đấu trường</button>
             </div>
@@ -1276,12 +1286,26 @@
 </section>
     <section id="communities" class="page" data-page="communities">
       <header class="forum-heading"><h1>Khám phá<br /><em>Cộng đồng học thuật</em></h1><button class="button button-primary" onclick="openCreateCommunityModal()">Tạo cộng đồng</button></header>
-      <label class="directory-filter">Chủ đề học thuật <select id="directorySubject"><option value="">Tất cả chủ đề</option></select></label>
+      <div class="directory-controls">
+        <div class="directory-tabs" role="tablist">
+          <button type="button" class="comm-tab active" data-dir-tab="explore" onclick="switchDirectoryTab('explore')">Khám phá</button>
+          <button type="button" class="comm-tab" data-dir-tab="joined" onclick="switchDirectoryTab('joined')">Đã tham gia</button>
+        </div>
+        <div class="directory-filter">
+          <input type="search" id="directorySearch" placeholder="Tìm cộng đồng..." aria-label="Tìm cộng đồng" oninput="renderCommunityDirectory()" />
+          <select id="directorySubject" aria-label="Chủ đề học thuật"><option value="">Tất cả chủ đề</option></select>
+          <select id="directorySort" aria-label="Sắp xếp cộng đồng" onchange="renderCommunityDirectory()">
+            <option value="members">Nhiều thành viên</option>
+            <option value="posts">Nhiều bài viết</option>
+            <option value="newest">Mới nhất</option>
+          </select>
+        </div>
+      </div>
       <div id="directoryList"></div>
     </section>
     <section id="forum" class="page" data-page="forum">
           <div class="comm-top-breadcrumb" id="commTopBreadcrumb" style="display: none;">
-            <button type="button" class="comm-back-directory-btn" onclick="clearCommunityFilter()">← Quay lại Danh sách Cộng đồng</button>
+            <button type="button" class="comm-back-directory-btn" onclick="clearCommunityFilter()">← Quay lại danh sách cộng đồng</button>
             <span class="comm-top-subject" id="commTopSubject"></span>
           </div>
           <div class="community-detail-hero" id="communityDetailHero" style="display: none;">
@@ -1319,7 +1343,6 @@
 
                     <div class="comm-hero-avatar-stack" id="commHeroAvatarStack"></div>
                   </div>
-                  <span class="stat-dot">•</span>
                   <div class="comm-stats-posts-group">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -1330,16 +1353,6 @@
               </div>
               <div class="community-hero-actions">
                 <div class="comm-hero-left-actions">
-
-                  <button type="button" class="button button-outline button-sm btn-comm-action"
-                    onclick="clearCommunityFilter()" title="Danh sách cộng đồng">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      stroke-width="2.2">
-                      <line x1="19" y1="12" x2="5" y2="12"></line>
-                      <polyline points="12 19 5 12 12 5"></polyline>
-                    </svg>
-                    <span>Cộng đồng</span>
-                  </button>
 
                   <button type="button" class="button button-primary button-sm btn-comm-action btn-join-comm-hero"
                     id="btnCommJoinHero" onclick="toggleJoinCurrentCommunity()">
@@ -1387,12 +1400,13 @@
                   </button>
 
                   <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
-                    id="btnCommEditHero" onclick="openCommunityModPage()" style="display: none;"
-                    title="Chỉnh sửa thông tin cộng đồng" aria-label="Chỉnh sửa">
+                    id="btnCommEditHero" onclick="openCommunityModPage()" style="display: none; position: relative;"
+                    title="Quản lý cộng đồng" aria-label="Quản lý cộng đồng">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                     </svg>
+                    <span id="commHeroPendingBadge" class="comm-hero-pending-badge" style="display:none;">0</span>
                   </button>
 
                   <button type="button" class="button button-outline button-sm btn-comm-action btn-comm-icon-action"
@@ -1434,7 +1448,7 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg></span>
-          <input id="forumSearch" type="search" placeholder="Tìm trong bài đăng, phản hồi và chủ đề" />
+          <input id="forumSearch" type="search" placeholder="Tìm bài đăng..." />
         </div>
         <button class="filter-button" id="filterButton">
           <svg class="ui-btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -1596,8 +1610,22 @@
             </div>
             <div class="comm-mod-form">
               <div class="rcw-field">
+                <label for="modGeneralAvatarBtn">Biểu tượng cộng đồng</label>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="comm-mod-avatar" id="modGeneralAvatarPreview" style="width:42px;height:42px;font-size:22px;">📚</span>
+                  <input type="hidden" id="modGeneralAvatar" value="📚" />
+                  <button type="button" class="button button-outline button-sm" id="modGeneralAvatarBtn" onclick="openCommIconPicker('mod')">Đổi biểu tượng</button>
+                </div>
+              </div>
+              <div class="rcw-field">
                 <label for="modGeneralName">Tên cộng đồng</label>
                 <input type="text" id="modGeneralName" maxlength="50" oninput="renderCommModPreview()" />
+              </div>
+              <div class="rcw-field">
+                <label for="modGeneralSubject">Chủ đề học thuật</label>
+                <select id="modGeneralSubject">
+                  <option value="">Chọn chủ đề</option>
+                </select>
               </div>
               <div class="rcw-field">
                 <label for="modGeneralDesc">Mô tả cộng đồng</label>
@@ -1659,6 +1687,17 @@
               <div class="comm-mod-save-row">
                 <button type="button" class="rcw-btn-primary" onclick="saveCommModPrivacy()">Lưu quyền riêng tư</button>
               </div>
+
+              <div class="comm-mod-danger-zone" id="commModDangerZone" style="display:none;margin-top:24px;padding-top:18px;border-top:1px solid var(--line);">
+                <p class="eyebrow" style="color:var(--error);margin-bottom:8px;">TRẠNG THÁI CỘNG ĐỒNG</p>
+                <div id="commModDissolveActive">
+                  <button type="button" class="button button-outline" style="color:var(--error);border-color:var(--error);" onclick="confirmDissolveCommunity()">Giải tán cộng đồng</button>
+                </div>
+                <div id="commModDissolvePending" style="display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                  <span id="commModDissolveDate" style="font-size:13px;color:var(--error);"></span>
+                  <button type="button" class="button button-primary button-sm" onclick="cancelDissolveCommunity()">Hủy giải tán</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1667,7 +1706,7 @@
             <div class="comm-mod-header comm-mod-header-row">
               <div>
                 <h1>Nội quy cộng đồng</h1>
-                <p>Chỉ ban điều hành xem được nội quy này.</p>
+                <p>Thành viên sẽ thấy nội quy tại trang cộng đồng và khi đăng bài.</p>
               </div>
               <button type="button" class="rcw-btn-primary" onclick="addCommModRule()">+ Thêm nội quy</button>
             </div>
@@ -1685,8 +1724,10 @@
             </div>
             <div class="comm-mod-subtabs">
               <button type="button" class="comm-mod-subtab active" data-members-sub="all" onclick="switchCommModMembersSub('all')">Tất cả</button>
-              <button type="button" class="comm-mod-subtab" data-members-sub="staff" onclick="switchCommModMembersSub('staff')">Điều hành</button><button type="button" class="comm-mod-subtab" data-members-sub="pending" onclick="switchCommModMembersSub('pending')">Chờ duyệt</button>
+              <button type="button" class="comm-mod-subtab" data-members-sub="staff" onclick="switchCommModMembersSub('staff')">Điều hành</button>
+              <button type="button" class="comm-mod-subtab" data-members-sub="pending" onclick="switchCommModMembersSub('pending')">Chờ duyệt <span id="commModPendingBadge" class="comm-subtab-badge" style="display:none;">0</span></button>
               <button type="button" class="comm-mod-subtab" data-members-sub="restricted" onclick="switchCommModMembersSub('restricted')">Hạn chế</button>
+              <button type="button" class="comm-mod-subtab" data-members-sub="banned" onclick="switchCommModMembersSub('banned')">Bị chặn</button>
             </div>
             <div class="comm-mod-member-search">
               <input type="search" id="modMembersSearch" placeholder="Tìm thành viên theo tên..." oninput="renderCommModMembers()" />
@@ -2889,7 +2930,7 @@
           <span class="pulse-dot"></span>
           <span>CHỈ DÀNH CHO SINH VIÊN VĂN LANG</span>
         </div>
-        <h2 class="arena-locked-title">Đấu Trường Arena – Giới Hạn Truy Cập</h2>
+        <h2 class="arena-locked-title">Đấu trường Arena</h2>
         <p class="arena-locked-desc">
           Tính năng Arena hiện chỉ dành cho sinh viên Trường Đại học Văn Lang với email <strong>@vanlanguni.vn</strong>
           hoặc <strong>@vlu.edu.vn</strong>. Vui lòng đăng nhập bằng tài khoản email nhà trường để tham gia.
@@ -2909,7 +2950,7 @@
                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14v2H5z"></path>
               </svg></div>
-            <div class="preview-card-title">Bảng Vàng Vinh Danh</div>
+            <div class="preview-card-title">Bảng vàng vinh danh</div>
             <p class="preview-card-desc">Cạnh tranh thời gian thực, vinh danh Quán quân, Á quân, Quý quân toàn tuần.</p>
           </div>
           <div class="arena-preview-card">
@@ -2921,8 +2962,8 @@
                 <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
                 <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
               </svg></div>
-            <div class="preview-card-title">Phần thưởng Độc quyền</div>
-            <p class="preview-card-desc">Nhận Rương &amp; Chìa khóa + Điểm rèn luyện hoạt động khoa học.</p>
+            <div class="preview-card-title">Phần thưởng độc quyền</div>
+            <p class="preview-card-desc">Nhận RP, Chìa khóa, Vé hộp thường và Vé hộp độc bản.</p>
           </div>
         </div>
 
@@ -3050,11 +3091,15 @@
           <div class="comp-nav-tabs arena-nav-tabs">
             <button type="button" class="comp-tab-btn active" data-comp-tab="gateway"
               onclick="switchCompTab('gateway')">
-              <span class="tab-text">Cổng thi đấu</span>
+              <span class="tab-text">Thi đấu</span>
             </button>
             <button type="button" class="comp-tab-btn" data-comp-tab="leaderboard"
               onclick="switchCompTab('leaderboard')">
               <span class="tab-text">Bảng xếp hạng</span>
+            </button>
+            <button type="button" class="comp-tab-btn" data-comp-tab="dashboard"
+              onclick="switchCompTab('dashboard')">
+              <span class="tab-text">Thống kê</span>
             </button>
             <button type="button" class="comp-tab-btn" data-comp-tab="rules" onclick="switchCompTab('rules')">
               <span class="tab-text">Thể lệ</span>
@@ -3594,12 +3639,11 @@
               <section class="rules-section">
                 <h3 class="rules-heading">1. Phần thưởng tuần</h3>
                 <p class="rules-intro-text">
-                  Phần thưởng được chia thành hai loại: <strong>Điểm hoạt động theo từng chặng</strong> và <strong>Chìa
-                    Khóa theo thứ hạng chung cuộc toàn tuần</strong>.
+                  Phần thưởng gồm <strong>RP theo từng chặng</strong> và <strong>RP, Chìa khóa, Vé hộp thường, Vé hộp độc bản theo thứ hạng toàn tuần</strong>.
                 </p>
 
-                <h4 class="arena-rules-subhead">1.1. Điểm hoạt động theo từng chặng</h4>
-                <p class="rules-intro-text">Điểm hoạt động được cộng dựa trên thứ hạng của người chơi ở từng chặng:</p>
+                <h4 class="arena-rules-subhead">1.1. RP theo từng chặng</h4>
+                <p class="rules-intro-text">RP được cộng dựa trên thứ hạng của người chơi ở từng chặng (không cộng điểm hoạt động):</p>
                 <div class="arena-rules-table-wrap">
                   <table class="arena-rules-table">
                     <thead>
@@ -3613,45 +3657,44 @@
                     <tbody>
                       <tr class="rank-top1">
                         <td><strong>Top 1</strong></td>
-                        <td class="num"><span class="pts-val">+5 điểm</span></td>
-                        <td class="num"><span class="pts-val">+6 điểm</span></td>
-                        <td class="num"><span class="pts-val">+9 điểm</span></td>
+                        <td class="num"><span class="pts-val">+25 RP</span></td>
+                        <td class="num"><span class="pts-val">+30 RP</span></td>
+                        <td class="num"><span class="pts-val">+45 RP</span></td>
                       </tr>
                       <tr class="rank-top2">
                         <td><strong>Top 2</strong></td>
-                        <td class="num"><span class="pts-val">+4 điểm</span></td>
-                        <td class="num"><span class="pts-val">+5 điểm</span></td>
-                        <td class="num"><span class="pts-val">+7 điểm</span></td>
+                        <td class="num"><span class="pts-val">+20 RP</span></td>
+                        <td class="num"><span class="pts-val">+25 RP</span></td>
+                        <td class="num"><span class="pts-val">+35 RP</span></td>
                       </tr>
                       <tr class="rank-top3">
                         <td><strong>Top 3</strong></td>
-                        <td class="num"><span class="pts-val">+3 điểm</span></td>
-                        <td class="num"><span class="pts-val">+4 điểm</span></td>
-                        <td class="num"><span class="pts-val">+5 điểm</span></td>
+                        <td class="num"><span class="pts-val">+15 RP</span></td>
+                        <td class="num"><span class="pts-val">+20 RP</span></td>
+                        <td class="num"><span class="pts-val">+25 RP</span></td>
                       </tr>
                       <tr>
                         <td><strong>Top 4 – 10</strong></td>
-                        <td class="num"><span class="pts-val">+2 điểm</span></td>
-                        <td class="num"><span class="pts-val">+3 điểm</span></td>
-                        <td class="num"><span class="pts-val">+3 điểm</span></td>
+                        <td class="num"><span class="pts-val">+10 RP</span></td>
+                        <td class="num"><span class="pts-val">+15 RP</span></td>
+                        <td class="num"><span class="pts-val">+15 RP</span></td>
                       </tr>
                       <tr>
                         <td><strong>Người chơi còn lại</strong></td>
-                        <td class="num"><span class="pts-val">+1 điểm</span></td>
-                        <td class="num"><span class="pts-val">+2 điểm</span></td>
-                        <td class="num"><span class="pts-val">+2 điểm</span></td>
+                        <td class="num"><span class="pts-val">+5 RP</span></td>
+                        <td class="num"><span class="pts-val">+10 RP</span></td>
+                        <td class="num"><span class="pts-val">+10 RP</span></td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
                 <div class="arena-rewards-highlight">
-                  Điểm hoạt động được tính theo thứ hạng từng chặng và chốt trao đồng loạt khi tổng kết tuần (Chủ Nhật
-                  12:00). Người đạt Top 1 cả ba chặng có thể nhận tối đa
-                  <strong>20 điểm hoạt động/tuần</strong>.
+                  RP theo chặng chốt trao đồng loạt khi tổng kết tuần (Chủ Nhật 12:00). Top 1 cả ba chặng nhận tối đa
+                  <strong>100 RP/tuần</strong> từ thưởng chặng.
                 </div>
 
-                <h4 class="arena-rules-subhead" style="margin-top:18px;">1.2. Chìa Khóa Rương may mắn</h4>
-                <p class="rules-intro-text">Sau khi tổng kết toàn tuần, Chìa Khóa được trao theo thứ hạng chung cuộc:
+                <h4 class="arena-rules-subhead" style="margin-top:18px;">1.2. Phần thưởng toàn tuần</h4>
+                <p class="rules-intro-text">Sau khi tổng kết toàn tuần, RP, Chìa khóa và Vé hộp mù được trao theo thứ hạng chung cuộc:
                 </p>
                 <div class="arena-rules-table-wrap">
                   <table class="arena-rules-table">
@@ -3665,25 +3708,25 @@
                       <tr class="rank-top1">
                         <td><strong>Top 1</strong></td>
                         <td class="num"><span class="arena-rule-item-cell"><span class="arena-rule-item-icon"
-                              data-arena-rule-icon="key" data-icon-size="18"></span><span>09 Chìa Khóa</span></span>
+                              data-arena-rule-icon="key" data-icon-size="18"></span><span>80 RP, 09 chìa khóa, 03 vé thường, 02 vé độc bản</span></span>
                         </td>
                       </tr>
                       <tr class="rank-top2">
                         <td><strong>Top 2 – 3</strong></td>
                         <td class="num"><span class="arena-rule-item-cell"><span class="arena-rule-item-icon"
-                              data-arena-rule-icon="key" data-icon-size="18"></span><span>06 Chìa Khóa</span></span>
+                              data-arena-rule-icon="key" data-icon-size="18"></span><span>50 RP, 06 chìa khóa, 02 vé thường, 01 vé độc bản</span></span>
                         </td>
                       </tr>
                       <tr class="rank-top3">
                         <td><strong>Top 4 – 10</strong></td>
                         <td class="num"><span class="arena-rule-item-cell"><span class="arena-rule-item-icon"
-                              data-arena-rule-icon="key" data-icon-size="18"></span><span>03 Chìa Khóa</span></span>
+                              data-arena-rule-icon="key" data-icon-size="18"></span><span>30 RP, 03 chìa khóa, 01 vé thường</span></span>
                         </td>
                       </tr>
                       <tr>
                         <td><strong>Người chơi còn lại có tham gia</strong></td>
                         <td class="num"><span class="arena-rule-item-cell"><span class="arena-rule-item-icon"
-                              data-arena-rule-icon="key" data-icon-size="18"></span><span>01 Chìa Khóa</span></span>
+                              data-arena-rule-icon="key" data-icon-size="18"></span><span>15 RP, 01 chìa khóa</span></span>
                         </td>
                       </tr>
                     </tbody>
@@ -3747,8 +3790,28 @@
               </section>
             </div>
           </div>
+
+          <!-- TAB: THỐNG KÊ (QUIZIZZ-STYLE DASHBOARD) -->
+          <div id="compTabDashboard" class="comp-tab-panel" style="display: none;">
+            <div id="arenaDashboardContent" class="arena-dash-wrap">
+              <p class="empty-state">Đang tải thống kê đấu trường...</p>
+            </div>
+          </div>
         </div>
       </div>
+
+      <dialog id="arenaReviewModal" class="modal arena-review-modal">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">XEM LẠI BÀI LÀM</p>
+            <h2 id="arenaReviewTitle">Chi tiết lượt thi</h2>
+          </div>
+          <button class="close-modal" type="button" onclick="this.closest('dialog').close()" aria-label="Đóng">
+            <svg class="ui-icon modal-close-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <div id="arenaReviewBody" class="arena-review-body"></div>
+      </dialog>
     </section>
 
     <section id="account" class="page" data-page="account">
@@ -5410,147 +5473,6 @@
     </div>
   </dialog>
 
-  <dialog id="editCommunityModal" class="modal edit-community-modal">
-    <form method="dialog" id="editCommunityForm" onsubmit="event.preventDefault(); handleEditCommunitySubmit();">
-      <div class="modal-head">
-        <div>
-          <p class="eyebrow">QUẢN TRỊ CỘNG ĐỒNG</p>
-          <h2>Chỉnh sửa thông tin</h2>
-        </div>
-        <button class="close-modal" type="button" onclick="this.closest('dialog').close()" aria-label="Đóng">
-          <svg class="ui-icon modal-close-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-
-      <div class="comm-edit-notice-box" id="commEditNoticeBox">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"></circle>
-          <polyline points="12 6 12 12 16 14"></polyline>
-        </svg>
-        <span>Mỗi cộng đồng chỉ được chỉnh sửa thông tin 14 ngày một lần để đảm bảo tính ổn định định danh.</span>
-      </div>
-
-      <label>
-        Tên cộng đồng
-        <input id="editCommName" required minlength="3" maxlength="60" />
-      </label>
-
-      <label>
-        Biểu tượng (Emoji Avatar)
-        <input id="editCommAvatar" maxlength="4" style="width: 70px; text-align: center; font-size: 20px;" />
-      </label>
-
-      <label>
-        Màu chủ đề ảnh bìa
-        <div class="cover-presets-row" id="editCommCoverPresets">
-          <button type="button" class="cover-chip"
-            data-cover="linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #93c5fd 100%)"
-            style="background: linear-gradient(135deg, #1e3a8a, #3b82f6);" onclick="selectEditCommCover(this)"></button>
-          <button type="button" class="cover-chip"
-            data-cover="linear-gradient(135deg, #090d16 0%, #1e1b4b 40%, #4338ca 80%, #00f59b 100%)"
-            style="background: linear-gradient(135deg, #1e1b4b, #00f59b);" onclick="selectEditCommCover(this)"></button>
-          <button type="button" class="cover-chip"
-            data-cover="linear-gradient(135deg, #4c0519 0%, #db2777 50%, #fcd34d 100%)"
-            style="background: linear-gradient(135deg, #db2777, #fcd34d);" onclick="selectEditCommCover(this)"></button>
-          <button type="button" class="cover-chip"
-            data-cover="linear-gradient(135deg, #064e3b 0%, #059669 50%, #34d399 100%)"
-            style="background: linear-gradient(135deg, #059669, #34d399);" onclick="selectEditCommCover(this)"></button>
-          <button type="button" class="cover-chip"
-            data-cover="linear-gradient(135deg, #7c2d12 0%, #ea580c 50%, #facc15 100%)"
-            style="background: linear-gradient(135deg, #ea580c, #facc15);" onclick="selectEditCommCover(this)"></button>
-          <button type="button" class="cover-chip"
-            data-cover="linear-gradient(135deg, #312e81 0%, #6366f1 50%, #a855f7 100%)"
-            style="background: linear-gradient(135deg, #6366f1, #a855f7);" onclick="selectEditCommCover(this)"></button>
-        </div>
-        <input id="editCommCover" type="hidden" />
-      </label>
-
-      <label>Chủ đề học thuật<input id="editCommSubject" maxlength="80"></label><label>Màu nhấn<input type="color" id="editCommAccent" value="#367862"></label>
-<label>
-        Mô tả cộng đồng
-        <textarea id="editCommDesc" rows="3" maxlength="280"></textarea>
-      </label>
-
-      <label>
-        Nội quy cộng đồng
-        <textarea id="editCommRules" rows="3" maxlength="2000"></textarea>
-      </label>
-
-      <div class="comm-privacy-select">
-        <label style="font-weight: 600; display: block; margin-bottom: 8px;">Quyền riêng tư</label>
-        <div class="privacy-options-grid privacy-options-grid-3">
-          <label class="privacy-option-card">
-            <input type="radio" name="editCommPrivacy" value="public" />
-            <div class="privacy-card-inner">
-              <div class="privacy-card-header-line">
-                <span class="privacy-icon-svg"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="2" y1="12" x2="22" y2="12"></line>
-                    <path
-                      d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                    </path>
-                  </svg></span>
-                <span class="privacy-title-text">Công khai</span>
-                <span class="privacy-radio-indicator"></span>
-              </div>
-              <p class="privacy-desc-text">Mọi người tham gia, xem bài và đóng góp.</p>
-            </div>
-          </label>
-          <label class="privacy-option-card">
-            <input type="radio" name="editCommPrivacy" value="restricted" />
-            <div class="privacy-card-inner">
-              <div class="privacy-card-header-line">
-                <span class="privacy-icon-svg"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                  </svg></span>
-                <span class="privacy-title-text">Hạn chế</span>
-                <span class="privacy-radio-indicator"></span>
-              </div>
-              <p class="privacy-desc-text">Mọi người xem bài, nhưng giới hạn người đóng góp.</p>
-            </div>
-          </label>
-          <label class="privacy-option-card">
-            <input type="radio" name="editCommPrivacy" value="private" />
-            <div class="privacy-card-inner">
-              <div class="privacy-card-header-line">
-                <span class="privacy-icon-svg"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                  </svg></span>
-                <span class="privacy-title-text">Riêng tư</span>
-                <span class="privacy-radio-indicator"></span>
-              </div>
-              <p class="privacy-desc-text">Chỉ thành viên được duyệt mới xem bài và đóng góp.</p>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      <!-- Khu vực nguy hiểm: Giải tán cộng đồng -->
-      <div class="comm-danger-zone">
-        <h4>Khu vực nguy hiểm</h4>
-        <p>Giải tán cộng đồng sẽ đưa không gian vào thời gian chờ 30 ngày trước khi xóa vĩnh viễn toàn bộ bài viết và dữ
-          liệu.</p>
-        <button type="button" class="button button-outline btn-dissolve-community" onclick="confirmDissolveCommunity()">
-          ⚠️ Giải tán cộng đồng này
-        </button>
-      </div>
-
-      <div class="modal-actions">
-        <button class="button button-quiet" type="button" onclick="this.closest('dialog').close()">Hủy</button>
-        <button class="button button-primary" id="btnSubmitEditComm" type="submit">
-          Lưu thay đổi
-        </button>
-      </div>
-    </form>
-  </dialog>
 
   <dialog id="editModal" class="modal">
     <form method="dialog" id="editForm">
@@ -7286,8 +7208,22 @@
             gap: 16px;
             max-height: 250px;
             overflow-y: auto;
+            margin-bottom: 24px;
           ">
         <!-- Topics populated by JS -->
+      </div>
+
+      <div style="display: flex; gap: 16px; margin-bottom: 12px;">
+        <h3 style="margin: 0;">Chủ đề cộng đồng chờ duyệt</h3>
+      </div>
+      <div id="adminCommunityTopicList" style="
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-height: 250px;
+            overflow-y: auto;
+          ">
+        <!-- Community topics populated by JS -->
       </div>
     </div>
 
@@ -9431,6 +9367,7 @@
               <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
               <polyline points="9 22 9 12 15 12 15 22"></polyline>
             </svg> Về trang chủ</button>
+          <button type="button" class="button button-outline" onclick="closeQuizAndOpenDashboard()">Xem thống kê</button>
           <button type="button" class="button button-primary" onclick="closeQuizAndOpenLeaderboard()"><svg
               class="ui-btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
